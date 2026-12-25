@@ -1703,6 +1703,8 @@ export type PlatformSiteOrderBy =
   | 'INSTALLATION_ID_DESC'
   | 'INSTALLATION_MEMBER_SLUG_ASC'
   | 'INSTALLATION_MEMBER_SLUG_DESC'
+  | 'IS_LOCKED_ASC'
+  | 'IS_LOCKED_DESC'
   | 'IS_PUBLISHED_ASC'
   | 'IS_PUBLISHED_DESC'
   | 'NAME_ASC'
@@ -2176,6 +2178,8 @@ export type SiteOrderBy =
   | 'INSTALLATION_ID_DESC'
   | 'INSTALLATION_MEMBER_SLUG_ASC'
   | 'INSTALLATION_MEMBER_SLUG_DESC'
+  | 'IS_LOCKED_ASC'
+  | 'IS_LOCKED_DESC'
   | 'IS_PUBLISHED_ASC'
   | 'IS_PUBLISHED_DESC'
   | 'NAME_ASC'
@@ -2748,6 +2752,10 @@ export interface ApiFilter {
   or?: ApiFilter[];
   /** Filter by the object’s `roleName` field. */
   roleName?: StringFilter;
+  /** Filter by the object’s `routesByTargetApiId` relation. */
+  routesByTargetApiId?: ApiToManyRouteFilter;
+  /** `routesByTargetApiId` exist. */
+  routesByTargetApiIdExist?: boolean;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -3038,6 +3046,15 @@ export interface ApiToManyCorsSettingFilter {
   none?: CorsSettingFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: CorsSettingFilter;
+}
+/** A filter to be used against many `Route` object types. All fields are combined with a logical ‘and.’ */
+export interface ApiToManyRouteFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: RouteFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: RouteFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: RouteFilter;
 }
 export interface ApplyRlsInput {
   clientMutationId?: string;
@@ -5291,6 +5308,10 @@ export interface DomainVerificationFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `domain` relation. */
   domain?: DomainFilter;
+  /** Filter by the object’s `domainEvents` relation. */
+  domainEvents?: DomainVerificationToManyDomainEventFilter;
+  /** `domainEvents` exist. */
+  domainEventsExist?: boolean;
   /** A related `domain` exists. */
   domainExists?: boolean;
   /** Filter by the object’s `domainId` field. */
@@ -5391,6 +5412,15 @@ export interface DomainVerificationPatch {
   updatedAt?: string;
   /** When this challenge succeeded */
   verifiedAt?: string;
+}
+/** A filter to be used against many `DomainEvent` object types. All fields are combined with a logical ‘and.’ */
+export interface DomainVerificationToManyDomainEventFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: DomainEventFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: DomainEventFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: DomainEventFilter;
 }
 export interface DomainsAssignSubdomainInput {
   apex?: string;
@@ -8419,6 +8449,8 @@ export interface PlatformSiteFilter {
   installationId?: UUIDFilter;
   /** Filter by the object’s `installationMemberSlug` field. */
   installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
   /** Filter by the object’s `isPublished` field. */
   isPublished?: BooleanFilter;
   /** Filter by the object’s `name` field. */
@@ -8491,6 +8523,8 @@ export interface PlatformSiteInput {
   installationId?: string;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean;
   /** Owner-local site surface name */
@@ -8681,6 +8715,8 @@ export interface PlatformSitePatch {
   installationId?: string;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean;
   /** Owner-local site surface name */
@@ -8922,6 +8958,12 @@ export interface PlatformSiteWebConfigPatch {
   /** Serve the index document (HTTP 200) for unmatched application deep links (NULL = gateway default) */
   spaFallback?: boolean;
   updatedAt?: string;
+}
+export interface PlatformSitesEnsureAuthRoutesInput {
+  clientMutationId?: string;
+  entityId?: string;
+  routePreset?: string;
+  siteId?: string;
 }
 export interface PlatformSitesInstallContentPresetInput {
   clientMutationId?: string;
@@ -10110,6 +10152,8 @@ export interface SiteFilter {
   installationId?: UUIDFilter;
   /** Filter by the object’s `installationMemberSlug` field. */
   installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
   /** Filter by the object’s `isPublished` field. */
   isPublished?: BooleanFilter;
   /** Filter by the object’s `name` field. */
@@ -10128,6 +10172,10 @@ export interface SiteFilter {
   routesByServingSiteId?: SiteToManyRouteFilter;
   /** `routesByServingSiteId` exist. */
   routesByServingSiteIdExist?: boolean;
+  /** Filter by the object’s `routesByTargetSiteId` relation. */
+  routesByTargetSiteId?: SiteToManyRouteFilter;
+  /** `routesByTargetSiteId` exist. */
+  routesByTargetSiteIdExist?: boolean;
   /** Filter by the object’s `siteAppLinks` relation. */
   siteAppLinks?: SiteToManySiteAppLinkFilter;
   /** `siteAppLinks` exist. */
@@ -10184,6 +10232,8 @@ export interface SiteInput {
   installationId?: string;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean;
   /** Owner-local site surface name */
@@ -10388,6 +10438,8 @@ export interface SitePatch {
   installationId?: string;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean;
   /** Owner-local site surface name */
@@ -10656,6 +10708,12 @@ export interface SiteWebConfigPatch {
   /** Serve the index document (HTTP 200) for unmatched application deep links (NULL = gateway default) */
   spaFallback?: boolean;
   updatedAt?: string;
+}
+export interface SitesEnsureAuthRoutesInput {
+  clientMutationId?: string;
+  entityId?: string;
+  routePreset?: string;
+  siteId?: string;
 }
 export interface SitesInstallContentPresetInput {
   clientMutationId?: string;
@@ -12732,6 +12790,13 @@ export interface EmailSiteIdentityConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `EmbeddingChunk` values. */
 export interface EmbeddingChunkConnection {
   edges: EmbeddingChunkEdge[];
@@ -13032,6 +13097,15 @@ export interface PubkeySettingConnection {
   nodes: PubkeySetting[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
 }
 /** A connection to a list of `Redirect` values. */
 export interface RedirectConnection {
@@ -14323,6 +14397,11 @@ export interface PlatformSiteMetadataInstallRobotsPayload {
   clientMutationId?: string | null;
   result?: unknown | null;
 }
+export interface PlatformSitesEnsureAuthRoutesPayload {
+  clientMutationId?: string | null;
+  platformSiteEdge?: PlatformSiteEdge | null;
+  result?: PlatformSite | null;
+}
 export interface PlatformSitesInstallContentPresetPayload {
   clientMutationId?: string | null;
   result?: unknown | null;
@@ -14368,6 +14447,11 @@ export interface SetSitePreviewPayload {
 export interface SiteMetadataInstallRobotsPayload {
   clientMutationId?: string | null;
   result?: unknown | null;
+}
+export interface SitesEnsureAuthRoutesPayload {
+  clientMutationId?: string | null;
+  result?: Site | null;
+  siteEdge?: SiteEdge | null;
 }
 export interface SitesInstallContentPresetPayload {
   clientMutationId?: string | null;
@@ -15328,6 +15412,17 @@ export interface PubkeySettingEdge {
   cursor?: string | null;
   /** The `PubkeySetting` at the end of the edge. */
   node?: PubkeySetting | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A `Redirect` edge in the connection. */
 export interface RedirectEdge {

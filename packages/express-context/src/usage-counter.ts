@@ -14,11 +14,8 @@
  *     Re-queuing under a broken sink is how a bounded counter becomes an
  *     unbounded one, and the counter is already accumulating the next window.
  *
- * Refusal observability instantiates these with a refusal key and a sink that
- * calls `constructive_usage_private.record_refusals` (see `refusals.ts`); the
- * page/request metering lane instantiates the same two classes with its own
- * `K`, `keyOf`, `overflowKey`, bound, interval and sink. The seam is the
- * constructor arguments — nothing in this file is specific to either.
+ * Refusal tracking and request metering each supply their own keys, bounds,
+ * flush interval, and sink. Neither class depends on how counts are stored.
  *
  * Counters live in process memory only. A crash loses at most one interval's
  * worth of counts; `stop()` flushes on graceful shutdown. That is deliberate:

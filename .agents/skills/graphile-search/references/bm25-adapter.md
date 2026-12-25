@@ -80,4 +80,4 @@ enum DocumentsOrderBy {
 
 `Bm25CodecPlugin` reads the BM25 indexes from the build's own introspection result during the Graphile gather phase: the `pg_index` rows whose index class uses the `bm25` access method, mapped to the table columns they cover. It runs no extra query (stock and CNC scoped introspection both include the index, index class and access method rows), and a failed introspection fails the build as usual. The result is passed to the schema phase as `build.input.pgBm25Indexes` (by pgService, then `schema.table.column`), so every build sees exactly the indexes of the catalog it introspected, even while other builds run in the same process.
 
-The exported `bm25IndexStore` Map is deprecated: the adapter no longer reads it, and it only mirrors the most recent gather in the process. To supply indexes yourself, pass `createBm25Adapter({ bm25IndexStore })`.
+To supply indexes yourself, pass `createBm25Adapter({ bm25IndexStore })`.

@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.29.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.29.0...@constructive-io/graphql-test@5.29.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+# [5.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.28.1...@constructive-io/graphql-test@5.29.0) (2026-12-24)
+
+### Features
+
+- **graphile:** file.artifact(kind) field and artifactId on ragQuery sources ([#2245](https://github.com/constructive-io/constructive/issues/2245)) ([9e91f16](https://github.com/constructive-io/constructive/commit/9e91f16c42a72261368882d5aad2f3862624c408))
+
 ## [5.28.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.28.0...@constructive-io/graphql-test@5.28.1) (2026-12-24)
 
 **Note:** Version bump only for package @constructive-io/graphql-test

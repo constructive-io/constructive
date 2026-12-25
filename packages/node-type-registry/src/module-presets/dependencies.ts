@@ -1,34 +1,11 @@
-/**
- * What a module reads from its siblings, and how to hand `provision_database_modules`
- * a module list that already contains them.
- *
- * Every relationship here mirrors a check in the backend: the module trigger or
- * generator saying, at the point it fails, which sibling plane it was reading and
- * at which scope. The backend's tests re-derive this table from those checks and
- * fail when the two disagree, so the backend stays the source of truth and this
- * file cannot drift into being its own invention.
- *
- * The scope is part of the dependency, not decoration: `user_auth_module` reads
- * the *app* memberships plane wherever it is installed, while `invites_module`
- * reads the memberships plane *in its own scope* — an org-scoped invites module
- * with only an app-scoped memberships plane installed is missing a dependency
- * even though `memberships_module` appears in the list.
- */
+/** Module dependencies and the scope at which each must be satisfied. */
 
 import type { BaseModuleOptions, ModuleEntry } from './types';
 
 /**
- * Where a dependency has to be installed, relative to the module that reads it.
- *
- * - `same` — the dependent's own scope (`scope => NEW.scope` in SQL). The only
- *   direction that is ever legal implicitly: a plane is read in the scope that
- *   owns it, never borrowed from another one.
- * - `app` / `org` / `platform` — a fixed scope named by the reader itself.
- * - `unscoped` — the lookup filters on `database_id` alone, so any installed
- *   plane of that kind satisfies it.
- * - `runtime` — the scope is computed at write time from data (a policy's
- *   `membership_type`, for instance), so it cannot be closed over statically.
- *   Recorded for documentation and excluded from the closure.
+ * `same` requires the dependent's scope. `app`, `org`, and `platform` require
+ * the named scope. `unscoped` needs only a matching module in the database.
+ * `runtime` dependencies cannot be inferred from the preset.
  */
 export type DependencyScope =
   | 'same'
@@ -39,25 +16,16 @@ export type DependencyScope =
   | 'runtime';
 
 /**
- * When a dependency applies at all. A trigger that reads a sibling plane only
- * under a condition does not make that plane a dependency of every install.
- *
- * - `entity_scope` — only when the dependent is installed at a scope that names
- *   an entity (an org's own plane, a user's own plane). Decided from the entity
- *   side: `entityScopes` below lists the scopes that name an entity, rather than
- *   mirroring the generators' internal non-entity union, which is documented as
- *   a provision-time implementation detail that must not become a TS constant.
- * - `group_scope` — only when the dependent is a group plane nested under an org,
- *   which is decided from membership-type data at provision time and cannot be
- *   read off a module list. Recorded, never closed over.
- * - `{ option }` — only when that option is truthy on the dependent's entry.
+ * `entity_scope` applies to scopes that name an entity. `group_scope` applies
+ * to groups nested under an organization and cannot be inferred from the preset.
+ * An option condition applies only when the dependent's option is truthy.
  */
 export type DependencyCondition =
   | 'entity_scope'
   | 'group_scope'
   | { option: string };
 
-/** Scopes that name an entity, and so carry an owner a membership plane keys on. */
+/** Scopes that name an entity. */
 export const entityScopes = ['org', 'user'] as const;
 
 /** One module reading one sibling plane. */
@@ -74,20 +42,13 @@ export interface ModuleDependency {
   when?: DependencyCondition;
 }
 
-/**
- * Module → the planes its triggers and generators read.
- *
- * Keyed by module name. A generator that is not itself a module (the group
- * triggers `memberships_module` installs, the RLS parser) records its
- * dependency under the module that owns it, because that is the entry a caller
- * can act on.
- */
+/** Prerequisites for each module's supported behavior. */
 export const moduleDependencies: Record<string, ModuleDependency[]> = {
   billing_provider_module: [
     {
       module: 'memberships_module',
       scope: 'app',
-      reason: 'the app manage_billing check its provider key reader runs',
+      reason: 'only actors with app billing permission may access provider keys',
     },
     {
       module: 'internal_secrets_module',
@@ -96,11 +57,11 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     },
   ],
   capabilities_module: [
-    { module: 'users_module', scope: 'unscoped', reason: 'the actor column its grants carry' },
+    { module: 'users_module', scope: 'unscoped', reason: 'identifies users who receive capability grants' },
     {
       module: 'memberships_module',
       scope: 'same',
-      reason: 'the membership plane its permission bits are packed for',
+      reason: 'applies capability grants to members in the same scope',
     },
   ],
   connected_accounts_module: [
@@ -130,11 +91,11 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
   emails_module: [{ module: 'users_module', scope: 'unscoped', reason: 'the address owner' }],
   events_module: [{ module: 'users_module', scope: 'unscoped', reason: 'the event actor' }],
   hierarchy_module: [
-    { module: 'users_module', scope: 'unscoped', reason: 'the actor a hierarchy edge is written by' },
+    { module: 'users_module', scope: 'unscoped', reason: 'identifies who changed the hierarchy' },
     {
       module: 'memberships_module',
       scope: 'same',
-      reason: 'the membership plane a hierarchy climb resolves against',
+      reason: 'limits hierarchy-based access to eligible members',
     },
   ],
   identity_providers_module: [
@@ -150,7 +111,7 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
       module: 'memberships_module',
       scope: 'same',
       when: 'entity_scope',
-      reason: 'the membership plane its config policies read',
+      reason: 'restricts entity configuration access to eligible members',
     },
     { module: 'namespace_module', scope: 'same', reason: 'the K8s namespace it deploys into' },
   ],
@@ -159,7 +120,7 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
       module: 'memberships_module',
       scope: 'same',
       when: 'entity_scope',
-      reason: 'the membership plane its secret policies read',
+      reason: 'restricts entity secret access to eligible members',
     },
     { module: 'namespace_module', scope: 'same', reason: 'the K8s namespace it deploys into' },
   ],
@@ -184,7 +145,7 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     {
       module: 'memberships_module',
       scope: 'same',
-      reason: 'the membership plane an accepted invite writes into',
+      reason: 'grants membership when an invite is accepted',
     },
     { module: 'emails_module', scope: 'unscoped', reason: 'the address an invite is sent to' },
   ],
@@ -199,13 +160,13 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     {
       module: 'capabilities_module',
       scope: 'same',
-      reason: 'the permission bits its grants and defaults are packed from',
+      reason: 'provides capabilities for membership grants and defaults',
     },
     {
       module: 'memberships_module',
       scope: 'org',
       when: 'group_scope',
-      reason: 'the org plane a group\u2019s ancestor chain terminates at',
+      reason: 'ties group membership to its parent organization',
     },
   ],
   notifications_module: [
@@ -235,7 +196,7 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     },
   ],
   phone_numbers_module: [{ module: 'users_module', scope: 'unscoped', reason: 'the number owner' }],
-  // principals_module is not listed: the insert trigger provisions it.
+  // principal_auth_module does not require principals_module to be listed separately.
   principal_auth_module: [
     { module: 'users_module', scope: 'unscoped', reason: 'the human behind a principal' },
     { module: 'sessions_module', scope: 'unscoped', reason: 'the session a principal mints' },
@@ -243,11 +204,11 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
   ],
   principals_module: [
     { module: 'users_module', scope: 'unscoped', reason: 'the human behind a principal' },
-    { module: 'capabilities_module', scope: 'unscoped', reason: 'the bitlen its permission masks use' },
+    { module: 'capabilities_module', scope: 'unscoped', reason: 'defines the capabilities that may be delegated' },
     {
       module: 'memberships_module',
       scope: 'unscoped',
-      reason: 'an sprt table to resolve a principal\u2019s bits at runtime',
+      reason: 'limits a principal to permissions its owner holds',
     },
   ],
   profiles_module: [
@@ -260,7 +221,7 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     {
       module: 'memberships_module',
       scope: 'same',
-      reason: 'the membership plane its visibility policies read',
+      reason: 'restricts profile visibility to eligible members',
     },
   ],
   resource_module: [
@@ -288,12 +249,12 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     {
       module: 'memberships_module',
       scope: 'runtime',
-      reason: 'the sprt table a policy\u2019s membership_type resolves to',
+      reason: 'supports access policies based on membership',
     },
     {
       module: 'hierarchy_module',
       scope: 'runtime',
-      reason: 'the hierarchy sprt table an org-hierarchy policy reads',
+      reason: 'supports access policies based on organization hierarchy',
     },
   ],
   session_secrets_module: [
@@ -334,7 +295,7 @@ export const moduleDependencies: Record<string, ModuleDependency[]> = {
     {
       module: 'memberships_module',
       scope: 'app',
-      reason: 'the app membership whose disabled/banned standing a passkey sign-in checks',
+      reason: 'prevents passkey sign-in for disabled or banned members',
     },
     { module: 'user_auth_module', scope: 'unscoped', reason: 'the auth surface it extends' },
   ],

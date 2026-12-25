@@ -6,6 +6,7 @@ import {
   normalizeGrafastCacheLimits,
   parseGrafastCacheLimitEnv
 } from './grafast-cache-limits';
+import { getRouterPgEnv } from './router-pg';
 import { getServerHttpEnv } from './server-http';
 import { getServerShutdownEnv } from './server-shutdown';
 import { getServerWebSocketEnv } from './server-websockets';
@@ -16,6 +17,7 @@ import { getServerWebSocketEnv } from './server-websockets';
 export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial<ConstructiveOptions> => {
   const buildLimits = getBuildLimitsEnv(env);
   const http = getServerHttpEnv(env);
+  const routerPg = getRouterPgEnv(env);
   const shutdown = getServerShutdownEnv(env);
   const websockets = getServerWebSocketEnv(env);
   const {
@@ -53,7 +55,8 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
 
     CAPTCHA_SECRET_KEY,
     CAPTCHA_SITE_KEY,
-    CAPTCHA_EXPECTED_HOSTNAMES
+    CAPTCHA_EXPECTED_HOSTNAMES,
+    CAPTCHA_TESTING_KEY_PROOF
   } = env;
 
   // Keep this function as a partial env-override parser. SMS runtime defaults
@@ -63,6 +66,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
   const smsRequestTimeoutMs = parseEnvNumber(SMS_REQUEST_TIMEOUT_MS);
   const smsDryRun = parseEnvBoolean(SEND_SMS_DRY_RUN);
   const captchaSiteKey = CAPTCHA_SITE_KEY?.trim();
+  const captchaTestingKeyProof = parseEnvBoolean(CAPTCHA_TESTING_KEY_PROOF);
   const captchaHostnames =
     CAPTCHA_EXPECTED_HOSTNAMES !== undefined
       ? CAPTCHA_EXPECTED_HOSTNAMES.split(',').map((host) => host.trim())
@@ -81,6 +85,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
   );
 
   return {
+    ...(routerPg !== undefined && { routerPg }),
     graphile: {
       ...(hasGrafastCacheLimits && {
         grafastCache: normalizeGrafastCacheLimits({
@@ -161,11 +166,15 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
         })
       }
     }),
-    ...((CAPTCHA_SECRET_KEY || captchaSiteKey || captchaHostnames !== undefined) && {
+    ...((CAPTCHA_SECRET_KEY ||
+      captchaSiteKey ||
+      captchaHostnames !== undefined ||
+      captchaTestingKeyProof !== undefined) && {
       captcha: {
         ...(CAPTCHA_SECRET_KEY && { secretKey: CAPTCHA_SECRET_KEY }),
         ...(captchaSiteKey && { siteKey: captchaSiteKey }),
-        ...(captchaHostnames !== undefined && { expectedHostnames: captchaHostnames })
+        ...(captchaHostnames !== undefined && { expectedHostnames: captchaHostnames }),
+        ...(captchaTestingKeyProof !== undefined && { testingKeyProof: captchaTestingKeyProof })
       }
     })
   };

@@ -190,28 +190,6 @@ export interface ProviderAdapter<TOptions extends StreamOptions = StreamOptions>
   stream: (model: ModelDescriptor, context: Context, options?: TOptions) => AssistantMessageEventStream;
 }
 
-export interface LegacyChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
-
-export interface LegacyGenerateInput {
-  model: string;
-  prompt?: string;
-  messages?: LegacyChatMessage[];
-  system?: string;
-  stream?: boolean;
-  temperature?: number;
-  maxTokens?: number;
-}
-
-export interface LegacyStreamingOptions {
-  onChunk?: (chunk: string) => void;
-  onComplete?: () => void;
-  onError?: (error: Error) => void;
-  onStateChange?: (state: string) => void;
-}
-
 export interface AssistantMessageEventStream extends AsyncIterable<AssistantMessageEvent> {
   result(): Promise<AssistantMessage>;
 }

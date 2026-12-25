@@ -1345,6 +1345,10 @@ function buildBlueprintAgentConfig(): t.ExportNamedDeclaration {
         'How many times the agents in a new thread may hand a turn to each other before one must answer the user. The owner can change it per thread; 0 turns handoffs off. Read only with has_participants. Defaults to 4.'
       ),
       addJSDoc(
+        optionalProp('has_delegation', t.tsBooleanKeyword()),
+        'Whether agents may work across threads: provisions agent_thread_link, two threads of one owner that may message each other, and source_thread_id on agent_message, the thread a message was sent from. A lead agent delegates by writing into a linked thread and reads the result as a message written back into its own. Requires has_agents. Defaults to false.'
+      ),
+      addJSDoc(
         optionalProp(
           'resources',
           t.tsArrayType(

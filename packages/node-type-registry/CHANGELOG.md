@@ -3,11 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.4.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.3.0...node-type-registry@2.4.0) (2026-12-25)
+
+### Features
+
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+
+# [2.3.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.2.0...node-type-registry@2.3.0) (2026-12-24)
+
+### Features
+
+- **node-type-registry:** add ProcessArtifact families ([#2248](https://github.com/constructive-io/constructive/issues/2248)) ([e077f2d](https://github.com/constructive-io/constructive/commit/e077f2d38f037dd0d282b484f494525c677d6a0d))
+
 # [2.2.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.1.2...node-type-registry@2.2.0) (2026-12-23)
 
 ### Features
 
-- **node-type-registry:** sync from constructive-db, adding ProcessArtifact ([#2243](https://github.com/constructive-io/constructive/issues/2243)) ([8991b92](https://github.com/constructive-io/constructive/commit/8991b92adf582e9197f18d6cf19dd4d411a18f80))
+- **node-type-registry:** add ProcessArtifact ([#2243](https://github.com/constructive-io/constructive/issues/2243)) ([8991b92](https://github.com/constructive-io/constructive/commit/8991b92adf582e9197f18d6cf19dd4d411a18f80))
 
 ## [2.1.2](https://github.com/constructive-io/constructive/compare/node-type-registry@2.1.1...node-type-registry@2.1.2) (2026-12-22)
 
@@ -35,7 +47,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 # [2.0.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.24.1...node-type-registry@2.0.0) (2026-12-02)
 
-- feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094) [constructive-db#4504](https://github.com/constructive-db/issues/4504)
+- feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094)
 
 ### BREAKING CHANGES
 
@@ -111,8 +123,7 @@ SearchBm25's k1 and b and DataMemberOwner's membership_type had a null
 default under a number or integer type. The blueprint check fills
 defaults before it validates, so it filled null and refused the node:
 a blueprint with a BM25 index or a member-owner table could not leave
-these keys out. The registry, synced from constructive-db, no longer
-gives them a default; the backend reads a missing key as it read null.
+these keys out. The registry now leaves these keys unset when omitted.
 
 - fix(db-tools): the org name lookup asks the auth plane the host names
 
@@ -275,7 +286,7 @@ are named as before, and the server's own text is still left out.
 
 - fix(session): revoke keys from late sign-in responses
 
-- fix(registry): sync DataFileRef schema from constructive-db
+- fix(registry): update the DataFileRef parameter schema
 
 ## [1.24.1](https://github.com/constructive-io/constructive/compare/node-type-registry@1.24.0...node-type-registry@1.24.1) (2026-12-01)
 
@@ -293,11 +304,10 @@ are named as before, and the server's own text is still left out.
 
 ### BREAKING CHANGES
 
-- every Authz parameter_schema refuses a key it does not
-  list, and the membership nodes require a team kind or a member list. In
-  the generated types, AuthzCompositeParams has no BoolExpr (write AND, OR
-  or NOT), membership_type is a number (name a team kind with entity_type),
-  and AuthzValueExistsParams and AuthzValueMatchParams require join.
+- Authorization nodes reject unrecognized parameters. Membership nodes require
+  a team kind or member list; use `entity_type` to name the team kind. Combine
+  rules with `AND`, `OR`, or `NOT`. `AuthzValueExists` and `AuthzValueMatch`
+  require `join`.
 
 the blueprint exports leave @agentic-kit/harness.
 Blueprint, BlueprintZod, FieldBlueprint, TableBlueprint,
@@ -316,10 +326,8 @@ required target. A PlanRule has $type and policy_role. pi's
 ConfirmGateDeps is Partial<ConstructiveGateResolvers>. run-log-gate's
 gatePrompt is gatePrompt(title, message, target), and RunLogGateRequest
 has a required target.
-Stored rules are read in the write shape: describe_schema's policyRules
-and every rule explain_access returns hold $type and policy_role and leave
-out the readOnly keys (stored parse trees and resolved member lists
-included).
+`describe_schema` and `explain_access` return rules in the authoring shape,
+with `$type`and`policy_role` and without read-only fields.
 Tools: manage_entity_types is replaced by list_entity_types,
 create_entity_type and delete_entity_type; provision_database loses
 reprovision (use replace_database); update_field loses new_type (use
@@ -429,13 +437,13 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Features
 
-- **node-type-registry:** sync the CheckOwnedRelation node type from constructive-db ([ac9f88b](https://github.com/constructive-io/constructive/commit/ac9f88b5a6ec93efed8bd50f54853b091dbc308a))
+- **node-type-registry:** update the CheckOwnedRelation node type ([ac9f88b](https://github.com/constructive-io/constructive/commit/ac9f88b5a6ec93efed8bd50f54853b091dbc308a))
 
 # [1.17.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.16.0...node-type-registry@1.17.0) (2026-08-18)
 
 ### Features
 
-- **node-type-registry:** sync the registry from constructive-db ([c240f33](https://github.com/constructive-io/constructive/commit/c240f333cc5ab72026cf393ca9b2d1104124fd0f))
+- **node-type-registry:** update the node type registry ([c240f33](https://github.com/constructive-io/constructive/commit/c240f333cc5ab72026cf393ca9b2d1104124fd0f))
 
 # [1.16.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.15.0...node-type-registry@1.16.0) (2026-08-13)
 
@@ -448,7 +456,7 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Features
 
-- **node-type-registry:** sync the registry from constructive-db ([1404b35](https://github.com/constructive-io/constructive/commit/1404b3541d0d6acc9a271d0cb553bda21aaca5da))
+- **node-type-registry:** update the node type registry ([1404b35](https://github.com/constructive-io/constructive/commit/1404b3541d0d6acc9a271d0cb553bda21aaca5da))
 
 ## [1.14.3](https://github.com/constructive-io/constructive/compare/node-type-registry@1.14.2...node-type-registry@1.14.3) (2026-08-07)
 
@@ -498,13 +506,13 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Features
 
-- **node-type-registry:** sync DataHistory node type from constructive-db ([49a6b2b](https://github.com/constructive-io/constructive/commit/49a6b2b16dcfd92b56c99b151f49581be37d00fb))
+- **node-type-registry:** update the DataHistory node type ([49a6b2b](https://github.com/constructive-io/constructive/commit/49a6b2b16dcfd92b56c99b151f49581be37d00fb))
 
 ## [1.11.1](https://github.com/constructive-io/constructive/compare/node-type-registry@1.11.0...node-type-registry@1.11.1) (2026-07-30)
 
 ### Bug Fixes
 
-- **errors:** propagate the step-up codes and fresh_auth posture from constructive-db ([8c821b9](https://github.com/constructive-io/constructive/commit/8c821b9f020e428be3fcd4c7508d0903d1cae052))
+- **errors:** propagate step-up error codes and fresh-auth requirements ([8c821b9](https://github.com/constructive-io/constructive/commit/8c821b9f020e428be3fcd4c7508d0903d1cae052))
 
 # [1.11.0](https://github.com/constructive-io/constructive/compare/node-type-registry@1.10.0...node-type-registry@1.11.0) (2026-07-29)
 
@@ -598,7 +606,7 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Features
 
-- **graphile-search:** replace sigmoid weighted-average with Reciprocal Rank Fusion (RRF) ([2c61257](https://github.com/constructive-io/constructive/commit/2c6125749d6b5f37a17ddbdefc3c0475bdfecdcf)), closes [constructive-io/constructive-planning#1047](https://github.com/constructive-io/constructive-planning/issues/1047)
+- **graphile-search:** replace sigmoid weighted-average with Reciprocal Rank Fusion (RRF) ([2c61257](https://github.com/constructive-io/constructive/commit/2c6125749d6b5f37a17ddbdefc3c0475bdfecdcf))
 
 # [0.49.0](https://github.com/constructive-io/constructive/compare/node-type-registry@0.48.0...node-type-registry@0.49.0) (2026-06-09)
 
@@ -632,13 +640,13 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 ### Features
 
 - add user_settings_module and i18n_module to presets ([88ecfbc](https://github.com/constructive-io/constructive/commit/88ecfbcfda38acd2d49e3214fda085d8e136cf0d))
-- **node-type-registry:** update module presets to jsonb tuple syntax ([e35a637](https://github.com/constructive-io/constructive/commit/e35a6370fbba09c0bf14e5ae9c4179accf3afc5f))
+- **node-type-registry:** update the module preset format ([e35a637](https://github.com/constructive-io/constructive/commit/e35a6370fbba09c0bf14e5ae9c4179accf3afc5f))
 
 # [0.45.0](https://github.com/constructive-io/constructive/compare/node-type-registry@0.44.0...node-type-registry@0.45.0) (2026-05-30)
 
 ### Features
 
-- add DataI18n node type definition for i18n translation tables ([185b2fc](https://github.com/constructive-io/constructive/commit/185b2fc7e6dac236891a2058878863b575b62047)), closes [constructive-planning#975](https://github.com/constructive-planning/issues/975)
+- add DataI18n node type definition for i18n translation tables ([185b2fc](https://github.com/constructive-io/constructive/commit/185b2fc7e6dac236891a2058878863b575b62047))
 - rename config_secrets_user_module to user_credentials_module in presets ([71e026e](https://github.com/constructive-io/constructive/commit/71e026ed204d15371725afe27bec5aabf7b519fa)), closes issue #1418
 
 # [0.44.0](https://github.com/constructive-io/constructive/compare/node-type-registry@0.43.1...node-type-registry@0.44.0) (2026-05-30)
@@ -673,7 +681,7 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Features
 
-- **node-type-registry:** add max_depth parameter to EventReferral ([e4305c5](https://github.com/constructive-io/constructive/commit/e4305c5ec6e27d1fd473cb0bb24fe1d3b257faf7)), closes [constructive-io/constructive-planning#904](https://github.com/constructive-io/constructive-planning/issues/904)
+- **node-type-registry:** add max_depth parameter to EventReferral ([e4305c5](https://github.com/constructive-io/constructive/commit/e4305c5ec6e27d1fd473cb0bb24fe1d3b257faf7))
 
 # [0.39.0](https://github.com/constructive-io/constructive/compare/node-type-registry@0.38.0...node-type-registry@0.39.0) (2026-05-20)
 
@@ -716,7 +724,7 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Bug Fixes
 
-- align parameter_schema key names with SQL generators ([dd7f177](https://github.com/constructive-io/constructive/commit/dd7f17750a76957f4d6001a47cd7f08afd6b112f))
+- align accepted parameter names with the Blueprint API ([dd7f177](https://github.com/constructive-io/constructive/commit/dd7f17750a76957f4d6001a47cd7f08afd6b112f))
 
 ### Features
 

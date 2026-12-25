@@ -42,9 +42,9 @@ throw errors.ACCOUNT_EXISTS();
   (legacy DB `RAISE`, incl. `CODE (arg, arg)` positional args) → native
   SQLSTATE constraint mapping.
 - The registry has two layers, merged at lookup time (curated wins):
-  - **Generated** (`src/generated/registry.generated.ts`) — every code raised via
-    `EXCEPTION`/`THROW` across constructive-db (deploy sources + generated output),
-    each with a `public`/`internal` class, HTTP hint, and default message.
+  - **Generated** (`src/generated/registry.generated.ts`) — database error
+    codes from the committed inventory, each with a `public`/`internal` class,
+    HTTP hint, and default message.
   - **Curated** (`src/registry.ts`) — refined, typed-context entries for the codes
     that matter most (public auth/limit copy, native PostgreSQL constraint codes,
     pgpm CLI codes). These override the generated entries.
@@ -75,7 +75,7 @@ httpStatusFor('BRAND_NEW_CODE');   // { status: 500, mapped: false } + one repor
 it means the code never reached the registry. That is the failure mode this
 exists to make loud: a refusal that is plainly a 403 or a 409 answering 500
 looks like a crash, and the codes most likely to be missing are the newest ones.
-When a constructive-db release adds codes, refresh the registry (below);
+When a database release adds codes, refresh the registry (below);
 `__tests__/registry-sync.test.ts` fails if the snapshot and the generated
 registry disagree.
 
@@ -84,28 +84,10 @@ registry disagree.
 The generated layer is produced from a committed audit snapshot:
 
 ```bash
-# 1. re-audit constructive-db (refreshes scripts/db-error-inventory.json)
-CONSTRUCTIVE_DB_DIR=~/repos/constructive-db python3 scripts/audit-db-errors.py
-# 2. regenerate src/generated/registry.generated.ts from the snapshot
 python3 scripts/generate-registry.py
 ```
 
-`audit-db-errors.py` scans every `EXCEPTION`/`THROW` across constructive-db deploy
-sources and generated output and writes `scripts/db-error-inventory.json` (the
-committed audit snapshot). It also captures the authoritative `public`/`internal`
-class from each canonical `errors.raise_error('CODE', context, 'class')` call — the
-database is the source of truth for classification, so an explicit class is trusted
-directly; codes without one (e.g. single-arg calls relying on the helper default, or
-legacy `RAISE EXCEPTION`) fall back to a name-based heuristic.
-
-A generator often hands the code to a raise helper instead of spelling it at the
-raise (`wrong_status_code := 'FILE_STATUS_INVALID'` at the caller,
-`raise_error(wrong_status_code, …, 'internal')` in the helper). The audit resolves
-those too: it finds the parameters that reach a raise, then collects the codes
-passed to them by name, as a parameter default, as a jsonb `'error_code'`, or as
-the prefix of `raise_error(prefix || '_SUFFIX', …)`. A code built any other way at
-runtime is still invisible to it.
-`generate-registry.py` reads that snapshot and, when a
-`constructive-io/dashboard` checkout is found (via `DASHBOARD_DIR` or a sibling
-`../dashboard`), seeds public copy from its error catalogs. Re-run both whenever
-constructive-db error codes change. Never hand-edit the generated file.
+Refresh `scripts/db-error-inventory.json` when the database error catalog
+changes, then run the command above. Explicit classifications from the database
+take precedence; the audit can only capture codes it can resolve statically.
+Never hand-edit the generated file.

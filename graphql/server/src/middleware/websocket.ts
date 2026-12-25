@@ -9,6 +9,7 @@ import type { Socket } from 'net';
 import type { Duplex } from 'stream';
 
 import { authenticateRequest, getBearerToken } from './auth';
+import { routerDatabasePool } from './routing';
 
 const upgrades = new WeakMap<IncomingMessage, { socket: Duplex; head: Buffer }>();
 const loaders = createDefaultRegistry();
@@ -245,7 +246,7 @@ export async function authenticatedWebSocketRequest(
   if (!req.token && requiresAuth) {
     throw new SafeError('Authentication required', { code: 'UNAUTHENTICATED' });
   }
-  req.constructive = buildContext(req, { pg: opts.pg, loaders });
+  req.constructive = buildContext(req, { getRoutingPool: () => routerDatabasePool(opts), loaders });
   const standing = await req.constructive?.useModule('standing');
   if (standing && (!standing.exists || standing.suspended)) {
     throw new SafeError('Access suspended', { code: 'ACCESS_SUSPENDED' });

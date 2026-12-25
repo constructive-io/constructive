@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.18.7](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.6...graphile-cache@4.18.7) (2026-12-25)
+
+**Note:** Version bump only for package graphile-cache
+
 ## [4.18.6](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.5...graphile-cache@4.18.6) (2026-12-22)
 
 **Note:** Version bump only for package graphile-cache

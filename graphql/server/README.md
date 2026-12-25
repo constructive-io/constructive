@@ -80,9 +80,20 @@ Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostG
 - Schema cache flush via `/flush` or database notifications
 - Opt-in observability for memory, DB activity, and Graphile build debugging
 
+## Router database connection
+
+The server uses the served `pg` connection for routing by default. Set
+`routerPg` in `pgpm.json` or in the server options to read routes and routing
+settings from a different connection. You can also set `ROUTER_PGHOST`,
+`ROUTER_PGPORT`, `ROUTER_PGUSER`, `ROUTER_PGPASSWORD`, and `ROUTER_PGDATABASE`.
+Unset router settings inherit their values from `pg`; on the same PostgreSQL
+instance, setting only `ROUTER_PGDATABASE` is enough if the login can access both
+databases. GraphQL schemas and queries still use the served database.
+
 ## Schema notification recovery
 
-`GraphQLServer()` starts a dedicated `LISTEN "schema:update"` session. When
+`GraphQLServer()` starts a dedicated `LISTEN "schema:update"` session on the
+served database. When
 embedding `Server` directly, call `addEventListener()` once; repeated calls
 coalesce. Close it with `await server.close()` during shutdown.
 

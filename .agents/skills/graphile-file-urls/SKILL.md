@@ -76,6 +76,5 @@ document carries the files row `id`. Do not add a per-type plugin.
 
 ## Where versions come from
 
-The database writes them: constructive-db's `ProcessImageVersions` lane stores
-`versions` inside the image document. This plugin only reads the document; a
-column with no versions still resolves `<col>Url` to the source.
+The plugin reads available versions from the image document. If the document
+has no versions, `<col>Url` still resolves to the source.

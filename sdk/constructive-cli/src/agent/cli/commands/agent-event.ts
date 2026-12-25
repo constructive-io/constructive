@@ -23,6 +23,7 @@ import type {
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   actorId: 'uuid',
+  appendKey: 'string',
   createdAt: 'string',
   databaseId: 'uuid',
   entry: 'json',
@@ -87,6 +88,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
   try {
     const defaultSelect = {
       actorId: true,
+      appendKey: true,
       createdAt: true,
       databaseId: true,
       entry: true,
@@ -119,6 +121,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
   try {
     const defaultSelect = {
       actorId: true,
+      appendKey: true,
       createdAt: true,
       databaseId: true,
       entry: true,
@@ -163,6 +166,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         id: answers.id as string,
         select: {
           actorId: true,
+          appendKey: true,
           createdAt: true,
           databaseId: true,
           entry: true,
@@ -190,6 +194,13 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
 async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: Inquirerer) {
   try {
     const rawAnswers = await prompter.prompt(argv, [
+      {
+        type: 'text',
+        name: 'appendKey',
+        message: 'appendKey',
+        required: false,
+        skipPrompt: true,
+      },
       {
         type: 'json',
         name: 'entry',
@@ -234,6 +245,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
     const result = await client.agentEvent
       .create({
         data: {
+          appendKey: cleanedData.appendKey,
           entry: cleanedData.entry,
           recordedAt: cleanedData.recordedAt,
           runId: cleanedData.runId,
@@ -243,6 +255,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         select: {
           actorId: true,
+          appendKey: true,
           createdAt: true,
           databaseId: true,
           entry: true,
@@ -281,6 +294,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         name: 'actorId',
         message: 'actorId',
         required: false,
+      },
+      {
+        type: 'text',
+        name: 'appendKey',
+        message: 'appendKey',
+        required: false,
+        skipPrompt: true,
       },
       {
         type: 'text',
@@ -342,6 +362,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         data: {
           actorId: cleanedData.actorId,
+          appendKey: cleanedData.appendKey,
           databaseId: cleanedData.databaseId,
           entry: cleanedData.entry,
           recordedAt: cleanedData.recordedAt,
@@ -353,6 +374,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         select: {
           actorId: true,
+          appendKey: true,
           createdAt: true,
           databaseId: true,
           entry: true,

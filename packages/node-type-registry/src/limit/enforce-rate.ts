@@ -6,7 +6,7 @@ export const LimitEnforceRate: NodeTypeDefinition = {
   category: 'limit_enforce',
   display_name: 'Enforce Rate Limit',
   description:
-    'Attaches a BEFORE trigger that calls check_rate_limit() to enforce sliding-window rate limits before allowing mutations. The function checks all three scopes (entity, actor-in-entity, actor) in a single call; which scopes are actually enforced is controlled by what rows exist in rate_window_limits (plan-based config). Requires a provisioned meter_rate_limits_module and billing_module for the target database.',
+    'Disallows selected writes that exceed configured sliding-window rate limits. Limits can apply to the entity, the actor within the entity, or the actor overall. Requires the meter_rate_limits_module and billing_module.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -25,7 +25,7 @@ export const LimitEnforceRate: NodeTypeDefinition = {
       entity_lookup: {
         type: 'object',
         description:
-          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. The generator validates all fields against metaschema within the same database_id.',
+          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. All fields must belong to the same database.',
         properties: {
           obj_table: {
             type: 'string',

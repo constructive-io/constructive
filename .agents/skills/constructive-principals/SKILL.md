@@ -11,8 +11,6 @@ metadata:
 
 Principals are scoped sub-identities (user type=3) that authenticate via API keys with a subset of their parent human's permissions. This skill covers how to use principals from the ORM, CLI, and React hooks.
 
-For SQL-level internals, see the `constructive-db-principals` skill in the `constructive-db` repo.
-
 ## When to Apply
 
 Use this skill when:
@@ -274,6 +272,4 @@ const apiKey = (await db.createApiKey({
 
 ## References
 
-- `constructive-db-principals` skill — SQL-level internals (module generator, permission lookup tables, RLS policies)
-- `constructive-db-security` skill — AuthzNoPrincipal policy details
 - `references/principal-fields.md` — Field reference for principals and principal_entities tables

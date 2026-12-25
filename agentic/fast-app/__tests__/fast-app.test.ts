@@ -135,6 +135,16 @@ describe('@agentic-kit/fast-app', () => {
       for (const bp of list) {
         expect(bp.tables.length).toBeGreaterThan(0);
       }
+      const dataRoomEntity = CURATED_BLUEPRINTS.data_room.entity_types?.find((e) => e.prefix === 'data_room');
+      expect(dataRoomEntity?.agents).toEqual([
+        {
+          has_agents: true,
+          has_participants: true,
+          has_resources: true,
+          has_runs: true,
+          has_attachments: true
+        }
+      ]);
     });
 
     it('validates and translates a custom AppSpec into blueprint tables and relations', async () => {
@@ -267,6 +277,8 @@ describe('@agentic-kit/fast-app', () => {
       const existing: SiteRow = {
         id: 'site-existing',
         name: 'tracker-1234',
+        isLocked: false,
+        bucketId: 'bucket-1',
         origin: 'https://tracker-1234.sites.example.com'
       };
       const api: AuthSiteApi = {
@@ -277,7 +289,7 @@ describe('@agentic-kit/fast-app', () => {
       };
 
       const res = await ensureAuthSite(api, {
-        bound: { siteName: 'tracker-1234' },
+        bound: { siteId: 'site-existing' },
         newSiteName: () => 'tracker-new'
       });
 
@@ -288,7 +300,7 @@ describe('@agentic-kit/fast-app', () => {
 
     it('throws when an existing site has no backend-resolved origin', async () => {
       const api: AuthSiteApi = {
-        listSites: async () => [{ id: 'site-1', name: 'unrouted', origin: null }],
+        listSites: async () => [{ id: 'site-1', name: 'unrouted', isLocked: false, bucketId: 'bucket-1', origin: null }],
         provisionSite: async () => {
           throw new Error('should not provision');
         }

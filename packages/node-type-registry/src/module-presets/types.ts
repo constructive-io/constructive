@@ -90,6 +90,7 @@ export type AgentModuleOptions = BaseModuleOptions & {
   has_machine_placement?: boolean;
   has_participants?: boolean;
   max_handoffs?: number;
+  has_delegation?: boolean;
   resources?: unknown[];
 };
 

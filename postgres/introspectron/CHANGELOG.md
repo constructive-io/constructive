@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.22.30](https://github.com/constructive-io/constructive/compare/introspectron@5.22.29...introspectron@5.22.30) (2026-12-25)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.29](https://github.com/constructive-io/constructive/compare/introspectron@5.22.28...introspectron@5.22.29) (2026-12-24)
+
+**Note:** Version bump only for package introspectron
+
 ## [5.22.28](https://github.com/constructive-io/constructive/compare/introspectron@5.22.27...introspectron@5.22.28) (2026-12-24)
 
 **Note:** Version bump only for package introspectron

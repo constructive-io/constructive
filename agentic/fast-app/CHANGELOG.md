@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.7.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.6.0...@agentic-kit/fast-app@0.7.0) (2026-12-25)
+
+### Bug Fixes
+
+- **fast-app:** restore room-scoped agents block on data_room blueprint ([#2259](https://github.com/constructive-io/constructive/issues/2259)) ([e7ecb32](https://github.com/constructive-io/constructive/commit/e7ecb32077b53e1d1e3924e82c8ec13e294726e7))
+- **fast-app:** sync curated blueprints with constructive-db 5dd2239 and restore sync:blueprints ([#2252](https://github.com/constructive-io/constructive/issues/2252)) ([07f7fce](https://github.com/constructive-io/constructive/commit/07f7fce2132549af4efb457092bdb506387f9205)), closes [constructive-desktop#469](https://github.com/constructive-desktop/issues/469)
+
+### Features
+
+- **fast-app:** deploy to a bucket-backed app site, never the locked account site ([#2249](https://github.com/constructive-io/constructive/issues/2249)) ([2de1e4e](https://github.com/constructive-io/constructive/commit/2de1e4e5b836b9f64b048f89dad4626f70273960))
+
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.9...@agentic-kit/fast-app@0.6.0) (2026-12-24)
+
+### Features
+
+- **fast-app,cli:** share seed executor and run spec.seed in app apply ([#2247](https://github.com/constructive-io/constructive/issues/2247)) ([d2a580d](https://github.com/constructive-io/constructive/commit/d2a580dd178d125150ea009b28acc766e21e3233))
+
 ## [0.5.9](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.8...@agentic-kit/fast-app@0.5.9) (2026-12-24)
 
 **Note:** Version bump only for package @agentic-kit/fast-app

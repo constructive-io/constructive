@@ -5,10 +5,8 @@
  * transaction-LOCAL `set_config(key, value, is_local => true)`. When `cb` issues
  * more than one statement WITHOUT an explicit surrounding transaction, each
  * statement runs in its own implicit (autocommit) transaction, so a LOCAL
- * setting applied for one statement is already gone by the next. The request
- * role's jwt claims (notably `jwt.claims.database_id`) then vanish between
- * statements, and `jwt_private.current_database_id()` raises
- * DATABASE_CLAIM_REQUIRED even though the request carried the claim.
+ * setting applied for one statement is already gone by the next. Keeping
+ * statements in one transaction preserves the request identity throughout.
  *
  * This helper acquires the client without settings (`withPgClient(null, ...)`),
  * opens a single explicit transaction, and applies the request settings inside

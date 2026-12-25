@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.39.0](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.11...@constructive-io/express-context@0.39.0) (2026-12-25)
+
+### Features
+
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+- **graphql:** add optional router database connection config ([#2263](https://github.com/constructive-io/constructive/issues/2263)) ([4082982](https://github.com/constructive-io/constructive/commit/4082982fa8ed2e4a0e727f00e1b84d34e4e0d9ee))
+- **server:** verifyStepUpProof records a server-verified step-up proof ([#2257](https://github.com/constructive-io/constructive/issues/2257)) ([aa473de](https://github.com/constructive-io/constructive/commit/aa473deacd029d9bfa2521d39f4cf89579330b3c))
+
 ## [0.38.11](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.10...@constructive-io/express-context@0.38.11) (2026-12-22)
 
 ### Bug Fixes

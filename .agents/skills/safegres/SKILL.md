@@ -256,7 +256,7 @@ A database-wide score is meaningless when most of the DB isn't API-reachable. De
 
 - **Exposed** findings drive the score. **Internal** findings become unscored advisories (`--exposed-only` hides them).
 - **No exposure configured** → `W1` + the score is capped (default 80/B) so the omission is visible with a one-key fix.
-- **Constructive**: `exposure.resolver: "constructive"` introspects `routing_public.apis → api_schemas → metaschema_public.schema` (+ platform plane), discovering exposed schemas and API roles and excluding internal schemas like `db_migrate`/`partman`.
+- **Constructive**: `exposure.resolver: "constructive"` discovers exposed schemas and API roles from configured API surfaces, excluding internal schemas.
 - **Generic pgpm / plain Postgres**: declare `exposure.schemas` statically — do NOT assume routing tables exist and never infer exposure from schema names.
 
 CLI: `--exposure-schemas <csv>`, `--exposed-only`.
@@ -384,15 +384,15 @@ Inside Actions the job summary and annotations are emitted automatically; the PR
 
 ### PR audit card
 
-The [PR audit card](https://github.com/constructive-io/safegres-course-test/pull/1#issuecomment-7093536673) is one sticky comment, updated in place on each PR run. By default it shows security and performance score/grade badges, exposure (reachable vs. total tables, or an unknown-exposure warning), the comparison base (branch, commit, linked run and age), and score deltas (before → after, with grade changes). With a perf baseline it shows how many findings are new, accepted and resolved, and lists up to 10 new performance findings. The full findings are in the job summary.
+The PR audit card is one sticky comment, updated in place on each PR run. By default it shows security and performance score/grade badges, exposure (reachable vs. total tables, or an unknown-exposure warning), the comparison base (branch, commit, linked run and age), and score deltas (before → after, with grade changes). With a perf baseline it shows how many findings are new, accepted and resolved, and lists up to 10 new performance findings. The full findings are in the job summary.
 
 Enable it with `comment: true` and `pull-requests: write` only for trusted same-repository `pull_request` runs (see the conditional `comment` input below). Fork PRs still get the check and job summary, without the comment. Keep write tokens out of fork runs; don't use `pull_request_target` to run fork code or migrations.
 
 `compare: auto` (the default) looks for the newest successful base-branch run within 48 hours by default whose commit is an ancestor of the PR's merge base and whose report artifact is readable. It needs `actions: read` and reports uploaded by the base branch. No match means no delta, not a failed audit: the current scores still show, and the absolute score and perf baseline gates still apply. The comparison describes score movement; the separate perf baseline ratchets new debt.
 
-### Every PR, like constructive-db
+### Run on pull requests and base-branch pushes
 
-This follows the job constructive-db runs on every pull request (and the boilerplate scaffolds). Run it on `pull_request` **and** on `push` to `main`: the push run uploads the `safegres-reports` artifact that the next PR's delta (`compare: auto`) is measured against.
+Run it on `pull_request` **and** on `push` to `main`: the push run uploads the `safegres-reports` artifact that the next PR's delta (`compare: auto`) is measured against.
 
 ```yaml
 on:
@@ -438,7 +438,7 @@ jobs:
           comment: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
 ```
 
-The job owns only what the database needs to exist (Postgres, roles); the deploy, both gates, the summary, annotations, comment, SARIF and the reports artifact are the action plus the config file. Seed whatever extra roles your grants name in the bootstrap step (constructive-db adds `--client` and `platform_service`). Accepting perf debt is `safegres audit --write-perf-baseline <file>` and a commit — never a YAML change.
+The job owns only what the database needs to exist (Postgres, roles); the deploy, both gates, the summary, annotations, comment, SARIF and the reports artifact are the action plus the config file. Seed whatever extra roles your grants name in the bootstrap step. Accepting perf debt is `safegres audit --write-perf-baseline <file>` and a commit — never a YAML change.
 
 ## Guardrails
 

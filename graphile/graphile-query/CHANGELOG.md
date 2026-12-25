@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.22.9](https://github.com/constructive-io/constructive/compare/graphile-query@5.22.8...graphile-query@5.22.9) (2026-12-25)
+
+**Note:** Version bump only for package graphile-query
+
+## [5.22.8](https://github.com/constructive-io/constructive/compare/graphile-query@5.22.7...graphile-query@5.22.8) (2026-12-24)
+
+**Note:** Version bump only for package graphile-query
+
 ## [5.22.7](https://github.com/constructive-io/constructive/compare/graphile-query@5.22.6...graphile-query@5.22.7) (2026-12-23)
 
 **Note:** Version bump only for package graphile-query

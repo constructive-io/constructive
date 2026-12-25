@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.23.10](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.9...@agentic-kit/db-tools@0.23.10) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.23.9](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.8...@agentic-kit/db-tools@0.23.9) (2026-12-24)
+
+### Bug Fixes
+
+- **db-tools:** wait for data-plane routing after fresh provision and add grace period ([#2246](https://github.com/constructive-io/constructive/issues/2246)) ([dd631f6](https://github.com/constructive-io/constructive/commit/dd631f6ed76537ef7500d40aee6573e95c611112))
+
 ## [0.23.8](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.7...@agentic-kit/db-tools@0.23.8) (2026-12-24)
 
 **Note:** Version bump only for package @agentic-kit/db-tools
@@ -135,7 +145,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 - **db-tools:** resolve project bindings through the shared store ([465ce6a](https://github.com/constructive-io/constructive/commit/465ce6ae725566e5f29eb107f319ca688c69b20c))
 - **db-tools:** serve endpoints from route rows instead of env files ([41a210e](https://github.com/constructive-io/constructive/commit/41a210e154fbb6eaacf2a1748c6cf3a5f9569c3d))
 - **db-tools:** store app endpoint contexts in the shared stash ([11d4673](https://github.com/constructive-io/constructive/commit/11d4673b368dba8042427dfae08caf19a40b014c))
-- prototype endpoints as per-environment JSON with a typed reader ([2dcfbe9](https://github.com/constructive-io/constructive/commit/2dcfbe9e40d1de5cb74d407a8a0cab8b40938f1b)), closes [constructive-planning#2631](https://github.com/constructive-planning/issues/2631)
+- prototype endpoints as per-environment JSON with a typed reader ([2dcfbe9](https://github.com/constructive-io/constructive/commit/2dcfbe9e40d1de5cb74d407a8a0cab8b40938f1b))
 - store app endpoints in the network context, not the project ([3106f42](https://github.com/constructive-io/constructive/commit/3106f424ee353bcda4c0ac38d8ab8bd561abf130))
 
 # [0.17.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.16.9...@agentic-kit/db-tools@0.17.0) (2026-12-09)
@@ -182,7 +192,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 # [0.16.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.15.1...@agentic-kit/db-tools@0.16.0) (2026-12-02)
 
-- feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094) [constructive-db#4504](https://github.com/constructive-db/issues/4504)
+- feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094)
 
 ### BREAKING CHANGES
 
@@ -258,8 +268,7 @@ SearchBm25's k1 and b and DataMemberOwner's membership_type had a null
 default under a number or integer type. The blueprint check fills
 defaults before it validates, so it filled null and refused the node:
 a blueprint with a BM25 index or a member-owner table could not leave
-these keys out. The registry, synced from constructive-db, no longer
-gives them a default; the backend reads a missing key as it read null.
+these keys out. The registry now leaves these keys unset when omitted.
 
 - fix(db-tools): the org name lookup asks the auth plane the host names
 
@@ -422,7 +431,7 @@ are named as before, and the server's own text is still left out.
 
 - fix(session): revoke keys from late sign-in responses
 
-- fix(registry): sync DataFileRef schema from constructive-db
+- fix(registry): update the DataFileRef parameter schema
 
 ## [0.15.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.15.0...@agentic-kit/db-tools@0.15.1) (2026-12-01)
 
@@ -458,11 +467,10 @@ are named as before, and the server's own text is still left out.
 
 ### BREAKING CHANGES
 
-- every Authz parameter_schema refuses a key it does not
-  list, and the membership nodes require a team kind or a member list. In
-  the generated types, AuthzCompositeParams has no BoolExpr (write AND, OR
-  or NOT), membership_type is a number (name a team kind with entity_type),
-  and AuthzValueExistsParams and AuthzValueMatchParams require join.
+- Authorization nodes reject unrecognized parameters. Membership nodes require
+  a team kind or member list; use `entity_type` to name the team kind. Combine
+  rules with `AND`, `OR`, or `NOT`. `AuthzValueExists` and `AuthzValueMatch`
+  require `join`.
 
 the blueprint exports leave @agentic-kit/harness.
 Blueprint, BlueprintZod, FieldBlueprint, TableBlueprint,
@@ -481,10 +489,8 @@ required target. A PlanRule has $type and policy_role. pi's
 ConfirmGateDeps is Partial<ConstructiveGateResolvers>. run-log-gate's
 gatePrompt is gatePrompt(title, message, target), and RunLogGateRequest
 has a required target.
-Stored rules are read in the write shape: describe_schema's policyRules
-and every rule explain_access returns hold $type and policy_role and leave
-out the readOnly keys (stored parse trees and resolved member lists
-included).
+`describe_schema` and `explain_access` return rules in the authoring shape,
+with `$type`and`policy_role` and without read-only fields.
 Tools: manage_entity_types is replaced by list_entity_types,
 create_entity_type and delete_entity_type; provision_database loses
 reprovision (use replace_database); update_field loses new_type (use
@@ -688,7 +694,7 @@ policy_type, operations, role_name, is_permissive, data and node_data.
 
 ### Features
 
-- **db-tools,graphile-meta:** composed-app codegen, resumable provisions and form metadata in _meta ([#1919](https://github.com/constructive-io/constructive/issues/1919)) ([37fb805](https://github.com/constructive-io/constructive/commit/37fb80597dddf8538699f59d74b66fe2e5c827b6)), closes [constructive-db#4156](https://github.com/constructive-db/issues/4156)
+- **db-tools,graphile-meta:** composed-app codegen, resumable provisions and form metadata in _meta ([#1919](https://github.com/constructive-io/constructive/issues/1919)) ([37fb805](https://github.com/constructive-io/constructive/commit/37fb80597dddf8538699f59d74b66fe2e5c827b6))
 
 ## [0.11.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.11.4...@agentic-kit/db-tools@0.11.5) (2026-10-28)
 

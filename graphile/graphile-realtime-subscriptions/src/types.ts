@@ -55,10 +55,8 @@ export interface CursorTrackerOptions {
   nodeId?: string;
 
   /**
-   * The private realtime schema name where drain_changes(),
-   * touch_listener(), and cleanup_ephemeral() live.
-   *
-   * Default: 'realtime_private'
+   * Schema that provides the database interface for this listener.
+   * Omit to use the default realtime schema.
    */
   schema?: string;
 
@@ -130,10 +128,8 @@ export interface RealtimeManagerOptions {
   nodeId?: string;
 
   /**
-   * The private realtime schema name where drain_changes(),
-   * touch_listener(), and cleanup_ephemeral() live.
-   *
-   * Default: 'realtime_private'
+   * Schema that provides the database interface for this listener.
+   * Omit to use the default realtime schema.
    */
   schema?: string;
 

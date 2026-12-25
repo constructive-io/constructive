@@ -58,7 +58,7 @@ export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
       },
     };
 
-    const instance = await createGraphileInstance({ preset, cacheKey: key });
+    const instance = await createGraphileInstance({ preset, cacheKey: key, database: dbname });
     await cacheGraphileInstance(key, instance);
     return instance;
   };

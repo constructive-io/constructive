@@ -29,6 +29,7 @@ import {
 } from 'graphile-settings';
 import { getOperationAST, GraphQLError, parse } from 'graphql';
 import type { IncomingMessage } from 'http';
+import { getPgEnvOptions } from 'pg-env';
 
 import { isGraphqlObservabilityEnabled } from '../diagnostics/observability';
 import errorPage404Message from '../errors/404-message';
@@ -42,6 +43,7 @@ import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { GraphqlRequestSummaryPlugin } from '../plugins/graphql-request-summary-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
+import { createStepUpProofPlugin } from '../plugins/step-up-proof-plugin';
 import { WebauthnPlugin } from '../plugins/webauthn-plugin';
 import { recordRefusal } from '../refusals/recorder';
 import type { ApiOptions, DatabaseSettings } from '../types';
@@ -242,6 +244,7 @@ const buildPreset = (
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
+      createStepUpProofPlugin(serverOptions.captcha),
       DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
@@ -641,6 +644,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         () => createGraphileInstance({
           preset,
           cacheKey: key,
+          database: getPgEnvOptions(opts.pg).database,
           realtimeSchema: api.realtimeModule?.schemaName,
           enableRealtime: api.databaseSettings?.enableRealtime
         }),

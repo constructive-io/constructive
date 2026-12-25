@@ -29,11 +29,11 @@ function storageConfig(overrides: Partial<StorageModuleConfig> = {}): StorageMod
   return {
     id: '11111111-1111-1111-1111-111111111111',
     scope: 'app',
-    bucketsQualifiedName: 'storage_public.app_buckets',
-    filesQualifiedName: 'storage_public.app_files',
-    filesTableName: 'app_files',
-    recorderQualifiedName: 'storage_private.app_files_record_file',
-    bucketPhysicalNameQualifiedName: 'storage_private.app_buckets_physical_name',
+    bucketsQualifiedName: 'example_files.buckets',
+    filesQualifiedName: 'example_files.files',
+    filesTableName: 'files',
+    recorderQualifiedName: 'example_storage.record_file',
+    bucketPhysicalNameQualifiedName: 'example_storage.read_bucket_name',
     defaultMaxFileSize: 1000,
     maxFilenameLength: 1024,
     uploadUrlExpirySeconds: 900,
@@ -70,7 +70,7 @@ function fakeTx(existingHash: string, deletable = true, existingStatus = 'upload
         return { rows: probedHash === existingHash && (!confirmedOnly || ['uploaded', 'processed'].includes(existingStatus))
           ? [{ id: OLD_FILE_ID, key: OLD_KEY, status: existingStatus, mime_type: 'text/html', size: '16', filename: KEY }] : [] };
       }
-      if (/^DELETE FROM storage_public\.app_files/.test(opts.text)) {
+      if (/^DELETE FROM example_files\.files/.test(opts.text)) {
         return { rows: deletable ? [{ id: OLD_FILE_ID }] : [] };
       }
       if (/record_file\(/.test(opts.text)) return { rows: [{ id: NEW_FILE_ID, key: NEW_KEY }] };

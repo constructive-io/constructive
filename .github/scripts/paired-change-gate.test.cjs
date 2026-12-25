@@ -117,11 +117,11 @@ test('parsePairedDb parses PR refs, URLs, SHAs, branches, none, and rejects inva
 test('parseKitchenSinkRun parses run URLs and numeric IDs', () => {
   assert.deepEqual(
     parseKitchenSinkRun(
-      'Kitchen-sink-run: https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/45459984762',
+      'Kitchen-sink-run: https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/1234',
     ),
     {
-      runId: '45459984762',
-      raw: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/45459984762',
+      runId: '1234',
+      raw: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/1234',
     },
   );
   assert.deepEqual(parseKitchenSinkRun('Kitchen-sink-run: 12345'), {
@@ -187,7 +187,7 @@ test('evaluateGate blocks an API PR whose Paired-DB PR is not yet merged (DB-fir
       conclusion: 'success',
       html_url: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/999',
     },
-    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/999/jobs?per_page=100&page=1': {
+    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/999/jobs?per_page=50&page=1': {
       jobs: [{ name: 'summary · all', conclusion: 'success' }],
     },
     'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/999/artifacts?per_page=100': {
@@ -238,12 +238,12 @@ test('evaluateGate passes when Paired-DB PR is merged and green kitchen-sink run
         },
       ],
     },
-    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/1001/jobs?per_page=100&page=1': {
+    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/1001/jobs?per_page=50&page=1': {
       total_count: 101,
       jobs: Array.from({ length: 100 }, (_, i) => ({ name: `scenario ${i}`, conclusion: 'success' })),
     },
     // The summary job is on the second page of a full run.
-    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/1001/jobs?per_page=100&page=2': {
+    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/1001/jobs?per_page=50&page=2': {
       total_count: 101,
       jobs: [{ name: 'summary · all', conclusion: 'success' }],
     },
@@ -341,7 +341,7 @@ test('evaluateGate rejects a grep-filtered kitchen-sink run', async () => {
       conclusion: 'success',
       html_url: 'https://github.com/constructive-io/constructive-db-integration-tests/actions/runs/777',
     },
-    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777/jobs?per_page=100&page=1': {
+    'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777/jobs?per_page=50&page=1': {
       jobs: [{ name: 'summary · all', conclusion: 'success' }],
     },
     'https://api.github.com/repos/constructive-io/constructive-db-integration-tests/actions/runs/777/artifacts?per_page=100': {

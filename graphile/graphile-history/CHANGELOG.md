@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.13.6](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.5...graphile-history@1.13.6) (2026-12-25)
+
+**Note:** Version bump only for package graphile-history
+
 ## [1.13.5](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.4...graphile-history@1.13.5) (2026-12-22)
 
 **Note:** Version bump only for package graphile-history

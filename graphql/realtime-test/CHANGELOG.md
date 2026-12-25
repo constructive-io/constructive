@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.22.10](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-realtime-test@1.22.9...@constructive-io/graphql-realtime-test@1.22.10) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-realtime-test
+
+## [1.22.9](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-realtime-test@1.22.8...@constructive-io/graphql-realtime-test@1.22.9) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-realtime-test
+
 ## [1.22.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-realtime-test@1.22.7...@constructive-io/graphql-realtime-test@1.22.8) (2026-12-24)
 
 **Note:** Version bump only for package @constructive-io/graphql-realtime-test

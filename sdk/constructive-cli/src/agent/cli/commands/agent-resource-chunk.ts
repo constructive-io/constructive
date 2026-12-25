@@ -30,6 +30,7 @@ const fieldSchema: FieldSchema = {
   embedding: 'string',
   embeddingVectorDistance: 'float',
   id: 'uuid',
+  langCode: 'string',
   metadata: 'json',
   searchScore: 'float',
   updatedAt: 'string',
@@ -95,6 +96,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       databaseId: true,
       embedding: true,
       id: true,
+      langCode: true,
       metadata: true,
       updatedAt: true,
     };
@@ -138,6 +140,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       databaseId: true,
       embedding: true,
       id: true,
+      langCode: true,
       metadata: true,
       updatedAt: true,
     };
@@ -194,6 +197,7 @@ async function handleSearch(argv: Partial<Record<string, unknown>>, _prompter: I
       databaseId: true,
       embedding: true,
       id: true,
+      langCode: true,
       metadata: true,
       updatedAt: true,
     };
@@ -239,6 +243,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           databaseId: true,
           embedding: true,
           id: true,
+          langCode: true,
           metadata: true,
           updatedAt: true,
         },
@@ -291,6 +296,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
+        type: 'text',
+        name: 'langCode',
+        message: 'langCode',
+        required: false,
+        skipPrompt: true,
+      },
+      {
         type: 'json',
         name: 'metadata',
         message: 'metadata',
@@ -322,6 +334,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           chunkIndex: cleanedData.chunkIndex,
           databaseId: cleanedData.databaseId,
           embedding: cleanedData.embedding,
+          langCode: cleanedData.langCode,
           metadata: cleanedData.metadata,
         },
         select: {
@@ -332,6 +345,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           databaseId: true,
           embedding: true,
           id: true,
+          langCode: true,
           metadata: true,
           updatedAt: true,
         },
@@ -390,6 +404,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
+        type: 'text',
+        name: 'langCode',
+        message: 'langCode',
+        required: false,
+        skipPrompt: true,
+      },
+      {
         type: 'json',
         name: 'metadata',
         message: 'metadata',
@@ -421,6 +442,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           chunkIndex: cleanedData.chunkIndex,
           databaseId: cleanedData.databaseId,
           embedding: cleanedData.embedding,
+          langCode: cleanedData.langCode,
           metadata: cleanedData.metadata,
         },
         select: {
@@ -431,6 +453,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           databaseId: true,
           embedding: true,
           id: true,
+          langCode: true,
           metadata: true,
           updatedAt: true,
         },

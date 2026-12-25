@@ -8,8 +8,8 @@
  *
  * Per-request state is read from AsyncLocalStorage (`llmConfigStore`): the
  * identity the gateway attributes the call to, taken from the request's
- * `jwt.claims.*` settings, and the model override from the database's
- * `llm_module`. The same embedder function handles every request.
+ * `jwt.claims.*` settings, and the model the database configured. The same
+ * embedder function handles every request.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -61,9 +61,9 @@ export function identityFromClaims(
 }
 
 /**
- * The scope one request's model calls run under: the database's `llm_module`
- * model overrides (when the server exposes them on the GraphQL context) and
- * the identity the request's claims carry.
+ * The scope one request's model calls run under: the models the database
+ * configured (when the server exposes them on the GraphQL context) and the
+ * identity the request's claims carry.
  */
 export async function resolveRequestScope(graphqlContext: any): Promise<LlmRequestScope> {
   const scope: LlmRequestScope = { identity: identityFromClaims(graphqlContext?.pgSettings) };
@@ -72,10 +72,10 @@ export async function resolveRequestScope(graphqlContext: any): Promise<LlmReque
 
   try {
     const llm = await ctx.useLlm();
-    if (!llm?.embeddingModel) return scope;
+    if (!llm) return scope;
     return {
       ...scope,
-      embeddingModel: llm.embeddingModel,
+      embeddingModel: llm.embeddingModel ?? undefined,
       chatModel: llm.chatModel ?? undefined
     };
   } catch {

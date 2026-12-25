@@ -77,3 +77,5 @@ export * from './usePlatformAgentTasksQuery';
 export * from './usePlatformAgentTaskQuery';
 export * from './usePlatformAgentThreadsQuery';
 export * from './usePlatformAgentThreadQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

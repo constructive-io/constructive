@@ -5,7 +5,7 @@ export const DataCapabilities: NodeTypeDefinition = {
   slug: 'data_capabilities',
   category: 'data',
   display_name: 'Row Capabilities',
-  description: 'Per-row required permissions. A profile compiles a person to bits so no policy joins a profiles table; this compiles a row to bits so no policy joins a grant table either — the row stores which permissions are required, and an AuthzEntityMembership policy with mask_column checks that the user has all of them. The mask only narrows: it takes access away from someone membership already lets in, and never grants access to a non-member. Zero requires nothing, which is what an unclassified row defaults to. In direct mode the writer sets the mask and the subset guard bounds it to bits the writer holds; in derived mode it is copied from a mapping row (classification -> mask) by generated triggers, so authors edit one classification instead of every document.',
+  description: 'Requires the specified capabilities to access a row through an AuthzEntityMembership policy configured with mask_column. These requirements only narrow access; they never grant access to a non-member. By default a row requires no additional capabilities. Writers can require only capabilities they hold in direct mode; in derived mode a row inherits its requirements from its classification.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -35,12 +35,12 @@ export const DataCapabilities: NodeTypeDefinition = {
         items: {
           type: 'string'
         },
-        description: 'Capability names every row requires unless told otherwise, resolved to a literal mask and baked into the column default. Omitted means a zero mask: requires nothing.'
+        description: 'Capabilities required by default. Omit to require no additional capabilities.'
       },
       mode: {
         type: 'string',
         enum: ['direct', 'derived'],
-        description: 'Who writes the mask: "direct" the writer, bounded by the subset guard; "derived" the mapping row named by from_column, stamped by generated triggers and hidden from mutations.',
+        description: 'In "direct" mode, writers can require only capabilities they hold. In "derived" mode, requirements come from the row named by from_column and cannot be set through mutations.',
         default: 'direct'
       },
       from_column: {

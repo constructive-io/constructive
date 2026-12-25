@@ -2,6 +2,8 @@
 export type SiteRow = {
   id: string;
   name: string;
+  isLocked: boolean;
+  bucketId: string | null;
   origin: string | null;
 };
 
@@ -12,7 +14,7 @@ export type AuthSiteApi = {
 };
 
 export type AuthSiteInput = {
-  bound: { siteName: string } | null;
+  bound: { siteId: string } | null;
   newSiteName: () => string;
 };
 
@@ -25,17 +27,21 @@ export type AuthSite = {
 };
 
 /**
- * Ensures the database has an app site and returns its backend-resolved origin
- * (via `sites_site_origin`), without constructing URLs on the client.
+ * Ensures the database has a bucket-backed app site and returns its backend-resolved origin
+ * (via `sites_site_origin`), without constructing URLs on the client. Locked sites (the default
+ * account site) and sites without a bucket cannot hold a static release, so they are never a target.
  */
 export async function ensureAuthSite(api: AuthSiteApi, input: AuthSiteInput): Promise<AuthSite> {
   const changes: string[] = [];
-  const sites = await api.listSites();
-  const existing =
-    sites.find((site) => site.name === input.bound?.siteName) ??
-    (sites.length === 1 ? sites[0] : undefined);
+  const sites = (await api.listSites()).filter((site) => !site.isLocked && site.bucketId);
+  // A bound site that is gone gets a new site: a remaining one may serve another app.
+  const existing = input.bound
+    ? sites.find((site) => site.id === input.bound.siteId)
+    : sites.length === 1
+      ? sites[0]
+      : undefined;
 
-  if (!existing && sites.length > 1) {
+  if (!existing && !input.bound && sites.length > 1) {
     throw new Error(extraSitesMessage(sites.map((site) => site.name)));
   }
 
@@ -64,7 +70,7 @@ export async function ensureAuthSite(api: AuthSiteApi, input: AuthSiteInput): Pr
 
 export function extraSitesMessage(extraSites: string[]): string {
   return (
-    `This app's database has other sites besides its app site (${extraSites.join(', ')}). ` +
-    'Its emails cannot build links until only one site is left.'
+    `This app's database has several app sites (${extraSites.join(', ')}) and this project is bound to none of them. ` +
+    'Deploy from the project that owns one, or delete the ones you do not need.'
   );
 }

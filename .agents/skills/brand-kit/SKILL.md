@@ -26,6 +26,14 @@ In `constructive-io/brand-kit` (`pnpm generate` writes to `assets/generated/`):
 
 Canonical `assets/official/*.svg` files in `brand-kit` mirror the `lockups/` exports.
 
+## Handmade outline logos: do not overwrite
+
+Some repositories keep a **handmade blueprint/grid outline logo** that is not a `brand-kit` export, e.g. `assets/outline-logo.svg` in `constructive-io/constructive` (shown at the top of every package README). It is intentional artwork, not a stale copy.
+
+- **Never** replace a handmade blueprint/grid outline logo with `brand-kit`'s generated `mark-outline.svg` (or `mark-wireframe.svg`), and never regenerate, re-trace, or "normalize" it.
+- The "always copy from `brand-kit`" rule applies to filled marks, lockups, favicons, app icons, and mask silhouettes (e.g. `assets/logo.svg`), not to these outline logos.
+- If an outline logo genuinely needs to change, leave it untouched and ask a maintainer first.
+
 ## Generating custom sizes or variants
 
 From a checkout of `constructive-io/brand-kit` (after building packages):

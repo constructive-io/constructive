@@ -178,7 +178,7 @@ async function served(globals: string[], readOnly: boolean): Promise<string> {
 
 describe('the deny list', () => {
   it.each([
-    // Two runtime errors a live run showed: raw server text that names an internal table, and a SQLSTATE with it.
+    // Reject raw database messages and SQLSTATE codes.
     ['permission-denied: Failed to add field "by_agent" to "tasks": new row violates row-level security policy for table "field"', 'raw database text'],
     ['failed: Failed to provision "agent_made": The blueprint build failed: 23502: null value in column "name" of relation "field" violates not-null constraint', 'a SQLSTATE'],
     ['(rls_parser.parse and the policy table\'s trigger)', 'the rule parser'],

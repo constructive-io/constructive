@@ -23,6 +23,7 @@ const db = createClient({
 |-------|------------|
 | `machine` | findMany, findOne, create, update, delete |
 | `machineMessage` | findMany, findOne, create, update, delete |
+| `machineProjectLocation` | findMany, findOne, create, update, delete |
 | `machineSession` | findMany, findOne, create, update, delete |
 
 ## Table Operations
@@ -109,6 +110,45 @@ const updated = await db.machineMessage.update({ where: { id: '<UUID>' }, data: 
 
 // Delete
 const deleted = await db.machineMessage.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.machineProjectLocation`
+
+CRUD operations for MachineProjectLocation records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `createdAt` | Datetime | No |
+| `createdBy` | UUID | Yes |
+| `createdByPrincipal` | UUID | Yes |
+| `cwd` | String | Yes |
+| `entityId` | UUID | Yes |
+| `id` | UUID | No |
+| `machineId` | UUID | Yes |
+| `projectKey` | String | Yes |
+| `updatedAt` | Datetime | No |
+| `updatedBy` | UUID | Yes |
+| `updatedByPrincipal` | UUID | Yes |
+
+**Operations:**
+
+```typescript
+// List all machineProjectLocation records
+const items = await db.machineProjectLocation.findMany({ select: { createdAt: true, createdBy: true, createdByPrincipal: true, cwd: true, entityId: true, id: true, machineId: true, projectKey: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+
+// Get one by id
+const item = await db.machineProjectLocation.findOne({ id: '<UUID>', select: { createdAt: true, createdBy: true, createdByPrincipal: true, cwd: true, entityId: true, id: true, machineId: true, projectKey: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+
+// Create
+const created = await db.machineProjectLocation.create({ data: { createdBy: '<UUID>', createdByPrincipal: '<UUID>', cwd: '<String>', entityId: '<UUID>', machineId: '<UUID>', projectKey: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.machineProjectLocation.update({ where: { id: '<UUID>' }, data: { createdBy: '<UUID>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.machineProjectLocation.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.machineSession`

@@ -1,7 +1,5 @@
 -- Integration test seed for graphile-history
--- Emulates what metaschema_generators.data_history produces: a source table
--- tagged @history, a zero-constraint companion <table>_history, and NEW-append
--- AFTER triggers.
+-- A tagged table with sample versions and history for subsequent writes.
 
 CREATE SCHEMA IF NOT EXISTS history_test;
 GRANT USAGE ON SCHEMA history_test TO PUBLIC;
@@ -41,7 +39,7 @@ INSERT INTO history_test.posts_history (id, title, body, created_at, recorded_at
 INSERT INTO history_test.posts_history (id, title, body, created_at, recorded_at, history_op) VALUES
   (2, 'Second Post', 'Second body', '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z', 'INSERT');
 
--- ── NEW-append triggers (so restores are themselves recorded) ─────────────────
+-- Record subsequent writes, including restores.
 CREATE FUNCTION history_test.tg_posts_history_write() RETURNS trigger AS $$
 BEGIN
   INSERT INTO history_test.posts_history (id, title, body, created_at, recorded_at, history_op)

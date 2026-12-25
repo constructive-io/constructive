@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.22.14](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.13...@pgpmjs/slice@0.22.14) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
 ## [0.22.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.12...@pgpmjs/slice@0.22.13) (2026-12-22)
 
 **Note:** Version bump only for package @pgpmjs/slice

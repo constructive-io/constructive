@@ -7,7 +7,7 @@ export const AuthzColumnSecurity: NodeTypeDefinition = {
   category: 'authz',
   display_name: 'Column Security',
   description:
-    'Column-level write authorization. Generates BEFORE INSERT/UPDATE triggers that enforce an authorization node whenever a guarded column is written to a protected value or transitions. The write-time counterpart to RLS SELECT/WITH CHECK policies: any table can declare "only an actor satisfying <authz> may set column X". The nested authz value is a normal Authz node compiled by the standard RLS pipeline; row-referencing nodes have their protected-table column references rebound to NEW. The immutable rule delegates to the native DataImmutableFields generator.',
+    'Allows only callers who satisfy the specified authorization rule to write protected column values or make protected transitions. An immutable column cannot change after creation.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -52,13 +52,13 @@ export const AuthzColumnSecurity: NodeTypeDefinition = {
       allow_system: {
         type: 'boolean',
         description:
-          'When true, the system role (AuthzSystemOnly) bypasses the guard so provisioning/seed paths without a JWT principal can write freely.',
+          'When true, allows the system role (AuthzSystemOnly) to write without this authorization check.',
         default: false
       },
       error_code: {
         type: 'string',
         description:
-          'Machine-readable code prefixed onto the raised error message (e.g. MANAGED_DOMAIN_PUBLISH_FORBIDDEN).'
+          'Machine-readable code prefixed onto the raised error message (e.g. COLUMN_WRITE_FORBIDDEN).'
       },
       error_message: {
         type: 'string',
