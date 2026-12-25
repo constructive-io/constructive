@@ -105,6 +105,9 @@ it.each([true, false])('rejects an older active placement after seeing a newer i
   await expect(getApiConfig(opts, req)).rejects.toMatchObject({ code: 'PLACEMENT_STALE' });
   expect(factory.mock.calls.map(([config]) => config.host)).toEqual(cached ? ['router', 'host-a'] : ['router']);
 
+  lookup.mockResolvedValue([{ ...old, generation: '2', host: 'host-b' }]);
+  await expect(getApiConfig(opts, req)).resolves.toMatchObject({ placementGeneration: '2' });
+
   lookup.mockResolvedValue([{ ...old, generation: '3', host: 'host-b' }]);
   await expect(getApiConfig(opts, req)).resolves.toMatchObject({ placementGeneration: '3' });
 });

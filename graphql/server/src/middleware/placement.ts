@@ -28,7 +28,7 @@ class InactivePlacementError extends PlacementError {
 
 interface PlacementState {
   placementGeneration: string;
-  coordinates: string;
+  coordinates?: string;
   tenantPool?: Pool;
 }
 
@@ -107,7 +107,8 @@ export const resolvePlacementTarget = async (
 
     const previous = cache.get(databaseId);
     if (previous && (BigInt(placement.generation) < BigInt(previous.placementGeneration) ||
-        (placement.generation === previous.placementGeneration && coordinates !== previous.coordinates))) {
+        (placement.generation === previous.placementGeneration &&
+          previous.coordinates !== undefined && coordinates !== previous.coordinates))) {
       throw new PlacementError('PLACEMENT_STALE');
     }
 
@@ -136,7 +137,7 @@ export const resolvePlacementTarget = async (
       evictPlacementRoutes(databaseId, invalidateSettings);
       if (current?.tenantPool) pgCache.deletePool(current.tenantPool);
       if (advancesGeneration) {
-        cache.set(databaseId, { placementGeneration: inactiveGeneration, coordinates: current?.coordinates ?? '', tenantPool: undefined });
+        cache.set(databaseId, { placementGeneration: inactiveGeneration, coordinates: undefined, tenantPool: undefined });
       } else if (current?.tenantPool) {
         cache.set(databaseId, { ...current, tenantPool: undefined });
       }
