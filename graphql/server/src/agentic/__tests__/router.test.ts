@@ -1020,9 +1020,16 @@ describe('agentic-server router', () => {
       process.env.AGENTIC_SERVER_URL = gatewayUrl;
     });
 
+    let restoreEnv: (() => void) | undefined;
+
     beforeEach(() => {
       capturedRequests = [];
       nextStatus = 200;
+    });
+
+    afterEach(() => {
+      restoreEnv?.();
+      restoreEnv = undefined;
     });
 
     afterAll(async () => {
@@ -1034,16 +1041,19 @@ describe('agentic-server router', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
 
-    it('routes chat messages through AGENTIC_SERVER_URL with identity headers for any provider', async () => {
+    it('routes chat messages through AGENTIC_SERVER_URL with the deployment provider and the database model', async () => {
+      // The provider is the deployment's; the model is the database's.
+      const prevProvider = process.env.CHAT_PROVIDER;
+      process.env.CHAT_PROVIDER = 'openai';
+      restoreEnv = () => {
+        if (prevProvider === undefined) delete process.env.CHAT_PROVIDER;
+        else process.env.CHAT_PROVIDER = prevProvider;
+      };
       const ctx = createMockConstructiveContext({
         llmConfig: {
-          chatProvider: 'openai',
           chatModel: 'gpt-4o-mini',
-          chatBaseUrl: null,
-          embeddingProvider: 'openai',
-          embeddingModel: 'text-embedding-3-small',
-          embeddingBaseUrl: null
-        } as any
+          embeddingModel: 'text-embedding-3-small'
+        }
       });
       (ctx as any).databaseId = DATABASE_ID;
       const app = createTestApp(ctx);
@@ -1063,6 +1073,42 @@ describe('agentic-server router', () => {
       expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
       expect(capturedRequests[0].headers['x-llm-provider']).toBe('openai');
       expect(capturedRequests[0].body.model).toBe('gpt-4o-mini');
+    });
+
+    it('falls back to the runtime model when the database configures none', async () => {
+      const prevModel = process.env.CHAT_MODEL;
+      process.env.CHAT_MODEL = 'runtime-default-model';
+      restoreEnv = () => {
+        if (prevModel === undefined) delete process.env.CHAT_MODEL;
+        else process.env.CHAT_MODEL = prevModel;
+      };
+      const ctx = createMockConstructiveContext({ llmConfig: { chatModel: null, embeddingModel: null } });
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-1/messages`)
+        .send({ messages: [{ role: 'user', content: 'Hello' }] });
+
+      expect(res.status).toBe(200);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].body.model).toBe('runtime-default-model');
+    });
+
+    it('embeds with the database model, not the runtime one', async () => {
+      const ctx = createMockConstructiveContext({
+        llmConfig: { chatModel: null, embeddingModel: 'tenant-embedding-model' }
+      });
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'enterprise customers' });
+
+      expect(res.status).toBe(200);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].body.model).toBe('tenant-embedding-model');
     });
 
     it('routes embeddings through AGENTIC_SERVER_URL with identity headers', async () => {

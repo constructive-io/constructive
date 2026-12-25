@@ -59,7 +59,7 @@ export const SearchVector: NodeTypeDefinition = {
         description:
           'Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small"). ' +
           'Included in the job payload so the worker knows which model to use. ' +
-          'When null, the worker falls back to runtime config (llm_module / env vars).'
+          'When null, the worker falls back to the model the database configured (EMBEDDING_MODEL).'
       },
       embedding_provider: {
         type: 'string',

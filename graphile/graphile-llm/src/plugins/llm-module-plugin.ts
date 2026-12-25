@@ -1,25 +1,19 @@
 /**
  * LlmModulePlugin
  *
- * Detects and loads the `llm_module` configuration from `metaschema_modules_public.llm_module`.
  * Makes the resolved embedder and chat completer available to other plugins
- * via the build context.
- *
- * This plugin is the foundation that enables per-database LLM configuration.
- * When an API has an `llm_module` configured, the embedder is resolved and
- * stored on the build object for other plugins (text search, text mutations)
- * to consume.
+ * via the build context: the embedder is resolved and stored on the build
+ * object for other plugins (text search, text mutations) to consume.
  *
  * Resolution order for the embedder:
  *   1. `defaultEmbedder` from preset options (build-time)
  *   2. Environment variables (EMBEDDER_PROVIDER, EMBEDDER_MODEL)
  *   3. null — LLM features are disabled
  *
- * Per-database model overrides (from `llm_module` via `ctx.useLlm()`)
+ * Per-database models (the database's own configuration, via `ctx.useLlm()`)
  * are applied at request time via `llmConfigStore` (AsyncLocalStorage) in
  * the plan-time embedding step (embed-inputs.ts). The same embedder function
- * handles every request; only the model name and base URL parameters change
- * per-tenant.
+ * handles every request; only the model name changes per-tenant.
  */
 
 import type { GraphileConfig } from 'graphile-config';
@@ -73,11 +67,11 @@ export function createLlmModulePlugin(
           // 2. Environment variables
           // 3. null (disabled)
           //
-          // Note: Per-database llm_module resolution happens at request time,
+          // Note: Per-database model resolution happens at request time,
           // not schema build time. The defaultEmbedder and env vars provide
           // the schema-build-time embedder so that text fields are registered
-          // in the GraphQL schema. At execution time, the actual embedder
-          // used may differ per-database based on the llm_module config.
+          // in the GraphQL schema. At execution time, the model used may
+          // differ per-database based on the database's configuration.
           let embedder: EmbedderFunction | null = null;
 
           if (defaultEmbedder) {

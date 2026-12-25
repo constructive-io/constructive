@@ -7,7 +7,7 @@
  * (`AGENTIC_SERVER_URL`) under the request's identity (see embedder.ts), so
  * each call is recorded. Resolution mirrors the embedder: the preset's
  * `defaultChatCompleter`, else `CHAT_PROVIDER` / `CHAT_MODEL`; the
- * per-database `llm_module` model override applies at call time.
+ * per-database model applies at call time.
  */
 
 import { normalizeGatewayUrl } from '@agentic-kit/metering';

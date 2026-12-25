@@ -14,9 +14,9 @@
  * Billing (check_quota + record_usage) and inference logging are automatic
  * when the billing/inference_log modules are provisioned.
  *
- * LLM provider config is resolved per-database via `ctx.useLlm()` from the
- * llm_module table, falling back to env vars (EMBEDDER_*, CHAT_*) when the
- * module is not provisioned.
+ * The model is resolved per-database via `ctx.useLlm()`, falling back to the
+ * runtime configuration (EMBEDDER_MODEL, CHAT_MODEL) when the database sets
+ * none. Provider and base URL are always the deployment's (EMBEDDER_*, CHAT_*).
  */
 
 import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
@@ -285,9 +285,9 @@ function resolveChatAdapter(
   identity: MeteredIdentity | null
 ): ResolvedChatAdapter | null {
   const env = getLlmEnvOptions();
-  const provider = llm?.chatProvider ?? env.chat.provider;
+  const provider = env.chat.provider;
   const model = llm?.chatModel ?? env.chat.model;
-  const baseUrl = llm?.chatBaseUrl ?? env.chat.baseUrl;
+  const baseUrl = env.chat.baseUrl;
 
   if (env.gateway.url) {
     return {
@@ -309,9 +309,9 @@ function resolveEmbeddingAdapter(
   identity: MeteredIdentity | null
 ): ResolvedEmbeddingAdapter | null {
   const env = getLlmEnvOptions();
-  const provider = llm?.embeddingProvider ?? env.embedding.provider;
+  const provider = env.embedding.provider;
   const model = llm?.embeddingModel ?? env.embedding.model;
-  const baseUrl = llm?.embeddingBaseUrl ?? env.embedding.baseUrl;
+  const baseUrl = env.embedding.baseUrl;
 
   if (env.gateway.url) {
     return {

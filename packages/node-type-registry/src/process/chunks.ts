@@ -84,7 +84,7 @@ export const ProcessChunks: NodeTypeDefinition = {
         type: 'string',
         description:
           'Embedding model identifier for per-chunk embeddings. ' +
-          'When null, the worker falls back to runtime config (llm_module / env vars).'
+          'When null, the worker falls back to the model the database configured (EMBEDDING_MODEL).'
       },
       embedding_provider: {
         type: 'string',
