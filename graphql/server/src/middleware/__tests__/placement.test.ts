@@ -91,6 +91,24 @@ it('fails closed when the placement lookup fails', async () => {
   expect(factory.mock.calls.map(([config]) => config.host)).toEqual(['router']);
 });
 
+it.each([true, false])('rejects an older active placement after seeing a newer inactive one (cached: %p)', async (cached) => {
+  const { opts, lookup, factory } = setup(true);
+  const req = request();
+  const old = { ...row(), generation: '1' };
+  lookup.mockResolvedValue([old]);
+  if (cached) await expect(getApiConfig(opts, req)).resolves.toMatchObject({ placementGeneration: '1' });
+
+  lookup.mockResolvedValue([{ ...old, generation: '2', status: 'stale' }]);
+  await expect(getApiConfig(opts, req)).rejects.toMatchObject({ code: 'PLACEMENT_INACTIVE' });
+
+  lookup.mockResolvedValue([old]);
+  await expect(getApiConfig(opts, req)).rejects.toMatchObject({ code: 'PLACEMENT_STALE' });
+  expect(factory.mock.calls.map(([config]) => config.host)).toEqual(cached ? ['router', 'host-a'] : ['router']);
+
+  lookup.mockResolvedValue([{ ...old, generation: '3', host: 'host-b' }]);
+  await expect(getApiConfig(opts, req)).resolves.toMatchObject({ placementGeneration: '3' });
+});
+
 it('invalidates routes and obsolete pools when a bigint generation changes', async () => {
   const { opts, lookup, factory } = setup(true);
   opts.routerPg.resolvePlacementCredentials = jest.fn(async () => ({ user: 'tenant-login', password: 'test-password' }));

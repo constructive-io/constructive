@@ -20,6 +20,12 @@ export class PlacementError extends ConstructiveError {
   }
 }
 
+class InactivePlacementError extends PlacementError {
+  constructor(readonly generation?: string) {
+    super('PLACEMENT_INACTIVE');
+  }
+}
+
 interface PlacementState {
   placementGeneration: string;
   coordinates: string;
@@ -58,14 +64,19 @@ const readPlacement = async (opts: ApiOptions, databaseId: string): Promise<Reso
 
   if (!rows.length) throw new PlacementError('PLACEMENT_NOT_FOUND');
   const [row] = rows;
-  if (row.status !== 'active') throw new PlacementError('PLACEMENT_INACTIVE');
+  const validGeneration = typeof row.generation === 'string' && /^[1-9]\d*$/.test(row.generation);
+  if (row.status !== 'active') {
+    throw new InactivePlacementError(
+      rows.length === 1 && row.database_id === databaseId && validGeneration ? row.generation : undefined
+    );
+  }
   if (rows.length !== 1 || row.database_id !== databaseId ||
       typeof row.host !== 'string' || !row.host.trim() ||
       !Number.isInteger(row.port) || row.port < 1 || row.port > 65535 ||
       typeof row.dbname !== 'string' || !row.dbname.trim() ||
       typeof row.tls !== 'boolean' ||
       typeof row.credential_secret_ref !== 'string' || !row.credential_secret_ref.trim() ||
-      typeof row.generation !== 'string' || !/^[1-9]\d*$/.test(row.generation)) {
+      !validGeneration) {
     throw new PlacementError('PLACEMENT_INVALID');
   }
   return row;
@@ -119,10 +130,14 @@ export const resolvePlacementTarget = async (
     return { ...target, placementDatabase: placement.dbname };
   } catch (error) {
     const current = cache.get(databaseId);
-    if (current === startedUnder) {
+    const inactiveGeneration = error instanceof InactivePlacementError ? error.generation : undefined;
+    const advancesGeneration = inactiveGeneration && (!current || BigInt(inactiveGeneration) > BigInt(current.placementGeneration));
+    if (advancesGeneration || current === startedUnder) {
       evictPlacementRoutes(databaseId, invalidateSettings);
-      if (current?.tenantPool) {
-        pgCache.deletePool(current.tenantPool);
+      if (current?.tenantPool) pgCache.deletePool(current.tenantPool);
+      if (advancesGeneration) {
+        cache.set(databaseId, { placementGeneration: inactiveGeneration, coordinates: current?.coordinates ?? '', tenantPool: undefined });
+      } else if (current?.tenantPool) {
         cache.set(databaseId, { ...current, tenantPool: undefined });
       }
     }
