@@ -27,6 +27,13 @@ export interface NetworkProbes {
 
 const PUBLIC_IPS = ['1.1.1.1', '8.8.8.8'];
 const PROBE_TIMEOUT_MS = 5_000;
+const PRIVATE_SUFFIXES = ['.local', '.internal', '.lan', '.corp', '.home', '.arpa', '.localhost'];
+
+/** A name public DNS cannot know, and that should not be sent to it. */
+const isPrivateName = (host: string): boolean => {
+  const name = host.toLowerCase().replace(/\.$/, '');
+  return !name.includes('.') || PRIVATE_SUFFIXES.some(suffix => name.endsWith(suffix));
+};
 
 function open(host: string, port: number, secure: boolean): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -94,10 +101,14 @@ export async function diagnoseNetwork(
         await probes.lookup(host);
       } catch (err) {
         let direct: string;
-        try {
-          direct = `a direct DNS query answers ${(await probes.resolveDirect(host))[0]}`;
-        } catch (directError) {
-          direct = `a direct DNS query also fails (${reason(directError)})`;
+        if (isPrivateName(host)) {
+          direct = 'a private name, so public DNS was not asked';
+        } else {
+          try {
+            direct = `a direct DNS query answers ${(await probes.resolveDirect(host))[0]}`;
+          } catch (directError) {
+            direct = `a direct DNS query also fails (${reason(directError)})`;
+          }
         }
         return {
           layer: 'dns',

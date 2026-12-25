@@ -51,6 +51,31 @@ describe('diagnoseNetwork', () => {
     expect(await layerOf(url, { reachIp: async () => false })).toBe('endpoint');
   });
 
+  it.each([
+    'relay',
+    'relay.local',
+    'relay.svc.cluster.internal',
+    'relay.lan',
+    'relay.CORP',
+    'relay.home',
+    'relay.home.arpa',
+    'relay.localhost',
+    'relay.internal.'
+  ])('does not send the private name %s to public DNS', async host => {
+    const resolveDirect = jest.fn(async () => ['203.0.113.7']);
+    const diagnosis = await diagnoseNetwork(`wss://${host}`, 'x', probes({ lookup: fails, resolveDirect }));
+
+    expect(diagnosis.layer).toBe('dns');
+    expect(diagnosis.message).toContain('public DNS was not asked');
+    expect(resolveDirect).not.toHaveBeenCalled();
+  });
+
+  it('asks public DNS about a public name', async () => {
+    const resolveDirect = jest.fn(async () => ['203.0.113.7']);
+    await diagnoseNetwork(url, 'x', probes({ lookup: fails, resolveDirect }));
+    expect(resolveDirect).toHaveBeenCalledWith('relay.example.com');
+  });
+
   it('does not probe the network for a loopback relay', async () => {
     expect(await layerOf('ws://127.0.0.1:1', { hasInterface: () => false })).toBe('endpoint');
   });
