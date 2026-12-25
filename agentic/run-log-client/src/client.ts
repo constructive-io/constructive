@@ -38,6 +38,7 @@ import {
   runDocument,
   runsDocument,
   serverAppendDocument,
+  updateThreadDocument,
 } from './documents';
 import { type RunLogNames, runLogNames } from './names';
 import type { StatusDetails, ThreadStatus } from './thread-status';
@@ -320,11 +321,7 @@ export class GraphqlRunLogClient implements RunLogStore {
     const { thread, threadType } = this.names;
     const mutation = `update${threadType}`;
     const data = await this.request<Record<string, Record<string, ThreadSummary | undefined>>>(
-      `mutation UpdateThread($input: Update${threadType}Input!) {
-        ${mutation}(input: $input) {
-          ${thread} { id title createdAt status ${this.hasThreadStatus ? 'statusReason statusNote statusChangedAt' : ''} }
-        }
-      }`,
+      updateThreadDocument(this.names, this.hasThreadStatus),
       { input: { id: threadId, [`${thread}Patch`]: patch } },
     );
     const updated = data[mutation]?.[thread];

@@ -35,9 +35,14 @@ export {
   createThreadDocument,
   EVENT_FIELDS,
   eventsDocument,
+  eventTableModel,
   RUN_FIELDS,
   runDocument,
   runsDocument,
+  runTableModel,
+  serverAppendDocument,
+  threadTableModel,
+  updateThreadDocument,
 } from './documents';
 export { followRun, type FollowRunOptions } from './follow-run';
 export {

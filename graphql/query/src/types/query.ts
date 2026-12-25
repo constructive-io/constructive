@@ -54,6 +54,18 @@ export interface QueryOptions {
   relationFieldMap?: Record<string, string | null>;
   /** Include pageInfo in response */
   includePageInfo?: boolean;
+  /** Include totalCount in response (defaults to true) */
+  includeTotalCount?: boolean;
+  /** Override the generated GraphQL operation name */
+  operationName?: string;
+  /** Emit `first` as an inline integer literal instead of a `$first` variable */
+  inlineFirst?: boolean;
+  /** Emit `orderBy` as an inline enum list literal instead of an `$orderBy` variable */
+  inlineOrderBy?: boolean;
+  /** Mark `$first` as non-null (`Int!`) when emitted as a variable */
+  requiredFirst?: boolean;
+  /** Mark `$where` as non-null (`<Type>Filter!`) when emitted as a variable */
+  requiredWhere?: boolean;
 }
 
 /**

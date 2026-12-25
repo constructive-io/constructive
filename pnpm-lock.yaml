@@ -533,6 +533,9 @@ importers:
       '@agentic-kit/run-log':
         specifier: workspace:^
         version: link:../run-log/dist
+      '@constructive-io/graphql-query':
+        specifier: workspace:^
+        version: link:../../graphql/query/dist
     publishDirectory: dist
 
   agentic/run-log-gate:
