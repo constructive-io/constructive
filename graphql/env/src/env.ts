@@ -6,6 +6,7 @@ import {
   normalizeGrafastCacheLimits,
   parseGrafastCacheLimitEnv
 } from './grafast-cache-limits';
+import { getRouterPgEnv } from './router-pg';
 import { getServerHttpEnv } from './server-http';
 import { getServerShutdownEnv } from './server-shutdown';
 import { getServerWebSocketEnv } from './server-websockets';
@@ -16,6 +17,7 @@ import { getServerWebSocketEnv } from './server-websockets';
 export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial<ConstructiveOptions> => {
   const buildLimits = getBuildLimitsEnv(env);
   const http = getServerHttpEnv(env);
+  const routerPg = getRouterPgEnv(env);
   const shutdown = getServerShutdownEnv(env);
   const websockets = getServerWebSocketEnv(env);
   const {
@@ -81,6 +83,7 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
   );
 
   return {
+    ...(routerPg !== undefined && { routerPg }),
     graphile: {
       ...(hasGrafastCacheLimits && {
         grafastCache: normalizeGrafastCacheLimits({

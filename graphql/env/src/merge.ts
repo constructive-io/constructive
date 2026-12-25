@@ -50,6 +50,7 @@ export const getEnvOptions = (
       ...(configOptions.features && { features: configOptions.features }),
       ...(configOptions.api && { api: configOptions.api }),
       ...(configOptions.sms && { sms: configOptions.sms }),
+      ...(configOptions.routerPg && { routerPg: configOptions.routerPg })
     },
     graphqlEnvOptions,
     overrides

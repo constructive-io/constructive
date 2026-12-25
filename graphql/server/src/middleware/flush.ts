@@ -7,7 +7,6 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { graphileCache } from 'graphile-cache';
 import { clearStorageModuleCache } from 'graphile-presigned-url-plugin';
-import { getPgPool } from 'pg-cache';
 
 import { invalidateApiSettings } from './api';
 import {
@@ -16,6 +15,7 @@ import {
   evictServiceKey,
   generationOf
 } from './cache-generation';
+import { routerDatabasePool } from './routing';
 
 
 const log = new Logger('flush');
@@ -97,7 +97,7 @@ export const flushService = async (
   // again instead of taking the loaders' cached copy.
   clearStorageModuleCache(databaseId);
   invalidateApiSettings(databaseId);
-  const pgPool = getPgPool(opts.pg);
+  const pgPool = routerDatabasePool(opts);
   log.info('flushing db ' + databaseId);
 
   // Snapshot the eviction sequence before our synchronous pass. Every key we

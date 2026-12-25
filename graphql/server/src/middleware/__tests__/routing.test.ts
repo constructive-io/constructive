@@ -17,7 +17,7 @@ import { getPgPool } from 'pg-cache';
 import type { ApiOptions } from '../../types';
 import { getApiConfig } from '../api';
 import { API_ROLE_VALIDATION_SQL, validateApiRoles } from '../api-roles';
-import { ResolvedRoute, resolveRoute, routeToApiStructure } from '../routing';
+import { ResolvedRoute, resolveRoute, routerDatabasePool, routeToApiStructure, servedDatabasePool } from '../routing';
 
 const mockGetPgPool = getPgPool as jest.MockedFunction<typeof getPgPool>;
 const SERVED_DATABASE = 'constructive';
@@ -53,6 +53,37 @@ const noMatchRoute = (): ResolvedRoute =>
   matchedRoute({ route_binding_id: null, target_module: null, resolved_config: null });
 
 const createPool = (query: jest.Mock): Pool => ({ query } as unknown as Pool);
+
+describe('routerDatabasePool', () => {
+  afterEach(() => mockGetPgPool.mockReset());
+
+  it.each([undefined, {}])('uses the served pool without router overrides (%p)', (routerPg) => {
+    const served = createPool(jest.fn());
+    const opts = { pg: { database: SERVED_DATABASE }, routerPg };
+    mockGetPgPool.mockReturnValue(served);
+
+    expect(routerDatabasePool(opts)).toBe(servedDatabasePool(opts));
+    expect(mockGetPgPool).toHaveBeenCalledWith(opts.pg);
+  });
+
+  it('passes a distinct router host even if it uses the served database name', () => {
+    const served = createPool(jest.fn());
+    const router = createPool(jest.fn());
+    mockGetPgPool.mockImplementation(({ host }) => host === 'router' ? router : served);
+    const opts = {
+      pg: { database: SERVED_DATABASE, host: 'served', pool: { queryTimeoutMillis: 30000, resetSessionOnRelease: true } },
+      routerPg: { host: 'router', pool: { max: 2 } }
+    };
+
+    expect(servedDatabasePool(opts)).toBe(served);
+    expect(routerDatabasePool(opts)).toBe(router);
+    expect(mockGetPgPool).toHaveBeenLastCalledWith({
+      database: SERVED_DATABASE,
+      host: 'router',
+      pool: { queryTimeoutMillis: 30000, resetSessionOnRelease: true, max: 2 }
+    });
+  });
+});
 
 describe('resolveRoute', () => {
   it('returns the row when a route matches', async () => {

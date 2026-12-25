@@ -41,6 +41,8 @@ export interface ConstructiveOptions extends PgpmOptions, ConstructiveGraphQLOpt
   db?: Partial<PgTestConnectionOptions>;
   /** PostgreSQL connection configuration, plus pool settings for pg-cache */
   pg?: Partial<PgConfig> & { pool?: PgPoolConfig };
+  /** Optional routing database overrides; inherits the served pg configuration. */
+  routerPg?: Partial<PgConfig> & { pool?: PgPoolConfig };
   /** PostGraphile/Graphile configuration */
   graphile?: GraphileOptions;
   /** HTTP server configuration, including how the GraphQL server shuts down */
