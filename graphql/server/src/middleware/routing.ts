@@ -1,3 +1,4 @@
+import { resolveRouterPgConfig } from '@constructive-io/graphql-env';
 import { Logger } from '@pgpmjs/logger';
 import { QuoteUtils } from '@pgsql/quotes';
 import { Pool } from 'pg';
@@ -228,14 +229,17 @@ interface ApiSurfaceConfig {
   schemas?: string[];
 }
 
+/** The server always serves its own configured database. */
+export const servedDatabasePool = (opts: ApiOptions): Pool => getPgPool({ ...opts.pg });
+
+export const routerDatabasePool = (opts: ApiOptions): Pool =>
+  getPgPool(resolveRouterPgConfig(opts));
+
 /**
  * Map a resolved api-target route onto the ApiStructure shape consumed by the
  * rest of the middleware chain. Returns null when the route target is not an
  * api surface or its resolved_config lacks the api essentials (→ 404).
  */
-/** The server always serves its own configured database. */
-export const servedDatabasePool = (opts: ApiOptions): Pool => getPgPool({ ...opts.pg });
-
 export const routeToApiStructure = (
   route: ResolvedRoute,
   opts: ApiOptions

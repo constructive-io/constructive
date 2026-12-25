@@ -30,6 +30,8 @@ import type { BillingConfig, BuiltinModuleMap, ConstructiveContext, InferenceLog
 export interface ContextMiddlewareOptions {
   /** Base PG options for pool creation (host, port, user, password) */
   pg?: PgpmOptions['pg'];
+  /** Supply the server's routing pool instead of creating one from pg. */
+  getRoutingPool?: () => Pool;
   /** Module loader registry for per-database cached lookups */
   loaders?: LoaderRegistry;
 }
@@ -83,7 +85,7 @@ export function buildContext(
   // Build loader context (if registry provided and databaseId known)
   let loaderCtx: LoaderContext | null = null;
   if (opts.loaders && api.databaseId) {
-    const routingPool: Pool = getPgPool(opts.pg);
+    const routingPool = opts.getRoutingPool?.() ?? getPgPool(opts.pg);
     loaderCtx = {
       routingPool,
       tenantPool,
