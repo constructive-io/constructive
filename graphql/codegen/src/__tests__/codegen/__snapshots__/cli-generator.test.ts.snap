@@ -1663,7 +1663,7 @@ Get the currently authenticated user
 ## Usage
 
 \`\`\`typescript
-useCurrentUserQuery()
+useCurrentUserQuery({ selection: { fields: { /* fields to return */ } } })
 \`\`\`
 
 ## Examples
@@ -1671,7 +1671,7 @@ useCurrentUserQuery()
 ### Use useCurrentUserQuery
 
 \`\`\`typescript
-const { data, isLoading } = useCurrentUserQuery();
+const { data, isLoading } = useCurrentUserQuery({ selection: { fields: { /* fields to return */ } } });
 \`\`\`
 "
 `;
@@ -1686,7 +1686,7 @@ Authenticate a user
 ## Usage
 
 \`\`\`typescript
-const { mutate } = useLoginMutation(); mutate({ email: '<String>', password: '<String>' });
+const { mutate } = useLoginMutation({ selection: { fields: { /* fields to return */ } } }); mutate({ email: '<String>', password: '<String>' });
 \`\`\`
 
 ## Examples
@@ -1694,7 +1694,7 @@ const { mutate } = useLoginMutation(); mutate({ email: '<String>', password: '<S
 ### Use useLoginMutation
 
 \`\`\`typescript
-const { mutate, isLoading } = useLoginMutation();
+const { mutate, isPending } = useLoginMutation({ selection: { fields: { /* fields to return */ } } });
 mutate({ email: '<String>', password: '<String>' });
 \`\`\`
 "
