@@ -15,7 +15,7 @@ import {
   evictServiceKey,
   generationOf
 } from './cache-generation';
-import { routerDatabasePool } from './routing';
+import { activeRoutingPool } from './routing';
 
 
 const log = new Logger('flush');
@@ -97,7 +97,7 @@ export const flushService = async (
   // again instead of taking the loaders' cached copy.
   clearStorageModuleCache(databaseId);
   invalidateApiSettings(databaseId);
-  const pgPool = routerDatabasePool(opts);
+  const pgPool = activeRoutingPool(opts);
   log.info('flushing db ' + databaseId);
 
   // Snapshot the eviction sequence before our synchronous pass. Every key we

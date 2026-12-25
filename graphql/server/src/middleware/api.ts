@@ -19,7 +19,7 @@ import { respondWithError } from '../errors/graphql-response';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
 import { validateApiRoles, validateServerLogin } from './api-roles';
 import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
-import { requireApiRole, resolveRouteAcrossPlanes, routerDatabasePool, routeToApiStructure, servedDatabasePool } from './routing';
+import { activeRoutingPool, requireApiRole, resolveRouteWithShadow, routeToApiStructure, servedDatabasePool } from './routing';
 
 const log = new Logger('api');
 
@@ -351,7 +351,7 @@ const resolveMetaSchemaHeader = (
 const resolveScopedRoute = async (ctx: ResolveContext): Promise<ApiStructure | null> => {
   const { opts, routingPool, host } = ctx;
 
-  const match = await resolveRouteAcrossPlanes(routingPool, host);
+  const match = await resolveRouteWithShadow(opts, routingPool, host);
   if (!match) return null;
 
   const structure = routeToApiStructure(match.route, opts);
@@ -416,7 +416,7 @@ const resolveApiConfig = async (
   log.debug(`Cache MISS for key=${cacheKey}, resolving API`);
 
   const tenantPool = servedDatabasePool(opts);
-  const routingPool = routerDatabasePool(opts);
+  const routingPool = activeRoutingPool(opts);
   const ctx: ResolveContext = {
     opts,
     routingPool,

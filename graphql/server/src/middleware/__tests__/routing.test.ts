@@ -9,6 +9,7 @@ jest.mock('@constructive-io/express-context', () => ({
   }))
 }));
 
+import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
 import type { Request } from 'express';
 import type { Pool } from 'pg';
@@ -17,7 +18,7 @@ import { getPgPool } from 'pg-cache';
 import type { ApiOptions } from '../../types';
 import { getApiConfig } from '../api';
 import { API_ROLE_VALIDATION_SQL, validateApiRoles } from '../api-roles';
-import { ResolvedRoute, resolveRoute, routerDatabasePool, routeToApiStructure, servedDatabasePool } from '../routing';
+import { activeRoutingPool, ResolvedRoute, resolveRoute, resolveRouteWithShadow, routerDatabasePool, routeToApiStructure, servedDatabasePool } from '../routing';
 
 const mockGetPgPool = getPgPool as jest.MockedFunction<typeof getPgPool>;
 const SERVED_DATABASE = 'constructive';
@@ -81,6 +82,116 @@ describe('routerDatabasePool', () => {
       database: SERVED_DATABASE,
       host: 'router',
       pool: { queryTimeoutMillis: 30000, resetSessionOnRelease: true, max: 2 }
+    });
+  });
+});
+
+describe('shadow routing', () => {
+  const host = 'api.example.com';
+  const plane = {
+    database_id: 'db-platform',
+    schema_name: 'routing_public',
+    resolver_schema_name: 'routing_public',
+    resolver_function_name: 'resolve_route'
+  };
+  const setup = (
+    routerPg: ApiOptions['routerPg'],
+    servedRoute = matchedRoute(),
+    routerRoute = matchedRoute()
+  ) => {
+    const createQuery = (route: ResolvedRoute) => jest.fn(async (sql: string) => ({
+      rows: sql.includes('routing_planes()') ? [plane] : [route]
+    }));
+    const servedQuery = createQuery(servedRoute);
+    const routerQuery = createQuery(routerRoute);
+    const served = createPool(servedQuery);
+    const router = createPool(routerQuery);
+    mockGetPgPool.mockImplementation(({ database }) => database === 'router' ? router : served);
+    const opts = { pg: { database: SERVED_DATABASE }, routerPg };
+    return { routerQuery, servedQuery, served, router, lookup: () => resolveRouteWithShadow(opts, activeRoutingPool(opts), host) };
+  };
+  const drain = () => new Promise<void>((resolve) => setImmediate(resolve));
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+    mockGetPgPool.mockReset();
+  });
+
+  it.each([undefined, false])('keeps the configured router live with no comparison (%p)', async (shadowRead) => {
+    const route = matchedRoute();
+    const { servedQuery, routerQuery, lookup } = setup({ database: 'router', shadowRead }, noMatchRoute(), route);
+    expect((await lookup())?.route).toBe(route);
+    expect(servedQuery).not.toHaveBeenCalled();
+    expect(routerQuery).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { shadowRead: true },
+    { shadowRead: true, database: SERVED_DATABASE, pool: { max: 1 } }
+  ])('does not look up a shadow pool on the same connection (%p)', async (routerPg) => {
+    const { servedQuery, routerQuery, lookup } = setup(routerPg);
+    expect(await lookup()).not.toBeNull();
+    expect(servedQuery).toHaveBeenCalledTimes(2);
+    expect(routerQuery).not.toHaveBeenCalled();
+    expect(mockGetPgPool).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the served result and does not warn on equivalent routes', async () => {
+    const route = matchedRoute({ resolved_config: { a: 1, b: { x: 2, y: 3 } } });
+    const equivalent = matchedRoute({ resolved_config: { b: { y: 3, x: 2 }, a: 1 } });
+    const { servedQuery, routerQuery, lookup } = setup({ database: 'router', shadowRead: true }, route, equivalent);
+    expect((await lookup())?.route).toBe(route);
+    await drain();
+    expect(servedQuery).toHaveBeenCalledTimes(2);
+    expect(routerQuery).toHaveBeenCalledWith(expect.stringContaining('resolve_route'), [host]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['router misses the host', matchedRoute(), noMatchRoute()],
+    ['only router matches the host', noMatchRoute(), matchedRoute()],
+    ['different route binding', matchedRoute(), matchedRoute({ route_binding_id: 'rb-2' })],
+    ['different resolved config', matchedRoute(), matchedRoute({ resolved_config: { api_id: 'api-2' } })]
+  ] as const)('warns without changing the response when %s', async (_label, served, router) => {
+    const { lookup } = setup({ database: 'router', shadowRead: true }, served, router);
+    const match = await lookup();
+    if (served.route_binding_id) expect(match?.route).toBe(served);
+    else expect(match).toBeNull();
+    await drain();
+    expect(warn).toHaveBeenCalledWith('[routing-shadow-read]', {
+      host,
+      reason: 'mismatch',
+      served: served.route_binding_id ? expect.objectContaining({ routeBindingId: served.route_binding_id }) : null,
+      router: router.route_binding_id ? expect.objectContaining({ routeBindingId: router.route_binding_id }) : null,
+      resolvedConfigDiffers: served.resolved_config !== null && router.resolved_config !== null
+        ? router.resolved_config.api_id !== served.resolved_config.api_id
+        : true
+    });
+  });
+
+  it('returns the served result before the router settles and warns when it fails', async () => {
+    const route = matchedRoute();
+    const { routerQuery, lookup } = setup({ database: 'router', shadowRead: true }, route);
+    let rejectRouter: (error: Error) => void;
+    routerQuery.mockImplementationOnce(() => new Promise((_, reject) => { rejectRouter = reject; }));
+
+    expect((await lookup())?.route).toBe(route);
+    expect(routerQuery).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+    rejectRouter(new Error('router unavailable'));
+    await drain();
+    expect(warn).toHaveBeenCalledWith('[routing-shadow-read]', {
+      host,
+      reason: 'error',
+      served: expect.objectContaining({ routeBindingId: 'rb-1' }),
+      error: 'router unavailable'
     });
   });
 });
