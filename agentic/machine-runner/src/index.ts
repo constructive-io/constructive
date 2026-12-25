@@ -14,7 +14,7 @@ export type { Diagnosis, NetworkLayer, NetworkProbes } from './diagnose';
 export { defaultProbes, diagnoseNetwork } from './diagnose';
 export { listPath, PathAccessError, readPath, resolveUnder } from './files';
 export type { Heartbeat, RunnerHealth, RunnerState } from './heartbeat';
-export { writeHeartbeat } from './heartbeat';
+export { heartbeatPath, writeHeartbeat } from './heartbeat';
 export type { RunnerPolicy, SpawnSpec } from './policy';
 export { DEFAULT_ENV_ALLOW, PolicyViolationError, resolveCwd, resolveSpawn } from './policy';
 export type { ProcessExit, SessionProcess } from './process';

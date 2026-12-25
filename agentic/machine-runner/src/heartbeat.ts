@@ -19,6 +19,12 @@ export interface Heartbeat {
   runners: RunnerHealth[];
 }
 
+/** `<dir>/<config name>.heartbeat.json`, so runners sharing a directory each have their own. */
+export function heartbeatPath(configPath: string): string {
+  const { dir, name } = path.parse(configPath);
+  return path.join(dir, `${name}.heartbeat.json`);
+}
+
 /** Replace the heartbeat file atomically, so a reader never sees half of one. */
 export function writeHeartbeat(file: string, runners: RunnerHealth[]): void {
   const heartbeat: Heartbeat = { pid: process.pid, writtenAt: Date.now(), runners };

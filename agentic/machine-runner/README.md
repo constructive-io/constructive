@@ -47,7 +47,7 @@ ping/pong catch a silent network, and redials back off from 1s to 60s with
 jitter until the relay sends `enrolled`. Only a twice-rejected enrollment token
 stops them. While it is down the log names the failing layer (interface, raw IP,
 DNS, TLS or endpoint), and an outage longer than five minutes is logged as an
-alert. `heartbeat.json`, beside the config, is rewritten every 10s for a
+alert. `<config name>.heartbeat.json`, beside the config, is rewritten every 10s for a
 supervisor or watchdog to check.
 
 The config carries a **list of enrollments** — one per relay/database this

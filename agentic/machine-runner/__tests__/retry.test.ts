@@ -1,4 +1,6 @@
-import { backoffDelay, classifyError, diagnoseNetwork, NetworkProbes } from '../src';
+import path from 'path';
+
+import { backoffDelay, classifyError, diagnoseNetwork, heartbeatPath, NetworkProbes } from '../src';
 
 const probes = (overrides: Partial<NetworkProbes> = {}): NetworkProbes => ({
   hasInterface: () => true,
@@ -78,5 +80,14 @@ describe('diagnoseNetwork', () => {
 
   it('does not probe the network for a loopback relay', async () => {
     expect(await layerOf('ws://127.0.0.1:1', { hasInterface: () => false })).toBe('endpoint');
+  });
+});
+
+describe('heartbeatPath', () => {
+  it('gives sibling configs their own file', () => {
+    expect(['a.json', 'b.json'].map(name => heartbeatPath(path.join('etc', name)))).toEqual([
+      path.join('etc', 'a.heartbeat.json'),
+      path.join('etc', 'b.heartbeat.json')
+    ]);
   });
 });

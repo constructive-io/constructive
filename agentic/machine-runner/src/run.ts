@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 import { createLogger } from '@pgpmjs/logger';
-import path from 'path';
 
+import { heartbeatPath } from './heartbeat';
 import { CliIo, defaultConfigPath, RUNNER_USAGE, runRunnerCli } from './cli';
 import { loadRunnerConfig } from './config';
 import { MachineRunner } from './runner';
@@ -34,7 +34,7 @@ export function bootMachineRunner(argv: string[]): MachineRunner {
     enrollments: config.enrollments,
     policy: config.policy,
     logger,
-    heartbeatFile: path.join(path.dirname(configPath), 'heartbeat.json'),
+    heartbeatFile: heartbeatPath(configPath),
     onAlert: alert =>
       logger.error(
         `machine-runner ALERT: '${alert.machineId}' ${alert.state} since ` +
