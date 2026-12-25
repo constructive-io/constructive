@@ -1,4 +1,4 @@
-import { deployStaticApp, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
+import { deployStaticApp, type LiveMetaTable, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
 import {
   addBackend,
   appEndpoint,
@@ -17,6 +17,7 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 import { gzipSync } from 'zlib';
 
+import { tenantMetaAnswer } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createConstructiveCli } from '../src/cli';
 import { signInFailed } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
@@ -896,37 +897,31 @@ describe('headless fast-app CLI commands', () => {
       }
     });
 
-    const LIVE_META_RESPONSE: Record<string, unknown> = {
-      data: {
-        _meta: {
-          tables: [
-            {
-              name: 'projects',
-              fields: [
-                { name: 'id' },
-                { name: 'ownerId', isNotNull: true, hasDefault: false },
-                { name: 'title' }
-              ],
-              constraints: { primaryKey: { name: 'projects_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
-              inflection: { tableType: 'Project', createInputType: 'CreateProjectInput' },
-              query: { all: 'projects', create: 'createProject' }
-            },
-            {
-              name: 'tasks',
-              fields: [
-                { name: 'id' },
-                { name: 'projectId' },
-                { name: 'ownerId', isNotNull: true, hasDefault: false },
-                { name: 'name' }
-              ],
-              constraints: { primaryKey: { name: 'tasks_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
-              inflection: { tableType: 'Task', createInputType: 'CreateTaskInput' },
-              query: { all: 'tasks', create: 'createTask' }
-            }
-          ]
-        }
+    const seedTables: LiveMetaTable[] = [
+      {
+        name: 'projects',
+        fields: [
+          { name: 'id' },
+          { name: 'ownerId', isNotNull: true, hasDefault: false },
+          { name: 'title' }
+        ],
+        constraints: { primaryKey: { name: 'projects_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
+        inflection: { tableType: 'Project', createInputType: 'CreateProjectInput' },
+        query: { all: 'projects', create: 'createProject' }
+      },
+      {
+        name: 'tasks',
+        fields: [
+          { name: 'id' },
+          { name: 'projectId' },
+          { name: 'ownerId', isNotNull: true, hasDefault: false },
+          { name: 'name' }
+        ],
+        constraints: { primaryKey: { name: 'tasks_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
+        inflection: { tableType: 'Task', createInputType: 'CreateTaskInput' },
+        query: { all: 'tasks', create: 'createTask' }
       }
-    };
+    ];
 
     async function startFakeSeedEnvironment() {
       const queries: Array<{ query: string; variables: Record<string, unknown> }> = [];
@@ -941,27 +936,8 @@ describe('headless fast-app CLI commands', () => {
         if (query.includes('siteSurfaceModules')) {
           return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1', databaseId: SEED_DB_ID }] } } };
         }
-        if (query.includes('__type')) {
-          return {
-            data: {
-              table: {
-                fields: [
-                  { name: 'name' },
-                  { name: 'fields' },
-                  { name: 'constraints' },
-                  { name: 'inflection' },
-                  { name: 'query' }
-                ]
-              },
-              field: {
-                fields: [{ name: 'name' }, { name: 'isNotNull' }, { name: 'hasDefault' }]
-              }
-            }
-          };
-        }
-        if (query.includes('_meta')) {
-          return LIVE_META_RESPONSE;
-        }
+        const meta = tenantMetaAnswer(query, seedTables);
+        if (meta) return meta;
         if (query.includes('tables(') || query.includes('tables {')) {
           return { data: { tables: { nodes: [] } } };
         }

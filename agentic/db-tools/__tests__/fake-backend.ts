@@ -4,6 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
+import { META_CONTRACT_REQUIREMENTS, META_OPTIONAL_CAPABILITIES } from '@constructive-io/data';
 import { Kind, type OperationDefinitionNode, parse } from 'graphql';
 
 import type { ToolsHost } from '../src/host';
@@ -15,7 +16,23 @@ import { derivePlaneEndpoints, projectApiEntry } from '../src/run-codegen/endpoi
 export type GraphQLAnswer = { data?: unknown; errors?: unknown[]; status?: number };
 
 /** A request the fake backend saw: the Host header and the GraphQL document. */
-export type SeenRequest = { host: string; query: string; variables: Record<string, unknown> };
+export type SeenRequest = { host: string; query: string; variables: Record<string, unknown>; authorization?: string };
+
+export function tenantMetaAnswer(query: string, tables: unknown[]): GraphQLAnswer | undefined {
+  if (/\bquery ConstructiveMetaContract\b/.test(query)) {
+    return { data: {
+      ...Object.fromEntries(Object.entries(META_CONTRACT_REQUIREMENTS).map(([alias, { typeName, fields }]) => [
+        alias,
+        { name: typeName, fields: [...fields, ...(alias === 'metaField' ? ['columnName'] : []), ...(alias in META_OPTIONAL_CAPABILITIES
+          ? META_OPTIONAL_CAPABILITIES[alias as keyof typeof META_OPTIONAL_CAPABILITIES].fields
+          : [])].map((name) => ({ name })) },
+      ])),
+      metaFileField: null,
+      metaStorageUpload: null,
+    } };
+  }
+  if (/\bquery ConstructiveMeta\b/.test(query)) return { data: { _meta: { tables } } };
+}
 
 export type FakeBackend = {
   /** `http://<host>:<port>/graphql`; `*.localhost` hosts reach this server too. */
@@ -36,7 +53,7 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const parsed = JSON.parse(body || '{}') as { query?: string; variables?: Record<string, unknown> };
-      const request = { host: req.headers.host ?? '', query: parsed.query ?? '', variables: parsed.variables ?? {} };
+      const request = { host: req.headers.host ?? '', query: parsed.query ?? '', variables: parsed.variables ?? {}, authorization: req.headers.authorization };
       requests.push(request);
       // The liveness probe every bound app answers, so a fake that models the data plane does not read as a phantom.
       const answered = /^\s*\{\s*__typename\s*\}\s*$/.test(request.query)

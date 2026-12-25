@@ -10,7 +10,7 @@ import { configureHost, type ToolsHost } from '../src/host';
 import { servedTools } from '../src/tools';
 import { deleteRecordsTool } from '../src/tools/delete-records';
 import { listRecordsTool } from '../src/tools/list-records';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 import { suggests } from './follow-up';
 
 const field = (name: string, columnName: string, extra: Record<string, unknown> = {}) => ({
@@ -73,7 +73,8 @@ const UNANSWERED = 'c-unanswered';
 function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
   // The liveness probe resolution runs before any tool: this app serves its schema.
   if (/^\s*\{\s*__typename\s*\}/.test(query)) return { data: { __typename: 'Query' } };
-  if (/DbToolsMeta/.test(query)) return { data: { _meta: { tables: TABLES } } };
+  const meta = tenantMetaAnswer(query, TABLES);
+  if (meta) return meta;
   const root = rootField(query);
   if (/^mutation/.test(query.trim())) {
     if ((variables.input as { id: unknown }).id === UNANSWERED) return { status: 503, errors: [{ message: 'Service Unavailable' }] };
@@ -129,7 +130,7 @@ afterEach(async () => {
   await backend.close();
 });
 
-const appRequests = () => backend.requests.filter((request) => request.host.startsWith('api-mydb.') && !/DbToolsMeta|__typename/.test(request.query));
+const appRequests = () => backend.requests.filter((request) => request.host.startsWith('api-mydb.') && !/ConstructiveMeta|__typename/.test(request.query));
 const precondition = (tables: Record<string, unknown>[]) => constructiveGateDeps().precondition('delete_records', { tables }, cwd);
 const ready = (readiness: GateReadiness) => {
   if (readiness.kind !== 'ready') throw new Error(`blocked: ${readiness.failure.message}`);

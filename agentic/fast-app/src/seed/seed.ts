@@ -3,13 +3,16 @@
 // the same mutation document; a later level's "@<table>[<i>]" references
 // resolve to ids the earlier levels returned.
 
+import { buildPostGraphileCreate, cleanTable } from '@constructive-io/data';
+import { type ASTVisitor, type FieldNode, Kind, OperationTypeNode, type VariableDefinitionNode, visit } from 'graphql';
+
 import type { SeedStep } from '../app-spec/seed-plan';
 import { parseSeedRef } from '../app-spec/seed-refs';
 import {
   createGraphqlExecute,
   type GraphqlErrorLike,
-  type GraphqlExecute,
   graphqlErrorText,
+  type GraphqlExecute,
   type GraphqlResult,
   type LiveMetaTable
 } from '../meta/live-meta';
@@ -18,6 +21,7 @@ import {
   MetaIndex,
   normalizeKey
 } from '../meta/live-meta-index';
+import { rootOperation, seedDocument } from './seed-document';
 
 /** Each row's index in its table: what "@<table>[<i>]" and an error name it by. */
 const firstIndex = (step: SeedStep): number => step.from ?? 0;
@@ -61,7 +65,7 @@ export type SeedOptions = {
 
 type Resolved = {
   step: SeedStep;
-  table: LiveMetaTable;
+  create: ReturnType<typeof rootOperation>;
   field: (column: string) => string;
   deps: Set<string>;
   /**
@@ -95,14 +99,35 @@ function resolveTable(step: SeedStep, index: MetaIndex): Resolved {
       if (ref) deps.add(normalizeKey(ref.table));
     }
   }
+  const rowField = index.modelOf(table);
+  const pk = index.primaryKeyOf(table) ?? 'id';
+  const keyType = table.fields?.find((field) => field.name === pk)?.type;
+  const projection = cleanTable({
+    name: table.name,
+    query: { all: table.query.all, create: table.query.create },
+    inflection: { ...table.inflection, tableFieldName: rowField },
+  });
+  projection.fields = [{ name: pk, type: keyType ?? { gqlType: 'ID', isArray: false, pgType: 'text' } }];
+  const create = rootOperation(buildPostGraphileCreate(projection, [projection]));
+  const record = create.field.selectionSet?.selections[0];
+  if (record?.kind !== Kind.FIELD) throw new Error('Expected a create document with one record field');
   return {
     step,
-    table,
+    create: {
+      ...create,
+      field: {
+        ...create.field,
+        selectionSet: {
+          kind: Kind.SELECTION_SET,
+          selections: [{ ...record, name: { kind: Kind.NAME, value: rowField } }],
+        },
+      },
+    },
     deps,
     ownerFields: index.ownerColumns(table),
     field: (column) => fields.get(normalizeKey(column)) ?? column,
-    rowField: index.modelOf(table),
-    pk: index.primaryKeyOf(table) ?? 'id'
+    rowField,
+    pk,
   };
 }
 
@@ -152,10 +177,10 @@ export async function runSeed(
   for (const level of levels(resolved)) {
     signal?.throwIfAborted();
     const variables: Record<string, unknown> = {};
-    const declarations: string[] = [];
-    const selections: string[] = [];
+    const declarations: VariableDefinitionNode[] = [];
+    const selections: FieldNode[] = [];
     const slots: Slot[] = [];
-    for (const { step, table, field, ownerFields, rowField, pk } of level) {
+    for (const { step, create, field, ownerFields, rowField, pk } of level) {
       step.rows.forEach((row, offset) => {
         const rowIndex = firstIndex(step) + offset;
         const where = `${step.table}[${rowIndex}]`;
@@ -166,14 +191,14 @@ export async function runSeed(
         }
         for (const name of ownerFields) values[name] ??= session.userId;
         variables[alias] = { [rowField]: values };
-        declarations.push(`$${alias}: ${table.inflection?.createInputType}!`);
-        selections.push(
-          `${alias}: ${table.query?.create}(input: $${alias}) { ${rowField} { ${pk} } }`
-        );
+        const name = { kind: Kind.NAME, value: alias } as const;
+        const renamer: ASTVisitor = { Variable: (node) => ({ ...node, name }) };
+        declarations.push(...(create.operation.variableDefinitions ?? []).map((variable) => visit(variable, renamer)));
+        selections.push({ ...visit(create.field, renamer), alias: name });
         slots.push({ step, alias, rowField, pk, index: rowIndex, where });
       });
     }
-    const document = `mutation Seed(${declarations.join(', ')}) { ${selections.join(' ')} }`;
+    const document = seedDocument('Seed', OperationTypeNode.MUTATION, selections, declarations);
     const perTable = new Map<string, number>();
     for (const slot of slots) {
       perTable.set(slot.step.table, (perTable.get(slot.step.table) ?? 0) + 1);

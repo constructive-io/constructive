@@ -3,6 +3,8 @@
 // says who can or cannot reach a row.
 
 import { type HarnessTool, identifierParam, nearestName, type PlanRule, strictObject, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
+import { buildSelect, cleanTable } from '@constructive-io/data';
+import { assertName, getOperationAST, Kind, parse, print } from 'graphql';
 import { allNodeTypes, type BlueprintNode, type BlueprintPolicy, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
@@ -40,7 +42,7 @@ import { failedResult, failureFromError, type FailureMeaning, failureText, noRow
 import { statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
-import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
+import { findMetaTable, loadTenantTables, tenantExecutor } from '../records/meta';
 import { storedName, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import {
   accessInputOf,
@@ -242,6 +244,35 @@ type SetAccessParams = z.infer<typeof SetAccessZod>;
 /** What one change of a table's access installs; `owns` names what it replaces instead of adding to. */
 export type Provision = { nodes: BlueprintNode[]; policies: BlueprintPolicy[]; grants?: unknown; owns?: Array<'policies' | 'grants'> };
 
+function rowPresenceDocument(table: ReturnType<typeof cleanTable>): string {
+  const document = buildSelect(table, [table], { first: 1, fieldSelection: { select: [] } });
+  const operation = getOperationAST(parse(String(document)));
+  const list = operation?.selectionSet.selections[0];
+  if (list?.kind !== Kind.FIELD) throw new Error('Expected a list document');
+  // Presence needs neither a count nor access to any individual column.
+  return print({
+    ...operation,
+    selectionSet: {
+      kind: Kind.SELECTION_SET,
+      selections: [{
+        ...list,
+        name: { kind: Kind.NAME, value: assertName(table.query.all) },
+        selectionSet: {
+          kind: Kind.SELECTION_SET,
+          selections: [{
+            kind: Kind.FIELD,
+            name: { kind: Kind.NAME, value: 'nodes' },
+            selectionSet: {
+              kind: Kind.SELECTION_SET,
+              selections: [{ kind: Kind.FIELD, name: { kind: Kind.NAME, value: '__typename' } }],
+            },
+          }],
+        },
+      }],
+    },
+  });
+}
+
 /** True when the person signed in to the app sees a row of the table, so it certainly has rows; false when this tool cannot tell. */
 async function rowsSeen(context: ProjectContext, table: string): Promise<boolean> {
   if (!context.dataEndpoint) return false;
@@ -249,11 +280,14 @@ async function rowsSeen(context: ProjectContext, table: string): Promise<boolean
   if (session.kind === 'failed') return false;
   try {
     const adapter = statusAdapter(context.dataEndpoint, { Authorization: `Bearer ${session.value.token}` });
-    const meta = await adapter.execute<MetaResponse>(META_QUERY);
-    const all = meta.ok ? findMetaTable((meta.data._meta?.tables ?? []).filter(Boolean) as RawMetaTable[], table)?.query?.all : undefined;
+    const execute = tenantExecutor(adapter);
+    const meta = findMetaTable(await loadTenantTables(execute), table);
+    const all = meta?.query?.all;
     if (!all) return false;
-    const rows = await adapter.execute<Record<string, { nodes?: unknown[] } | undefined>>(`query DbToolsRowsSeen { ${all}(first: 1) { nodes { __typename } } }`);
-    return rows.ok && (rows.data[all]?.nodes?.length ?? 0) > 0;
+    const rows = await execute<Record<string, { nodes?: unknown[] } | undefined>>(
+      rowPresenceDocument(cleanTable(meta)), { first: 1 },
+    );
+    return (rows[all]?.nodes?.length ?? 0) > 0;
   } catch {
     return false;
   }

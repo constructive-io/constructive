@@ -253,6 +253,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
@@ -307,6 +310,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist
@@ -316,6 +322,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       zod:
         specifier: 4.4.3
         version: 4.4.3
