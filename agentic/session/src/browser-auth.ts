@@ -222,7 +222,7 @@ async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean):
     throw browserSignInFailure({ errors: result.errors }, authEndpoint, status(), 'sign-in options check');
   }
 
-  if (!result.data || !('signInOptions' in result.data)) {
+  if (!result.data || typeof result.data !== 'object' || !('signInOptions' in result.data)) {
     throw browserSignInError('server-error', `The server at ${authEndpoint} returned no sign-in options.`);
   }
 
