@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.40.0](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.39.0...@constructive-io/express-context@0.40.0) (2026-12-25)
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+
 # [0.39.0](https://github.com/constructive-io/constructive/compare/@constructive-io/express-context@0.38.11...@constructive-io/express-context@0.39.0) (2026-12-25)
 
 ### Features

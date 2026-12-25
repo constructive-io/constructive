@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.21.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent@0.21.3...@agentic-kit/agent@0.21.4) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/agent
+
 ## [0.21.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent@0.21.2...@agentic-kit/agent@0.21.3) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/agent

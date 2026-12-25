@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.52.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.51.0...graphql-server-test@3.52.0) (2026-12-25)
+
+### Bug Fixes
+
+- **graphql-server:** refuse foreign and private tenant schemas ([#2275](https://github.com/constructive-io/constructive/issues/2275)) ([9bc0adf](https://github.com/constructive-io/constructive/commit/9bc0adfb3daa849a726a3b76d648149236a5951d))
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+- **graphql:** add shadow-read route comparison against router database ([#2272](https://github.com/constructive-io/constructive/issues/2272)) ([5f25588](https://github.com/constructive-io/constructive/commit/5f25588224504f72915adf8ddef34dd0f2a1d723))
+
 # [3.51.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.50.0...graphql-server-test@3.51.0) (2026-12-25)
 
 ### Features

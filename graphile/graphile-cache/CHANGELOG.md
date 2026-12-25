@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.18.8](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.7...graphile-cache@4.18.8) (2026-12-25)
+
+### Bug Fixes
+
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
 ## [4.18.7](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.6...graphile-cache@4.18.7) (2026-12-25)
 
 **Note:** Version bump only for package graphile-cache

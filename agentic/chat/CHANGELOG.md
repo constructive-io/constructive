@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.20.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/chat@1.20.3...@agentic-kit/chat@1.20.4) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/chat
+
 ## [1.20.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/chat@1.20.2...@agentic-kit/chat@1.20.3) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/chat

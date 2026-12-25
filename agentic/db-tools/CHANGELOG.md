@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.23.11](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.10...@agentic-kit/db-tools@0.23.11) (2026-12-25)
+
+### Bug Fixes
+
+- **db-tools:** describe and validate parent_entity as scope instead of table name ([#2274](https://github.com/constructive-io/constructive/issues/2274)) ([e13d50e](https://github.com/constructive-io/constructive/commit/e13d50e898a48ed45d3dc97266248893b9c026f7))
+
 ## [0.23.10](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.23.9...@agentic-kit/db-tools@0.23.10) (2026-12-25)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

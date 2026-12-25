@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.32.0](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.12...pg-cache@3.32.0) (2026-12-25)
+
+### Bug Fixes
+
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+
 ## [3.31.12](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.11...pg-cache@3.31.12) (2026-12-25)
 
 ### Bug Fixes

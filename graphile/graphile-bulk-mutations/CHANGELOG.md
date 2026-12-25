@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.21.7](https://github.com/constructive-io/constructive/compare/graphile-bulk-mutations@1.21.6...graphile-bulk-mutations@1.21.7) (2026-12-25)
+
+### Bug Fixes
+
+- **bulk-mutations:** respect column-level grants in bulk insert ([#2251](https://github.com/constructive-io/constructive/issues/2251)) ([6850caa](https://github.com/constructive-io/constructive/commit/6850caa39e815142ac13c302eaa3bae4c8ff37c3))
+- **bulk-mutations:** respect column-level grants in bulk upsert ([#2276](https://github.com/constructive-io/constructive/issues/2276)) ([0bf3514](https://github.com/constructive-io/constructive/commit/0bf3514db66d37359fbcbb4c16a5513ee2671ad3))
+
 ## [1.21.6](https://github.com/constructive-io/constructive/compare/graphile-bulk-mutations@1.21.5...graphile-bulk-mutations@1.21.6) (2026-12-25)
 
 **Note:** Version bump only for package graphile-bulk-mutations

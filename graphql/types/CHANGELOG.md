@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.40.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.39.0...@constructive-io/graphql-types@3.40.0) (2026-12-25)
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+- **graphql:** add shadow-read route comparison against router database ([#2272](https://github.com/constructive-io/constructive/issues/2272)) ([5f25588](https://github.com/constructive-io/constructive/commit/5f25588224504f72915adf8ddef34dd0f2a1d723))
+
 # [3.39.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.38.2...@constructive-io/graphql-types@3.39.0) (2026-12-25)
 
 ### Features
