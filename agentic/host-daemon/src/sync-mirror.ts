@@ -559,10 +559,18 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
       if (gqlClient && state.cachedGqlTarget) {
         if (state.lastRunStatus !== desiredStatus) {
           try {
-            await gqlClient.updateRun(state.cachedGqlTarget.runId, {
-              status: desiredStatus,
-              ...(waiting ? { statusReason: 'approval', statusNote: 'Waiting for tool approval' } : {}),
-            });
+            try {
+              await gqlClient.updateRun(state.cachedGqlTarget.runId, {
+                status: desiredStatus,
+                ...(waiting ? { statusReason: 'approval', statusNote: 'Waiting for tool approval' } : {}),
+              });
+            } catch (metaErr) {
+              if (!waiting) throw metaErr;
+              // Fall back to status-only update when the remote schema lacks statusReason/statusNote.
+              await gqlClient.updateRun(state.cachedGqlTarget.runId, {
+                status: desiredStatus,
+              });
+            }
             state.lastRunStatus = desiredStatus;
           } catch (err) {
             state.statusBehind = true;
