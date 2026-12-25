@@ -9,7 +9,7 @@ import { constructiveDbTools, constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
 import { configureHost } from '../src/host';
 import { createRunCodegenTool } from '../src/tools/run-codegen';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, isDatabaseProbe, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, isDatabaseProbe, projectAnswer, restartFakeBackend, type SeenRequest, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 
 // The review of Milestone 0 (finding H1) ran these two calls: the gate let
 // each through with no prompt, and the tool then changed state.
@@ -106,7 +106,7 @@ describe('a gated call never runs unasked', () => {
 
 // What the named things are: the table "posts" (on the control plane and on the app's API) and the template "Blog".
 function namedAnswer({ host, query }: SeenRequest): GraphQLAnswer {
-  if (host.startsWith('api-mydb.')) return { data: { _meta: { tables: [{ name: 'Post', query: { all: 'posts' }, inflection: { tableType: 'Post' }, fields: [{ name: 'title', columnName: 'title', type: { gqlType: 'String', isArray: false } }] }] } } };
+  if (host.startsWith('api-mydb.')) return tenantMetaAnswer(query, [{ name: 'Post', query: { all: 'posts' }, inflection: { tableType: 'Post' }, fields: [{ name: 'title', columnName: 'title', type: { gqlType: 'String', isArray: false } }] }]) ?? emptyAnswer(query);
   if (/blueprintTemplates/.test(query)) return { data: { blueprintTemplates: { nodes: [{ id: 'tpl-1', displayName: 'Blog', definition: {} }] } } };
   if (/uniqueConstraints/.test(query)) return { data: { uniqueConstraints: { nodes: [] } } };
   if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'body', tableId: 't1' }] } } };

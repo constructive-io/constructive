@@ -1,104 +1,80 @@
+import {
+  assertMetaQuery,
+  assessMetaCapabilities,
+  buildMetaDocument,
+  type GraphQLExecutor,
+  META_CAPABILITY_INTROSPECTION_DOCUMENT,
+  type MetaCapabilities,
+  type MetaCapabilityIntrospectionQuery,
+  MetaContractError,
+  type MetaQuery,
+  type MetaschemaField,
+  type MetaschemaTable,
+  metaTablesOf,
+} from '@constructive-io/data';
 import type { Table, TableInflection, TableQueryNames } from '@constructive-io/graphql-query/types/schema';
+import { Kind, parse, print, visit } from 'graphql';
 
-// Vendored from constructive-client's `@constructive-io/data` (not published to
-// the registry). We query the per-DB data endpoint's `_meta` introspection and
-// reshape each table into the `Table` shape `buildPostGraphileCreate` expects.
-// Relations are intentionally left empty: the create-mutation builder only reads
-// them to skip relational fields in the return selection, and every `_meta` field
-// is a real scalar column, so selecting them all is valid.
-//
-// Only fields the live backend's `_meta` actually exposes are selected here —
-// over-selecting (e.g. MetaType.modifier or MetaInflection.createField) fails
-// GraphQL validation. The reshapers below tolerate the omitted fields.
+import type { GraphQLError, statusAdapter } from '../graphql-http';
 
-export const META_QUERY = `
-  query DbToolsMeta {
-    _meta {
-      tables {
-        name
-        tableName
-        query { all one create update delete }
-        inflection {
-          allRows
-          conditionType
-          connection
-          createInputType
-          createPayloadType
-          deletePayloadType
-          edge
-          filterType
-          orderByType
-          patchType
-          tableType
-          updatePayloadType
-        }
-        fields {
-          name
-          columnName
-          isNotNull
-          hasDefault
-          isPrimaryKey
-          isWritableOnUpdate
-          type {
-            gqlType
-            isArray
-            pgType
-            subtype
-            isNotNull
-            hasDefault
-          }
-        }
-      }
-    }
+export type RawField = MetaschemaField & { columnName?: string | null };
+export type RawMetaTable = Omit<MetaschemaTable, 'fields'> & { fields?: Array<RawField | null> | null };
+
+export class TenantGraphqlError extends Error {
+  constructor(readonly errors: GraphQLError[]) {
+    super(errors.map((error) => error.message).join('; '));
   }
-`;
+}
 
-type RawType = {
-  gqlType: string;
-  isArray: boolean;
-  modifier?: string | number | null;
-  pgAlias?: string | null;
-  pgType?: string | null;
-  subtype?: string | null;
-  typmod?: number | null;
-  isNotNull?: boolean | null;
-  hasDefault?: boolean | null;
-};
+export function tenantExecutor(adapter: ReturnType<typeof statusAdapter>): GraphQLExecutor {
+  return async <T>(document: string, variables?: Record<string, unknown>): Promise<T> => {
+    const result = await adapter.execute<T>(document, variables);
+    if (!result.ok) throw new TenantGraphqlError(result.errors);
+    return result.data;
+  };
+}
 
-export type RawField = {
-  name: string;
-  columnName?: string | null;
-  isNotNull?: boolean | null;
-  hasDefault?: boolean | null;
-  isPrimaryKey?: boolean | null;
-  isWritableOnUpdate?: boolean | null;
-  type: RawType;
-};
+export async function probeTenantMeta(execute: GraphQLExecutor) {
+  const probe = await execute<MetaCapabilityIntrospectionQuery>(String(META_CAPABILITY_INTROSPECTION_DOCUMENT));
+  const { compatibility, capabilities } = assessMetaCapabilities(probe);
+  return { probe, compatibility, capabilities };
+}
 
-type RawInflection = Partial<Record<keyof TableInflection, string | null>>;
+export async function loadTenantTables(execute: GraphQLExecutor): Promise<RawMetaTable[]> {
+  const { probe, compatibility, capabilities } = await probeTenantMeta(execute);
+  if (compatibility.status !== 'compatible') throw new MetaContractError(compatibility);
+  const meta = await execute<MetaQuery>(tenantMetaDocument(capabilities, probe?.metaField?.fields?.some((field) => field?.name === 'columnName')));
+  assertMetaQuery(meta);
+  return metaTablesOf(meta);
+}
 
-type RawQuery = {
-  all: string | null;
-  one?: string | null;
-  create?: string | null;
-  update?: string | null;
-  delete?: string | null;
-};
+export function tenantMetaDocument(capabilities: MetaCapabilities, columnName = false): string {
+  const document = String(buildMetaDocument(capabilities));
+  if (!columnName) return document;
+  // The published 0.11.1 capability builder does not yet select SQL column names.
+  return print(visit(parse(document), {
+    FragmentDefinition(fragment) {
+      if (fragment.name.value !== 'ConstructiveMetaField' || fragment.selectionSet.selections.some(
+        (selection) => selection.kind === Kind.FIELD && selection.name.value === 'columnName',
+      )) return;
+      return {
+        ...fragment,
+        selectionSet: {
+          ...fragment.selectionSet,
+          selections: [
+            ...fragment.selectionSet.selections,
+            { kind: Kind.FIELD, name: { kind: Kind.NAME, value: 'columnName' } },
+          ],
+        },
+      };
+    },
+  }));
+}
 
-export type RawMetaTable = {
-  name: string;
-  /** The SQL name; `name` is the GraphQL type. */
-  tableName?: string | null;
-  query?: RawQuery | null;
-  inflection?: RawInflection | null;
-  fields?: (RawField | null)[] | null;
-};
+type RawInflection = RawMetaTable['inflection'];
+type RawQuery = RawMetaTable['query'];
 
-export type MetaResponse = {
-  _meta?: { tables?: (RawMetaTable | null)[] | null } | null;
-};
-
-function convertInflection(inflection: RawInflection | null | undefined): TableInflection | undefined {
+function convertInflection(inflection: RawInflection): TableInflection | undefined {
   if (!inflection) return undefined;
   const s = (key: keyof TableInflection): string => inflection[key] ?? '';
   const n = (key: keyof TableInflection): string | null => inflection[key] ?? null;

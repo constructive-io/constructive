@@ -32,9 +32,11 @@
   "dependencies": {
     "@agentic-kit/db-tools": "workspace:^",
     "@agentic-kit/harness": "workspace:^",
+    "@constructive-io/data": "^0.11.1",
     "@constructive-io/sdk": "workspace:^",
     "@constructive-io/site-deploy": "workspace:^",
     "ajv": "^8.20.0",
+    "graphql": "16.13.0",
     "zod": "4.4.3"
   },
   "keywords": [

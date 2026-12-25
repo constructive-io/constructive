@@ -4,16 +4,24 @@
 // empty, so it never mixes them into rows that people added. One request
 // counts them all as the owner: an aliased `totalCount` per table.
 
+import { buildCount, cleanTable } from '@constructive-io/data';
+import { type FieldNode, Kind, OperationTypeNode } from 'graphql';
+
 import {
   createGraphqlExecute,
   type GraphqlExecute,
   type LiveMetaTable
 } from '../meta/live-meta';
 import { MetaIndex } from '../meta/live-meta-index';
+import { rootOperation, seedDocument } from './seed-document';
 
 /** One aliased `totalCount` per list query of `_meta` (`query.all`), `c<i>` in order. */
 export function countDocument(queries: readonly string[]): string {
-  return `query SeedCounts { ${queries.map((all, i) => `c${i}: ${all} { totalCount }`).join(' ')} }`;
+  const selections = queries.map((all, i): FieldNode => {
+    const { field } = rootOperation(buildCount(cleanTable({ name: all, query: { all } })));
+    return { ...field, alias: { kind: Kind.NAME, value: `c${i}` }, arguments: [] };
+  });
+  return seedDocument('SeedCounts', OperationTypeNode.QUERY, selections);
 }
 
 /** The counts in countDocument's order; null where the answer has none (a rejected alias). */

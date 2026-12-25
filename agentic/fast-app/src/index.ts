@@ -191,7 +191,6 @@ export {
   buildLiveMetaQuery,
   createGraphqlExecute,
   fetchLiveMeta,
-  FIELD_EXTRA_SELECTIONS,
   graphqlErrorText,
   introspectMetaContract,
   isPlatformTable,
@@ -199,7 +198,6 @@ export {
   META_TABLE_TYPE_NAME,
   parseLiveMetaTables,
   resolveLiveMetaQuery,
-  TABLE_FIELD_SELECTIONS,
   TYPE_FIELDS_QUERY
 } from './meta/live-meta';
 export type { FieldHint, FieldRules } from './meta/live-meta-index';

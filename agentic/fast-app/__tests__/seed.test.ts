@@ -1,3 +1,5 @@
+import { buildSchema, graphqlSync, parse, print } from 'graphql';
+
 import type { AppSpec } from '../src/app-spec/types';
 import type { GraphqlExecute, LiveMetaTable } from '../src/meta/live-meta';
 import {
@@ -65,7 +67,7 @@ const SPEC: AppSpec = {
 describe('seed-empty helpers', () => {
   it('builds a batched totalCount query and parses counts including rejected aliases', () => {
     expect(countDocument(['projects', 'tasks'])).toBe(
-      'query SeedCounts { c0: projects { totalCount } c1: tasks { totalCount } }'
+      print(parse('query SeedCounts { c0: projects { totalCount } c1: tasks { totalCount } }'))
     );
     expect(parseCounts({ c0: { totalCount: 0 }, c1: null }, 2)).toEqual([0, null]);
   });
@@ -80,9 +82,62 @@ describe('seed-empty helpers', () => {
     expect(counts.get('missing')).toBeNull();
     expect(execute).toHaveBeenCalledTimes(1);
   });
+
+  it('does not send an empty count request when no table is on the API', async () => {
+    const execute: GraphqlExecute = jest.fn();
+    await expect(countRows(['missing'], META, SESSION, { execute })).resolves.toEqual(new Map([['missing', null]]));
+    expect(execute).not.toHaveBeenCalled();
+  });
 });
 
 describe('runSeed', () => {
+  it('runs one mutation for a level using the API names, with the same wrapper attribution as the variables', async () => {
+    const schema = buildSchema(`
+      type Query { unused: String }
+      type Mutation { addWork(input: WorkInput!): WorkPayload, addLabel(input: LabelInput!): LabelPayload }
+      input WorkInput { work: WorkFields! }
+      input WorkFields { title: String! }
+      type WorkPayload { work: Work }
+      type Work { workKey: ID!, title: String! }
+      input LabelInput { label: LabelFields! }
+      input LabelFields { text: String! }
+      type LabelPayload { label: Label }
+      type Label { id: ID!, text: String! }
+    `);
+    const execute: GraphqlExecute = jest.fn(async (source, variableValues) => {
+      const { data, errors } = graphqlSync({
+        schema, source, variableValues,
+        rootValue: {
+          addWork: ({ input }: { input: { work: { title: string } } }) => ({ work: { workKey: input.work.title } }),
+          addLabel: ({ input }: { input: { label: { text: string } } }) => ({ label: { id: input.label.text } }),
+        },
+      });
+      return { data, errors: errors && [...errors] };
+    });
+    const wrapRequest = jest.fn(async (_meta, run) => run());
+    await expect(runSeed(
+      [{ table: 'jobs', rows: [{ title: 'job-1' }] }, { table: 'labels', rows: [{ text: 'label-1' }] }],
+      [
+        {
+          name: 'Work', tableName: 'jobs', query: { all: 'workItems', create: 'addWork' },
+          inflection: { createInputType: 'WorkInput' }, fields: [{ name: 'title' }, { name: 'workKey', isPrimaryKey: true }],
+        },
+        {
+          name: 'Label', tableName: 'labels', query: { all: 'labels', create: 'addLabel' },
+          inflection: { createInputType: 'LabelInput' }, fields: [{ name: 'text' }, { name: 'id', isPrimaryKey: true }],
+        },
+      ],
+      SESSION,
+      { execute, wrapRequest },
+    )).resolves.toEqual({ ids: { jobs: ['job-1'], labels: ['label-1'] }, inserted: 2, requests: 1 });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(wrapRequest).toHaveBeenCalledWith({
+      tables: new Map([['jobs', 1], ['labels', 1]]),
+      rowCount: 2,
+      variables: { r0: { work: { title: 'job-1' } }, r1: { label: { text: 'label-1' } } },
+    }, expect.any(Function));
+  });
+
   it('batches by dependency level, resolves @table[i] refs, and fills ownerId', async () => {
     const calls: Array<{ query: string; variables: Record<string, unknown> }> = [];
     let seq = 0;
