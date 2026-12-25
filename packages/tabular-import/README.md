@@ -19,6 +19,12 @@ delimited text, table metadata, and a write transport. It decides how to read
 files, display issues, resolve links, authenticate, and execute GraphQL or other
 requests.
 
+Build the transport on a generated SDK or on `_meta` through
+`@constructive-io/data`, never on hand-written GraphQL. See the
+[`constructive-api-access`](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md)
+and [`tabular-import`](https://github.com/constructive-io/constructive/blob/main/.agents/skills/tabular-import/SKILL.md)
+skills.
+
 ## Plan a single table
 
 ```ts

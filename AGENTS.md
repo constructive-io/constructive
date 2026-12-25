@@ -9,6 +9,15 @@ This guide helps AI agents quickly navigate the Constructive monorepo. Construct
 >
 > Verify the license before adding any dependency, model, or vendored or copied code.
 
+## API access standard
+
+Call Constructive GraphQL APIs in one of two ways. Anything in between is not allowed.
+
+- **Schema known at build time:** the generated typed SDK (`cnc codegen`, `@constructive-io/sdk`).
+- **Dynamic or user-defined schema:** `_meta` through `@constructive-io/data`.
+
+No hand-written GraphQL, custom fetch wrappers or home-grown introspection. Read the [`constructive-api-access`](.agents/skills/constructive-api-access/SKILL.md) skill before writing API code, and [`tabular-import`](.agents/skills/tabular-import/SKILL.md) before writing any import or bulk-load flow.
+
 ## Quick Start
 
 **Most important packages to know first:**
@@ -174,6 +183,9 @@ The `.agents/skills/` directory contains tooling-focused skills for this monorep
 
 | Skill | Description | When to Use |
 |-------|-------------|-------------|
+| `constructive-api-access` | The two allowed API lanes: generated typed SDK, or `_meta` through `@constructive-io/data` | Writing or reviewing any code that calls a Constructive API |
+| `tabular-import` | `@constructive-io/tabular-import`: mapping, multi-sheet and normalization planning, dry runs, bulk create/upsert | CSV/spreadsheet imports and bulk loads |
+| `graphile-meta` | The `_meta` schema-introspection plugin | Querying or extending `_meta` |
 | `pgpm` | PostgreSQL Package Manager — migrations, CLI, Docker, CI/CD, project scaffolding, table creation rules, DB export | Database migrations, workspace/module creation, `pgpm init`, deploy/revert |
 | `pgpm-migration-bundle` | The portable, content-addressed migration bundle artifact and the pgpm module AST it is built from (`pgpm/core/src/bundle/*`, `pgpm/core/src/ast/*`) | Exporting/shipping a migration between databases, transpiling into a new namespace, verifying an artifact, reading/writing a module as an AST |
 | `constructive-starter-kits` | Project scaffolding router — `pgpm init` templates, Next.js app boilerplate, custom template repos, boilerplate authoring (routes to the `pgpm` skill's scaffolding references) | Creating a new project, scaffolding a workspace/module, starting a boilerplate, setting up a Next.js app, authoring templates |
