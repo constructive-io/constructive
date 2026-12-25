@@ -351,6 +351,7 @@ describe('getApiConfig with scoped routing enabled', () => {
       if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane] };
+      if (sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'app_public' }] };
       if (sql.includes('resolve_route')) return { rows: [matchedRoute()] };
       throw new Error(`unexpected query: ${sql}`);
     });
@@ -435,6 +436,7 @@ describe('getApiConfig with scoped routing enabled', () => {
       if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane, tenantPlane] };
+      if (sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'app_public' }] };
       if (sql.includes('"example_platform_resolver".resolve_route')) return { rows: [noMatchRoute()] };
       if (sql.includes('"example-tenant-resolver".resolve_route')) return { rows: [matchedRoute()] };
       throw new Error(`unexpected query: ${sql}`);
@@ -447,6 +449,49 @@ describe('getApiConfig with scoped routing enabled', () => {
     expect(result).toEqual(expect.objectContaining({ apiId: 'api-1', tenantPool: pool }));
     expect(mockGetPgPool).toHaveBeenCalledWith(expect.objectContaining({ database: SERVED_DATABASE }));
     expect(query.mock.calls.some(([sql]) => String(sql).includes('public".resolve_route'))).toBe(false);
+  });
+
+  it.each([
+    ['db-1', ['alpha-app-public'], ['alpha-app-public'], true],
+    ['db-1', ['alpha-app-public', 'beta-app-public'], ['alpha-app-public'], false],
+    ['db-1', ['metaschema_public'], [], false],
+    ['db-1', ['alpha_app_private'], ['alpha_app_private'], false],
+    ['db-1', ['alpha-app-private'], ['alpha-app-private'], false],
+    ['db-platform', ['routing_private'], ['routing_private'], true]
+  ])('checks resolved schema ownership for %s and %j', async (databaseId, schemas, catalogSchemas, allowed) => {
+    const route = matchedRoute({
+      resolved_config: {
+        ...matchedRoute().resolved_config,
+        database_id: databaseId,
+        schemas
+      }
+    });
+    const query = jest.fn(async (sql: string, params: unknown[]) => {
+      if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
+      if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
+      if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane] };
+      if (sql.includes('function_resolution.database_export_catalog')) {
+        expect(params).toEqual([databaseId, schemas]);
+        return { rows: catalogSchemas.map((schema_name) => ({ schema_name })) };
+      }
+      if (sql.includes('app_scope.platform_database_id()')) {
+        expect(params).toEqual([databaseId]);
+        return { rows: [{ platform: databaseId === 'db-platform' }] };
+      }
+      if (sql.includes('resolve_route')) return { rows: [route] };
+      throw new Error(`unexpected query: ${sql}`);
+    });
+    mockGetPgPool.mockReturnValue(createPool(query) as never);
+
+    const req = createRequest({ host: 'api.example.com' });
+    const result = getApiConfig(createOptions(), req);
+    if (allowed) {
+      await expect(result).resolves.toMatchObject({ databaseId, schema: schemas });
+      expect(svcCache.has(req.svc_key!)).toBe(true);
+    } else {
+      await expect(result).rejects.toMatchObject({ code: 'API_SCHEMA_FORBIDDEN' });
+      expect(svcCache.has(req.svc_key!)).toBe(false);
+    }
   });
 
   it('throws NO_DATABASE_ID when a route resolves without a database id (no default database)', async () => {

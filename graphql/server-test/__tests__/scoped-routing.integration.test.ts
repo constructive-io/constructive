@@ -136,7 +136,6 @@ describe('simple-seed-scoped: resolve_route (SQL level)', () => {
       anon_role: 'anonymous',
       schemas: [
         'simple-pets-public',
-        'simple-pets-private',
         'simple-pets-pets-public'
       ]
     });

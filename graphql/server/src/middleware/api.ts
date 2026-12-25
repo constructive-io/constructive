@@ -287,6 +287,32 @@ const queryByApiName = async (
   return result.rows[0] ?? null;
 };
 
+const validateApiSchemaOwnership = async (pool: Pool, api: ApiStructure): Promise<void> => {
+  if (!api.schema.length) return;
+
+  // Use the database's catalog, not schema names supplied by the route.
+  const { rows } = await pool.query<{ schema_name: string }>(
+    `SELECT schema_name FROM function_resolution.database_export_catalog($1)
+     WHERE schema_name = ANY($2::text[])`,
+    [api.databaseId, api.schema]
+  );
+  const ownedSchemas = new Set(rows.map(({ schema_name }) => schema_name));
+  const forbidden = () => Object.assign(
+    new Error(`API ${api.apiId} resolves to schemas not allowed for database ${api.databaseId}`), {
+      code: 'API_SCHEMA_FORBIDDEN'
+    }
+  );
+  if (api.schema.some((schema) => !ownedSchemas.has(schema))) throw forbidden();
+
+  if (api.schema.some((schema) => /[-_]private$/.test(schema))) {
+    const platform = await pool.query<{ platform: boolean }>(
+      'SELECT app_scope.platform_database_id() = $1::uuid AS platform',
+      [api.databaseId]
+    );
+    if (platform.rows[0]?.platform !== true) throw forbidden();
+  }
+};
+
 // =============================================================================
 // Resolution Logic
 // =============================================================================
@@ -480,6 +506,9 @@ const resolveApiConfig = async (
     assertDatabaseId(result);
     try {
       await validateServerLogin(result.tenantPool);
+      if (mode === 'scoped-route' || mode === 'api-name-header') {
+        await validateApiSchemaOwnership(routingPool, result);
+      }
       await validateApiRoles(result.tenantPool, result);
     } catch (error) {
       if (generationOf(cacheKey) === startedUnder) throw error;
@@ -559,7 +588,7 @@ export const createApiMiddleware = (opts: ApiOptions) => {
         return;
       }
 
-      if (err.code === 'API_ROLE_FORBIDDEN' || err.code === 'SERVER_LOGIN_FORBIDDEN') {
+      if (err.code === 'API_SCHEMA_FORBIDDEN' || err.code === 'API_ROLE_FORBIDDEN' || err.code === 'SERVER_LOGIN_FORBIDDEN') {
         log.error(`[api-middleware] ${err.code}:`, err.message);
         res.status(500).send(errorPage50x);
         return;
