@@ -7,6 +7,7 @@ jest.mock('../src/graphql-http', () => ({
 import { awaitDataPlane, probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
 import { type HttpGraphQLResponse, NoAnswerError, postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
+import { READINESS_QUERY } from '../src/readiness';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
 
@@ -278,7 +279,7 @@ describe('probeDatabaseSchemas', () => {
 
     await expect(probeDatabaseSchemas('db-1', { dataEndpoint: 'http://api-myapp.localhost/graphql' })).resolves.toEqual({ status: 'phantom' });
     expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockPost.mock.calls[0][0]).toMatchObject({ endpoint: 'http://api-myapp.localhost/graphql', query: '{ __typename }' });
+    expect(mockPost.mock.calls[0][0]).toMatchObject({ endpoint: 'http://api-myapp.localhost/graphql', query: READINESS_QUERY });
   });
 
   it('does not classify an HTTP 200 masked internal error on the app endpoint as phantom', async () => {

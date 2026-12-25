@@ -5,6 +5,7 @@ import { api } from '@constructive-io/sdk';
 import { failureText, signedOutFailure } from './failure';
 import { answerText, classifyBackendErrors, type GraphQLError, isRunStopped, NoAnswerError, pauseInRun, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
 import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, reprovisionAdvice } from './host';
+import { probeReadiness } from './readiness';
 
 
 export type UnreachableCause = 'network' | 'server' | 'rate-limited' | 'auth' | 'error';
@@ -168,9 +169,7 @@ export async function probeDatabaseDataPlane(
   options: { post?: typeof postGraphQL; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<DatabaseSchemaProbe> {
   const post = options.post ?? postGraphQL;
-  const answer = await post<{ __typename?: string }>({
-    endpoint: dataEndpoint,
-    query: '{ __typename }',
+  const answer = await probeReadiness(dataEndpoint, post, {
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
   });

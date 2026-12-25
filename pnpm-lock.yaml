@@ -2806,6 +2806,9 @@ importers:
       '@agentic-kit/session':
         specifier: workspace:^
         version: link:../../agentic/session/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/graphql-codegen':
         specifier: workspace:^
         version: link:../../graphql/codegen/dist
@@ -3610,6 +3613,9 @@ importers:
 
   pgpm/export:
     dependencies:
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/query-builder':
         specifier: workspace:^
         version: link:../../postgres/query-builder/dist
@@ -3634,6 +3640,9 @@ importers:
       glob:
         specifier: ^13.0.6
         version: 13.0.6
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       inflekt:
         specifier: ^0.8.1
         version: 0.8.1

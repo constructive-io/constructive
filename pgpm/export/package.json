@@ -44,6 +44,7 @@
     "pgsql-test": "workspace:^"
   },
   "dependencies": {
+    "@constructive-io/data": "^0.11.1",
     "@constructive-io/query-builder": "workspace:^",
     "@pgpmjs/core": "workspace:^",
     "@pgpmjs/migrate-client": "workspace:^",
@@ -52,6 +53,7 @@
     "@pgpmjs/types": "workspace:^",
     "csv-to-pg": "workspace:^",
     "glob": "^13.0.6",
+    "graphql": "16.13.0",
     "inflekt": "^0.8.1",
     "inquirerer": "^4.9.8",
     "pg": "^8.21.0",

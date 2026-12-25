@@ -33,6 +33,7 @@ jest.mock('@pgpmjs/migrate-client', () => ({
 // ---------------------------------------------------------------------------
 jest.mock('../src/graphql-client', () => ({
   GraphQLClient: jest.fn().mockImplementation(() => ({
+    describeTable: jest.fn().mockResolvedValue({}),
     fetchAllNodes: jest.fn().mockResolvedValue([])
   }))
 }));

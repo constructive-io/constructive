@@ -607,6 +607,11 @@ describe('a document the row rules of the app refuse', () => {
     const { json } = await run(argv);
     expect(json.error.code).toBe('permission-denied');
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['access', 'explain', 'notes']]);
+    // The read needs no `__type`, which an app can turn off, and asks for no part of a table it does not use.
+    const read = seen.find((call) => call.query.includes('query ConstructiveMeta {'))?.query;
+    expect(read).toContain('tableName');
+    expect(read).not.toMatch(/\bfields\b|\bscope\b/);
+    expect(seen.filter((call) => call.query.includes('__type('))).toEqual([]);
   });
 });
 
