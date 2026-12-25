@@ -143,6 +143,60 @@ describe('pg-cache pool-factory seam', () => {
     expect(factory).toHaveBeenCalledTimes(2);
   });
 
+  it('rejects getPgPool without invoking the factory while close() awaits disposal, then recovers after close()', async () => {
+    let releaseEnd!: () => void;
+    const endGate = new Promise<void>((resolve) => {
+      releaseEnd = resolve;
+    });
+    const firstPool = {
+      query: jest.fn(),
+      connect: jest.fn(),
+      end: jest.fn(() => endGate)
+    } as unknown as pg.Pool;
+    const secondPool = createMockPool();
+    const factory = jest.fn<pg.Pool, [any]>()
+      .mockReturnValueOnce(firstPool)
+      .mockReturnValueOnce(secondPool);
+    registerPgPoolFactory(factory);
+
+    const firstCfg = freshConfig();
+    const secondCfg = freshConfig();
+    expect(getPgPool(firstCfg)).toBe(firstPool);
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    const closing = pgCache.close();
+    expect(pgCache.isClosed).toBe(true);
+
+    expect(() => getPgPool(secondCfg)).toThrow(/Cannot add to cache after it has been closed/);
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    releaseEnd();
+    await closing;
+    expect(pgCache.isClosed).toBe(false);
+
+    expect(getPgPool(secondCfg)).toBe(secondPool);
+    expect(factory).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the newly created pool if pgCache.set() throws after factory() returns', () => {
+    const cfg = freshConfig();
+    const pool = createMockPool();
+    const factory = jest.fn(() => pool);
+    registerPgPoolFactory(factory);
+
+    const setSpy = jest.spyOn(pgCache, 'set').mockImplementationOnce(() => {
+      throw new Error('cache set failed');
+    });
+
+    try {
+      expect(() => getPgPool(cfg)).toThrow('cache set failed');
+      expect(factory).toHaveBeenCalledTimes(1);
+      expect(pool.end).toHaveBeenCalledTimes(1);
+    } finally {
+      setSpy.mockRestore();
+    }
+  });
+
   it('falls back to defaultPgPoolFactory when nothing is registered', () => {
     const cfg = freshConfig();
     // defaultPgPoolFactory builds a real pg.Pool but does NOT connect until a

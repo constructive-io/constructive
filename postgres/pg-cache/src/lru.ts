@@ -105,6 +105,10 @@ export class PgPoolCacheManager {
     };
   }
 
+  get isClosed(): boolean {
+    return this.closed;
+  }
+
   get(key: PgPoolKey): pg.Pool | undefined {
     if (this.closed) {
       log.warn(`Cache is closed, ignoring get(${key})`);
