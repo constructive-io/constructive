@@ -8,7 +8,7 @@ import {
   type SiteDeployApiClient
 } from '@constructive-io/site-deploy';
 
-import { createApiClient } from '../graphql';
+import { createDeployApiClient } from '../graphql';
 import { ensureAppOrigins, type OriginFinding, type OriginsBackend } from '../origins/ensure-origins';
 import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
@@ -180,7 +180,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     newSiteName: () => makeSiteName(options.projectName || options.databaseName)
   });
 
-  const apiClient = createApiClient(options.dataEndpoint, options.ownerBearer);
+  const apiClient = createDeployApiClient(options.dataEndpoint, options.ownerBearer, { signal: options.signal });
   const ignore = (logicalPath: string) =>
     logicalPath === '.well-known' || logicalPath.startsWith('.well-known/');
 

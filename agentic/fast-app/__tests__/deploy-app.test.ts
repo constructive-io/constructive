@@ -19,7 +19,7 @@ jest.mock('../src/deploy/auth-site', () => ({
   })
 }));
 jest.mock('../src/graphql', () => ({
-  createApiClient: () =>
+  createDeployApiClient: () =>
     jest.requireActual('./mock-api-client').mockApiClient(() => ({ data: { siteReleases: { nodes: [] as unknown[] } } }))
 }));
 
