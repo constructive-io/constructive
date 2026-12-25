@@ -1072,6 +1072,7 @@ describe('agentic-server router', () => {
       expect(capturedRequests[0].headers['x-entity-id']).toBe(ENTITY_ID);
       expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
       expect(capturedRequests[0].headers['x-llm-provider']).toBe('openai');
+      expect(capturedRequests[0].headers['x-opencode-session']).toBe('thread-1');
       expect(capturedRequests[0].body.model).toBe('gpt-4o-mini');
     });
 
@@ -1111,6 +1112,30 @@ describe('agentic-server router', () => {
       expect(capturedRequests[0].body.model).toBe('tenant-embedding-model');
     });
 
+    it('forwards an explicit x-opencode-session header and isolates sessions per thread', async () => {
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const first = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-alpha/messages`)
+        .set('x-opencode-session', 'opencode-conv-42')
+        .send({ messages: [{ role: 'user', content: 'First turn' }], stream: false });
+
+      expect(first.status).toBe(200);
+
+      const second = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-beta/messages`)
+        .set('x-opencode-session', '   ')
+        .send({ messages: [{ role: 'user', content: 'Second thread' }], stream: false });
+
+      expect(second.status).toBe(200);
+
+      expect(capturedRequests).toHaveLength(2);
+      expect(capturedRequests[0].headers['x-opencode-session']).toBe('opencode-conv-42');
+      expect(capturedRequests[1].headers['x-opencode-session']).toBe('thread-beta');
+    });
+
     it('routes embeddings through AGENTIC_SERVER_URL with identity headers', async () => {
       const ctx = createMockConstructiveContext();
       (ctx as any).databaseId = DATABASE_ID;
@@ -1127,6 +1152,22 @@ describe('agentic-server router', () => {
       expect(capturedRequests[0].headers['x-database-id']).toBe(DATABASE_ID);
       expect(capturedRequests[0].headers['x-entity-id']).toBe(ENTITY_ID);
       expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
+      expect(capturedRequests[0].headers['x-opencode-session']).toBeUndefined();
+    });
+
+    it('forwards x-opencode-session on embeddings when provided', async () => {
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .set('x-opencode-session', 'embed-session-1')
+        .send({ input: 'enterprise customers' });
+
+      expect(res.status).toBe(200);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].headers['x-opencode-session']).toBe('embed-session-1');
     });
 
     it('returns 502 on batch when the gateway fails', async () => {

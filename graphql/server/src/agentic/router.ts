@@ -158,18 +158,26 @@ class GatewayAdapter implements ChatAdapterLike, EmbeddingAdapterLike {
   private readonly root: string;
   private readonly provider: string;
   private readonly identity: MeteredIdentity | null;
+  private readonly opencodeSession?: string;
 
-  constructor(gatewayUrl: string, provider: string, identity: MeteredIdentity | null) {
+  constructor(
+    gatewayUrl: string,
+    provider: string,
+    identity: MeteredIdentity | null,
+    opencodeSession?: string
+  ) {
     this.root = normalizeGatewayUrl(gatewayUrl);
     this.provider = provider;
     this.identity = identity;
+    this.opencodeSession = opencodeSession?.trim() || undefined;
   }
 
   private headers(): Record<string, string> {
     return {
       'Content-Type': 'application/json',
       'X-LLM-Provider': this.provider,
-      ...(this.identity ? buildIdentityHeaders(this.identity) : {})
+      ...(this.identity ? buildIdentityHeaders(this.identity) : {}),
+      ...(this.opencodeSession ? { 'x-opencode-session': this.opencodeSession } : {})
     };
   }
 
@@ -282,7 +290,8 @@ function resolveMeteredIdentity(
 
 function resolveChatAdapter(
   llm: LlmConfig | null,
-  identity: MeteredIdentity | null
+  identity: MeteredIdentity | null,
+  opencodeSession?: string
 ): ResolvedChatAdapter | null {
   const env = getLlmEnvOptions();
   const provider = env.chat.provider;
@@ -291,7 +300,7 @@ function resolveChatAdapter(
 
   if (env.gateway.url) {
     return {
-      adapter: new GatewayAdapter(env.gateway.url, provider, identity),
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity, opencodeSession),
       model,
       baseUrl: env.gateway.url,
       provider
@@ -306,7 +315,8 @@ function resolveChatAdapter(
 
 function resolveEmbeddingAdapter(
   llm: LlmConfig | null,
-  identity: MeteredIdentity | null
+  identity: MeteredIdentity | null,
+  opencodeSession?: string
 ): ResolvedEmbeddingAdapter | null {
   const env = getLlmEnvOptions();
   const provider = env.embedding.provider;
@@ -315,7 +325,7 @@ function resolveEmbeddingAdapter(
 
   if (env.gateway.url) {
     return {
-      adapter: new GatewayAdapter(env.gateway.url, provider, identity),
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity, opencodeSession),
       model,
       provider
     };
@@ -518,7 +528,8 @@ async function handleSendMessage(
   // Resolve shared billing client bound to the RLS-verified route entity and LLM config
   const [billing, llm] = await Promise.all([ctx.useBilling(entityId), ctx.useLlm()]);
 
-  const chatAdapter = resolveChatAdapter(llm, resolveMeteredIdentity(ctx, entityId));
+  const opencodeSession = req.get('x-opencode-session')?.trim() || threadId;
+  const chatAdapter = resolveChatAdapter(llm, resolveMeteredIdentity(ctx, entityId), opencodeSession);
   if (!chatAdapter) {
     res.status(503).json({ error: 'No LLM provider configured' });
     return;
@@ -852,7 +863,8 @@ async function handleEmbed(
   }
 
   const llm = await ctx.useLlm();
-  const embedAdapter = resolveEmbeddingAdapter(llm, resolveMeteredIdentity(ctx, entityId));
+  const opencodeSession = req.get('x-opencode-session')?.trim() || undefined;
+  const embedAdapter = resolveEmbeddingAdapter(llm, resolveMeteredIdentity(ctx, entityId), opencodeSession);
   if (!embedAdapter) {
     res.status(503).json({ error: 'No embedding provider configured' });
     return;
