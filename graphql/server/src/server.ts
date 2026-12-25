@@ -1,5 +1,5 @@
 import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
-import { createCsrfMiddleware } from '@constructive-io/csrf';
+import { createCsrfError, createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
 import { createContextMiddleware } from '@constructive-io/express-context';
 import { getEnvOptions, resolveRouterPgConfig } from '@constructive-io/graphql-env';
@@ -37,7 +37,7 @@ import { createAuthenticateMiddleware, getBearerToken } from './middleware/auth'
 // Auth cookie handling is done via AuthCookiePlugin in grafserv
 import { clientIpMiddleware } from './middleware/client-ip';
 import { parseCookieValue, rejectInvalidSessionCookieHeader, SESSION_COOKIE_NAME } from './middleware/cookie';
-import { cors } from './middleware/cors';
+import { cors, isAllowedCsrfOrigin } from './middleware/cors';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { favicon } from './middleware/favicon';
 import { createFlushMiddleware, flushAllServices, flushService } from './middleware/flush';
@@ -62,6 +62,7 @@ const log = new Logger('server');
 const LISTENER_RETRY_MS = 5000;
 const LISTENER_QUERY_TIMEOUT_MS = 5000;
 const LISTENER_HEARTBEAT_MS = 30000;
+const CSRF_SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 /**
  * Creates and starts a GraphQL server instance
@@ -247,6 +248,7 @@ class Server {
     // CSRF protection for cookie-authenticated requests
     // Skip CSRF for Bearer token auth (not vulnerable to CSRF) and anonymous requests
     const csrf = createCsrfMiddleware({
+      ignoreMethods: CSRF_SAFE_METHODS,
       cookieOptions: {
         httpOnly: false, // SPA clients need to read this via document.cookie
         secure: process.env.NODE_ENV === 'production',
@@ -264,7 +266,13 @@ class Server {
         return next();
       }
       // Apply CSRF protection for cookie-authenticated requests
-      csrf.protect(req as any, res as any, next);
+      csrf.protect(req as any, res as any, (err) => {
+        if (err) return next(err);
+        if (!CSRF_SAFE_METHODS.includes(req.method.toUpperCase()) && !isAllowedCsrfOrigin(req, fallbackOrigin)) {
+          return next(createCsrfError('Request Origin is missing or not allowed', 'CSRF_ORIGIN_INVALID'));
+        }
+        next();
+      });
     };
     const csrfSetToken: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
       csrf.setToken(req as any, res as any, next);

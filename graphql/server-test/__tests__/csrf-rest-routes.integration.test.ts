@@ -174,7 +174,8 @@ describe('session cookie with a Bearer header authenticate ignores', () => {
 describe('cookie-authenticated request with a valid CSRF token', () => {
   const withToken = {
     Cookie: `${SESSION_COOKIE}; csrf_token=${CSRF_TOKEN}`,
-    'X-CSRF-Token': CSRF_TOKEN
+    'X-CSRF-Token': CSRF_TOKEN,
+    Origin: `http://${HOST}`
   };
   const json = { type: 'application/json', body: '{"width":1}' };
 
@@ -190,6 +191,16 @@ describe('cookie-authenticated request with a valid CSRF token', () => {
 
     expect(res.status).toBe(201);
     expect(await threadOwner(res.body.id)).toBe(USER_ID);
+  });
+
+  it.each(['/fn/resize', '/v1/threads'])('refuses an untrusted Origin on %s', async (url) => {
+    const before = await userRows();
+    const res = await post(url, { ...withToken, Origin: ATTACKER_ORIGIN }, SIMPLE_BODIES['text/plain']);
+
+    expect(res.status).toBe(403);
+    expect(res.headers['content-type']).toMatch(/application\/json/);
+    expect(res.body.error.code).toBe('CSRF_ORIGIN_INVALID');
+    expect(await userRows()).toBe(before);
   });
 });
 

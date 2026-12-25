@@ -474,6 +474,7 @@ describe('Cookie-authenticated GraphQL CSRF flow', () => {
     let req = request
       .post('/graphql')
       .set('Host', host)
+      .set('Origin', `http://${host}`)
       .set('Cookie', cookies.join('; '));
 
     if (csrfToken) {
