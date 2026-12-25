@@ -7,7 +7,7 @@ React Query query hook for platformGetSiteReleaseManifest
 ## Usage
 
 ```typescript
-usePlatformGetSiteReleaseManifestQuery({ targetCommitId: '<UUID>', targetSiteId: '<UUID>' })
+usePlatformGetSiteReleaseManifestQuery({ variables: { targetCommitId: '<UUID>', targetSiteId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ usePlatformGetSiteReleaseManifestQuery({ targetCommitId: '<UUID>', targetSiteId:
 ### Use usePlatformGetSiteReleaseManifestQuery
 
 ```typescript
-const { data, isLoading } = usePlatformGetSiteReleaseManifestQuery({ targetCommitId: '<UUID>', targetSiteId: '<UUID>' });
+const { data, isLoading } = usePlatformGetSiteReleaseManifestQuery({ variables: { targetCommitId: '<UUID>', targetSiteId: '<UUID>' } });
 ```

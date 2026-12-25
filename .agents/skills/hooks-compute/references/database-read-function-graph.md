@@ -7,7 +7,7 @@ React Query query hook for databaseReadFunctionGraph
 ## Usage
 
 ```typescript
-useDatabaseReadFunctionGraphQuery({ graphId: '<UUID>' })
+useDatabaseReadFunctionGraphQuery({ variables: { graphId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useDatabaseReadFunctionGraphQuery({ graphId: '<UUID>' })
 ### Use useDatabaseReadFunctionGraphQuery
 
 ```typescript
-const { data, isLoading } = useDatabaseReadFunctionGraphQuery({ graphId: '<UUID>' });
+const { data, isLoading } = useDatabaseReadFunctionGraphQuery({ variables: { graphId: '<UUID>' } });
 ```

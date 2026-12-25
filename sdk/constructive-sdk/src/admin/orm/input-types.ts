@@ -324,10 +324,11 @@ export interface AppInvite {
   inviteCount?: number | null;
   /** Maximum number of times this invite can be claimed; -1 means unlimited */
   inviteLimit?: number | null;
-  /** Unique random hex token used to redeem this invitation */
+  /** SHA-256 digest (hex) of the token that redeems this invitation; the token itself is never stored */
   inviteToken?: string | null;
   /** Whether this invitation is still valid and can be redeemed */
   inviteValid?: boolean | null;
+  issuedToken?: string | null;
   /** Whether this invite can be claimed by multiple recipients */
   multiple?: boolean | null;
   /** Phone number of the invited recipient in E.164 format (required when channel=sms) */
@@ -571,12 +572,13 @@ export interface OrgInvite {
   inviteCount?: number | null;
   /** Maximum number of times this invite can be claimed; -1 means unlimited */
   inviteLimit?: number | null;
-  /** Unique random hex token used to redeem this invitation */
+  /** SHA-256 digest (hex) of the token that redeems this invitation; the token itself is never stored */
   inviteToken?: string | null;
   /** Whether this invitation is still valid and can be redeemed */
   inviteValid?: boolean | null;
   /** Whether the resulting membership should be read-only when this invite is claimed */
   isReadOnly?: boolean | null;
+  issuedToken?: string | null;
   /** Whether this invite can be claimed by multiple recipients */
   multiple?: boolean | null;
   /** Phone number of the invited recipient in E.164 format (required when channel=sms) */
@@ -906,6 +908,7 @@ export type AppInviteSelect = {
   inviteLimit?: boolean;
   inviteToken?: boolean;
   inviteValid?: boolean;
+  issuedToken?: boolean;
   multiple?: boolean;
   phone?: boolean;
   profileId?: boolean;
@@ -1091,6 +1094,7 @@ export type OrgInviteSelect = {
   inviteToken?: boolean;
   inviteValid?: boolean;
   isReadOnly?: boolean;
+  issuedToken?: boolean;
   multiple?: boolean;
   phone?: boolean;
   profileId?: boolean;
@@ -2749,7 +2753,6 @@ export interface CreateAppInviteInput {
     expiresAt?: string;
     inviteCount?: number;
     inviteLimit?: number;
-    inviteToken?: string;
     inviteValid?: boolean;
     multiple?: boolean;
     phone?: string;
@@ -2764,7 +2767,6 @@ export interface AppInvitePatch {
   expiresAt?: string | null;
   inviteCount?: number | null;
   inviteLimit?: number | null;
-  inviteToken?: string | null;
   inviteValid?: boolean | null;
   multiple?: boolean | null;
   phone?: string | null;
@@ -3187,7 +3189,6 @@ export interface CreateOrgInviteInput {
     expiresAt?: string;
     inviteCount?: number;
     inviteLimit?: number;
-    inviteToken?: string;
     inviteValid?: boolean;
     isReadOnly?: boolean;
     multiple?: boolean;
@@ -3205,7 +3206,6 @@ export interface OrgInvitePatch {
   expiresAt?: string | null;
   inviteCount?: number | null;
   inviteLimit?: number | null;
-  inviteToken?: string | null;
   inviteValid?: boolean | null;
   isReadOnly?: boolean | null;
   multiple?: boolean | null;
@@ -3781,8 +3781,6 @@ export interface AppInviteInput {
   inviteCount?: number;
   /** Maximum number of times this invite can be claimed; -1 means unlimited */
   inviteLimit?: number;
-  /** Unique random hex token used to redeem this invitation */
-  inviteToken?: string;
   /** Whether this invitation is still valid and can be redeemed */
   inviteValid?: boolean;
   /** Whether this invite can be claimed by multiple recipients */
@@ -4005,8 +4003,6 @@ export interface OrgInviteInput {
   inviteCount?: number;
   /** Maximum number of times this invite can be claimed; -1 means unlimited */
   inviteLimit?: number;
-  /** Unique random hex token used to redeem this invitation */
-  inviteToken?: string;
   /** Whether this invitation is still valid and can be redeemed */
   inviteValid?: boolean;
   /** Whether the resulting membership should be read-only when this invite is claimed */
@@ -4536,6 +4532,17 @@ export type AppCapabilityConnectionSelect = {
   };
   totalCount?: boolean;
 };
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
 /** A connection to a list of `OrgCapability` values. */
 export interface OrgCapabilityConnection {
   edges: OrgCapabilityEdge[];
@@ -4554,6 +4561,22 @@ export type OrgCapabilityConnectionSelect = {
     select: PageInfoSelect;
   };
   totalCount?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
 };
 export interface AcceptAppInvitePayload {
   clientMutationId?: string | null;
@@ -5961,6 +5984,26 @@ export type OrgCapabilityEdgeSelect = {
   node?: {
     select: OrgCapabilitySelect;
   };
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 export interface ProvisionAppUserRecord {
   created?: boolean | null;

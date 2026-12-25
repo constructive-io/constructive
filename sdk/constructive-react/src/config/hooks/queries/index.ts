@@ -21,3 +21,5 @@ export * from './usePlatformSecretsQuery';
 export * from './usePlatformSecretQuery';
 export * from './useSecretsQuery';
 export * from './useSecretQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

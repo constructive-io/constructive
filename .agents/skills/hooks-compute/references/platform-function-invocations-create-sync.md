@@ -7,7 +7,7 @@ React Query mutation hook for platformFunctionInvocationsCreateSync
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformFunctionInvocationsCreateSyncMutation(); mutate({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } });
+const { mutate } = usePlatformFunctionInvocationsCreateSyncMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformFunctionInvocationsCreateSyncMutation(); mutate({ 
 ### Use usePlatformFunctionInvocationsCreateSyncMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformFunctionInvocationsCreateSyncMutation();
+const { mutate, isPending } = usePlatformFunctionInvocationsCreateSyncMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { entityId: '<UUID>', payload: '<JSON>', provenance: '<JSON>', routeBindingId: '<UUID>', taskIdentifier: '<String>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for infraSetAndCommit
 ## Usage
 
 ```typescript
-const { mutate } = useInfraSetAndCommitMutation(); mutate({ input: '<InfraSetAndCommitInput>' });
+const { mutate } = useInfraSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<InfraSetAndCommitInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useInfraSetAndCommitMutation(); mutate({ input: '<InfraSetAnd
 ### Use useInfraSetAndCommitMutation
 
 ```typescript
-const { mutate, isLoading } = useInfraSetAndCommitMutation();
+const { mutate, isPending } = useInfraSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<InfraSetAndCommitInput>' });
 ```

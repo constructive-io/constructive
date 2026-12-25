@@ -7,7 +7,7 @@ React Query mutation hook for _secretsSet
 ## Usage
 
 ```typescript
-const { mutate } = use_secretsSetMutation(); mutate({ input: '<_SecretsSetInput>' });
+const { mutate } = use_secretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<_SecretsSetInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = use_secretsSetMutation(); mutate({ input: '<_SecretsSetInput>
 ### Use use_secretsSetMutation
 
 ```typescript
-const { mutate, isLoading } = use_secretsSetMutation();
+const { mutate, isPending } = use_secretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<_SecretsSetInput>' });
 ```

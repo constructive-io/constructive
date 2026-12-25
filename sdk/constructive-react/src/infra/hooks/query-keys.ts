@@ -122,6 +122,16 @@ export const platformNamespaceEventKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformNamespaceEventKeys.details(), id] as const,
 } as const;
+
+// ============================================================================
+// Custom Query Keys
+// ============================================================================
+
+export const customQueryKeys = {
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
+} as const;
 /**
 
 // ============================================================================
@@ -156,6 +166,7 @@ export const queryKeys = {
   platformInfraStore: platformInfraStoreKeys,
   platformNamespace: platformNamespaceKeys,
   platformNamespaceEvent: platformNamespaceEventKeys,
+  custom: customQueryKeys,
 } as const;
 /** Type representing all available query key scopes */
 export type QueryKeyScope = keyof typeof queryKeys;

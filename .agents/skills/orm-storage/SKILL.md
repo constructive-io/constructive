@@ -1,13 +1,13 @@
 ---
 name: orm-storage
-description: ORM client for the storage API — provides typed CRUD operations for 4 tables and 7 custom operations
+description: ORM client for the storage API — provides typed CRUD operations for 4 tables and 9 custom operations
 ---
 
 # orm-storage
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the storage API — provides typed CRUD operations for 4 tables and 7 custom operations
+ORM client for the storage API — provides typed CRUD operations for 4 tables and 9 custom operations
 
 ## Usage
 
@@ -41,6 +41,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [file](references/file.md)
 - [platform-bucket](references/platform-bucket.md)
 - [platform-file](references/platform-file.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [files-rename](references/files-rename.md)
 - [platform-files-rename](references/platform-files-rename.md)
 - [provision-bucket](references/provision-bucket.md)

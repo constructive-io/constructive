@@ -7,7 +7,7 @@ React Query mutation hook for databaseStartExecution
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseStartExecutionMutation(); mutate({ input: '<DatabaseStartExecutionInput>' });
+const { mutate } = useDatabaseStartExecutionMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DatabaseStartExecutionInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseStartExecutionMutation(); mutate({ input: '<Databa
 ### Use useDatabaseStartExecutionMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseStartExecutionMutation();
+const { mutate, isPending } = useDatabaseStartExecutionMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DatabaseStartExecutionInput>' });
 ```

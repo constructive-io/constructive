@@ -13,6 +13,7 @@ export { PrincipalModel } from './principal';
 export { PrincipalEntityModel } from './principalEntity';
 export { PrincipalScopeOverrideModel } from './principalScopeOverride';
 export { RoleTypeModel } from './roleType';
+export { StepUpOptionsRecordModel } from './stepUpOptionsRecord';
 export { UserConnectedAccountModel } from './userConnectedAccount';
 export { UserModel } from './user';
 export { UserSettingModel } from './userSetting';

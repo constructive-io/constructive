@@ -1,13 +1,13 @@
 ---
 name: cli-auth
-description: CLI tool (csdk) for the auth API — provides CRUD commands for 15 tables and 71 custom operations
+description: CLI tool (csdk) for the auth API — provides CRUD commands for 16 tables and 73 custom operations
 ---
 
 # cli-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the auth API — provides CRUD commands for 15 tables and 71 custom operations
+CLI tool (csdk) for the auth API — provides CRUD commands for 16 tables and 73 custom operations
 
 ## Usage
 
@@ -66,6 +66,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [principal-entity](references/principal-entity.md)
 - [principal-scope-override](references/principal-scope-override.md)
 - [role-type](references/role-type.md)
+- [step-up-options-record](references/step-up-options-record.md)
 - [user-connected-account](references/user-connected-account.md)
 - [user](references/user.md)
 - [user-setting](references/user-setting.md)
@@ -75,7 +76,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [current-user](references/current-user.md)
 - [current-user-agent](references/current-user-agent.md)
 - [current-user-id](references/current-user-id.md)
+- [embed-text](references/embed-text.md)
 - [get-mfa-status](references/get-mfa-status.md)
+- [rag-query](references/rag-query.md)
 - [require-step-up](references/require-step-up.md)
 - [sign-in-options](references/sign-in-options.md)
 - [verify-email-password-required](references/verify-email-password-required.md)

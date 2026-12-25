@@ -7,8 +7,8 @@ React Query hooks for ProposalsChunk data operations
 ## Usage
 
 ```typescript
-useProposalsChunksQuery({ selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } } })
-useProposalsChunkQuery({ id: '<UUID>', selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } } })
+useProposalsChunksQuery({ selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } } })
+useProposalsChunkQuery({ id: '<UUID>', selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } } })
 useCreateProposalsChunkMutation({ selection: { fields: { id: true } } })
 useUpdateProposalsChunkMutation({ selection: { fields: { id: true } } })
 useDeleteProposalsChunkMutation({})
@@ -20,7 +20,7 @@ useDeleteProposalsChunkMutation({})
 
 ```typescript
 const { data, isLoading } = useProposalsChunksQuery({
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = useProposalsChunksQuery({
 const { mutate } = useCreateProposalsChunkMutation({
   selection: { fields: { id: true } },
 });
-mutate({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>', proposalsId: '<UUID>' });
+mutate({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', proposalsId: '<UUID>' });
 ```

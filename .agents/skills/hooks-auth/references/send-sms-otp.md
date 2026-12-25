@@ -7,7 +7,7 @@ React Query mutation hook for sendSmsOtp
 ## Usage
 
 ```typescript
-const { mutate } = useSendSmsOtpMutation(); mutate({ input: { phone: '<String>' } });
+const { mutate } = useSendSmsOtpMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { phone: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSendSmsOtpMutation(); mutate({ input: { phone: '<String>' 
 ### Use useSendSmsOtpMutation
 
 ```typescript
-const { mutate, isLoading } = useSendSmsOtpMutation();
+const { mutate, isPending } = useSendSmsOtpMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { phone: '<String>' } });
 ```

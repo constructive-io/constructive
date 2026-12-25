@@ -7,7 +7,7 @@ React Query mutation hook for addNodeAndSave
 ## Usage
 
 ```typescript
-const { mutate } = useAddNodeAndSaveMutation(); mutate({ input: '<AddNodeAndSaveInput>' });
+const { mutate } = useAddNodeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<AddNodeAndSaveInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAddNodeAndSaveMutation(); mutate({ input: '<AddNodeAndSave
 ### Use useAddNodeAndSaveMutation
 
 ```typescript
-const { mutate, isLoading } = useAddNodeAndSaveMutation();
+const { mutate, isPending } = useAddNodeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<AddNodeAndSaveInput>' });
 ```

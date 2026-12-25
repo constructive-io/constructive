@@ -11,3 +11,5 @@ export * from './usePlatformBucketsQuery';
 export * from './usePlatformBucketQuery';
 export * from './usePlatformFilesQuery';
 export * from './usePlatformFileQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

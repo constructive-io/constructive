@@ -244,6 +244,7 @@ export interface AgentModule {
   eventTableName?: string | null;
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
+  hasDelegation?: boolean | null;
   hasMachinePlacement?: boolean | null;
   hasParticipants?: boolean | null;
   hasPlans?: boolean | null;
@@ -281,6 +282,8 @@ export interface AgentModule {
   settleRunCostFunctionName?: string | null;
   taskTableId?: string | null;
   taskTableName?: string | null;
+  threadLinkTableId?: string | null;
+  threadLinkTableName?: string | null;
   threadTableId?: string | null;
   threadTableName?: string | null;
   workspaceTableId?: string | null;
@@ -2968,6 +2971,7 @@ export type AgentModuleSelect = {
   eventTableName?: boolean;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasDelegation?: boolean;
   hasMachinePlacement?: boolean;
   hasParticipants?: boolean;
   hasPlans?: boolean;
@@ -3005,6 +3009,8 @@ export type AgentModuleSelect = {
   settleRunCostFunctionName?: boolean;
   taskTableId?: boolean;
   taskTableName?: boolean;
+  threadLinkTableId?: boolean;
+  threadLinkTableName?: boolean;
   threadTableId?: boolean;
   threadTableName?: boolean;
   workspaceTableId?: boolean;
@@ -5194,6 +5200,8 @@ export interface AgentModuleFilter {
   hasAgents?: BooleanFilter;
   /** Filter by the object’s `hasAttachments` field. */
   hasAttachments?: BooleanFilter;
+  /** Filter by the object’s `hasDelegation` field. */
+  hasDelegation?: BooleanFilter;
   /** Filter by the object’s `hasMachinePlacement` field. */
   hasMachinePlacement?: BooleanFilter;
   /** Filter by the object’s `hasParticipants` field. */
@@ -5272,6 +5280,10 @@ export interface AgentModuleFilter {
   taskTableId?: UUIDFilter;
   /** Filter by the object’s `taskTableName` field. */
   taskTableName?: StringFilter;
+  /** Filter by the object’s `threadLinkTableId` field. */
+  threadLinkTableId?: UUIDFilter;
+  /** Filter by the object’s `threadLinkTableName` field. */
+  threadLinkTableName?: StringFilter;
   /** Filter by the object’s `threadTableId` field. */
   threadTableId?: UUIDFilter;
   /** Filter by the object’s `threadTableName` field. */
@@ -9683,6 +9695,8 @@ export type AgentModuleOrderBy =
   | 'HAS_AGENTS_DESC'
   | 'HAS_ATTACHMENTS_ASC'
   | 'HAS_ATTACHMENTS_DESC'
+  | 'HAS_DELEGATION_ASC'
+  | 'HAS_DELEGATION_DESC'
   | 'HAS_MACHINE_PLACEMENT_ASC'
   | 'HAS_MACHINE_PLACEMENT_DESC'
   | 'HAS_PARTICIPANTS_ASC'
@@ -9760,6 +9774,10 @@ export type AgentModuleOrderBy =
   | 'TASK_TABLE_ID_DESC'
   | 'TASK_TABLE_NAME_ASC'
   | 'TASK_TABLE_NAME_DESC'
+  | 'THREAD_LINK_TABLE_ID_ASC'
+  | 'THREAD_LINK_TABLE_ID_DESC'
+  | 'THREAD_LINK_TABLE_NAME_ASC'
+  | 'THREAD_LINK_TABLE_NAME_DESC'
   | 'THREAD_TABLE_ID_ASC'
   | 'THREAD_TABLE_ID_DESC'
   | 'THREAD_TABLE_NAME_ASC'
@@ -13610,6 +13628,7 @@ export interface CreateAgentModuleInput {
     eventTableName?: string;
     hasAgents?: boolean;
     hasAttachments?: boolean;
+    hasDelegation?: boolean;
     hasMachinePlacement?: boolean;
     hasParticipants?: boolean;
     hasPlans?: boolean;
@@ -13646,6 +13665,8 @@ export interface CreateAgentModuleInput {
     settleRunCostFunctionName?: string;
     taskTableId?: string;
     taskTableName?: string;
+    threadLinkTableId?: string;
+    threadLinkTableName?: string;
     threadTableId?: string;
     threadTableName?: string;
     workspaceTableId?: string;
@@ -13665,6 +13686,7 @@ export interface AgentModulePatch {
   eventTableName?: string | null;
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
+  hasDelegation?: boolean | null;
   hasMachinePlacement?: boolean | null;
   hasParticipants?: boolean | null;
   hasPlans?: boolean | null;
@@ -13701,6 +13723,8 @@ export interface AgentModulePatch {
   settleRunCostFunctionName?: string | null;
   taskTableId?: string | null;
   taskTableName?: string | null;
+  threadLinkTableId?: string | null;
+  threadLinkTableName?: string | null;
   threadTableId?: string | null;
   threadTableName?: string | null;
   workspaceTableId?: string | null;
@@ -18901,6 +18925,7 @@ export interface AgentModuleInput {
   eventTableName?: string;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasDelegation?: boolean;
   hasMachinePlacement?: boolean;
   hasParticipants?: boolean;
   hasPlans?: boolean;
@@ -18938,6 +18963,8 @@ export interface AgentModuleInput {
   settleRunCostFunctionName?: string;
   taskTableId?: string;
   taskTableName?: string;
+  threadLinkTableId?: string;
+  threadLinkTableName?: string;
   threadTableId?: string;
   threadTableName?: string;
   workspaceTableId?: string;
@@ -23347,7 +23374,34 @@ export interface BigIntFilter {
   /** Not included in the specified list. */
   notIn?: string[];
 }
+/** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
+};
 export interface ConstructBlueprintPayload {
   clientMutationId?: string | null;
   result?: string | null;
@@ -27383,6 +27437,26 @@ export type DeleteWebhookModulePayloadSelect = {
   webhookModuleEdge?: {
     select: WebhookModuleEdgeSelect;
   };
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 /** A `AgentModule` edge in the connection. */
 export interface AgentModuleEdge {

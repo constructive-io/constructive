@@ -7,7 +7,7 @@ React Query mutation hook for databaseGraphInitEmptyRepo
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseGraphInitEmptyRepoMutation(); mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
+const { mutate } = useDatabaseGraphInitEmptyRepoMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseGraphInitEmptyRepoMutation(); mutate({ input: { sI
 ### Use useDatabaseGraphInitEmptyRepoMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseGraphInitEmptyRepoMutation();
+const { mutate, isPending } = useDatabaseGraphInitEmptyRepoMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
 ```

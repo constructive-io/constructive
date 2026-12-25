@@ -25,6 +25,7 @@ import {
   principalEntityKeys,
   principalScopeOverrideKeys,
   roleTypeKeys,
+  stepUpOptionsRecordKeys,
   userConnectedAccountKeys,
   userKeys,
   userSettingKeys,
@@ -215,6 +216,23 @@ export const invalidate = {
         queryKey: roleTypeKeys.detail(id),
       }),
   },
+  /** Invalidate stepUpOptionsRecord queries */ stepUpOptionsRecord: {
+    /** Invalidate all stepUpOptionsRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: stepUpOptionsRecordKeys.all,
+      }),
+    /** Invalidate stepUpOptionsRecord list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: stepUpOptionsRecordKeys.lists(),
+      }),
+    /** Invalidate a specific stepUpOptionsRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: stepUpOptionsRecordKeys.detail(id),
+      }),
+  },
   /** Invalidate userConnectedAccount queries */ userConnectedAccount: {
     /** Invalidate all userConnectedAccount queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -379,6 +397,14 @@ export const remove = {
   /** Remove roleType from cache */ roleType: (queryClient: QueryClient, id: string | number) => {
     queryClient.removeQueries({
       queryKey: roleTypeKeys.detail(id),
+    });
+  },
+  /** Remove stepUpOptionsRecord from cache */ stepUpOptionsRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: stepUpOptionsRecordKeys.detail(id),
     });
   },
   /** Remove userConnectedAccount from cache */ userConnectedAccount: (

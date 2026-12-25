@@ -598,6 +598,12 @@ function App() {
 | `useUpdateWebhookEventMutation` | Mutation | Durable webhook acceptance log — one row per accepted delivery, deduplicated on (endpoint_id, external_event_id), linked to the pending function invocation it enqueued |
 | `useDeleteWebhookEventMutation` | Mutation | Durable webhook acceptance log — one row per accepted delivery, deduplicated on (endpoint_id, external_event_id), linked to the pending function invocation it enqueued |
 | `useDatabaseReadFunctionGraphQuery` | Query | databaseReadFunctionGraph |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useReadFunctionGraphQuery` | Query | readFunctionGraph |
 | `useAddEdgeMutation` | Mutation | addEdge |
 | `useAddEdgeAndSaveMutation` | Mutation | addEdgeAndSave |
@@ -2133,20 +2139,20 @@ create({ body: '<String>', commitSha: '<String>', createdByPrincipal: '<UUID>', 
 ```typescript
 // List all platformProposalsChunks
 const { data, isLoading } = usePlatformProposalsChunksQuery({
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one platformProposalsChunk
 const { data: item } = usePlatformProposalsChunkQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a platformProposalsChunk
 const { mutate: create } = useCreatePlatformProposalsChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformProposalsId: '<UUID>' });
+create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformProposalsId: '<UUID>' });
 ```
 
 ### PlatformRegistryBinding
@@ -2682,20 +2688,20 @@ create({ body: '<String>', commitSha: '<String>', createdByPrincipal: '<UUID>', 
 ```typescript
 // List all proposalsChunks
 const { data, isLoading } = useProposalsChunksQuery({
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one proposalsChunk
 const { data: item } = useProposalsChunkQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a proposalsChunk
 const { mutate: create } = useCreateProposalsChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>', proposalsId: '<UUID>' });
+create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', proposalsId: '<UUID>' });
 ```
 
 ### RegistryBinding
@@ -3133,6 +3139,35 @@ databaseReadFunctionGraph
   | Argument | Type |
   |----------|------|
   | `graphId` | UUID |
+
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useReadFunctionGraphQuery`
 

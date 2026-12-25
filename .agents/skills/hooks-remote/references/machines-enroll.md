@@ -7,7 +7,7 @@ React Query mutation hook for machinesEnroll
 ## Usage
 
 ```typescript
-const { mutate } = useMachinesEnrollMutation(); mutate({ input: { entityId: '<UUID>', isShared: '<Boolean>', label: '<String>', relayUrl: '<String>', tokenHash: '<String>' } });
+const { mutate } = useMachinesEnrollMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { entityId: '<UUID>', isShared: '<Boolean>', label: '<String>', relayUrl: '<String>', tokenHash: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useMachinesEnrollMutation(); mutate({ input: { entityId: '<UU
 ### Use useMachinesEnrollMutation
 
 ```typescript
-const { mutate, isLoading } = useMachinesEnrollMutation();
+const { mutate, isPending } = useMachinesEnrollMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { entityId: '<UUID>', isShared: '<Boolean>', label: '<String>', relayUrl: '<String>', tokenHash: '<String>' } });
 ```

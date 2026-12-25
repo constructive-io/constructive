@@ -62,12 +62,18 @@ csdk auth set-token <your-token>
 | `app-capabilities-get-mask` | appCapabilitiesGetMask |
 | `app-capabilities-get-mask-by-names` | appCapabilitiesGetMaskByNames |
 | `app-capabilities-get-padded-mask` | appCapabilitiesGetPaddedMask |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `get-organization-id` | getOrganizationId |
 | `org-capabilities-get-by-mask` | Reads and enables pagination through a set of `OrgCapability`. |
 | `org-capabilities-get-mask` | orgCapabilitiesGetMask |
 | `org-capabilities-get-mask-by-names` | orgCapabilitiesGetMaskByNames |
 | `org-capabilities-get-padded-mask` | orgCapabilitiesGetPaddedMask |
 | `org-is-manager-of` | orgIsManagerOf |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `accept-app-invite` | acceptAppInvite |
 | `accept-org-invite` | acceptOrgInvite |
 | `provision-app-user` | provisionAppUser |
@@ -329,13 +335,14 @@ CRUD operations for AppInvite records.
 | `inviteLimit` | Int |
 | `inviteToken` | String |
 | `inviteValid` | Boolean |
+| `issuedToken` | String |
 | `multiple` | Boolean |
 | `phone` | String |
 | `profileId` | UUID |
 | `senderId` | UUID |
 | `updatedAt` | Datetime |
 
-**Optional create fields (backend defaults):** `channel`, `data`, `email`, `expiresAt`, `inviteCount`, `inviteLimit`, `inviteToken`, `inviteValid`, `multiple`, `phone`, `profileId`, `senderId`
+**Optional create fields (backend defaults):** `channel`, `data`, `email`, `expiresAt`, `inviteCount`, `inviteLimit`, `inviteValid`, `multiple`, `phone`, `profileId`, `senderId`
 
 ### `app-membership`
 
@@ -825,6 +832,7 @@ CRUD operations for OrgInvite records.
 | `inviteToken` | String |
 | `inviteValid` | Boolean |
 | `isReadOnly` | Boolean |
+| `issuedToken` | String |
 | `multiple` | Boolean |
 | `phone` | String |
 | `profileId` | UUID |
@@ -833,7 +841,7 @@ CRUD operations for OrgInvite records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `entityId`
-**Optional create fields (backend defaults):** `channel`, `data`, `email`, `expiresAt`, `inviteCount`, `inviteLimit`, `inviteToken`, `inviteValid`, `isReadOnly`, `multiple`, `phone`, `profileId`, `receiverId`, `senderId`
+**Optional create fields (backend defaults):** `channel`, `data`, `email`, `expiresAt`, `inviteCount`, `inviteLimit`, `inviteValid`, `isReadOnly`, `multiple`, `phone`, `profileId`, `receiverId`, `senderId`
 
 ### `org-member`
 
@@ -1081,6 +1089,18 @@ appCapabilitiesGetPaddedMask
   |----------|------|
   | `--mask` | BitString |
 
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
 ### `get-organization-id`
 
 getOrganizationId
@@ -1153,6 +1173,23 @@ orgIsManagerOf
   | `--maxDepth` | Int |
   | `--targetEntityId` | UUID |
   | `--userId` | UUID |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `accept-app-invite`
 

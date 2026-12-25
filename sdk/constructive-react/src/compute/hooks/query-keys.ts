@@ -1234,6 +1234,9 @@ export const webhookEventKeys = {
 export const customQueryKeys = {
   /** Query key for databaseReadFunctionGraph */ databaseReadFunctionGraph: (variables?: object) =>
     ['databaseReadFunctionGraph', variables] as const,
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
   /** Query key for readFunctionGraph */ readFunctionGraph: (variables?: object) =>
     ['readFunctionGraph', variables] as const,
 } as const;

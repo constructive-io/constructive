@@ -36,6 +36,7 @@ csdk auth set-token <your-token>
 | `principal-entity` | principalEntity CRUD operations |
 | `principal-scope-override` | principalScopeOverride CRUD operations |
 | `role-type` | roleType CRUD operations |
+| `step-up-options-record` | stepUpOptionsRecord CRUD operations |
 | `user-connected-account` | userConnectedAccount CRUD operations |
 | `user` | user CRUD operations |
 | `user-setting` | userSetting CRUD operations |
@@ -45,7 +46,13 @@ csdk auth set-token <your-token>
 | `current-user` | currentUser |
 | `current-user-agent` | currentUserAgent |
 | `current-user-id` | currentUserId |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `get-mfa-status` | getMfaStatus |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `require-step-up` | requireStepUp |
 | `sign-in-options` | signInOptions |
 | `verify-email-password-required` | verifyEmailPasswordRequired |
@@ -357,13 +364,14 @@ CRUD operations for Principal records.
 | `id` | UUID |
 | `isReadOnly` | Boolean |
 | `name` | String |
+| `orgId` | UUID |
 | `ownerId` | UUID |
 | `parentPrincipalId` | UUID |
 | `updatedAt` | Datetime |
 | `useAdminOwner` | Boolean |
 | `userId` | UUID |
 
-**Required create fields:** `apiKeyMaxDuration`, `bypassStepUp`, `createdBySessionId`, `depth`, `expiresAt`, `id`, `isReadOnly`, `name`, `ownerId`, `parentPrincipalId`, `useAdminOwner`, `userId`
+**Required create fields:** `apiKeyMaxDuration`, `bypassStepUp`, `createdBySessionId`, `depth`, `expiresAt`, `id`, `isReadOnly`, `name`, `orgId`, `ownerId`, `parentPrincipalId`, `useAdminOwner`, `userId`
 
 ### `principal-entity`
 
@@ -439,6 +447,30 @@ CRUD operations for RoleType records.
 | `name` | String |
 
 **Required create fields:** `name`
+
+### `step-up-options-record`
+
+CRUD operations for StepUpOptionsRecord records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all stepUpOptionsRecord records |
+| `find-first` | Find first matching stepUpOptionsRecord record |
+| `get` | Get a stepUpOptionsRecord by id |
+| `update` | Update an existing stepUpOptionsRecord |
+| `delete` | Delete a stepUpOptionsRecord |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `acceptsShortcuts` | Boolean |
+| `attribute` | String |
+| `channel` | String |
+| `method` | String |
+| `serverVerified` | Boolean |
+
+**Required create fields:** `acceptsShortcuts`, `attribute`, `channel`, `method`, `serverVerified`
 
 ### `user-connected-account`
 
@@ -544,12 +576,21 @@ CRUD operations for UserSetting records.
 
 | Field | Type |
 |-------|------|
+| `chatCount` | String |
+| `chatSort` | String |
+| `compactionEnabled` | Boolean |
 | `createdAt` | Datetime |
+| `defaultPermissionMode` | String |
+| `defaultThinkingLevel` | String |
+| `hideThinkingBlock` | Boolean |
 | `id` | UUID |
 | `ownerId` | UUID |
+| `showSuggestedPrompts` | Boolean |
+| `sidebarSections` | JSON |
+| `theme` | String |
 | `updatedAt` | Datetime |
 
-**Optional create fields (backend defaults):** `ownerId`
+**Optional create fields (backend defaults):** `chatCount`, `chatSort`, `compactionEnabled`, `defaultPermissionMode`, `defaultThinkingLevel`, `hideThinkingBlock`, `ownerId`, `showSuggestedPrompts`, `sidebarSections`, `theme`
 
 ### `user-settings-security`
 
@@ -646,12 +687,41 @@ currentUserId
 - **Type:** query
 - **Arguments:** none
 
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
 ### `get-mfa-status`
 
 getMfaStatus
 
 - **Type:** query
 - **Arguments:** none
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `require-step-up`
 
@@ -662,6 +732,14 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `--acceptsShortcuts` | Boolean |
+  | `--maxAge.days` | Int |
+  | `--maxAge.hours` | Int |
+  | `--maxAge.minutes` | Int |
+  | `--maxAge.months` | Int |
+  | `--maxAge.seconds` | Float |
+  | `--maxAge.years` | Int |
+  | `--methods` | String |
   | `--stepUpType` | String |
 
 ### `sign-in-options`

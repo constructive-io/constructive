@@ -1,13 +1,13 @@
 ---
 name: cli-usage
-description: CLI tool (csdk) for the usage API — provides CRUD commands for 70 tables and 12 custom operations
+description: CLI tool (csdk) for the usage API — provides CRUD commands for 70 tables and 14 custom operations
 ---
 
 # cli-usage
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the usage API — provides CRUD commands for 70 tables and 12 custom operations
+CLI tool (csdk) for the usage API — provides CRUD commands for 70 tables and 14 custom operations
 
 ## Usage
 
@@ -130,6 +130,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [billing-usage-sync-status](references/billing-usage-sync-status.md)
 - [capture-app-limit-defaults](references/capture-app-limit-defaults.md)
 - [capture-org-limit-defaults](references/capture-org-limit-defaults.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [grant-billing-credits](references/grant-billing-credits.md)
 - [provision-bucket](references/provision-bucket.md)
 - [seed-app-limit-caps-defaults](references/seed-app-limit-caps-defaults.md)

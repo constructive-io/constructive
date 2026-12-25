@@ -138,6 +138,8 @@ export type AgentModuleOrderBy =
   | 'HAS_AGENTS_DESC'
   | 'HAS_ATTACHMENTS_ASC'
   | 'HAS_ATTACHMENTS_DESC'
+  | 'HAS_DELEGATION_ASC'
+  | 'HAS_DELEGATION_DESC'
   | 'HAS_MACHINE_PLACEMENT_ASC'
   | 'HAS_MACHINE_PLACEMENT_DESC'
   | 'HAS_PARTICIPANTS_ASC'
@@ -215,6 +217,10 @@ export type AgentModuleOrderBy =
   | 'TASK_TABLE_ID_DESC'
   | 'TASK_TABLE_NAME_ASC'
   | 'TASK_TABLE_NAME_DESC'
+  | 'THREAD_LINK_TABLE_ID_ASC'
+  | 'THREAD_LINK_TABLE_ID_DESC'
+  | 'THREAD_LINK_TABLE_NAME_ASC'
+  | 'THREAD_LINK_TABLE_NAME_DESC'
   | 'THREAD_TABLE_ID_ASC'
   | 'THREAD_TABLE_ID_DESC'
   | 'THREAD_TABLE_NAME_ASC'
@@ -4165,6 +4171,8 @@ export interface AgentModuleFilter {
   hasAgents?: BooleanFilter;
   /** Filter by the object’s `hasAttachments` field. */
   hasAttachments?: BooleanFilter;
+  /** Filter by the object’s `hasDelegation` field. */
+  hasDelegation?: BooleanFilter;
   /** Filter by the object’s `hasMachinePlacement` field. */
   hasMachinePlacement?: BooleanFilter;
   /** Filter by the object’s `hasParticipants` field. */
@@ -4243,6 +4251,10 @@ export interface AgentModuleFilter {
   taskTableId?: UUIDFilter;
   /** Filter by the object’s `taskTableName` field. */
   taskTableName?: StringFilter;
+  /** Filter by the object’s `threadLinkTableId` field. */
+  threadLinkTableId?: UUIDFilter;
+  /** Filter by the object’s `threadLinkTableName` field. */
+  threadLinkTableName?: StringFilter;
   /** Filter by the object’s `threadTableId` field. */
   threadTableId?: UUIDFilter;
   /** Filter by the object’s `threadTableName` field. */
@@ -4266,6 +4278,7 @@ export interface AgentModuleInput {
   eventTableName?: string;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasDelegation?: boolean;
   hasMachinePlacement?: boolean;
   hasParticipants?: boolean;
   hasPlans?: boolean;
@@ -4303,6 +4316,8 @@ export interface AgentModuleInput {
   settleRunCostFunctionName?: string;
   taskTableId?: string;
   taskTableName?: string;
+  threadLinkTableId?: string;
+  threadLinkTableName?: string;
   threadTableId?: string;
   threadTableName?: string;
   workspaceTableId?: string;
@@ -4322,6 +4337,7 @@ export interface AgentModulePatch {
   eventTableName?: string;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasDelegation?: boolean;
   hasMachinePlacement?: boolean;
   hasParticipants?: boolean;
   hasPlans?: boolean;
@@ -4359,6 +4375,8 @@ export interface AgentModulePatch {
   settleRunCostFunctionName?: string;
   taskTableId?: string;
   taskTableName?: string;
+  threadLinkTableId?: string;
+  threadLinkTableName?: string;
   threadTableId?: string;
   threadTableName?: string;
   workspaceTableId?: string;
@@ -15516,6 +15534,13 @@ export interface EmailsModuleConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `EntityTypeProvision` values. */
 export interface EntityTypeProvisionConnection {
   edges: EntityTypeProvisionEdge[];
@@ -15753,6 +15778,15 @@ export interface ProfilesModuleConnection {
   nodes: ProfilesModule[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
 }
 /** A connection to a list of `RateLimitMetersModule` values. */
 export interface RateLimitMetersModuleConnection {
@@ -17980,6 +18014,19 @@ export interface ProfilesModuleEdge {
   cursor?: string | null;
   /** The `ProfilesModule` at the end of the edge. */
   node?: ProfilesModule | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A `RateLimitMetersModule` edge in the connection. */
 export interface RateLimitMetersModuleEdge {

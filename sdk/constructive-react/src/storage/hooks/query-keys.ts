@@ -55,6 +55,16 @@ export const platformFileKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformFileKeys.details(), id] as const,
 } as const;
+
+// ============================================================================
+// Custom Query Keys
+// ============================================================================
+
+export const customQueryKeys = {
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
+} as const;
 /**
 
 // ============================================================================
@@ -82,6 +92,7 @@ export const queryKeys = {
   file: fileKeys,
   platformBucket: platformBucketKeys,
   platformFile: platformFileKeys,
+  custom: customQueryKeys,
 } as const;
 /** Type representing all available query key scopes */
 export type QueryKeyScope = keyof typeof queryKeys;

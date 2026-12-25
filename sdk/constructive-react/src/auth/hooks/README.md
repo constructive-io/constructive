@@ -74,6 +74,7 @@ function App() {
 | `useCreateRoleTypeMutation` | Mutation | Create a roleType |
 | `useUpdateRoleTypeMutation` | Mutation | Update a roleType |
 | `useDeleteRoleTypeMutation` | Mutation | Delete a roleType |
+| `useStepUpOptionsQuery` | Query | List all stepUpOptions |
 | `useUserConnectedAccountsQuery` | Query | List all userConnectedAccounts |
 | `useUserConnectedAccountQuery` | Query | Get one userConnectedAccount |
 | `useUpdateUserConnectedAccountMutation` | Mutation | Update a userConnectedAccount |
@@ -102,7 +103,13 @@ function App() {
 | `useCurrentUserQuery` | Query | currentUser |
 | `useCurrentUserAgentQuery` | Query | currentUserAgent |
 | `useCurrentUserIdQuery` | Query | currentUserId |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `useGetMfaStatusQuery` | Query | getMfaStatus |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useRequireStepUpQuery` | Query | requireStepUp |
 | `useSignInOptionsQuery` | Query | signInOptions |
 | `useVerifyEmailPasswordRequiredQuery` | Query | verifyEmailPasswordRequired |
@@ -293,13 +300,13 @@ create({ cc: '<String>', isPrimary: '<Boolean>', isVerified: '<Boolean>', name: 
 ```typescript
 // List all principals
 const { data, isLoading } = usePrincipalsQuery({
-  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
+  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
 });
 
 // Get one principal
 const { data: item } = usePrincipalQuery({
   principalId: '<UUID>',
-  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
+  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
 });
 
 ```
@@ -357,6 +364,16 @@ const { mutate: create } = useCreateRoleTypeMutation({
 create({ name: '<String>' });
 ```
 
+### StepUpOptionsRecord
+
+```typescript
+// List all stepUpOptions
+const { data, isLoading } = useStepUpOptionsQuery({
+  selection: { fields: { acceptsShortcuts: true, attribute: true, channel: true, method: true, serverVerified: true } },
+});
+
+```
+
 ### UserConnectedAccount
 
 ```typescript
@@ -399,20 +416,20 @@ create({ displayName: '<String>', profilePicture: '<Image>', type: '<Int>', user
 ```typescript
 // List all userSettings
 const { data, isLoading } = useUserSettingsQuery({
-  selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } },
+  selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } },
 });
 
 // Get one userSetting
 const { data: item } = useUserSettingQuery({
   id: '<UUID>',
-  selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } },
+  selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } },
 });
 
 // Create a userSetting
 const { mutate: create } = useCreateUserSettingMutation({
   selection: { fields: { id: true } },
 });
-create({ ownerId: '<UUID>' });
+create({ chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' });
 ```
 
 ### UserSettingsSecurity
@@ -487,12 +504,41 @@ currentUserId
 - **Type:** query
 - **Arguments:** none
 
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
 ### `useGetMfaStatusQuery`
 
 getMfaStatus
 
 - **Type:** query
 - **Arguments:** none
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useRequireStepUpQuery`
 
@@ -503,6 +549,9 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `acceptsShortcuts` | Boolean |
+  | `maxAge` | IntervalInput |
+  | `methods` | [String] |
   | `stepUpType` | String |
 
 ### `useSignInOptionsQuery`

@@ -7,7 +7,7 @@ React Query mutation hook for platformSecretsSet
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSecretsSetMutation(); mutate({ input: '<PlatformSecretsSetInput>' });
+const { mutate } = usePlatformSecretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<PlatformSecretsSetInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSecretsSetMutation(); mutate({ input: '<PlatformSe
 ### Use usePlatformSecretsSetMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSecretsSetMutation();
+const { mutate, isPending } = usePlatformSecretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<PlatformSecretsSetInput>' });
 ```
