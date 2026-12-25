@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.35.1](https://github.com/constructive-io/constructive/compare/12factor-env@1.35.0...12factor-env@1.35.1) (2026-12-25)
+
+**Note:** Version bump only for package 12factor-env
+
 # [1.35.0](https://github.com/constructive-io/constructive/compare/12factor-env@1.34.3...12factor-env@1.35.0) (2026-12-25)
 
 **Note:** Version bump only for package 12factor-env

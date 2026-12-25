@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.27.1](https://github.com/constructive-io/constructive/compare/gql-ast@3.27.0...gql-ast@3.27.1) (2026-12-25)
+
+**Note:** Version bump only for package gql-ast
+
 # [3.27.0](https://github.com/constructive-io/constructive/compare/gql-ast@3.26.3...gql-ast@3.27.0) (2026-12-25)
 
 **Note:** Version bump only for package gql-ast

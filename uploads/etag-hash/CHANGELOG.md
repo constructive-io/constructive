@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.34.1](https://github.com/constructive-io/constructive/compare/etag-hash@2.34.0...etag-hash@2.34.1) (2026-12-25)
+
+**Note:** Version bump only for package etag-hash
+
 # [2.34.0](https://github.com/constructive-io/constructive/compare/etag-hash@2.33.3...etag-hash@2.34.0) (2026-12-25)
 
 **Note:** Version bump only for package etag-hash

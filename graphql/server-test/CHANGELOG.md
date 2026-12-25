@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.53.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.53.0...graphql-server-test@3.53.1) (2026-12-25)
+
+### Bug Fixes
+
+- **server:** enforce Origin checks on cookie-authenticated requests ([#2281](https://github.com/constructive-io/constructive/issues/2281)) ([0c4479d](https://github.com/constructive-io/constructive/commit/0c4479d8a844184dca47295080f1dc017c598839))
+
 # [3.53.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.52.0...graphql-server-test@3.53.0) (2026-12-25)
 
 **Note:** Version bump only for package graphql-server-test

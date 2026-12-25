@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.38.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.0...@pgpmjs/core@7.38.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/core
+
 # [7.38.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.4...@pgpmjs/core@7.38.0) (2026-12-25)
 
 **Note:** Version bump only for package @pgpmjs/core
