@@ -45,9 +45,15 @@ export function buildBulkInsertSQL(
     updateColumns?: string[];
   }
 ): InsertBatch[] {
-  const colNames = columns.map((c) => `"${c.name}"`);
-  const colsPerRow = columns.length;
-  const maxRowsPerBatch = Math.floor(PG_MAX_PARAMS / colsPerRow);
+  // PostgreSQL requires INSERT on every column named in the target list, even
+  // for DEFAULT, so a plain insert names only the columns some row provides.
+  // Upsert keeps them all: its default SET clause is built from them.
+  const inserted = onConflict?.action === 'UPDATE'
+    ? columns
+    : columns.filter((c) => rows.some((row) => row[c.name] !== undefined));
+  const colNames = inserted.map((c) => `"${c.name}"`);
+  const colsPerRow = inserted.length;
+  const maxRowsPerBatch = colsPerRow ? Math.floor(PG_MAX_PARAMS / colsPerRow) : rows.length;
 
   const returningClause = returningColumns.length > 0
     ? returningColumns.map((c) => `"${c}"`).join(', ')
@@ -61,7 +67,7 @@ export function buildBulkInsertSQL(
 
     for (const row of batchRows) {
       const placeholders: string[] = [];
-      for (const col of columns) {
+      for (const col of inserted) {
         const val = row[col.name];
         if (val === undefined) {
           placeholders.push('DEFAULT');
@@ -75,7 +81,10 @@ export function buildBulkInsertSQL(
       valuePlaceholders.push(`(${placeholders.join(', ')})`);
     }
 
-    let text = `INSERT INTO ${tableName} (${colNames.join(', ')})\nVALUES ${valuePlaceholders.join(',\n       ')}`;
+    // With no provided column at all, a zero-column SELECT inserts all-default rows.
+    let text = colsPerRow
+      ? `INSERT INTO ${tableName} (${colNames.join(', ')})\nVALUES ${valuePlaceholders.join(',\n       ')}`
+      : `INSERT INTO ${tableName}\nSELECT FROM generate_series(1, ${batchRows.length})`;
 
     if (onConflict) {
       if (onConflict.conflictColumns && onConflict.conflictColumns.length > 0) {
