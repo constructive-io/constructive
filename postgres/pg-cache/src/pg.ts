@@ -311,12 +311,25 @@ export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig })
     }
   }
 
+  if (pgCache.isClosed) {
+    throw new Error(`Cannot add to cache after it has been closed (key: ${key})`);
+  }
+
   // Route through the registered driver (default = pg.Pool over TCP). A custom
   // factory may return any QueryablePool (e.g. an in-process PGlite pool); it is
   // treated as a pg.Pool since that is the only surface consumers use.
   const factory = getActivePgPoolFactory() ?? defaultPgPoolFactory;
   const pgPool = factory(pgConfig) as pg.Pool;
 
-  pgCache.set(key, pgPool, database);
+  try {
+    pgCache.set(key, pgPool, database);
+  } catch (err) {
+    try {
+      void Promise.resolve(pgPool.end()).catch(() => {});
+    } catch {
+      // Preserve the original cache error if ending the pool throws synchronously.
+    }
+    throw err;
+  }
   return pgPool;
 };
