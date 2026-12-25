@@ -61,6 +61,16 @@ describe('installModule()', () => {
     expect(pkgJson.dependencies['@pgpm-testing/totp']).toBe('1.2.0');
   });
 
+  it('preserves the order of declared requirements through installation and deploy resolution', async () => {
+    const ordered = ['uuid-ossp', 'pgcrypto', ...mod.getRequiredModules()];
+    mod.setModuleDependencies([...new Set(ordered)]);
+    await mod.installModules('@pgpm-testing/base32@1.2.0');
+
+    const project = new PgpmPackage(mod.getModulePath()!);
+    expect(project.getRequiredModules().slice(0, 2)).toEqual(['uuid-ossp', 'pgcrypto']);
+    expect(project.getModuleExtensions().resolved.slice(0, 2)).toEqual(['uuid-ossp', 'pgcrypto']);
+  });
+
   it('throws if package.json does not exist in module', async () => {
     fs.rmSync(path.join(mod.getModulePath()!, 'package.json'));
     await expect(

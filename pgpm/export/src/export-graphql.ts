@@ -14,9 +14,10 @@ import { Inquirerer } from 'inquirerer';
 
 import { exportGraphQLMeta } from './export-graphql-meta';
 import {
+  addSupabaseSyncChange,
   buildMetaRevertScript,
-  DB_REQUIRED_EXTENSIONS,
   detectMissingModules,
+  getDatabaseExportExtensions,
   installMissingModules,
   makeReplacer,
   META_COMMON_FOOTER,
@@ -50,6 +51,8 @@ export interface ExportGraphQLOptions {
   databaseId: string;
   /** Database display name */
   databaseName: string;
+  /** Persisted database-specific dependencies from the metadata API. */
+  exportRequires?: readonly string[] | null;
   /** Schema names selected for export */
   schema_names: string[];
   /** Schema rows (with name and schema_name) for the replacer */
@@ -104,6 +107,7 @@ export const exportGraphQL = async ({
   migrateHeaders,
   databaseId,
   databaseName,
+  exportRequires,
   schema_names,
   schemas,
   author,
@@ -211,9 +215,9 @@ export const exportGraphQL = async ({
   const dbExtensionDesc = extensionDesc || `${name} database schema for ${databaseName}`;
 
   if (sqlActionRows.length > 0) {
-    const dbMissingResult = await detectMissingModules(project, [...DB_REQUIRED_EXTENSIONS], prompter, argv);
-
     let dbRows = sqlActionRows as unknown as PgpmRow[];
+    const extensions = await getDatabaseExportExtensions(dbRows, exportRequires ?? []);
+    const dbMissingResult = await detectMissingModules(project, extensions, prompter, argv);
     if (granularity) {
       const { rows, warnings } = await restructureExportRows(dbRows, granularity);
       dbRows = rows;
@@ -223,6 +227,7 @@ export const exportGraphQL = async ({
     if (partition) {
       const { packages, warnings } = await partitionExportRows(dbRows, partition);
       warnings.forEach(warning => console.warn(`partition: ${warning}`));
+      await addSupabaseSyncChange(packages, extensions, schemas);
 
       for (const pkg of packages) {
         const pkgDir = await preparePackage({
@@ -231,7 +236,8 @@ export const exportGraphQL = async ({
           outdir: normalizedOutdir,
           name: pkg.name,
           description: `${pkg.name} (partitioned from ${name})`,
-          extensions: [...DB_REQUIRED_EXTENSIONS, ...pkg.requires],
+          extensions: [...extensions, ...pkg.requires],
+          syncDatabaseRequirements: true,
           prompter,
           repoName,
           username
@@ -244,13 +250,15 @@ export const exportGraphQL = async ({
         writePgpmFiles(pkg.rows, pkgOpts);
       }
     } else {
+      await addSupabaseSyncChange([{ rows: dbRows }], extensions, schemas);
       const dbModuleDir = await preparePackage({
         project,
         author,
         outdir: normalizedOutdir,
         name,
         description: dbExtensionDesc,
-        extensions: [...DB_REQUIRED_EXTENSIONS],
+        extensions,
+        syncDatabaseRequirements: true,
         prompter,
         repoName,
         username

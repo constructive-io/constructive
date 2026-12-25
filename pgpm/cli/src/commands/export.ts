@@ -108,9 +108,9 @@ export default async (
     });
 
     // Fetch databases via GraphQL
-    const dbRows = await metaClient.fetchAllNodes<{ id: string; name: string }>(
+    const dbRows = await metaClient.fetchAllNodes<{ id: string; name: string; exportRequires: string[] | null }>(
       'databases',
-      'id\nname'
+      'id\nname\nexportRequires'
     );
 
     if (!dbRows.length) {
@@ -202,6 +202,7 @@ export default async (
       headers: { 'X-Meta-Schema': 'true' },
       databaseId,
       databaseName: selectedDatabaseName,
+      exportRequires: selectedDatabase.exportRequires,
       schema_names,
       schemas: pgSchemaRows,
       author,
