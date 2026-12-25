@@ -9,6 +9,7 @@ import { ApiModel } from './models/api';
 import { ApiSchemaModel } from './models/apiSchema';
 import { ApiSettingModel } from './models/apiSetting';
 import { AstMigrationModel } from './models/astMigration';
+import { BucketModel } from './models/bucket';
 import { CheckConstraintModel } from './models/checkConstraint';
 import { CompositeTypeModel } from './models/compositeType';
 import { CorsSettingModel } from './models/corsSetting';
@@ -29,6 +30,7 @@ import { EnumModel } from './models/enum';
 import { ExclusionConstraintModel } from './models/exclusionConstraint';
 import { FieldBehaviorModel } from './models/fieldBehavior';
 import { FieldModel } from './models/field';
+import { FileModel } from './models/file';
 import { ForeignKeyConstraintBehaviorModel } from './models/foreignKeyConstraintBehavior';
 import { ForeignKeyConstraintModel } from './models/foreignKeyConstraint';
 import { FullTextSearchModel } from './models/fullTextSearch';
@@ -44,6 +46,7 @@ import { PartitionModel } from './models/partition';
 import { PlatformApiModel } from './models/platformApi';
 import { PlatformApiSchemaModel } from './models/platformApiSchema';
 import { PlatformApiSettingModel } from './models/platformApiSetting';
+import { PlatformBucketModel } from './models/platformBucket';
 import { PlatformCorsSettingModel } from './models/platformCorsSetting';
 import { PlatformDomainModel } from './models/platformDomain';
 import { PlatformDomainEventModel } from './models/platformDomainEvent';
@@ -51,6 +54,7 @@ import { PlatformDomainVerificationModel } from './models/platformDomainVerifica
 import { PlatformEmailIdentityModel } from './models/platformEmailIdentity';
 import { PlatformEmailProviderAccountModel } from './models/platformEmailProviderAccount';
 import { PlatformEmailSiteIdentityModel } from './models/platformEmailSiteIdentity';
+import { PlatformFileModel } from './models/platformFile';
 import { PlatformGetSitePreviewsRecordModel } from './models/platformGetSitePreviewsRecord';
 import { PlatformManagedDomainModel } from './models/platformManagedDomain';
 import { PlatformPageModel } from './models/platformPage';
@@ -102,6 +106,7 @@ export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from 
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
 export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
@@ -135,6 +140,7 @@ export function createClient(config: OrmClientConfig) {
     apiSchema: new ApiSchemaModel(client),
     apiSetting: new ApiSettingModel(client),
     astMigration: new AstMigrationModel(client),
+    bucket: new BucketModel(client),
     checkConstraint: new CheckConstraintModel(client),
     compositeType: new CompositeTypeModel(client),
     corsSetting: new CorsSettingModel(client),
@@ -155,6 +161,7 @@ export function createClient(config: OrmClientConfig) {
     exclusionConstraint: new ExclusionConstraintModel(client),
     fieldBehavior: new FieldBehaviorModel(client),
     field: new FieldModel(client),
+    file: new FileModel(client),
     foreignKeyConstraintBehavior: new ForeignKeyConstraintBehaviorModel(client),
     foreignKeyConstraint: new ForeignKeyConstraintModel(client),
     fullTextSearch: new FullTextSearchModel(client),
@@ -170,6 +177,7 @@ export function createClient(config: OrmClientConfig) {
     platformApi: new PlatformApiModel(client),
     platformApiSchema: new PlatformApiSchemaModel(client),
     platformApiSetting: new PlatformApiSettingModel(client),
+    platformBucket: new PlatformBucketModel(client),
     platformCorsSetting: new PlatformCorsSettingModel(client),
     platformDomain: new PlatformDomainModel(client),
     platformDomainEvent: new PlatformDomainEventModel(client),
@@ -177,6 +185,7 @@ export function createClient(config: OrmClientConfig) {
     platformEmailIdentity: new PlatformEmailIdentityModel(client),
     platformEmailProviderAccount: new PlatformEmailProviderAccountModel(client),
     platformEmailSiteIdentity: new PlatformEmailSiteIdentityModel(client),
+    platformFile: new PlatformFileModel(client),
     platformGetSitePreviewsRecord: new PlatformGetSitePreviewsRecordModel(client),
     platformManagedDomain: new PlatformManagedDomainModel(client),
     platformPage: new PlatformPageModel(client),

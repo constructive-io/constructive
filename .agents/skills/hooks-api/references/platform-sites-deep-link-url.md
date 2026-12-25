@@ -7,7 +7,7 @@ React Query query hook for platformSitesDeepLinkUrl
 ## Usage
 
 ```typescript
-usePlatformSitesDeepLinkUrlQuery({ linkSlug: '<String>', targetSiteId: '<UUID>' })
+usePlatformSitesDeepLinkUrlQuery({ variables: { linkSlug: '<String>', targetSiteId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ usePlatformSitesDeepLinkUrlQuery({ linkSlug: '<String>', targetSiteId: '<UUID>' 
 ### Use usePlatformSitesDeepLinkUrlQuery
 
 ```typescript
-const { data, isLoading } = usePlatformSitesDeepLinkUrlQuery({ linkSlug: '<String>', targetSiteId: '<UUID>' });
+const { data, isLoading } = usePlatformSitesDeepLinkUrlQuery({ variables: { linkSlug: '<String>', targetSiteId: '<UUID>' } });
 ```

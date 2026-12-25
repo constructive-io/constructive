@@ -51,6 +51,14 @@ export const astMigrationMutationKeys = {
   /** Delete astMigration mutation key */ delete: (id: string | number) =>
     ['mutation', 'astmigration', 'delete', id] as const,
 } as const;
+export const bucketMutationKeys = {
+  /** All bucket mutation keys */ all: ['mutation', 'bucket'] as const,
+  /** Create bucket mutation key */ create: () => ['mutation', 'bucket', 'create'] as const,
+  /** Update bucket mutation key */ update: (id: string | number) =>
+    ['mutation', 'bucket', 'update', id] as const,
+  /** Delete bucket mutation key */ delete: (id: string | number) =>
+    ['mutation', 'bucket', 'delete', id] as const,
+} as const;
 export const checkConstraintMutationKeys = {
   /** All checkConstraint mutation keys */ all: ['mutation', 'checkconstraint'] as const,
   /** Create checkConstraint mutation key */ create: () =>
@@ -225,6 +233,14 @@ export const fieldMutationKeys = {
   /** Delete field mutation key */ delete: (id: string | number) =>
     ['mutation', 'field', 'delete', id] as const,
 } as const;
+export const fileMutationKeys = {
+  /** All file mutation keys */ all: ['mutation', 'file'] as const,
+  /** Create file mutation key */ create: () => ['mutation', 'file', 'create'] as const,
+  /** Update file mutation key */ update: (id: string | number) =>
+    ['mutation', 'file', 'update', id] as const,
+  /** Delete file mutation key */ delete: (id: string | number) =>
+    ['mutation', 'file', 'delete', id] as const,
+} as const;
 export const foreignKeyConstraintBehaviorMutationKeys = {
   /** All foreignKeyConstraintBehavior mutation keys */ all: [
     'mutation',
@@ -368,6 +384,15 @@ export const platformApiSettingMutationKeys = {
   /** Delete platformApiSetting mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformapisetting', 'delete', id] as const,
 } as const;
+export const platformBucketMutationKeys = {
+  /** All platformBucket mutation keys */ all: ['mutation', 'platformbucket'] as const,
+  /** Create platformBucket mutation key */ create: () =>
+    ['mutation', 'platformbucket', 'create'] as const,
+  /** Update platformBucket mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformbucket', 'update', id] as const,
+  /** Delete platformBucket mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformbucket', 'delete', id] as const,
+} as const;
 export const platformCorsSettingMutationKeys = {
   /** All platformCorsSetting mutation keys */ all: ['mutation', 'platformcorssetting'] as const,
   /** Create platformCorsSetting mutation key */ create: () =>
@@ -442,6 +467,15 @@ export const platformEmailSiteIdentityMutationKeys = {
     ['mutation', 'platformemailsiteidentity', 'update', id] as const,
   /** Delete platformEmailSiteIdentity mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformemailsiteidentity', 'delete', id] as const,
+} as const;
+export const platformFileMutationKeys = {
+  /** All platformFile mutation keys */ all: ['mutation', 'platformfile'] as const,
+  /** Create platformFile mutation key */ create: () =>
+    ['mutation', 'platformfile', 'create'] as const,
+  /** Update platformFile mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformfile', 'update', id] as const,
+  /** Delete platformFile mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformfile', 'delete', id] as const,
 } as const;
 export const platformGetSitePreviewsRecordMutationKeys = {
   /** All platformGetSitePreviewsRecord mutation keys */ all: [
@@ -885,6 +919,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'domainsAssignSubdomain', identifier] as const)
       : (['mutation', 'domainsAssignSubdomain'] as const),
+  /** Mutation key for filesRename */ filesRename: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'filesRename', identifier] as const)
+      : (['mutation', 'filesRename'] as const),
   /** Mutation key for mintSitePreviewToken */ mintSitePreviewToken: (identifier?: string) =>
     identifier
       ? (['mutation', 'mintSitePreviewToken', identifier] as const)
@@ -905,6 +943,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'platformDomainsAssignSubdomain', identifier] as const)
       : (['mutation', 'platformDomainsAssignSubdomain'] as const),
+  /** Mutation key for platformFilesRename */ platformFilesRename: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'platformFilesRename', identifier] as const)
+      : (['mutation', 'platformFilesRename'] as const),
   /** Mutation key for platformMintSitePreviewToken */ platformMintSitePreviewToken: (
     identifier?: string
   ) =>
@@ -1021,6 +1063,30 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'updateFunctionFromSource', identifier] as const)
       : (['mutation', 'updateFunctionFromSource'] as const),
+  /** Mutation key for uploadFile */ uploadFile: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadFile', identifier] as const)
+      : (['mutation', 'uploadFile'] as const),
+  /** Mutation key for uploadFiles */ uploadFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadFiles', identifier] as const)
+      : (['mutation', 'uploadFiles'] as const),
+  /** Mutation key for uploadPlatformFile */ uploadPlatformFile: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadPlatformFile', identifier] as const)
+      : (['mutation', 'uploadPlatformFile'] as const),
+  /** Mutation key for uploadPlatformFiles */ uploadPlatformFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadPlatformFiles', identifier] as const)
+      : (['mutation', 'uploadPlatformFiles'] as const),
+  /** Mutation key for uploadPlatformSiteFiles */ uploadPlatformSiteFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadPlatformSiteFiles', identifier] as const)
+      : (['mutation', 'uploadPlatformSiteFiles'] as const),
+  /** Mutation key for uploadSiteFiles */ uploadSiteFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadSiteFiles', identifier] as const)
+      : (['mutation', 'uploadSiteFiles'] as const),
 } as const;
 /**
 
@@ -1049,6 +1115,7 @@ export const mutationKeys = {
   apiSchema: apiSchemaMutationKeys,
   apiSetting: apiSettingMutationKeys,
   astMigration: astMigrationMutationKeys,
+  bucket: bucketMutationKeys,
   checkConstraint: checkConstraintMutationKeys,
   compositeType: compositeTypeMutationKeys,
   corsSetting: corsSettingMutationKeys,
@@ -1069,6 +1136,7 @@ export const mutationKeys = {
   exclusionConstraint: exclusionConstraintMutationKeys,
   fieldBehavior: fieldBehaviorMutationKeys,
   field: fieldMutationKeys,
+  file: fileMutationKeys,
   foreignKeyConstraintBehavior: foreignKeyConstraintBehaviorMutationKeys,
   foreignKeyConstraint: foreignKeyConstraintMutationKeys,
   fullTextSearch: fullTextSearchMutationKeys,
@@ -1084,6 +1152,7 @@ export const mutationKeys = {
   platformApi: platformApiMutationKeys,
   platformApiSchema: platformApiSchemaMutationKeys,
   platformApiSetting: platformApiSettingMutationKeys,
+  platformBucket: platformBucketMutationKeys,
   platformCorsSetting: platformCorsSettingMutationKeys,
   platformDomain: platformDomainMutationKeys,
   platformDomainEvent: platformDomainEventMutationKeys,
@@ -1091,6 +1160,7 @@ export const mutationKeys = {
   platformEmailIdentity: platformEmailIdentityMutationKeys,
   platformEmailProviderAccount: platformEmailProviderAccountMutationKeys,
   platformEmailSiteIdentity: platformEmailSiteIdentityMutationKeys,
+  platformFile: platformFileMutationKeys,
   platformGetSitePreviewsRecord: platformGetSitePreviewsRecordMutationKeys,
   platformManagedDomain: platformManagedDomainMutationKeys,
   platformPage: platformPageMutationKeys,

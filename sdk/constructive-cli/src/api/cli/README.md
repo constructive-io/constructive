@@ -30,6 +30,7 @@ csdk auth set-token <your-token>
 | `api-schema` | apiSchema CRUD operations |
 | `api-setting` | apiSetting CRUD operations |
 | `ast-migration` | astMigration CRUD operations |
+| `bucket` | bucket CRUD operations |
 | `check-constraint` | checkConstraint CRUD operations |
 | `composite-type` | compositeType CRUD operations |
 | `cors-setting` | corsSetting CRUD operations |
@@ -50,6 +51,7 @@ csdk auth set-token <your-token>
 | `exclusion-constraint` | exclusionConstraint CRUD operations |
 | `field-behavior` | fieldBehavior CRUD operations |
 | `field` | field CRUD operations |
+| `file` | file CRUD operations |
 | `foreign-key-constraint-behavior` | foreignKeyConstraintBehavior CRUD operations |
 | `foreign-key-constraint` | foreignKeyConstraint CRUD operations |
 | `full-text-search` | fullTextSearch CRUD operations |
@@ -65,6 +67,7 @@ csdk auth set-token <your-token>
 | `platform-api` | platformApi CRUD operations |
 | `platform-api-schema` | platformApiSchema CRUD operations |
 | `platform-api-setting` | platformApiSetting CRUD operations |
+| `platform-bucket` | platformBucket CRUD operations |
 | `platform-cors-setting` | platformCorsSetting CRUD operations |
 | `platform-domain` | platformDomain CRUD operations |
 | `platform-domain-event` | platformDomainEvent CRUD operations |
@@ -72,6 +75,7 @@ csdk auth set-token <your-token>
 | `platform-email-identity` | platformEmailIdentity CRUD operations |
 | `platform-email-provider-account` | platformEmailProviderAccount CRUD operations |
 | `platform-email-site-identity` | platformEmailSiteIdentity CRUD operations |
+| `platform-file` | platformFile CRUD operations |
 | `platform-get-site-previews-record` | platformGetSitePreviewsRecord CRUD operations |
 | `platform-managed-domain` | platformManagedDomain CRUD operations |
 | `platform-page` | platformPage CRUD operations |
@@ -143,10 +147,12 @@ Requires both an embedding provider and a chat provider to be configured. |
 | `create-function-from-source` | Creates a `Function` from its `CREATE FUNCTION` source text. |
 | `delete-site-preview` | deleteSitePreview |
 | `domains-assign-subdomain` | domainsAssignSubdomain |
+| `files-rename` | filesRename |
 | `mint-site-preview-token` | mintSitePreviewToken |
 | `pages-install-pages` | pagesInstallPages |
 | `platform-delete-site-preview` | platformDeleteSitePreview |
 | `platform-domains-assign-subdomain` | platformDomainsAssignSubdomain |
+| `platform-files-rename` | platformFilesRename |
 | `platform-mint-site-preview-token` | platformMintSitePreviewToken |
 | `platform-pages-install-pages` | platformPagesInstallPages |
 | `platform-provision-site-preview` | platformProvisionSitePreview |
@@ -182,6 +188,12 @@ Example usage:
 | `suspend-database` | suspendDatabase |
 | `unsuspend-database` | unsuspendDatabase |
 | `update-function-from-source` | Replaces a `Function`'s definition from its source text; its database, schema and exposure are unchanged. |
+| `upload-file` | Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL. |
+| `upload-files` | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
+| `upload-platform-file` | Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL. |
+| `upload-platform-files` | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
+| `upload-platform-site-files` | uploadPlatformSiteFiles |
+| `upload-site-files` | uploadSiteFiles |
 
 ## Infrastructure Commands
 
@@ -362,6 +374,46 @@ CRUD operations for AstMigration records.
 | `verify` | JSON |
 
 **Required create fields:** `actionId`, `actionName`, `actorId`, `databaseId`, `deploy`, `deploys`, `name`, `payload`, `requires`, `revert`, `verify`
+
+### `bucket`
+
+CRUD operations for Bucket records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all bucket records |
+| `find-first` | Find first matching bucket record |
+| `get` | Get a bucket by id |
+| `create` | Create a new bucket |
+| `update` | Update an existing bucket |
+| `delete` | Delete a bucket |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `allowCustomKeys` | Boolean |
+| `allowedMimeTypes` | String |
+| `allowedOrigins` | String |
+| `createdAt` | Datetime |
+| `databaseId` | UUID |
+| `description` | String |
+| `destinationBucketId` | UUID |
+| `id` | UUID |
+| `isPublic` | Boolean |
+| `key` | String |
+| `maxBulkFiles` | Int |
+| `maxFileSize` | BigInt |
+| `physicalName` | String |
+| `provisionRequestedAt` | Datetime |
+| `stagingTtl` | Interval |
+| `tags` | String |
+| `type` | BucketType |
+| `updatedAt` | Datetime |
+
+**Required create fields:** `actorId`, `databaseId`, `key`
+**Optional create fields (backend defaults):** `allowCustomKeys`, `allowedMimeTypes`, `allowedOrigins`, `description`, `destinationBucketId`, `isPublic`, `maxFileSize`, `physicalName`, `provisionRequestedAt`, `stagingTtl`, `tags`, `type`
 
 ### `check-constraint`
 
@@ -1056,6 +1108,50 @@ CRUD operations for Field records.
 **Required create fields:** `name`, `tableId`, `type`
 **Optional create fields (backend defaults):** `apiRequired`, `category`, `chk`, `chkExpr`, `databaseId`, `defaultValue`, `description`, `fieldOrder`, `generationExpression`, `generationType`, `identityGeneration`, `identityOptions`, `isRequired`, `label`, `max`, `min`, `regexp`, `smartTags`, `tags`
 
+### `file`
+
+CRUD operations for File records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all file records |
+| `find-first` | Find first matching file record |
+| `get` | Get a file by id |
+| `update` | Update an existing file |
+| `delete` | Delete a file |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `bucketId` | UUID |
+| `contentHash` | String |
+| `createdAt` | Datetime |
+| `databaseId` | UUID |
+| `description` | String |
+| `downloadUrl` | String |
+| `expiryEnqueuedAt` | Datetime |
+| `filePath` | String |
+| `filename` | String |
+| `id` | UUID |
+| `isPublic` | Boolean |
+| `key` | String |
+| `logicalKey` | String |
+| `mimeType` | String |
+| `previousVersionId` | UUID |
+| `promotedAt` | Datetime |
+| `rejectionReason` | String |
+| `size` | BigInt |
+| `status` | FileStatus |
+| `tags` | String |
+| `updatedAt` | Datetime |
+| `upload` | Upload |
+| `uploadUrl` | String |
+| `uploadVersions` | FileVersion |
+
+**Required create fields:** `actorId`, `bucketId`, `contentHash`, `databaseId`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `logicalKey`, `mimeType`, `previousVersionId`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
+
 ### `foreign-key-constraint-behavior`
 
 CRUD operations for ForeignKeyConstraintBehavior records.
@@ -1542,6 +1638,45 @@ CRUD operations for PlatformApiSetting records.
 **Required create fields:** `apiId`
 **Optional create fields (backend defaults):** `enableAggregates`, `enableBulk`, `enableConnectionFilter`, `enableI18N`, `enableIntrospection`, `enableLlm`, `enableLtree`, `enableManyToMany`, `enablePostgis`, `enablePresignedUploads`, `enableRealtime`, `enableSearch`, `idleInTransactionTimeoutMs`, `lockTimeoutMs`, `maxConcurrentRequests`, `maxPageSize`, `maxQueryCost`, `maxQueryDepth`, `maxQueueWaitMs`, `maxRequestBytes`, `options`, `rateLimitBurst`, `rateLimitRpm`, `statementTimeoutMs`
 
+### `platform-bucket`
+
+CRUD operations for PlatformBucket records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all platformBucket records |
+| `find-first` | Find first matching platformBucket record |
+| `get` | Get a platformBucket by id |
+| `create` | Create a new platformBucket |
+| `update` | Update an existing platformBucket |
+| `delete` | Delete a platformBucket |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `allowCustomKeys` | Boolean |
+| `allowedMimeTypes` | String |
+| `allowedOrigins` | String |
+| `createdAt` | Datetime |
+| `description` | String |
+| `destinationBucketId` | UUID |
+| `id` | UUID |
+| `isPublic` | Boolean |
+| `key` | String |
+| `maxBulkFiles` | Int |
+| `maxFileSize` | BigInt |
+| `physicalName` | String |
+| `provisionRequestedAt` | Datetime |
+| `stagingTtl` | Interval |
+| `tags` | String |
+| `type` | BucketType |
+| `updatedAt` | Datetime |
+
+**Required create fields:** `actorId`, `key`
+**Optional create fields (backend defaults):** `allowCustomKeys`, `allowedMimeTypes`, `allowedOrigins`, `description`, `destinationBucketId`, `isPublic`, `maxFileSize`, `physicalName`, `provisionRequestedAt`, `stagingTtl`, `tags`, `type`
+
 ### `platform-cors-setting`
 
 CRUD operations for PlatformCorsSetting records.
@@ -1763,6 +1898,49 @@ CRUD operations for PlatformEmailSiteIdentity records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `emailIdentityId`, `siteId`
+
+### `platform-file`
+
+CRUD operations for PlatformFile records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all platformFile records |
+| `find-first` | Find first matching platformFile record |
+| `get` | Get a platformFile by id |
+| `update` | Update an existing platformFile |
+| `delete` | Delete a platformFile |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `bucketId` | UUID |
+| `contentHash` | String |
+| `createdAt` | Datetime |
+| `description` | String |
+| `downloadUrl` | String |
+| `expiryEnqueuedAt` | Datetime |
+| `filePath` | String |
+| `filename` | String |
+| `id` | UUID |
+| `isPublic` | Boolean |
+| `key` | String |
+| `logicalKey` | String |
+| `mimeType` | String |
+| `previousVersionId` | UUID |
+| `promotedAt` | Datetime |
+| `rejectionReason` | String |
+| `size` | BigInt |
+| `status` | FileStatus |
+| `tags` | String |
+| `updatedAt` | Datetime |
+| `upload` | Upload |
+| `uploadUrl` | String |
+| `uploadVersions` | FileVersion |
+
+**Required create fields:** `actorId`, `bucketId`, `contentHash`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `logicalKey`, `mimeType`, `previousVersionId`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
 
 ### `platform-get-site-previews-record`
 
@@ -3487,6 +3665,19 @@ domainsAssignSubdomain
   | `--input.label` | String |
   | `--input.maxAttempts` | Int |
 
+### `files-rename`
+
+filesRename
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.fileId` | UUID |
+  | `--input.newFilename` | String |
+
 ### `mint-site-preview-token`
 
 mintSitePreviewToken
@@ -3542,6 +3733,19 @@ platformDomainsAssignSubdomain
   | `--input.clientMutationId` | String |
   | `--input.label` | String |
   | `--input.maxAttempts` | Int |
+
+### `platform-files-rename`
+
+platformFilesRename
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.fileId` | UUID |
+  | `--input.newFilename` | String |
 
 ### `platform-mint-site-preview-token`
 
@@ -3882,6 +4086,94 @@ Replaces a `Function`'s definition from its source text; its database, schema an
   | `--input.clientMutationId` | String |
   | `--input.id` | UUID (required) |
   | `--input.source` | String (required) |
+
+### `upload-file`
+
+Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.bucketKey` | String |
+  | `--input.contentHash` | String (required) |
+  | `--input.contentType` | String (required) |
+  | `--input.databaseId` | UUID |
+  | `--input.filename` | String |
+  | `--input.isPublic` | Boolean |
+  | `--input.key` | String |
+  | `--input.size` | Int (required) |
+
+### `upload-files`
+
+Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.bucketKey` | String |
+  | `--input.databaseId` | UUID |
+  | `--input.files` | UploadFileBulkFileInput (required) |
+  | `--input.isPublic` | Boolean |
+
+### `upload-platform-file`
+
+Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.bucketKey` | String |
+  | `--input.contentHash` | String (required) |
+  | `--input.contentType` | String (required) |
+  | `--input.filename` | String |
+  | `--input.isPublic` | Boolean |
+  | `--input.key` | String |
+  | `--input.size` | Int (required) |
+
+### `upload-platform-files`
+
+Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.bucketKey` | String |
+  | `--input.files` | UploadPlatformFileBulkFileInput (required) |
+  | `--input.isPublic` | Boolean |
+
+### `upload-platform-site-files`
+
+uploadPlatformSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.checkOnly` | Boolean |
+  | `--input.files` | UploadPlatformSiteFileInput (required) |
+  | `--input.siteId` | UUID (required) |
+
+### `upload-site-files`
+
+uploadSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.checkOnly` | Boolean |
+  | `--input.files` | UploadSiteFileInput (required) |
+  | `--input.siteId` | UUID (required) |
 
 ## Output
 

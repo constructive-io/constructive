@@ -1375,6 +1375,581 @@ input BooleanFilter {
   notIn: [Boolean!]
 }
 
+"""
+Logical storage containers that group files with shared access policies and CDN behavior
+"""
+type Bucket {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID!
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean!
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+
+  """Reads and enables pagination through a set of `Bucket`."""
+  bucketsByDestinationBucketId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Bucket`."""
+    orderBy: [BucketOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: BucketFilter
+  ): BucketConnection!
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID!
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """Reads a single `Bucket` that is related to this `Bucket`."""
+  destinationBucket: Bucket
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+
+  """Reads and enables pagination through a set of `File`."""
+  files(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `File`."""
+    orderBy: [FileOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FileFilter
+  ): FileConnection!
+  id: UUID!
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean!
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String!
+
+  """
+  The most files one bulk-upload call accepts for this bucket. Batches larger than this are refused with BULK_UPLOAD_FILES_EXCEEDED.
+  """
+  maxBulkFiles: Int!
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """Reads and enables pagination through a set of `Site`."""
+  sites(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Site`."""
+    orderBy: [SiteOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: SiteFilter
+  ): SiteConnection!
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: Interval
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType!
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `Bucket` values."""
+type BucketConnection {
+  """
+  A list of edges which contains the `Bucket` and cursor to aid in pagination.
+  """
+  edges: [BucketEdge]!
+
+  """A list of `Bucket` objects."""
+  nodes: [Bucket]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `Bucket` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `Bucket` edge in the connection."""
+type BucketEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `Bucket` at the end of the edge."""
+  node: Bucket
+}
+
+"""
+A filter to be used against `Bucket` object types. All fields are combined with a logical ‘and.’
+"""
+input BucketFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Filter by the object’s `allowCustomKeys` field."""
+  allowCustomKeys: BooleanFilter
+
+  """Filter by the object’s `allowedMimeTypes` field."""
+  allowedMimeTypes: StringListFilter
+
+  """Filter by the object’s `allowedOrigins` field."""
+  allowedOrigins: StringListFilter
+
+  """Checks for all expressions in this list."""
+  and: [BucketFilter!]
+
+  """Filter by the object’s `bucketsByDestinationBucketId` relation."""
+  bucketsByDestinationBucketId: BucketToManyBucketFilter
+
+  """`bucketsByDestinationBucketId` exist."""
+  bucketsByDestinationBucketIdExist: Boolean
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `destinationBucket` relation."""
+  destinationBucket: BucketFilter
+
+  """A related `destinationBucket` exists."""
+  destinationBucketExists: Boolean
+
+  """Filter by the object’s `destinationBucketId` field."""
+  destinationBucketId: UUIDFilter
+
+  """Filter by the object’s `files` relation."""
+  files: BucketToManyFileFilter
+
+  """`files` exist."""
+  filesExist: Boolean
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `key` field."""
+  key: StringFilter
+
+  """Filter by the object’s `maxFileSize` field."""
+  maxFileSize: BigIntFilter
+
+  """Negates the expression."""
+  not: BucketFilter
+
+  """Checks for any expressions in this list."""
+  or: [BucketFilter!]
+
+  """Filter by the object’s `physicalName` field."""
+  physicalName: StringFilter
+
+  """Filter by the object’s `provisionRequestedAt` field."""
+  provisionRequestedAt: DatetimeFilter
+
+  """Filter by the object’s `sites` relation."""
+  sites: BucketToManySiteFilter
+
+  """`sites` exist."""
+  sitesExist: Boolean
+
+  """Filter by the object’s `stagingTtl` field."""
+  stagingTtl: IntervalFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `type` field."""
+  type: BucketTypeFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+}
+
+"""An input for mutations affecting `Bucket`"""
+input BucketInput {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID!
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID!
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String!
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: IntervalInput
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `Bucket`."""
+enum BucketOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ALLOWED_MIME_TYPES_ASC
+  ALLOWED_MIME_TYPES_DESC
+  ALLOWED_ORIGINS_ASC
+  ALLOWED_ORIGINS_DESC
+  ALLOW_CUSTOM_KEYS_ASC
+  ALLOW_CUSTOM_KEYS_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  DESTINATION_BUCKET_ID_ASC
+  DESTINATION_BUCKET_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KEY_ASC
+  KEY_DESC
+  MAX_FILE_SIZE_ASC
+  MAX_FILE_SIZE_DESC
+  NATURAL
+  PHYSICAL_NAME_ASC
+  PHYSICAL_NAME_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROVISION_REQUESTED_AT_ASC
+  PROVISION_REQUESTED_AT_DESC
+  STAGING_TTL_ASC
+  STAGING_TTL_DESC
+  TAGS_ASC
+  TAGS_DESC
+  TYPE_ASC
+  TYPE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `Bucket`. Fields that are set will be updated.
+"""
+input BucketPatch {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: IntervalInput
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType
+  updatedAt: Datetime
+}
+
+"""
+A filter to be used against many `Bucket` object types. All fields are combined with a logical ‘and.’
+"""
+input BucketToManyBucketFilter {
+  """Filters to entities where every related entity matches."""
+  every: BucketFilter
+
+  """Filters to entities where no related entity matches."""
+  none: BucketFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: BucketFilter
+}
+
+"""
+A filter to be used against many `File` object types. All fields are combined with a logical ‘and.’
+"""
+input BucketToManyFileFilter {
+  """Filters to entities where every related entity matches."""
+  every: FileFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FileFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FileFilter
+}
+
+"""
+A filter to be used against many `Site` object types. All fields are combined with a logical ‘and.’
+"""
+input BucketToManySiteFilter {
+  """Filters to entities where every related entity matches."""
+  every: SiteFilter
+
+  """Filters to entities where no related entity matches."""
+  none: SiteFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: SiteFilter
+}
+
+enum BucketType {
+  PRIVATE
+  PUBLIC
+  TEMP
+}
+
+"""
+A filter to be used against BucketType fields. All fields are combined with a logical ‘and.’
+"""
+input BucketTypeFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: BucketType
+
+  """Equal to the specified value."""
+  equalTo: BucketType
+
+  """Greater than the specified value."""
+  greaterThan: BucketType
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: BucketType
+
+  """Included in the specified list."""
+  in: [BucketType!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: BucketType
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: BucketType
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: BucketType
+
+  """Not equal to the specified value."""
+  notEqualTo: BucketType
+
+  """Not included in the specified list."""
+  notIn: [BucketType!]
+}
+
 """All input for the `cancelDatabaseTransfer` mutation."""
 input CancelDatabaseTransferInput {
   """
@@ -1797,6 +2372,65 @@ input ConstructiveInternalTypeImageFilter {
   notIn: [ConstructiveInternalTypeImage!]
 }
 
+scalar ConstructiveInternalTypeUpload
+
+"""
+A filter to be used against ConstructiveInternalTypeUpload fields. All fields are combined with a logical ‘and.’
+"""
+input ConstructiveInternalTypeUploadFilter {
+  """Contained by the specified JSON."""
+  containedBy: ConstructiveInternalTypeUpload
+
+  """Contains the specified JSON."""
+  contains: ConstructiveInternalTypeUpload
+
+  """Contains all of the specified keys."""
+  containsAllKeys: [String!]
+
+  """Contains any of the specified keys."""
+  containsAnyKeys: [String!]
+
+  """Contains the specified key."""
+  containsKey: String
+
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: ConstructiveInternalTypeUpload
+
+  """Equal to the specified value."""
+  equalTo: ConstructiveInternalTypeUpload
+
+  """Greater than the specified value."""
+  greaterThan: ConstructiveInternalTypeUpload
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: ConstructiveInternalTypeUpload
+
+  """Included in the specified list."""
+  in: [ConstructiveInternalTypeUpload!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: ConstructiveInternalTypeUpload
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: ConstructiveInternalTypeUpload
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: ConstructiveInternalTypeUpload
+
+  """Not equal to the specified value."""
+  notEqualTo: ConstructiveInternalTypeUpload
+
+  """Not included in the specified list."""
+  notIn: [ConstructiveInternalTypeUpload!]
+}
+
 """
 Scope-wide and per-API CORS origin configuration; NULL api_id means scope-wide default
 """
@@ -2030,6 +2664,41 @@ type CreateApiSettingPayload {
     """The method to use when ordering `ApiSetting`."""
     orderBy: [ApiSettingOrderBy!]! = [PRIMARY_KEY_ASC]
   ): ApiSettingEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `Bucket` mutation."""
+input CreateBucketInput {
+  """The `Bucket` to be created by this mutation."""
+  bucket: BucketInput!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+}
+
+"""The output of our create `Bucket` mutation."""
+type CreateBucketPayload {
+  """The `Bucket` that was created by this mutation."""
+  bucket: Bucket
+
+  """An edge for our `Bucket`. May be used by Relay 1."""
+  bucketEdge(
+    """The method to use when ordering `Bucket`."""
+    orderBy: [BucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): BucketEdge
 
   """
   The exact same `clientMutationId` that was provided in the mutation input,
@@ -3209,6 +3878,41 @@ type CreatePlatformApiSettingPayload {
     """The method to use when ordering `PlatformApiSetting`."""
     orderBy: [PlatformApiSettingOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformApiSettingEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the create `PlatformBucket` mutation."""
+input CreatePlatformBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `PlatformBucket` to be created by this mutation."""
+  platformBucket: PlatformBucketInput!
+}
+
+"""The output of our create `PlatformBucket` mutation."""
+type CreatePlatformBucketPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformBucket` that was created by this mutation."""
+  platformBucket: PlatformBucket
+
+  """An edge for our `PlatformBucket`. May be used by Relay 1."""
+  platformBucketEdge(
+    """The method to use when ordering `PlatformBucket`."""
+    orderBy: [PlatformBucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformBucketEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -7914,6 +8618,39 @@ type DeleteApiSettingPayload {
   query: Query
 }
 
+"""All input for the `deleteBucket` mutation."""
+input DeleteBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `Bucket` mutation."""
+type DeleteBucketPayload {
+  """The `Bucket` that was deleted by this mutation."""
+  bucket: Bucket
+
+  """An edge for our `Bucket`. May be used by Relay 1."""
+  bucketEdge(
+    """The method to use when ordering `Bucket`."""
+    orderBy: [BucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): BucketEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `deleteCheckConstraint` mutation."""
 input DeleteCheckConstraintInput {
   """
@@ -8574,6 +9311,39 @@ type DeleteFieldPayload {
   query: Query
 }
 
+"""All input for the `deleteFile` mutation."""
+input DeleteFileInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `File` mutation."""
+type DeleteFilePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `File` that was deleted by this mutation."""
+  file: File
+
+  """An edge for our `File`. May be used by Relay 1."""
+  fileEdge(
+    """The method to use when ordering `File`."""
+    orderBy: [FileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): FileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `deleteForeignKeyConstraintBehavior` mutation."""
 input DeleteForeignKeyConstraintBehaviorInput {
   """
@@ -9007,6 +9777,39 @@ type DeletePlatformApiSettingPayload {
   query: Query
 }
 
+"""All input for the `deletePlatformBucket` mutation."""
+input DeletePlatformBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlatformBucket` mutation."""
+type DeletePlatformBucketPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformBucket` that was deleted by this mutation."""
+  platformBucket: PlatformBucket
+
+  """An edge for our `PlatformBucket`. May be used by Relay 1."""
+  platformBucketEdge(
+    """The method to use when ordering `PlatformBucket`."""
+    orderBy: [PlatformBucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformBucketEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `deletePlatformCorsSetting` mutation."""
 input DeletePlatformCorsSettingInput {
   """
@@ -9233,6 +10036,39 @@ type DeletePlatformEmailSiteIdentityPayload {
     """The method to use when ordering `PlatformEmailSiteIdentity`."""
     orderBy: [PlatformEmailSiteIdentityOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformEmailSiteIdentityEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deletePlatformFile` mutation."""
+input DeletePlatformFileInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `PlatformFile` mutation."""
+type DeletePlatformFilePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformFile` that was deleted by this mutation."""
+  platformFile: PlatformFile
+
+  """An edge for our `PlatformFile`. May be used by Relay 1."""
+  platformFileEdge(
+    """The method to use when ordering `PlatformFile`."""
+    orderBy: [PlatformFileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformFileEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -14210,6 +15046,418 @@ input FieldToManyWebauthnSettingFilter {
   some: WebauthnSettingFilter
 }
 
+"""
+Individual file records within buckets, with immutable identity fields and mutable metadata
+"""
+type File {
+  """
+  User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization.
+  """
+  actorId: UUID!
+
+  """Reads a single `Bucket` that is related to this `File`."""
+  bucket: Bucket
+
+  """
+  Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
+  """
+  bucketId: UUID!
+
+  """
+  SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
+  """
+  contentHash: String
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID!
+
+  """Human-readable description or alt text for the file (mutable)"""
+  description: String
+
+  """
+  URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded.
+  """
+  downloadUrl(
+    """
+    Exact name of a generated image version. Omit or pass null for the original file. Returns null when the named version is unavailable or ambiguous.
+    """
+    version: String
+  ): String
+
+  """
+  When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
+  """
+  expiryEnqueuedAt: Datetime
+  filePath: String
+
+  """
+  Original filename provided by the uploader. Used for display and Content-Disposition header on download.
+  """
+  filename: String
+  id: UUID!
+
+  """
+  Whether this file is publicly readable. Inherited from bucket on INSERT.
+  """
+  isPublic: Boolean!
+
+  """
+  Server-allocated physical object key. Independent of the user logical key.
+  """
+  key: String!
+
+  """
+  User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects.
+  """
+  logicalKey: String
+
+  """
+  MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT.
+  """
+  mimeType: String!
+
+  """
+  Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
+  """
+  previousVersionId: UUID
+
+  """
+  When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged.
+  """
+  promotedAt: Datetime
+
+  """
+  Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
+  """
+  rejectionReason: String
+
+  """File size in bytes. Immutable after INSERT."""
+  size: BigInt!
+
+  """
+  File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop.
+  """
+  status: FileStatus!
+
+  """User-defined tags for categorization and search (mutable)"""
+  tags: [String]
+  updatedAt: Datetime
+
+  """
+  Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
+  """
+  upload: ConstructiveInternalTypeUpload
+
+  """
+  URL to fetch `upload`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  uploadUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `upload`, narrowest first, each with a URL. Empty when there are none.
+  """
+  uploadVersions: [FileVersion!]
+}
+
+"""A connection to a list of `File` values."""
+type FileConnection {
+  """
+  A list of edges which contains the `File` and cursor to aid in pagination.
+  """
+  edges: [FileEdge]!
+
+  """A list of `File` objects."""
+  nodes: [File]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `File` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `File` edge in the connection."""
+type FileEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `File` at the end of the edge."""
+  node: File
+}
+
+"""
+A filter to be used against `File` object types. All fields are combined with a logical ‘and.’
+"""
+input FileFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [FileFilter!]
+
+  """Filter by the object’s `bucket` relation."""
+  bucket: BucketFilter
+
+  """Filter by the object’s `bucketId` field."""
+  bucketId: UUIDFilter
+
+  """Filter by the object’s `contentHash` field."""
+  contentHash: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `expiryEnqueuedAt` field."""
+  expiryEnqueuedAt: DatetimeFilter
+
+  """Filter by the object’s `filename` field."""
+  filename: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `key` field."""
+  key: StringFilter
+
+  """Filter by the object’s `logicalKey` field."""
+  logicalKey: StringFilter
+
+  """Filter by the object’s `mimeType` field."""
+  mimeType: StringFilter
+
+  """Negates the expression."""
+  not: FileFilter
+
+  """Checks for any expressions in this list."""
+  or: [FileFilter!]
+
+  """Filter by the object’s `previousVersionId` field."""
+  previousVersionId: UUIDFilter
+
+  """Filter by the object’s `promotedAt` field."""
+  promotedAt: DatetimeFilter
+
+  """Filter by the object’s `rejectionReason` field."""
+  rejectionReason: StringFilter
+
+  """Filter by the object’s `size` field."""
+  size: BigIntFilter
+
+  """Filter by the object’s `status` field."""
+  status: FileStatusFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `upload` field."""
+  upload: ConstructiveInternalTypeUploadFilter
+}
+
+"""Methods to use when ordering `File`."""
+enum FileOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  BUCKET_ID_ASC
+  BUCKET_ID_DESC
+  CONTENT_HASH_ASC
+  CONTENT_HASH_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  EXPIRY_ENQUEUED_AT_ASC
+  EXPIRY_ENQUEUED_AT_DESC
+  FILENAME_ASC
+  FILENAME_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KEY_ASC
+  KEY_DESC
+  LOGICAL_KEY_ASC
+  LOGICAL_KEY_DESC
+  MIME_TYPE_ASC
+  MIME_TYPE_DESC
+  NATURAL
+  PREVIOUS_VERSION_ID_ASC
+  PREVIOUS_VERSION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROMOTED_AT_ASC
+  PROMOTED_AT_DESC
+  REJECTION_REASON_ASC
+  REJECTION_REASON_DESC
+  SIZE_ASC
+  SIZE_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TAGS_ASC
+  TAGS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPLOAD_ASC
+  UPLOAD_DESC
+}
+
+"""Represents an update to a `File`. Fields that are set will be updated."""
+input FilePatch {
+  """
+  User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization.
+  """
+  actorId: UUID
+
+  """
+  Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
+  """
+  bucketId: UUID
+
+  """
+  SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
+  """
+  contentHash: String
+  createdAt: Datetime
+
+  """Database that owns this resource (database-scoped isolation)"""
+  databaseId: UUID
+
+  """Human-readable description or alt text for the file (mutable)"""
+  description: String
+
+  """
+  When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
+  """
+  expiryEnqueuedAt: Datetime
+
+  """
+  Original filename provided by the uploader. Used for display and Content-Disposition header on download.
+  """
+  filename: String
+  id: UUID
+
+  """
+  Whether this file is publicly readable. Inherited from bucket on INSERT.
+  """
+  isPublic: Boolean
+
+  """
+  Server-allocated physical object key. Independent of the user logical key.
+  """
+  key: String
+
+  """
+  User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects.
+  """
+  logicalKey: String
+
+  """
+  MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT.
+  """
+  mimeType: String
+
+  """
+  Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
+  """
+  previousVersionId: UUID
+
+  """
+  When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged.
+  """
+  promotedAt: Datetime
+
+  """
+  Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
+  """
+  rejectionReason: String
+
+  """File size in bytes. Immutable after INSERT."""
+  size: BigInt
+
+  """
+  File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop.
+  """
+  status: FileStatus
+
+  """User-defined tags for categorization and search (mutable)"""
+  tags: [String]
+  updatedAt: Datetime
+
+  """
+  Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
+  """
+  upload: ConstructiveInternalTypeUpload
+}
+
+enum FileStatus {
+  PROCESSED
+  REJECTED
+  REQUESTED
+  SUPERSEDED
+  UPLOADED
+}
+
+"""
+A filter to be used against FileStatus fields. All fields are combined with a logical ‘and.’
+"""
+input FileStatusFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: FileStatus
+
+  """Equal to the specified value."""
+  equalTo: FileStatus
+
+  """Greater than the specified value."""
+  greaterThan: FileStatus
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: FileStatus
+
+  """Included in the specified list."""
+  in: [FileStatus!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: FileStatus
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: FileStatus
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: FileStatus
+
+  """Not equal to the specified value."""
+  notEqualTo: FileStatus
+
+  """Not included in the specified list."""
+  notIn: [FileStatus!]
+}
+
 """One version rendered beside a file, with a URL to fetch it."""
 type FileVersion {
   format: String
@@ -14219,6 +15467,38 @@ type FileVersion {
   size: Int
   url: String!
   width: Int
+}
+
+"""All input for the `filesRename` mutation."""
+input FilesRenameInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  fileId: UUID
+  newFilename: String
+}
+
+"""The output of our `filesRename` mutation."""
+type FilesRenamePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """An edge for our `File`. May be used by Relay 1."""
+  fileEdge(
+    """The method to use when ordering `File`."""
+    orderBy: [FileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): FileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: File
 }
 
 """
@@ -15919,6 +17199,102 @@ input IntFilter {
 }
 
 """
+An interval of time that has passed where the smallest distinct unit is a second.
+"""
+type Interval {
+  """A quantity of days."""
+  days: Int
+
+  """A quantity of hours."""
+  hours: Int
+
+  """A quantity of minutes."""
+  minutes: Int
+
+  """A quantity of months."""
+  months: Int
+
+  """
+  A quantity of seconds. This is the only non-integer field, as all the other
+  fields will dump their overflow into a smaller unit of time. Intervals don’t
+  have a smaller unit than seconds.
+  """
+  seconds: Float
+
+  """A quantity of years."""
+  years: Int
+}
+
+"""
+A filter to be used against Interval fields. All fields are combined with a logical ‘and.’
+"""
+input IntervalFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: IntervalInput
+
+  """Equal to the specified value."""
+  equalTo: IntervalInput
+
+  """Greater than the specified value."""
+  greaterThan: IntervalInput
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: IntervalInput
+
+  """Included in the specified list."""
+  in: [IntervalInput!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: IntervalInput
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: IntervalInput
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: IntervalInput
+
+  """Not equal to the specified value."""
+  notEqualTo: IntervalInput
+
+  """Not included in the specified list."""
+  notIn: [IntervalInput!]
+}
+
+"""
+An interval of time that has passed where the smallest distinct unit is a second.
+"""
+input IntervalInput {
+  """A quantity of days."""
+  days: Int
+
+  """A quantity of hours."""
+  hours: Int
+
+  """A quantity of minutes."""
+  minutes: Int
+
+  """A quantity of months."""
+  months: Int
+
+  """
+  A quantity of seconds. This is the only non-integer field, as all the other
+  fields will dump their overflow into a smaller unit of time. Intervals don’t
+  have a smaller unit than seconds.
+  """
+  seconds: Float
+
+  """A quantity of years."""
+  years: Int
+}
+
+"""
 Represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
 scalar JSON
@@ -16929,6 +18305,14 @@ type Mutation {
     input: CreateApiSettingInput!
   ): CreateApiSettingPayload
 
+  """Creates a single `Bucket`."""
+  createBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateBucketInput!
+  ): CreateBucketPayload
+
   """Creates a single `CheckConstraint`."""
   createCheckConstraint(
     """
@@ -17200,6 +18584,14 @@ type Mutation {
     """
     input: CreatePlatformApiSettingInput!
   ): CreatePlatformApiSettingPayload
+
+  """Creates a single `PlatformBucket`."""
+  createPlatformBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreatePlatformBucketInput!
+  ): CreatePlatformBucketPayload
 
   """Creates a single `PlatformCorsSetting`."""
   createPlatformCorsSetting(
@@ -17625,6 +19017,14 @@ type Mutation {
     input: DeleteApiSettingInput!
   ): DeleteApiSettingPayload
 
+  """Deletes a single `Bucket` using a unique key."""
+  deleteBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteBucketInput!
+  ): DeleteBucketPayload
+
   """Deletes a single `CheckConstraint` using a unique key."""
   deleteCheckConstraint(
     """
@@ -17785,6 +19185,14 @@ type Mutation {
     input: DeleteFieldBehaviorInput!
   ): DeleteFieldBehaviorPayload
 
+  """Deletes a single `File` using a unique key."""
+  deleteFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteFileInput!
+  ): DeleteFilePayload
+
   """Deletes a single `ForeignKeyConstraint` using a unique key."""
   deleteForeignKeyConstraint(
     """
@@ -17889,6 +19297,14 @@ type Mutation {
     input: DeletePlatformApiSettingInput!
   ): DeletePlatformApiSettingPayload
 
+  """Deletes a single `PlatformBucket` using a unique key."""
+  deletePlatformBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlatformBucketInput!
+  ): DeletePlatformBucketPayload
+
   """Deletes a single `PlatformCorsSetting` using a unique key."""
   deletePlatformCorsSetting(
     """
@@ -17944,6 +19360,14 @@ type Mutation {
     """
     input: DeletePlatformEmailSiteIdentityInput!
   ): DeletePlatformEmailSiteIdentityPayload
+
+  """Deletes a single `PlatformFile` using a unique key."""
+  deletePlatformFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePlatformFileInput!
+  ): DeletePlatformFilePayload
 
   """Deletes a single `PlatformManagedDomain` using a unique key."""
   deletePlatformManagedDomain(
@@ -18300,6 +19724,12 @@ type Mutation {
     """
     input: DomainsAssignSubdomainInput!
   ): DomainsAssignSubdomainPayload
+  filesRename(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: FilesRenameInput!
+  ): FilesRenamePayload
   mintSitePreviewToken(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -18324,6 +19754,12 @@ type Mutation {
     """
     input: PlatformDomainsAssignSubdomainInput!
   ): PlatformDomainsAssignSubdomainPayload
+  platformFilesRename(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: PlatformFilesRenameInput!
+  ): PlatformFilesRenamePayload
   platformMintSitePreviewToken(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -18501,6 +19937,14 @@ type Mutation {
     input: UpdateApiSettingInput!
   ): UpdateApiSettingPayload
 
+  """Updates a single `Bucket` using a unique key and a patch."""
+  updateBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateBucketInput!
+  ): UpdateBucketPayload
+
   """Updates a single `CheckConstraint` using a unique key and a patch."""
   updateCheckConstraint(
     """
@@ -18663,6 +20107,14 @@ type Mutation {
     input: UpdateFieldBehaviorInput!
   ): UpdateFieldBehaviorPayload
 
+  """Updates a single `File` using a unique key and a patch."""
+  updateFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateFileInput!
+  ): UpdateFilePayload
+
   """
   Updates a single `ForeignKeyConstraint` using a unique key and a patch.
   """
@@ -18783,6 +20235,14 @@ type Mutation {
     input: UpdatePlatformApiSettingInput!
   ): UpdatePlatformApiSettingPayload
 
+  """Updates a single `PlatformBucket` using a unique key and a patch."""
+  updatePlatformBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlatformBucketInput!
+  ): UpdatePlatformBucketPayload
+
   """Updates a single `PlatformCorsSetting` using a unique key and a patch."""
   updatePlatformCorsSetting(
     """
@@ -18846,6 +20306,14 @@ type Mutation {
     """
     input: UpdatePlatformEmailSiteIdentityInput!
   ): UpdatePlatformEmailSiteIdentityPayload
+
+  """Updates a single `PlatformFile` using a unique key and a patch."""
+  updatePlatformFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdatePlatformFileInput!
+  ): UpdatePlatformFilePayload
 
   """
   Updates a single `PlatformManagedDomain` using a unique key and a patch.
@@ -19206,6 +20674,58 @@ type Mutation {
     """
     input: UpdateWebauthnSettingInput!
   ): UpdateWebauthnSettingPayload
+
+  """
+  Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+  """
+  uploadFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadFileInput!
+  ): UploadFilePayload
+
+  """
+  Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+  """
+  uploadFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadFileBulkInput!
+  ): UploadFileBulkPayload
+
+  """
+  Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+  """
+  uploadPlatformFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadPlatformFileInput!
+  ): UploadPlatformFilePayload
+
+  """
+  Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+  """
+  uploadPlatformFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadPlatformFileBulkInput!
+  ): UploadPlatformFileBulkPayload
+  uploadPlatformSiteFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadPlatformSiteFileBulkInput!
+  ): PlatformSiteFileUploadPayload
+  uploadSiteFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadSiteFileBulkInput!
+  ): SiteFileUploadPayload
 }
 
 type NodeTypeRegistry {
@@ -20773,6 +22293,523 @@ input PlatformApiToManyPlatformApiSchemaFilter {
 
   """Filters to entities where at least one related entity matches."""
   some: PlatformApiSchemaFilter
+}
+
+"""
+Logical storage containers that group files with shared access policies and CDN behavior
+"""
+type PlatformBucket {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID!
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean!
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  Reads a single `PlatformBucket` that is related to this `PlatformBucket`.
+  """
+  destinationBucket: PlatformBucket
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID!
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean!
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String!
+
+  """
+  The most files one bulk-upload call accepts for this bucket. Batches larger than this are refused with BULK_UPLOAD_FILES_EXCEEDED.
+  """
+  maxBulkFiles: Int!
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """Reads and enables pagination through a set of `PlatformBucket`."""
+  platformBucketsByDestinationBucketId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformBucket`."""
+    orderBy: [PlatformBucketOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformBucketFilter
+  ): PlatformBucketConnection!
+
+  """Reads and enables pagination through a set of `PlatformFile`."""
+  platformFilesByBucketId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFile`."""
+    orderBy: [PlatformFileOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFileFilter
+  ): PlatformFileConnection!
+
+  """Reads and enables pagination through a set of `PlatformSite`."""
+  platformSitesByBucketId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformSite`."""
+    orderBy: [PlatformSiteOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformSiteFilter
+  ): PlatformSiteConnection!
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: Interval
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType!
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `PlatformBucket` values."""
+type PlatformBucketConnection {
+  """
+  A list of edges which contains the `PlatformBucket` and cursor to aid in pagination.
+  """
+  edges: [PlatformBucketEdge]!
+
+  """A list of `PlatformBucket` objects."""
+  nodes: [PlatformBucket]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `PlatformBucket` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `PlatformBucket` edge in the connection."""
+type PlatformBucketEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlatformBucket` at the end of the edge."""
+  node: PlatformBucket
+}
+
+"""
+A filter to be used against `PlatformBucket` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformBucketFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Filter by the object’s `allowCustomKeys` field."""
+  allowCustomKeys: BooleanFilter
+
+  """Filter by the object’s `allowedMimeTypes` field."""
+  allowedMimeTypes: StringListFilter
+
+  """Filter by the object’s `allowedOrigins` field."""
+  allowedOrigins: StringListFilter
+
+  """Checks for all expressions in this list."""
+  and: [PlatformBucketFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `destinationBucket` relation."""
+  destinationBucket: PlatformBucketFilter
+
+  """A related `destinationBucket` exists."""
+  destinationBucketExists: Boolean
+
+  """Filter by the object’s `destinationBucketId` field."""
+  destinationBucketId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `key` field."""
+  key: StringFilter
+
+  """Filter by the object’s `maxFileSize` field."""
+  maxFileSize: BigIntFilter
+
+  """Negates the expression."""
+  not: PlatformBucketFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlatformBucketFilter!]
+
+  """Filter by the object’s `physicalName` field."""
+  physicalName: StringFilter
+
+  """
+  Filter by the object’s `platformBucketsByDestinationBucketId` relation.
+  """
+  platformBucketsByDestinationBucketId: PlatformBucketToManyPlatformBucketFilter
+
+  """`platformBucketsByDestinationBucketId` exist."""
+  platformBucketsByDestinationBucketIdExist: Boolean
+
+  """Filter by the object’s `platformFilesByBucketId` relation."""
+  platformFilesByBucketId: PlatformBucketToManyPlatformFileFilter
+
+  """`platformFilesByBucketId` exist."""
+  platformFilesByBucketIdExist: Boolean
+
+  """Filter by the object’s `platformSitesByBucketId` relation."""
+  platformSitesByBucketId: PlatformBucketToManyPlatformSiteFilter
+
+  """`platformSitesByBucketId` exist."""
+  platformSitesByBucketIdExist: Boolean
+
+  """Filter by the object’s `provisionRequestedAt` field."""
+  provisionRequestedAt: DatetimeFilter
+
+  """Filter by the object’s `stagingTtl` field."""
+  stagingTtl: IntervalFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `type` field."""
+  type: BucketTypeFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+}
+
+"""An input for mutations affecting `PlatformBucket`"""
+input PlatformBucketInput {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID!
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String!
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: IntervalInput
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `PlatformBucket`."""
+enum PlatformBucketOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ALLOWED_MIME_TYPES_ASC
+  ALLOWED_MIME_TYPES_DESC
+  ALLOWED_ORIGINS_ASC
+  ALLOWED_ORIGINS_DESC
+  ALLOW_CUSTOM_KEYS_ASC
+  ALLOW_CUSTOM_KEYS_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  DESTINATION_BUCKET_ID_ASC
+  DESTINATION_BUCKET_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KEY_ASC
+  KEY_DESC
+  MAX_FILE_SIZE_ASC
+  MAX_FILE_SIZE_DESC
+  NATURAL
+  PHYSICAL_NAME_ASC
+  PHYSICAL_NAME_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROVISION_REQUESTED_AT_ASC
+  PROVISION_REQUESTED_AT_DESC
+  STAGING_TTL_ASC
+  STAGING_TTL_DESC
+  TAGS_ASC
+  TAGS_DESC
+  TYPE_ASC
+  TYPE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `PlatformBucket`. Fields that are set will be updated.
+"""
+input PlatformBucketPatch {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: IntervalInput
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType
+  updatedAt: Datetime
+}
+
+"""
+A filter to be used against many `PlatformBucket` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformBucketToManyPlatformBucketFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformBucketFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformBucketFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformBucketFilter
+}
+
+"""
+A filter to be used against many `PlatformFile` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformBucketToManyPlatformFileFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformFileFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformFileFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformFileFilter
+}
+
+"""
+A filter to be used against many `PlatformSite` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformBucketToManyPlatformSiteFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformSiteFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformSiteFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformSiteFilter
 }
 
 """
@@ -22600,6 +24637,393 @@ input PlatformEmailSiteIdentityPatch {
   updatedAt: Datetime
 }
 
+"""
+Individual file records within buckets, with immutable identity fields and mutable metadata
+"""
+type PlatformFile {
+  """
+  User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization.
+  """
+  actorId: UUID!
+
+  """
+  Reads a single `PlatformBucket` that is related to this `PlatformFile`.
+  """
+  bucket: PlatformBucket
+
+  """
+  Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
+  """
+  bucketId: UUID!
+
+  """
+  SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
+  """
+  contentHash: String
+  createdAt: Datetime
+
+  """Human-readable description or alt text for the file (mutable)"""
+  description: String
+
+  """
+  URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded.
+  """
+  downloadUrl(
+    """
+    Exact name of a generated image version. Omit or pass null for the original file. Returns null when the named version is unavailable or ambiguous.
+    """
+    version: String
+  ): String
+
+  """
+  When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
+  """
+  expiryEnqueuedAt: Datetime
+  filePath: String
+
+  """
+  Original filename provided by the uploader. Used for display and Content-Disposition header on download.
+  """
+  filename: String
+  id: UUID!
+
+  """
+  Whether this file is publicly readable. Inherited from bucket on INSERT.
+  """
+  isPublic: Boolean!
+
+  """
+  Server-allocated physical object key. Independent of the user logical key.
+  """
+  key: String!
+
+  """
+  User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects.
+  """
+  logicalKey: String
+
+  """
+  MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT.
+  """
+  mimeType: String!
+
+  """
+  Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
+  """
+  previousVersionId: UUID
+
+  """
+  When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged.
+  """
+  promotedAt: Datetime
+
+  """
+  Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
+  """
+  rejectionReason: String
+
+  """File size in bytes. Immutable after INSERT."""
+  size: BigInt!
+
+  """
+  File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop.
+  """
+  status: FileStatus!
+
+  """User-defined tags for categorization and search (mutable)"""
+  tags: [String]
+  updatedAt: Datetime
+
+  """
+  Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
+  """
+  upload: ConstructiveInternalTypeUpload
+
+  """
+  URL to fetch `upload`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  uploadUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `upload`, narrowest first, each with a URL. Empty when there are none.
+  """
+  uploadVersions: [FileVersion!]
+}
+
+"""A connection to a list of `PlatformFile` values."""
+type PlatformFileConnection {
+  """
+  A list of edges which contains the `PlatformFile` and cursor to aid in pagination.
+  """
+  edges: [PlatformFileEdge]!
+
+  """A list of `PlatformFile` objects."""
+  nodes: [PlatformFile]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `PlatformFile` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `PlatformFile` edge in the connection."""
+type PlatformFileEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlatformFile` at the end of the edge."""
+  node: PlatformFile
+}
+
+"""
+A filter to be used against `PlatformFile` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformFileFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [PlatformFileFilter!]
+
+  """Filter by the object’s `bucket` relation."""
+  bucket: PlatformBucketFilter
+
+  """Filter by the object’s `bucketId` field."""
+  bucketId: UUIDFilter
+
+  """Filter by the object’s `contentHash` field."""
+  contentHash: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `expiryEnqueuedAt` field."""
+  expiryEnqueuedAt: DatetimeFilter
+
+  """Filter by the object’s `filename` field."""
+  filename: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `key` field."""
+  key: StringFilter
+
+  """Filter by the object’s `logicalKey` field."""
+  logicalKey: StringFilter
+
+  """Filter by the object’s `mimeType` field."""
+  mimeType: StringFilter
+
+  """Negates the expression."""
+  not: PlatformFileFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlatformFileFilter!]
+
+  """Filter by the object’s `previousVersionId` field."""
+  previousVersionId: UUIDFilter
+
+  """Filter by the object’s `promotedAt` field."""
+  promotedAt: DatetimeFilter
+
+  """Filter by the object’s `rejectionReason` field."""
+  rejectionReason: StringFilter
+
+  """Filter by the object’s `size` field."""
+  size: BigIntFilter
+
+  """Filter by the object’s `status` field."""
+  status: FileStatusFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `upload` field."""
+  upload: ConstructiveInternalTypeUploadFilter
+}
+
+"""Methods to use when ordering `PlatformFile`."""
+enum PlatformFileOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  BUCKET_ID_ASC
+  BUCKET_ID_DESC
+  CONTENT_HASH_ASC
+  CONTENT_HASH_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  EXPIRY_ENQUEUED_AT_ASC
+  EXPIRY_ENQUEUED_AT_DESC
+  FILENAME_ASC
+  FILENAME_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KEY_ASC
+  KEY_DESC
+  LOGICAL_KEY_ASC
+  LOGICAL_KEY_DESC
+  MIME_TYPE_ASC
+  MIME_TYPE_DESC
+  NATURAL
+  PREVIOUS_VERSION_ID_ASC
+  PREVIOUS_VERSION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROMOTED_AT_ASC
+  PROMOTED_AT_DESC
+  REJECTION_REASON_ASC
+  REJECTION_REASON_DESC
+  SIZE_ASC
+  SIZE_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TAGS_ASC
+  TAGS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPLOAD_ASC
+  UPLOAD_DESC
+}
+
+"""
+Represents an update to a `PlatformFile`. Fields that are set will be updated.
+"""
+input PlatformFilePatch {
+  """
+  User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization.
+  """
+  actorId: UUID
+
+  """
+  Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
+  """
+  bucketId: UUID
+
+  """
+  SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
+  """
+  contentHash: String
+  createdAt: Datetime
+
+  """Human-readable description or alt text for the file (mutable)"""
+  description: String
+
+  """
+  When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
+  """
+  expiryEnqueuedAt: Datetime
+
+  """
+  Original filename provided by the uploader. Used for display and Content-Disposition header on download.
+  """
+  filename: String
+  id: UUID
+
+  """
+  Whether this file is publicly readable. Inherited from bucket on INSERT.
+  """
+  isPublic: Boolean
+
+  """
+  Server-allocated physical object key. Independent of the user logical key.
+  """
+  key: String
+
+  """
+  User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects.
+  """
+  logicalKey: String
+
+  """
+  MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT.
+  """
+  mimeType: String
+
+  """
+  Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
+  """
+  previousVersionId: UUID
+
+  """
+  When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged.
+  """
+  promotedAt: Datetime
+
+  """
+  Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
+  """
+  rejectionReason: String
+
+  """File size in bytes. Immutable after INSERT."""
+  size: BigInt
+
+  """
+  File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop.
+  """
+  status: FileStatus
+
+  """User-defined tags for categorization and search (mutable)"""
+  tags: [String]
+  updatedAt: Datetime
+
+  """
+  Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
+  """
+  upload: ConstructiveInternalTypeUpload
+}
+
+"""All input for the `platformFilesRename` mutation."""
+input PlatformFilesRenameInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  fileId: UUID
+  newFilename: String
+}
+
+"""The output of our `platformFilesRename` mutation."""
+type PlatformFilesRenamePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """An edge for our `PlatformFile`. May be used by Relay 1."""
+  platformFileEdge(
+    """The method to use when ordering `PlatformFile`."""
+    orderBy: [PlatformFileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformFileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: PlatformFile
+}
+
 """A connection to a list of `PlatformGetSitePreviewsRecord` values."""
 type PlatformGetSitePreviewsConnection {
   """
@@ -23551,6 +25975,11 @@ type PlatformSite {
   activeCommitId: UUID
 
   """
+  Reads a single `PlatformBucket` that is related to this `PlatformSite`.
+  """
+  bucket: PlatformBucket
+
+  """
   Bucket that backs this site (static content store; exactly one of bucket_id/resource_id)
   """
   bucketId: UUID
@@ -24340,6 +26769,26 @@ input PlatformSiteErrorPagePatch {
   updatedAt: Datetime
 }
 
+type PlatformSiteFileUploadPayload {
+  files: [PlatformSiteFileUploadResult!]
+}
+
+type PlatformSiteFileUploadResult {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String
+  key: String
+  logicalKey: String!
+  pending: Boolean
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
 """
 A filter to be used against `PlatformSite` object types. All fields are combined with a logical ‘and.’
 """
@@ -24349,6 +26798,12 @@ input PlatformSiteFilter {
 
   """Checks for all expressions in this list."""
   and: [PlatformSiteFilter!]
+
+  """Filter by the object’s `bucket` relation."""
+  bucket: PlatformBucketFilter
+
+  """A related `bucket` exists."""
+  bucketExists: Boolean
 
   """Filter by the object’s `bucketId` field."""
   bucketId: UUIDFilter
@@ -26756,6 +29211,35 @@ type Query {
     where: AstMigrationFilter
   ): AstMigrationConnection
 
+  """Reads and enables pagination through a set of `Bucket`."""
+  buckets(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Bucket`."""
+    orderBy: [BucketOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: BucketFilter
+  ): BucketConnection
+
   """Reads and enables pagination through a set of `CheckConstraint`."""
   checkConstraints(
     """Read all values in the set after (below) this cursor."""
@@ -27346,6 +29830,35 @@ type Query {
     where: FieldFilter
   ): FieldConnection
 
+  """Reads and enables pagination through a set of `File`."""
+  files(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `File`."""
+    orderBy: [FileOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FileFilter
+  ): FileConnection
+
   """
   Reads and enables pagination through a set of `ForeignKeyConstraintBehavior`.
   """
@@ -27765,6 +30278,35 @@ type Query {
     where: PlatformApiFilter
   ): PlatformApiConnection
 
+  """Reads and enables pagination through a set of `PlatformBucket`."""
+  platformBuckets(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformBucket`."""
+    orderBy: [PlatformBucketOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformBucketFilter
+  ): PlatformBucketConnection
+
   """Reads and enables pagination through a set of `PlatformCorsSetting`."""
   platformCorsSettings(
     """Read all values in the set after (below) this cursor."""
@@ -27973,6 +30515,35 @@ type Query {
     """
     where: PlatformEmailSiteIdentityFilter
   ): PlatformEmailSiteIdentityConnection
+
+  """Reads and enables pagination through a set of `PlatformFile`."""
+  platformFiles(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFile`."""
+    orderBy: [PlatformFileOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFileFilter
+  ): PlatformFileConnection
   platformGetSitePreviewCommit(targetName: String, targetSiteId: UUID): UUID
 
   """
@@ -29957,6 +32528,9 @@ type Route {
   """Api surface this route targets; must be this scope's own api"""
   targetApiId: UUID
 
+  """Reads a single `Bucket` that is related to this `Route`."""
+  targetBucket: Bucket
+
   """
   Bucket this route targets; must be a public bucket in this scope's own storage plane
   """
@@ -30078,6 +32652,12 @@ input RouteFilter {
 
   """Filter by the object’s `targetApiId` field."""
   targetApiId: UUIDFilter
+
+  """Filter by the object’s `targetBucket` relation."""
+  targetBucket: BucketFilter
+
+  """A related `targetBucket` exists."""
+  targetBucketExists: Boolean
 
   """Filter by the object’s `targetBucketId` field."""
   targetBucketId: UUIDFilter
@@ -31428,6 +34008,9 @@ type Site {
   """
   activeCommitId: UUID
 
+  """Reads a single `Bucket` that is related to this `Site`."""
+  bucket: Bucket
+
   """
   Bucket that backs this site (static content store; exactly one of bucket_id/resource_id)
   """
@@ -32301,6 +34884,26 @@ input SiteErrorPagePatch {
   updatedAt: Datetime
 }
 
+type SiteFileUploadPayload {
+  files: [SiteFileUploadResult!]
+}
+
+type SiteFileUploadResult {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String
+  key: String
+  logicalKey: String!
+  pending: Boolean
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
 """
 A filter to be used against `Site` object types. All fields are combined with a logical ‘and.’
 """
@@ -32310,6 +34913,12 @@ input SiteFilter {
 
   """Checks for all expressions in this list."""
   and: [SiteFilter!]
+
+  """Filter by the object’s `bucket` relation."""
+  bucket: BucketFilter
+
+  """A related `bucket` exists."""
+  bucketExists: Boolean
 
   """Filter by the object’s `bucketId` field."""
   bucketId: UUIDFilter
@@ -37178,6 +39787,44 @@ type UpdateApiSettingPayload {
   query: Query
 }
 
+"""All input for the `updateBucket` mutation."""
+input UpdateBucketInput {
+  """
+  An object where the defined keys will be set on the `Bucket` being updated.
+  """
+  bucketPatch: BucketPatch!
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our update `Bucket` mutation."""
+type UpdateBucketPayload {
+  """The `Bucket` that was updated by this mutation."""
+  bucket: Bucket
+
+  """An edge for our `Bucket`. May be used by Relay 1."""
+  bucketEdge(
+    """The method to use when ordering `Bucket`."""
+    orderBy: [BucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): BucketEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `updateCheckConstraint` mutation."""
 input UpdateCheckConstraintInput {
   """
@@ -37938,6 +40585,44 @@ type UpdateFieldPayload {
   query: Query
 }
 
+"""All input for the `updateFile` mutation."""
+input UpdateFileInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `File` being updated.
+  """
+  filePatch: FilePatch!
+  id: UUID!
+}
+
+"""The output of our update `File` mutation."""
+type UpdateFilePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `File` that was updated by this mutation."""
+  file: File
+
+  """An edge for our `File`. May be used by Relay 1."""
+  fileEdge(
+    """The method to use when ordering `File`."""
+    orderBy: [FileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): FileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `updateForeignKeyConstraintBehavior` mutation."""
 input UpdateForeignKeyConstraintBehaviorInput {
   """
@@ -38451,6 +41136,44 @@ type UpdatePlatformApiSettingPayload {
   query: Query
 }
 
+"""All input for the `updatePlatformBucket` mutation."""
+input UpdatePlatformBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlatformBucket` being updated.
+  """
+  platformBucketPatch: PlatformBucketPatch!
+}
+
+"""The output of our update `PlatformBucket` mutation."""
+type UpdatePlatformBucketPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformBucket` that was updated by this mutation."""
+  platformBucket: PlatformBucket
+
+  """An edge for our `PlatformBucket`. May be used by Relay 1."""
+  platformBucketEdge(
+    """The method to use when ordering `PlatformBucket`."""
+    orderBy: [PlatformBucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformBucketEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `updatePlatformCorsSetting` mutation."""
 input UpdatePlatformCorsSettingInput {
   """
@@ -38712,6 +41435,44 @@ type UpdatePlatformEmailSiteIdentityPayload {
     """The method to use when ordering `PlatformEmailSiteIdentity`."""
     orderBy: [PlatformEmailSiteIdentityOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformEmailSiteIdentityEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updatePlatformFile` mutation."""
+input UpdatePlatformFileInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `PlatformFile` being updated.
+  """
+  platformFilePatch: PlatformFilePatch!
+}
+
+"""The output of our update `PlatformFile` mutation."""
+type UpdatePlatformFilePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `PlatformFile` that was updated by this mutation."""
+  platformFile: PlatformFile
+
+  """An edge for our `PlatformFile`. May be used by Relay 1."""
+  platformFileEdge(
+    """The method to use when ordering `PlatformFile`."""
+    orderBy: [PlatformFileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PlatformFileEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -40353,6 +43114,258 @@ type UpdateWebauthnSettingPayload {
     """The method to use when ordering `WebauthnSetting`."""
     orderBy: [WebauthnSettingOrderBy!]! = [PRIMARY_KEY_ASC]
   ): WebauthnSettingEdge
+}
+
+input UploadFileBulkFileInput {
+  """SHA-256 content hash (hex-encoded, 64 chars)"""
+  contentHash: String!
+
+  """MIME type of the file"""
+  contentType: String!
+
+  """Original filename (optional)"""
+  filename: String
+
+  """Custom logical key (only when bucket has allow_custom_keys=true)"""
+  key: String
+
+  """File size in bytes"""
+  size: Int!
+}
+
+type UploadFileBulkFilePayload {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String!
+  key: String!
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
+input UploadFileBulkInput {
+  """
+  Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access.
+  """
+  bucketKey: String
+
+  """
+  Database the file belongs to. Omit for the database of the current session; a caller who is not a member of the named database is refused.
+  """
+  databaseId: UUID
+
+  """Array of files to upload"""
+  files: [UploadFileBulkFileInput!]!
+
+  """
+  Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given.
+  """
+  isPublic: Boolean
+}
+
+type UploadFileBulkPayload {
+  files: [UploadFileBulkFilePayload!]!
+}
+
+input UploadFileInput {
+  """
+  Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access.
+  """
+  bucketKey: String
+
+  """SHA-256 content hash (hex-encoded, 64 chars)"""
+  contentHash: String!
+
+  """MIME type of the file"""
+  contentType: String!
+
+  """
+  Database the file belongs to. Omit for the database of the current session; a caller who is not a member of the named database is refused.
+  """
+  databaseId: UUID
+
+  """Original filename (optional)"""
+  filename: String
+
+  """
+  Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given.
+  """
+  isPublic: Boolean
+
+  """Custom logical key (only when bucket has allow_custom_keys=true)"""
+  key: String
+
+  """File size in bytes"""
+  size: Int!
+}
+
+type UploadFilePayload {
+  """Whether this file was deduplicated (content already exists)"""
+  deduplicated: Boolean!
+
+  """Presigned URL expiry time (null if deduplicated)"""
+  expiresAt: String
+
+  """
+  The projection document for the created file: {id, key, bucket_id, mime, size, filename?}. Store this verbatim in an image/upload column — its `id` is what keeps the object from being garbage collected while the column still references it. After the upload is confirmed, use `file.id` to query the file row's `downloadUrl`.
+  """
+  file: JSON
+
+  """The file ID (UUID)"""
+  fileId: String!
+
+  """The S3 object key"""
+  key: String!
+
+  """
+  The exact headers the PUT to uploadUrl must send (Content-Type and every header the URL is signed over, e.g. x-amz-checksum-sha256 and x-amz-meta-upload-id). Forward them as-is. Null if deduplicated.
+  """
+  uploadHeaders: JSON
+
+  """Presigned PUT URL (null if deduplicated)"""
+  uploadUrl: String
+}
+
+input UploadPlatformFileBulkFileInput {
+  """SHA-256 content hash (hex-encoded, 64 chars)"""
+  contentHash: String!
+
+  """MIME type of the file"""
+  contentType: String!
+
+  """Original filename (optional)"""
+  filename: String
+
+  """Custom logical key (only when bucket has allow_custom_keys=true)"""
+  key: String
+
+  """File size in bytes"""
+  size: Int!
+}
+
+type UploadPlatformFileBulkFilePayload {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String!
+  key: String!
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
+input UploadPlatformFileBulkInput {
+  """
+  Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access.
+  """
+  bucketKey: String
+
+  """Array of files to upload"""
+  files: [UploadPlatformFileBulkFileInput!]!
+
+  """
+  Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given.
+  """
+  isPublic: Boolean
+}
+
+type UploadPlatformFileBulkPayload {
+  files: [UploadPlatformFileBulkFilePayload!]!
+}
+
+input UploadPlatformFileInput {
+  """
+  Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access.
+  """
+  bucketKey: String
+
+  """SHA-256 content hash (hex-encoded, 64 chars)"""
+  contentHash: String!
+
+  """MIME type of the file"""
+  contentType: String!
+
+  """Original filename (optional)"""
+  filename: String
+
+  """
+  Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given.
+  """
+  isPublic: Boolean
+
+  """Custom logical key (only when bucket has allow_custom_keys=true)"""
+  key: String
+
+  """File size in bytes"""
+  size: Int!
+}
+
+type UploadPlatformFilePayload {
+  """Whether this file was deduplicated (content already exists)"""
+  deduplicated: Boolean!
+
+  """Presigned URL expiry time (null if deduplicated)"""
+  expiresAt: String
+
+  """
+  The projection document for the created file: {id, key, bucket_id, mime, size, filename?}. Store this verbatim in an image/upload column — its `id` is what keeps the object from being garbage collected while the column still references it. After the upload is confirmed, use `file.id` to query the file row's `downloadUrl`.
+  """
+  file: JSON
+
+  """The file ID (UUID)"""
+  fileId: String!
+
+  """The S3 object key"""
+  key: String!
+
+  """
+  The exact headers the PUT to uploadUrl must send (Content-Type and every header the URL is signed over, e.g. x-amz-checksum-sha256 and x-amz-meta-upload-id). Forward them as-is. Null if deduplicated.
+  """
+  uploadHeaders: JSON
+
+  """Presigned PUT URL (null if deduplicated)"""
+  uploadUrl: String
+}
+
+input UploadPlatformSiteFileBulkInput {
+  """Read upload status without issuing PUT URLs."""
+  checkOnly: Boolean
+  files: [UploadPlatformSiteFileInput!]!
+  siteId: UUID!
+}
+
+input UploadPlatformSiteFileInput {
+  contentHash: String!
+  contentType: String!
+  filename: String
+
+  """Mutable route. Omit for release content."""
+  route: String
+  size: Int!
+}
+
+input UploadSiteFileBulkInput {
+  """Read upload status without issuing PUT URLs."""
+  checkOnly: Boolean
+  files: [UploadSiteFileInput!]!
+  siteId: UUID!
+}
+
+input UploadSiteFileInput {
+  contentHash: String!
+  contentType: String!
+  filename: String
+
+  """Mutable route. Omit for release content."""
+  route: String
+  size: Int!
 }
 
 type View {

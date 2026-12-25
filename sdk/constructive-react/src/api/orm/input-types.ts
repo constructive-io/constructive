@@ -232,9 +232,12 @@ export interface UUIDListFilter {
 }
 // ============ Enum Types ============
 export type ApiExposureLevel = 'EXPOSABLE' | 'INTERNAL_ONLY' | 'NEVER_EXPOSE';
+export type BucketType = 'PRIVATE' | 'PUBLIC' | 'TEMP';
+export type FileStatus = 'PROCESSED' | 'REJECTED' | 'REQUESTED' | 'SUPERSEDED' | 'UPLOADED';
 export type ObjectCategory = 'APP' | 'AUTH' | 'CAPABILITIES' | 'CORE' | 'MEMBERSHIPS' | 'MODULE';
 // ============ Custom Scalar Types ============
 export type ConstructiveInternalTypeImage = unknown;
+export type ConstructiveInternalTypeUpload = unknown;
 /** API surfaces exposed by this scope; publication makes a surface bindable from other scopes */
 // ============ Entity Types ============
 export interface Api {
@@ -339,6 +342,44 @@ export interface AstMigration {
   requires?: string[] | null;
   revert?: Record<string, unknown> | null;
   verify?: Record<string, unknown> | null;
+}
+/** Logical storage containers that group files with shared access policies and CDN behavior */
+export interface Bucket {
+  /** User who created this bucket. Forced to current_user_id() on INSERT. */
+  actorId?: string | null;
+  /** When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity. */
+  allowCustomKeys?: boolean | null;
+  /** Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred) */
+  allowedMimeTypes?: string[] | null;
+  /** Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode. */
+  allowedOrigins?: string[] | null;
+  createdAt?: string | null;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string | null;
+  /** Human-readable description of the bucket purpose */
+  description?: string | null;
+  /** For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets. */
+  destinationBucketId?: string | null;
+  id: string;
+  /** Whether bucket contents are publicly readable. Set to true when type is public. */
+  isPublic?: boolean | null;
+  /** Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp) */
+  key?: string | null;
+  /** The most files one bulk-upload call accepts for this bucket. Batches larger than this are refused with BULK_UPLOAD_FILES_EXCEEDED. */
+  maxBulkFiles?: number | null;
+  /** Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred) */
+  maxFileSize?: string | null;
+  /** Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists) */
+  physicalName?: string | null;
+  /** When re-provisioning was last requested (provisionBucket); NULL until requested */
+  provisionRequestedAt?: string | null;
+  /** For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets. */
+  stagingTtl?: string | null;
+  /** Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type. */
+  tags?: string[] | null;
+  /** Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads) */
+  type?: BucketType | null;
+  updatedAt?: string | null;
 }
 export interface CheckConstraint {
   category?: ObjectCategory | null;
@@ -753,6 +794,55 @@ export interface Field {
   type?: Record<string, unknown> | null;
   updatedAt?: string | null;
 }
+/** Individual file records within buckets, with immutable identity fields and mutable metadata */
+export interface File {
+  /** User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization. */
+  actorId?: string | null;
+  /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
+  bucketId?: string | null;
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
+  contentHash?: string | null;
+  createdAt?: string | null;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string | null;
+  /** Human-readable description or alt text for the file (mutable) */
+  description?: string | null;
+  /** URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded. */
+  downloadUrl?: string | null;
+  /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
+  expiryEnqueuedAt?: string | null;
+  filePath?: string | null;
+  /** Original filename provided by the uploader. Used for display and Content-Disposition header on download. */
+  filename?: string | null;
+  id: string;
+  /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
+  isPublic?: boolean | null;
+  /** Server-allocated physical object key. Independent of the user logical key. */
+  key?: string | null;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string | null;
+  /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
+  mimeType?: string | null;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string | null;
+  /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
+  promotedAt?: string | null;
+  /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
+  rejectionReason?: string | null;
+  /** File size in bytes. Immutable after INSERT. */
+  size?: string | null;
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  status?: FileStatus | null;
+  /** User-defined tags for categorization and search (mutable) */
+  tags?: string[] | null;
+  updatedAt?: string | null;
+  /** Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file. */
+  upload?: ConstructiveInternalTypeUpload | null;
+  /** URL to fetch `upload`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch. */
+  uploadUrl?: string | null;
+  /** The versions rendered beside `upload`, narrowest first, each with a URL. Empty when there are none. */
+  uploadVersions?: FileVersion[] | null;
+}
 export interface ForeignKeyConstraintBehavior {
   createdAt?: string | null;
   databaseId?: string | null;
@@ -1017,6 +1107,42 @@ export interface PlatformApiSetting {
   statementTimeoutMs?: string | null;
   updatedAt?: string | null;
 }
+/** Logical storage containers that group files with shared access policies and CDN behavior */
+export interface PlatformBucket {
+  /** User who created this bucket. Forced to current_user_id() on INSERT. */
+  actorId?: string | null;
+  /** When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity. */
+  allowCustomKeys?: boolean | null;
+  /** Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred) */
+  allowedMimeTypes?: string[] | null;
+  /** Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode. */
+  allowedOrigins?: string[] | null;
+  createdAt?: string | null;
+  /** Human-readable description of the bucket purpose */
+  description?: string | null;
+  /** For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets. */
+  destinationBucketId?: string | null;
+  id: string;
+  /** Whether bucket contents are publicly readable. Set to true when type is public. */
+  isPublic?: boolean | null;
+  /** Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp) */
+  key?: string | null;
+  /** The most files one bulk-upload call accepts for this bucket. Batches larger than this are refused with BULK_UPLOAD_FILES_EXCEEDED. */
+  maxBulkFiles?: number | null;
+  /** Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred) */
+  maxFileSize?: string | null;
+  /** Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists) */
+  physicalName?: string | null;
+  /** When re-provisioning was last requested (provisionBucket); NULL until requested */
+  provisionRequestedAt?: string | null;
+  /** For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets. */
+  stagingTtl?: string | null;
+  /** Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type. */
+  tags?: string[] | null;
+  /** Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads) */
+  type?: BucketType | null;
+  updatedAt?: string | null;
+}
 /** Scope-wide and per-API CORS origin configuration; NULL api_id means scope-wide default */
 export interface PlatformCorsSetting {
   /** Array of allowed CORS origins (e.g. https://example.com) */
@@ -1168,6 +1294,53 @@ export interface PlatformEmailSiteIdentity {
   /** Site whose mail is sent as the bound identity */
   siteId?: string | null;
   updatedAt?: string | null;
+}
+/** Individual file records within buckets, with immutable identity fields and mutable metadata */
+export interface PlatformFile {
+  /** User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization. */
+  actorId?: string | null;
+  /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
+  bucketId?: string | null;
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
+  contentHash?: string | null;
+  createdAt?: string | null;
+  /** Human-readable description or alt text for the file (mutable) */
+  description?: string | null;
+  /** URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded. */
+  downloadUrl?: string | null;
+  /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
+  expiryEnqueuedAt?: string | null;
+  filePath?: string | null;
+  /** Original filename provided by the uploader. Used for display and Content-Disposition header on download. */
+  filename?: string | null;
+  id: string;
+  /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
+  isPublic?: boolean | null;
+  /** Server-allocated physical object key. Independent of the user logical key. */
+  key?: string | null;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string | null;
+  /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
+  mimeType?: string | null;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string | null;
+  /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
+  promotedAt?: string | null;
+  /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
+  rejectionReason?: string | null;
+  /** File size in bytes. Immutable after INSERT. */
+  size?: string | null;
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  status?: FileStatus | null;
+  /** User-defined tags for categorization and search (mutable) */
+  tags?: string[] | null;
+  updatedAt?: string | null;
+  /** Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file. */
+  upload?: ConstructiveInternalTypeUpload | null;
+  /** URL to fetch `upload`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch. */
+  uploadUrl?: string | null;
+  /** The versions rendered beside `upload`, narrowest first, each with a URL. Empty when there are none. */
+  uploadVersions?: FileVersion[] | null;
 }
 export interface PlatformGetSitePreviewsRecord {
   commitId?: string | null;
@@ -2043,6 +2216,12 @@ export interface ApiSettingRelations {
   api?: ApiWithRelations | null;
 }
 export interface AstMigrationRelations {}
+export interface BucketRelations {
+  destinationBucket?: BucketWithRelations | null;
+  bucketsByDestinationBucketId?: ConnectionResult<BucketWithRelations>;
+  files?: ConnectionResult<FileWithRelations>;
+  sites?: ConnectionResult<SiteWithRelations>;
+}
 export interface CheckConstraintRelations {
   database?: DatabaseWithRelations | null;
   table?: TableWithRelations | null;
@@ -2163,6 +2342,9 @@ export interface FieldRelations {
   spatialRelationsByRefFieldId?: ConnectionResult<SpatialRelationWithRelations>;
   webauthnSettingsByUserFieldId?: ConnectionResult<WebauthnSettingWithRelations>;
 }
+export interface FileRelations {
+  bucket?: BucketWithRelations | null;
+}
 export interface ForeignKeyConstraintBehaviorRelations {
   database?: DatabaseWithRelations | null;
   foreignKeyConstraint?: ForeignKeyConstraintWithRelations | null;
@@ -2224,6 +2406,12 @@ export interface PlatformApiSchemaRelations {
 export interface PlatformApiSettingRelations {
   api?: PlatformApiWithRelations | null;
 }
+export interface PlatformBucketRelations {
+  destinationBucket?: PlatformBucketWithRelations | null;
+  platformBucketsByDestinationBucketId?: ConnectionResult<PlatformBucketWithRelations>;
+  platformFilesByBucketId?: ConnectionResult<PlatformFileWithRelations>;
+  platformSitesByBucketId?: ConnectionResult<PlatformSiteWithRelations>;
+}
 export interface PlatformCorsSettingRelations {
   api?: PlatformApiWithRelations | null;
 }
@@ -2251,6 +2439,9 @@ export interface PlatformEmailSiteIdentityRelations {
   emailIdentity?: PlatformEmailIdentityWithRelations | null;
   site?: PlatformSiteWithRelations | null;
 }
+export interface PlatformFileRelations {
+  bucket?: PlatformBucketWithRelations | null;
+}
 export interface PlatformGetSitePreviewsRecordRelations {}
 export interface PlatformManagedDomainRelations {
   platformDomainEventsByManagedDomainId?: ConnectionResult<PlatformDomainEventWithRelations>;
@@ -2264,6 +2455,7 @@ export interface PlatformSiteAppLinkRelations {
   site?: PlatformSiteWithRelations | null;
 }
 export interface PlatformSiteRelations {
+  bucket?: PlatformBucketWithRelations | null;
   platformEmailSiteIdentityBySiteId?: PlatformEmailSiteIdentityWithRelations | null;
   platformSiteMetadatumBySiteId?: PlatformSiteMetadatumWithRelations | null;
   platformSiteReleaseBySiteId?: PlatformSiteReleaseWithRelations | null;
@@ -2330,6 +2522,7 @@ export interface RouteRelations {
   domain?: DomainWithRelations | null;
   servingSite?: SiteWithRelations | null;
   targetApi?: ApiWithRelations | null;
+  targetBucket?: BucketWithRelations | null;
   targetRedirect?: RedirectWithRelations | null;
   targetSite?: SiteWithRelations | null;
 }
@@ -2361,6 +2554,7 @@ export interface SiteAppLinkRelations {
   site?: SiteWithRelations | null;
 }
 export interface SiteRelations {
+  bucket?: BucketWithRelations | null;
   emailSiteIdentity?: EmailSiteIdentityWithRelations | null;
   siteMetadatum?: SiteMetadatumWithRelations | null;
   siteRelease?: SiteReleaseWithRelations | null;
@@ -2502,6 +2696,7 @@ export type ApiWithRelations = Api & ApiRelations;
 export type ApiSchemaWithRelations = ApiSchema & ApiSchemaRelations;
 export type ApiSettingWithRelations = ApiSetting & ApiSettingRelations;
 export type AstMigrationWithRelations = AstMigration & AstMigrationRelations;
+export type BucketWithRelations = Bucket & BucketRelations;
 export type CheckConstraintWithRelations = CheckConstraint & CheckConstraintRelations;
 export type CompositeTypeWithRelations = CompositeType & CompositeTypeRelations;
 export type CorsSettingWithRelations = CorsSetting & CorsSettingRelations;
@@ -2523,6 +2718,7 @@ export type EnumWithRelations = Enum & EnumRelations;
 export type ExclusionConstraintWithRelations = ExclusionConstraint & ExclusionConstraintRelations;
 export type FieldBehaviorWithRelations = FieldBehavior & FieldBehaviorRelations;
 export type FieldWithRelations = Field & FieldRelations;
+export type FileWithRelations = File & FileRelations;
 export type ForeignKeyConstraintBehaviorWithRelations = ForeignKeyConstraintBehavior &
   ForeignKeyConstraintBehaviorRelations;
 export type ForeignKeyConstraintWithRelations = ForeignKeyConstraint &
@@ -2543,6 +2739,7 @@ export type PartitionWithRelations = Partition & PartitionRelations;
 export type PlatformApiWithRelations = PlatformApi & PlatformApiRelations;
 export type PlatformApiSchemaWithRelations = PlatformApiSchema & PlatformApiSchemaRelations;
 export type PlatformApiSettingWithRelations = PlatformApiSetting & PlatformApiSettingRelations;
+export type PlatformBucketWithRelations = PlatformBucket & PlatformBucketRelations;
 export type PlatformCorsSettingWithRelations = PlatformCorsSetting & PlatformCorsSettingRelations;
 export type PlatformDomainWithRelations = PlatformDomain & PlatformDomainRelations;
 export type PlatformDomainEventWithRelations = PlatformDomainEvent & PlatformDomainEventRelations;
@@ -2554,6 +2751,7 @@ export type PlatformEmailProviderAccountWithRelations = PlatformEmailProviderAcc
   PlatformEmailProviderAccountRelations;
 export type PlatformEmailSiteIdentityWithRelations = PlatformEmailSiteIdentity &
   PlatformEmailSiteIdentityRelations;
+export type PlatformFileWithRelations = PlatformFile & PlatformFileRelations;
 export type PlatformGetSitePreviewsRecordWithRelations = PlatformGetSitePreviewsRecord &
   PlatformGetSitePreviewsRecordRelations;
 export type PlatformManagedDomainWithRelations = PlatformManagedDomain &
@@ -2704,6 +2902,48 @@ export type AstMigrationSelect = {
   requires?: boolean;
   revert?: boolean;
   verify?: boolean;
+};
+export type BucketSelect = {
+  actorId?: boolean;
+  allowCustomKeys?: boolean;
+  allowedMimeTypes?: boolean;
+  allowedOrigins?: boolean;
+  createdAt?: boolean;
+  databaseId?: boolean;
+  description?: boolean;
+  destinationBucketId?: boolean;
+  id?: boolean;
+  isPublic?: boolean;
+  key?: boolean;
+  maxBulkFiles?: boolean;
+  maxFileSize?: boolean;
+  physicalName?: boolean;
+  provisionRequestedAt?: boolean;
+  stagingTtl?: boolean;
+  tags?: boolean;
+  type?: boolean;
+  updatedAt?: boolean;
+  destinationBucket?: {
+    select: BucketSelect;
+  };
+  bucketsByDestinationBucketId?: {
+    select: BucketSelect;
+    first?: number;
+    where?: BucketFilter;
+    orderBy?: BucketOrderBy[];
+  };
+  files?: {
+    select: FileSelect;
+    first?: number;
+    where?: FileFilter;
+    orderBy?: FileOrderBy[];
+  };
+  sites?: {
+    select: SiteSelect;
+    first?: number;
+    where?: SiteFilter;
+    orderBy?: SiteOrderBy[];
+  };
 };
 export type CheckConstraintSelect = {
   category?: boolean;
@@ -3404,6 +3644,48 @@ export type FieldSelect = {
     orderBy?: WebauthnSettingOrderBy[];
   };
 };
+export type FileSelect = {
+  actorId?: boolean;
+  bucketId?: boolean;
+  contentHash?: boolean;
+  createdAt?: boolean;
+  databaseId?: boolean;
+  description?: boolean;
+  downloadUrl?: {
+    args: {
+      version?: string;
+    };
+    select?: Record<string, boolean>;
+  };
+  expiryEnqueuedAt?: boolean;
+  filePath?: boolean;
+  filename?: boolean;
+  id?: boolean;
+  isPublic?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  mimeType?: boolean;
+  previousVersionId?: boolean;
+  promotedAt?: boolean;
+  rejectionReason?: boolean;
+  size?: boolean;
+  status?: boolean;
+  tags?: boolean;
+  updatedAt?: boolean;
+  upload?: boolean;
+  uploadUrl?: {
+    args: {
+      width?: number;
+    };
+    select?: Record<string, boolean>;
+  };
+  uploadVersions?: {
+    select: FileVersionSelect;
+  };
+  bucket?: {
+    select: BucketSelect;
+  };
+};
 export type ForeignKeyConstraintBehaviorSelect = {
   createdAt?: boolean;
   databaseId?: boolean;
@@ -3760,6 +4042,47 @@ export type PlatformApiSettingSelect = {
     select: PlatformApiSelect;
   };
 };
+export type PlatformBucketSelect = {
+  actorId?: boolean;
+  allowCustomKeys?: boolean;
+  allowedMimeTypes?: boolean;
+  allowedOrigins?: boolean;
+  createdAt?: boolean;
+  description?: boolean;
+  destinationBucketId?: boolean;
+  id?: boolean;
+  isPublic?: boolean;
+  key?: boolean;
+  maxBulkFiles?: boolean;
+  maxFileSize?: boolean;
+  physicalName?: boolean;
+  provisionRequestedAt?: boolean;
+  stagingTtl?: boolean;
+  tags?: boolean;
+  type?: boolean;
+  updatedAt?: boolean;
+  destinationBucket?: {
+    select: PlatformBucketSelect;
+  };
+  platformBucketsByDestinationBucketId?: {
+    select: PlatformBucketSelect;
+    first?: number;
+    where?: PlatformBucketFilter;
+    orderBy?: PlatformBucketOrderBy[];
+  };
+  platformFilesByBucketId?: {
+    select: PlatformFileSelect;
+    first?: number;
+    where?: PlatformFileFilter;
+    orderBy?: PlatformFileOrderBy[];
+  };
+  platformSitesByBucketId?: {
+    select: PlatformSiteSelect;
+    first?: number;
+    where?: PlatformSiteFilter;
+    orderBy?: PlatformSiteOrderBy[];
+  };
+};
 export type PlatformCorsSettingSelect = {
   allowedOrigins?: boolean;
   apiId?: boolean;
@@ -3902,6 +4225,47 @@ export type PlatformEmailSiteIdentitySelect = {
     select: PlatformSiteSelect;
   };
 };
+export type PlatformFileSelect = {
+  actorId?: boolean;
+  bucketId?: boolean;
+  contentHash?: boolean;
+  createdAt?: boolean;
+  description?: boolean;
+  downloadUrl?: {
+    args: {
+      version?: string;
+    };
+    select?: Record<string, boolean>;
+  };
+  expiryEnqueuedAt?: boolean;
+  filePath?: boolean;
+  filename?: boolean;
+  id?: boolean;
+  isPublic?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  mimeType?: boolean;
+  previousVersionId?: boolean;
+  promotedAt?: boolean;
+  rejectionReason?: boolean;
+  size?: boolean;
+  status?: boolean;
+  tags?: boolean;
+  updatedAt?: boolean;
+  upload?: boolean;
+  uploadUrl?: {
+    args: {
+      width?: number;
+    };
+    select?: Record<string, boolean>;
+  };
+  uploadVersions?: {
+    select: FileVersionSelect;
+  };
+  bucket?: {
+    select: PlatformBucketSelect;
+  };
+};
 export type PlatformGetSitePreviewsRecordSelect = {
   commitId?: boolean;
   name?: boolean;
@@ -3987,6 +4351,9 @@ export type PlatformSiteSelect = {
   title?: boolean;
   updatedAt?: boolean;
   updatedByPrincipal?: boolean;
+  bucket?: {
+    select: PlatformBucketSelect;
+  };
   platformEmailSiteIdentityBySiteId?: {
     select: PlatformEmailSiteIdentitySelect;
   };
@@ -4338,6 +4705,9 @@ export type RouteSelect = {
   targetApi?: {
     select: ApiSelect;
   };
+  targetBucket?: {
+    select: BucketSelect;
+  };
   targetRedirect?: {
     select: RedirectSelect;
   };
@@ -4509,6 +4879,9 @@ export type SiteSelect = {
   title?: boolean;
   updatedAt?: boolean;
   updatedByPrincipal?: boolean;
+  bucket?: {
+    select: BucketSelect;
+  };
   emailSiteIdentity?: {
     select: EmailSiteIdentitySelect;
   };
@@ -5393,6 +5766,66 @@ export interface AstMigrationFilter {
   revert?: JSONFilter;
   /** Filter by the object’s `verify` field. */
   verify?: JSONFilter;
+}
+export interface BucketFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Filter by the object’s `allowCustomKeys` field. */
+  allowCustomKeys?: BooleanFilter;
+  /** Filter by the object’s `allowedMimeTypes` field. */
+  allowedMimeTypes?: StringListFilter;
+  /** Filter by the object’s `allowedOrigins` field. */
+  allowedOrigins?: StringListFilter;
+  /** Checks for all expressions in this list. */
+  and?: BucketFilter[];
+  /** Filter by the object’s `bucketsByDestinationBucketId` relation. */
+  bucketsByDestinationBucketId?: BucketToManyBucketFilter;
+  /** `bucketsByDestinationBucketId` exist. */
+  bucketsByDestinationBucketIdExist?: boolean;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `destinationBucket` relation. */
+  destinationBucket?: BucketFilter;
+  /** A related `destinationBucket` exists. */
+  destinationBucketExists?: boolean;
+  /** Filter by the object’s `destinationBucketId` field. */
+  destinationBucketId?: UUIDFilter;
+  /** Filter by the object’s `files` relation. */
+  files?: BucketToManyFileFilter;
+  /** `files` exist. */
+  filesExist?: boolean;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `maxFileSize` field. */
+  maxFileSize?: BigIntFilter;
+  /** Negates the expression. */
+  not?: BucketFilter;
+  /** Checks for any expressions in this list. */
+  or?: BucketFilter[];
+  /** Filter by the object’s `physicalName` field. */
+  physicalName?: StringFilter;
+  /** Filter by the object’s `provisionRequestedAt` field. */
+  provisionRequestedAt?: DatetimeFilter;
+  /** Filter by the object’s `sites` relation. */
+  sites?: BucketToManySiteFilter;
+  /** `sites` exist. */
+  sitesExist?: boolean;
+  /** Filter by the object’s `stagingTtl` field. */
+  stagingTtl?: IntervalFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `type` field. */
+  type?: BucketTypeFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
 }
 export interface CheckConstraintFilter {
   /** Checks for all expressions in this list. */
@@ -6380,6 +6813,58 @@ export interface FieldFilter {
   /** `webauthnSettingsByUserFieldId` exist. */
   webauthnSettingsByUserFieldIdExist?: boolean;
 }
+export interface FileFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: FileFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: BucketFilter;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `contentHash` field. */
+  contentHash?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `expiryEnqueuedAt` field. */
+  expiryEnqueuedAt?: DatetimeFilter;
+  /** Filter by the object’s `filename` field. */
+  filename?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
+  /** Filter by the object’s `mimeType` field. */
+  mimeType?: StringFilter;
+  /** Negates the expression. */
+  not?: FileFilter;
+  /** Checks for any expressions in this list. */
+  or?: FileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
+  /** Filter by the object’s `promotedAt` field. */
+  promotedAt?: DatetimeFilter;
+  /** Filter by the object’s `rejectionReason` field. */
+  rejectionReason?: StringFilter;
+  /** Filter by the object’s `size` field. */
+  size?: BigIntFilter;
+  /** Filter by the object’s `status` field. */
+  status?: FileStatusFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `upload` field. */
+  upload?: ConstructiveInternalTypeUploadFilter;
+}
 export interface ForeignKeyConstraintBehaviorFilter {
   /** Checks for all expressions in this list. */
   and?: ForeignKeyConstraintBehaviorFilter[];
@@ -6941,6 +7426,64 @@ export interface PlatformApiSettingFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
+export interface PlatformBucketFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Filter by the object’s `allowCustomKeys` field. */
+  allowCustomKeys?: BooleanFilter;
+  /** Filter by the object’s `allowedMimeTypes` field. */
+  allowedMimeTypes?: StringListFilter;
+  /** Filter by the object’s `allowedOrigins` field. */
+  allowedOrigins?: StringListFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformBucketFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `destinationBucket` relation. */
+  destinationBucket?: PlatformBucketFilter;
+  /** A related `destinationBucket` exists. */
+  destinationBucketExists?: boolean;
+  /** Filter by the object’s `destinationBucketId` field. */
+  destinationBucketId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `maxFileSize` field. */
+  maxFileSize?: BigIntFilter;
+  /** Negates the expression. */
+  not?: PlatformBucketFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformBucketFilter[];
+  /** Filter by the object’s `physicalName` field. */
+  physicalName?: StringFilter;
+  /** Filter by the object’s `platformBucketsByDestinationBucketId` relation. */
+  platformBucketsByDestinationBucketId?: PlatformBucketToManyPlatformBucketFilter;
+  /** `platformBucketsByDestinationBucketId` exist. */
+  platformBucketsByDestinationBucketIdExist?: boolean;
+  /** Filter by the object’s `platformFilesByBucketId` relation. */
+  platformFilesByBucketId?: PlatformBucketToManyPlatformFileFilter;
+  /** `platformFilesByBucketId` exist. */
+  platformFilesByBucketIdExist?: boolean;
+  /** Filter by the object’s `platformSitesByBucketId` relation. */
+  platformSitesByBucketId?: PlatformBucketToManyPlatformSiteFilter;
+  /** `platformSitesByBucketId` exist. */
+  platformSitesByBucketIdExist?: boolean;
+  /** Filter by the object’s `provisionRequestedAt` field. */
+  provisionRequestedAt?: DatetimeFilter;
+  /** Filter by the object’s `stagingTtl` field. */
+  stagingTtl?: IntervalFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `type` field. */
+  type?: BucketTypeFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
 export interface PlatformCorsSettingFilter {
   /** Filter by the object’s `allowedOrigins` field. */
   allowedOrigins?: StringListFilter;
@@ -7199,6 +7742,56 @@ export interface PlatformEmailSiteIdentityFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
+export interface PlatformFileFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformFileFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: PlatformBucketFilter;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `contentHash` field. */
+  contentHash?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `expiryEnqueuedAt` field. */
+  expiryEnqueuedAt?: DatetimeFilter;
+  /** Filter by the object’s `filename` field. */
+  filename?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
+  /** Filter by the object’s `mimeType` field. */
+  mimeType?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformFileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
+  /** Filter by the object’s `promotedAt` field. */
+  promotedAt?: DatetimeFilter;
+  /** Filter by the object’s `rejectionReason` field. */
+  rejectionReason?: StringFilter;
+  /** Filter by the object’s `size` field. */
+  size?: BigIntFilter;
+  /** Filter by the object’s `status` field. */
+  status?: FileStatusFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `upload` field. */
+  upload?: ConstructiveInternalTypeUploadFilter;
+}
 export interface PlatformGetSitePreviewsRecordFilter {
   commitId?: UUIDFilter;
   name?: StringFilter;
@@ -7333,6 +7926,10 @@ export interface PlatformSiteFilter {
   activeCommitId?: UUIDFilter;
   /** Checks for all expressions in this list. */
   and?: PlatformSiteFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: PlatformBucketFilter;
+  /** A related `bucket` exists. */
+  bucketExists?: boolean;
   /** Filter by the object’s `bucketId` field. */
   bucketId?: UUIDFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -7887,6 +8484,10 @@ export interface RouteFilter {
   targetApiExists?: boolean;
   /** Filter by the object’s `targetApiId` field. */
   targetApiId?: UUIDFilter;
+  /** Filter by the object’s `targetBucket` relation. */
+  targetBucket?: BucketFilter;
+  /** A related `targetBucket` exists. */
+  targetBucketExists?: boolean;
   /** Filter by the object’s `targetBucketId` field. */
   targetBucketId?: UUIDFilter;
   /** Filter by the object’s `targetFunctionId` field. */
@@ -8067,6 +8668,10 @@ export interface SiteFilter {
   activeCommitId?: UUIDFilter;
   /** Checks for all expressions in this list. */
   and?: SiteFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: BucketFilter;
+  /** A related `bucket` exists. */
+  bucketExists?: boolean;
   /** Filter by the object’s `bucketId` field. */
   bucketId?: UUIDFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -9189,6 +9794,46 @@ export type AstMigrationOrderBy =
   | 'REVERT_DESC'
   | 'VERIFY_ASC'
   | 'VERIFY_DESC';
+export type BucketOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ALLOWED_MIME_TYPES_ASC'
+  | 'ALLOWED_MIME_TYPES_DESC'
+  | 'ALLOWED_ORIGINS_ASC'
+  | 'ALLOWED_ORIGINS_DESC'
+  | 'ALLOW_CUSTOM_KEYS_ASC'
+  | 'ALLOW_CUSTOM_KEYS_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'DESTINATION_BUCKET_ID_ASC'
+  | 'DESTINATION_BUCKET_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KEY_ASC'
+  | 'KEY_DESC'
+  | 'MAX_FILE_SIZE_ASC'
+  | 'MAX_FILE_SIZE_DESC'
+  | 'NATURAL'
+  | 'PHYSICAL_NAME_ASC'
+  | 'PHYSICAL_NAME_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROVISION_REQUESTED_AT_ASC'
+  | 'PROVISION_REQUESTED_AT_DESC'
+  | 'STAGING_TTL_ASC'
+  | 'STAGING_TTL_DESC'
+  | 'TAGS_ASC'
+  | 'TAGS_DESC'
+  | 'TYPE_ASC'
+  | 'TYPE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
 export type CheckConstraintOrderBy =
   | 'CATEGORY_ASC'
   | 'CATEGORY_DESC'
@@ -9819,6 +10464,52 @@ export type FieldOrderBy =
   | 'TYPE_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
+export type FileOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BUCKET_ID_ASC'
+  | 'BUCKET_ID_DESC'
+  | 'CONTENT_HASH_ASC'
+  | 'CONTENT_HASH_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'EXPIRY_ENQUEUED_AT_ASC'
+  | 'EXPIRY_ENQUEUED_AT_DESC'
+  | 'FILENAME_ASC'
+  | 'FILENAME_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KEY_ASC'
+  | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
+  | 'MIME_TYPE_ASC'
+  | 'MIME_TYPE_DESC'
+  | 'NATURAL'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROMOTED_AT_ASC'
+  | 'PROMOTED_AT_DESC'
+  | 'REJECTION_REASON_ASC'
+  | 'REJECTION_REASON_DESC'
+  | 'SIZE_ASC'
+  | 'SIZE_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TAGS_ASC'
+  | 'TAGS_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPLOAD_ASC'
+  | 'UPLOAD_DESC';
 export type ForeignKeyConstraintBehaviorOrderBy =
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
@@ -10229,6 +10920,44 @@ export type PlatformApiSettingOrderBy =
   | 'STATEMENT_TIMEOUT_MS_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
+export type PlatformBucketOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ALLOWED_MIME_TYPES_ASC'
+  | 'ALLOWED_MIME_TYPES_DESC'
+  | 'ALLOWED_ORIGINS_ASC'
+  | 'ALLOWED_ORIGINS_DESC'
+  | 'ALLOW_CUSTOM_KEYS_ASC'
+  | 'ALLOW_CUSTOM_KEYS_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'DESTINATION_BUCKET_ID_ASC'
+  | 'DESTINATION_BUCKET_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KEY_ASC'
+  | 'KEY_DESC'
+  | 'MAX_FILE_SIZE_ASC'
+  | 'MAX_FILE_SIZE_DESC'
+  | 'NATURAL'
+  | 'PHYSICAL_NAME_ASC'
+  | 'PHYSICAL_NAME_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROVISION_REQUESTED_AT_ASC'
+  | 'PROVISION_REQUESTED_AT_DESC'
+  | 'STAGING_TTL_ASC'
+  | 'STAGING_TTL_DESC'
+  | 'TAGS_ASC'
+  | 'TAGS_DESC'
+  | 'TYPE_ASC'
+  | 'TYPE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
 export type PlatformCorsSettingOrderBy =
   | 'ALLOWED_ORIGINS_ASC'
   | 'ALLOWED_ORIGINS_DESC'
@@ -10411,6 +11140,50 @@ export type PlatformEmailSiteIdentityOrderBy =
   | 'SITE_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
+export type PlatformFileOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BUCKET_ID_ASC'
+  | 'BUCKET_ID_DESC'
+  | 'CONTENT_HASH_ASC'
+  | 'CONTENT_HASH_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'EXPIRY_ENQUEUED_AT_ASC'
+  | 'EXPIRY_ENQUEUED_AT_DESC'
+  | 'FILENAME_ASC'
+  | 'FILENAME_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KEY_ASC'
+  | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
+  | 'MIME_TYPE_ASC'
+  | 'MIME_TYPE_DESC'
+  | 'NATURAL'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROMOTED_AT_ASC'
+  | 'PROMOTED_AT_DESC'
+  | 'REJECTION_REASON_ASC'
+  | 'REJECTION_REASON_DESC'
+  | 'SIZE_ASC'
+  | 'SIZE_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TAGS_ASC'
+  | 'TAGS_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPLOAD_ASC'
+  | 'UPLOAD_DESC';
 export type PlatformGetSitePreviewsRecordsOrderBy =
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
@@ -11714,6 +12487,52 @@ export interface DeleteAstMigrationInput {
   clientMutationId?: string;
   id: number;
 }
+export interface CreateBucketInput {
+  clientMutationId?: string;
+  bucket: {
+    actorId: string;
+    allowCustomKeys?: boolean;
+    allowedMimeTypes?: string[];
+    allowedOrigins?: string[];
+    databaseId: string;
+    description?: string;
+    destinationBucketId?: string;
+    isPublic?: boolean;
+    key: string;
+    maxFileSize?: string;
+    physicalName?: string;
+    provisionRequestedAt?: string;
+    stagingTtl?: IntervalInput;
+    tags?: string[];
+    type?: BucketType;
+  };
+}
+export interface BucketPatch {
+  actorId?: string | null;
+  allowCustomKeys?: boolean | null;
+  allowedMimeTypes?: string[] | null;
+  allowedOrigins?: string[] | null;
+  databaseId?: string | null;
+  description?: string | null;
+  destinationBucketId?: string | null;
+  isPublic?: boolean | null;
+  key?: string | null;
+  maxFileSize?: string | null;
+  physicalName?: string | null;
+  provisionRequestedAt?: string | null;
+  stagingTtl?: IntervalInput | null;
+  tags?: string[] | null;
+  type?: BucketType | null;
+}
+export interface UpdateBucketInput {
+  clientMutationId?: string;
+  id: string;
+  bucketPatch: BucketPatch;
+}
+export interface DeleteBucketInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface CreateCheckConstraintInput {
   clientMutationId?: string;
   checkConstraint: {
@@ -12476,6 +13295,35 @@ export interface DeleteFieldInput {
   clientMutationId?: string;
   id: string;
 }
+export interface FilePatch {
+  actorId?: string | null;
+  bucketId?: string | null;
+  contentHash?: string | null;
+  databaseId?: string | null;
+  description?: string | null;
+  expiryEnqueuedAt?: string | null;
+  filename?: string | null;
+  isPublic?: boolean | null;
+  key?: string | null;
+  logicalKey?: string | null;
+  mimeType?: string | null;
+  previousVersionId?: string | null;
+  promotedAt?: string | null;
+  rejectionReason?: string | null;
+  size?: string | null;
+  status?: FileStatus | null;
+  tags?: string[] | null;
+  upload?: ConstructiveInternalTypeUpload | null;
+}
+export interface UpdateFileInput {
+  clientMutationId?: string;
+  id: string;
+  filePatch: FilePatch;
+}
+export interface DeleteFileInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface CreateForeignKeyConstraintBehaviorInput {
   clientMutationId?: string;
   foreignKeyConstraintBehavior: {
@@ -12986,6 +13834,50 @@ export interface DeletePlatformApiSettingInput {
   clientMutationId?: string;
   id: string;
 }
+export interface CreatePlatformBucketInput {
+  clientMutationId?: string;
+  platformBucket: {
+    actorId: string;
+    allowCustomKeys?: boolean;
+    allowedMimeTypes?: string[];
+    allowedOrigins?: string[];
+    description?: string;
+    destinationBucketId?: string;
+    isPublic?: boolean;
+    key: string;
+    maxFileSize?: string;
+    physicalName?: string;
+    provisionRequestedAt?: string;
+    stagingTtl?: IntervalInput;
+    tags?: string[];
+    type?: BucketType;
+  };
+}
+export interface PlatformBucketPatch {
+  actorId?: string | null;
+  allowCustomKeys?: boolean | null;
+  allowedMimeTypes?: string[] | null;
+  allowedOrigins?: string[] | null;
+  description?: string | null;
+  destinationBucketId?: string | null;
+  isPublic?: boolean | null;
+  key?: string | null;
+  maxFileSize?: string | null;
+  physicalName?: string | null;
+  provisionRequestedAt?: string | null;
+  stagingTtl?: IntervalInput | null;
+  tags?: string[] | null;
+  type?: BucketType | null;
+}
+export interface UpdatePlatformBucketInput {
+  clientMutationId?: string;
+  id: string;
+  platformBucketPatch: PlatformBucketPatch;
+}
+export interface DeletePlatformBucketInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface CreatePlatformCorsSettingInput {
   clientMutationId?: string;
   platformCorsSetting: {
@@ -13207,6 +14099,34 @@ export interface UpdatePlatformEmailSiteIdentityInput {
   platformEmailSiteIdentityPatch: PlatformEmailSiteIdentityPatch;
 }
 export interface DeletePlatformEmailSiteIdentityInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface PlatformFilePatch {
+  actorId?: string | null;
+  bucketId?: string | null;
+  contentHash?: string | null;
+  description?: string | null;
+  expiryEnqueuedAt?: string | null;
+  filename?: string | null;
+  isPublic?: boolean | null;
+  key?: string | null;
+  logicalKey?: string | null;
+  mimeType?: string | null;
+  previousVersionId?: string | null;
+  promotedAt?: string | null;
+  rejectionReason?: string | null;
+  size?: string | null;
+  status?: FileStatus | null;
+  tags?: string[] | null;
+  upload?: ConstructiveInternalTypeUpload | null;
+}
+export interface UpdatePlatformFileInput {
+  clientMutationId?: string;
+  id: string;
+  platformFilePatch: PlatformFilePatch;
+}
+export interface DeletePlatformFileInput {
   clientMutationId?: string;
   id: string;
 }
@@ -14668,6 +15588,14 @@ export const connectionFieldsMap = {
       one: 'Api',
     },
   },
+  Bucket: {
+    bucketsByDestinationBucketId: 'Bucket',
+    files: 'File',
+    sites: 'Site',
+    destinationBucket: {
+      one: 'Bucket',
+    },
+  },
   CheckConstraint: {
     database: {
       one: 'Database',
@@ -14855,6 +15783,11 @@ export const connectionFieldsMap = {
       one: 'Table',
     },
   },
+  File: {
+    bucket: {
+      one: 'Bucket',
+    },
+  },
   ForeignKeyConstraintBehavior: {
     database: {
       one: 'Database',
@@ -14952,6 +15885,14 @@ export const connectionFieldsMap = {
       one: 'PlatformApi',
     },
   },
+  PlatformBucket: {
+    platformBucketsByDestinationBucketId: 'PlatformBucket',
+    platformFilesByBucketId: 'PlatformFile',
+    platformSitesByBucketId: 'PlatformSite',
+    destinationBucket: {
+      one: 'PlatformBucket',
+    },
+  },
   PlatformCorsSetting: {
     api: {
       one: 'PlatformApi',
@@ -14997,6 +15938,11 @@ export const connectionFieldsMap = {
       one: 'PlatformSite',
     },
   },
+  PlatformFile: {
+    bucket: {
+      one: 'PlatformBucket',
+    },
+  },
   PlatformManagedDomain: {
     platformDomainEventsByManagedDomainId: 'PlatformDomainEvent',
     platformDomainVerificationsByManagedDomainId: 'PlatformDomainVerification',
@@ -15018,6 +15964,9 @@ export const connectionFieldsMap = {
     platformSiteErrorPagesBySiteId: 'PlatformSiteErrorPage',
     platformSiteModulesBySiteId: 'PlatformSiteModule',
     platformSiteThemesBySiteId: 'PlatformSiteTheme',
+    bucket: {
+      one: 'PlatformBucket',
+    },
     platformEmailSiteIdentityBySiteId: {
       one: 'PlatformEmailSiteIdentity',
     },
@@ -15144,6 +16093,9 @@ export const connectionFieldsMap = {
     targetApi: {
       one: 'Api',
     },
+    targetBucket: {
+      one: 'Bucket',
+    },
     targetRedirect: {
       one: 'Redirect',
     },
@@ -15195,6 +16147,9 @@ export const connectionFieldsMap = {
     siteErrorPages: 'SiteErrorPage',
     siteModules: 'SiteModule',
     siteThemes: 'SiteTheme',
+    bucket: {
+      one: 'Bucket',
+    },
     emailSiteIdentity: {
       one: 'EmailSiteIdentity',
     },
@@ -15479,6 +16434,11 @@ export interface DomainsAssignSubdomainInput {
   label?: string;
   maxAttempts?: number;
 }
+export interface FilesRenameInput {
+  clientMutationId?: string;
+  fileId?: string;
+  newFilename?: string;
+}
 export interface MintSitePreviewTokenInput {
   clientMutationId?: string;
   siteId?: string;
@@ -15502,6 +16462,11 @@ export interface PlatformDomainsAssignSubdomainInput {
   clientMutationId?: string;
   label?: string;
   maxAttempts?: number;
+}
+export interface PlatformFilesRenameInput {
+  clientMutationId?: string;
+  fileId?: string;
+  newFilename?: string;
 }
 export interface PlatformMintSitePreviewTokenInput {
   clientMutationId?: string;
@@ -15654,6 +16619,70 @@ export interface UpdateFunctionFromSourceInput {
   /** One `CREATE FUNCTION` statement (LANGUAGE plpgsql or sql). */
   source: string;
 }
+export interface UploadFileInput {
+  /** Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access. */
+  bucketKey?: string;
+  /** SHA-256 content hash (hex-encoded, 64 chars) */
+  contentHash: string;
+  /** MIME type of the file */
+  contentType: string;
+  /** Database the file belongs to. Omit for the database of the current session; a caller who is not a member of the named database is refused. */
+  databaseId?: string;
+  /** Original filename (optional) */
+  filename?: string;
+  /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
+  isPublic?: boolean;
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
+  key?: string;
+  /** File size in bytes */
+  size: number;
+}
+export interface UploadFileBulkInput {
+  /** Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access. */
+  bucketKey?: string;
+  /** Database the file belongs to. Omit for the database of the current session; a caller who is not a member of the named database is refused. */
+  databaseId?: string;
+  /** Array of files to upload */
+  files: UploadFileBulkFileInput[];
+  /** Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given. */
+  isPublic?: boolean;
+}
+export interface UploadPlatformFileInput {
+  /** Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access. */
+  bucketKey?: string;
+  /** SHA-256 content hash (hex-encoded, 64 chars) */
+  contentHash: string;
+  /** MIME type of the file */
+  contentType: string;
+  /** Original filename (optional) */
+  filename?: string;
+  /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
+  isPublic?: boolean;
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
+  key?: string;
+  /** File size in bytes */
+  size: number;
+}
+export interface UploadPlatformFileBulkInput {
+  /** Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access. */
+  bucketKey?: string;
+  /** Array of files to upload */
+  files: UploadPlatformFileBulkFileInput[];
+  /** Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given. */
+  isPublic?: boolean;
+}
+export interface UploadPlatformSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadPlatformSiteFileInput[];
+  siteId: string;
+}
+export interface UploadSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadSiteFileInput[];
+  siteId: string;
+}
 /** A filter to be used against many `ApiSchema` object types. All fields are combined with a logical ‘and.’ */
 export interface ApiToManyApiSchemaFilter {
   /** Filters to entities where every related entity matches. */
@@ -15680,6 +16709,83 @@ export interface ApiToManyRouteFilter {
   none?: RouteFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: RouteFilter;
+}
+/** A filter to be used against many `Bucket` object types. All fields are combined with a logical ‘and.’ */
+export interface BucketToManyBucketFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: BucketFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: BucketFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: BucketFilter;
+}
+/** A filter to be used against many `File` object types. All fields are combined with a logical ‘and.’ */
+export interface BucketToManyFileFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FileFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FileFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FileFilter;
+}
+/** A filter to be used against many `Site` object types. All fields are combined with a logical ‘and.’ */
+export interface BucketToManySiteFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: SiteFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: SiteFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: SiteFilter;
+}
+/** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
+export interface IntervalFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: IntervalInput;
+  /** Equal to the specified value. */
+  equalTo?: IntervalInput;
+  /** Greater than the specified value. */
+  greaterThan?: IntervalInput;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: IntervalInput;
+  /** Included in the specified list. */
+  in?: IntervalInput[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: IntervalInput;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: IntervalInput;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: IntervalInput;
+  /** Not equal to the specified value. */
+  notEqualTo?: IntervalInput;
+  /** Not included in the specified list. */
+  notIn?: IntervalInput[];
+}
+/** A filter to be used against BucketType fields. All fields are combined with a logical ‘and.’ */
+export interface BucketTypeFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: BucketType;
+  /** Equal to the specified value. */
+  equalTo?: BucketType;
+  /** Greater than the specified value. */
+  greaterThan?: BucketType;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: BucketType;
+  /** Included in the specified list. */
+  in?: BucketType[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: BucketType;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: BucketType;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: BucketType;
+  /** Not equal to the specified value. */
+  notEqualTo?: BucketType;
+  /** Not included in the specified list. */
+  notIn?: BucketType[];
 }
 /** A filter to be used against ObjectCategory fields. All fields are combined with a logical ‘and.’ */
 export interface ObjectCategoryFilter {
@@ -16111,6 +17217,66 @@ export interface FieldToManyWebauthnSettingFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: WebauthnSettingFilter;
 }
+/** A filter to be used against FileStatus fields. All fields are combined with a logical ‘and.’ */
+export interface FileStatusFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: FileStatus;
+  /** Equal to the specified value. */
+  equalTo?: FileStatus;
+  /** Greater than the specified value. */
+  greaterThan?: FileStatus;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: FileStatus;
+  /** Included in the specified list. */
+  in?: FileStatus[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: FileStatus;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: FileStatus;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: FileStatus;
+  /** Not equal to the specified value. */
+  notEqualTo?: FileStatus;
+  /** Not included in the specified list. */
+  notIn?: FileStatus[];
+}
+/** A filter to be used against ConstructiveInternalTypeUpload fields. All fields are combined with a logical ‘and.’ */
+export interface ConstructiveInternalTypeUploadFilter {
+  /** Contained by the specified JSON. */
+  containedBy?: ConstructiveInternalTypeUpload;
+  /** Contains the specified JSON. */
+  contains?: ConstructiveInternalTypeUpload;
+  /** Contains all of the specified keys. */
+  containsAllKeys?: string[];
+  /** Contains any of the specified keys. */
+  containsAnyKeys?: string[];
+  /** Contains the specified key. */
+  containsKey?: string;
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: ConstructiveInternalTypeUpload;
+  /** Equal to the specified value. */
+  equalTo?: ConstructiveInternalTypeUpload;
+  /** Greater than the specified value. */
+  greaterThan?: ConstructiveInternalTypeUpload;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: ConstructiveInternalTypeUpload;
+  /** Included in the specified list. */
+  in?: ConstructiveInternalTypeUpload[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: ConstructiveInternalTypeUpload;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: ConstructiveInternalTypeUpload;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: ConstructiveInternalTypeUpload;
+  /** Not equal to the specified value. */
+  notEqualTo?: ConstructiveInternalTypeUpload;
+  /** Not included in the specified list. */
+  notIn?: ConstructiveInternalTypeUpload[];
+}
 /** A filter to be used against many `ForeignKeyConstraintBehavior` object types. All fields are combined with a logical ‘and.’ */
 export interface ForeignKeyConstraintToManyForeignKeyConstraintBehaviorFilter {
   /** Filters to entities where every related entity matches. */
@@ -16173,6 +17339,33 @@ export interface PlatformApiToManyPlatformApiSchemaFilter {
   none?: PlatformApiSchemaFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformApiSchemaFilter;
+}
+/** A filter to be used against many `PlatformBucket` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformBucketToManyPlatformBucketFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformBucketFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformBucketFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformBucketFilter;
+}
+/** A filter to be used against many `PlatformFile` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformBucketToManyPlatformFileFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformFileFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformFileFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformFileFilter;
+}
+/** A filter to be used against many `PlatformSite` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformBucketToManyPlatformSiteFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformSiteFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformSiteFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformSiteFilter;
 }
 /** A filter to be used against many `PlatformDomainEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformDomainToManyPlatformDomainEventFilter {
@@ -16834,6 +18027,61 @@ export interface ApiSettingInput {
   /** Override: GraphQL statement timeout in milliseconds (NULL = inherit from database_settings). Clamped by the plan cap at read time. */
   statementTimeoutMs?: string;
   updatedAt?: string;
+}
+/** An input for mutations affecting `Bucket` */
+export interface BucketInput {
+  /** User who created this bucket. Forced to current_user_id() on INSERT. */
+  actorId: string;
+  /** When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity. */
+  allowCustomKeys?: boolean;
+  /** Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred) */
+  allowedMimeTypes?: string[];
+  /** Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode. */
+  allowedOrigins?: string[];
+  createdAt?: string;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId: string;
+  /** Human-readable description of the bucket purpose */
+  description?: string;
+  /** For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets. */
+  destinationBucketId?: string;
+  id?: string;
+  /** Whether bucket contents are publicly readable. Set to true when type is public. */
+  isPublic?: boolean;
+  /** Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp) */
+  key: string;
+  /** Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred) */
+  maxFileSize?: string;
+  /** Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists) */
+  physicalName?: string;
+  /** When re-provisioning was last requested (provisionBucket); NULL until requested */
+  provisionRequestedAt?: string;
+  /** For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets. */
+  stagingTtl?: IntervalInput;
+  /** Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type. */
+  tags?: string[];
+  /** Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads) */
+  type?: BucketType;
+  updatedAt?: string;
+}
+/** An interval of time that has passed where the smallest distinct unit is a second. */
+export interface IntervalInput {
+  /** A quantity of days. */
+  days?: number;
+  /** A quantity of hours. */
+  hours?: number;
+  /** A quantity of minutes. */
+  minutes?: number;
+  /** A quantity of months. */
+  months?: number;
+  /**
+   * A quantity of seconds. This is the only non-integer field, as all the other
+   * fields will dump their overflow into a smaller unit of time. Intervals don’t
+   * have a smaller unit than seconds.
+   */
+  seconds?: number;
+  /** A quantity of years. */
+  years?: number;
 }
 /** An input for mutations affecting `CheckConstraint` */
 export interface CheckConstraintInput {
@@ -17516,6 +18764,40 @@ export interface PlatformApiSettingInput {
   rateLimitRpm?: number;
   /** Override: GraphQL statement timeout in milliseconds (NULL = inherit from database_settings). Clamped by the plan cap at read time. */
   statementTimeoutMs?: string;
+  updatedAt?: string;
+}
+/** An input for mutations affecting `PlatformBucket` */
+export interface PlatformBucketInput {
+  /** User who created this bucket. Forced to current_user_id() on INSERT. */
+  actorId: string;
+  /** When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity. */
+  allowCustomKeys?: boolean;
+  /** Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred) */
+  allowedMimeTypes?: string[];
+  /** Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode. */
+  allowedOrigins?: string[];
+  createdAt?: string;
+  /** Human-readable description of the bucket purpose */
+  description?: string;
+  /** For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets. */
+  destinationBucketId?: string;
+  id?: string;
+  /** Whether bucket contents are publicly readable. Set to true when type is public. */
+  isPublic?: boolean;
+  /** Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp) */
+  key: string;
+  /** Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred) */
+  maxFileSize?: string;
+  /** Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists) */
+  physicalName?: string;
+  /** When re-provisioning was last requested (provisionBucket); NULL until requested */
+  provisionRequestedAt?: string;
+  /** For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets. */
+  stagingTtl?: IntervalInput;
+  /** Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type. */
+  tags?: string[];
+  /** Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads) */
+  type?: BucketType;
   updatedAt?: string;
 }
 /** An input for mutations affecting `PlatformCorsSetting` */
@@ -18481,6 +19763,46 @@ export interface WebauthnSettingInput {
   /** Reference to the user field on webauthn_credentials */
   userFieldId?: string;
 }
+export interface UploadFileBulkFileInput {
+  /** SHA-256 content hash (hex-encoded, 64 chars) */
+  contentHash: string;
+  /** MIME type of the file */
+  contentType: string;
+  /** Original filename (optional) */
+  filename?: string;
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
+  key?: string;
+  /** File size in bytes */
+  size: number;
+}
+export interface UploadPlatformFileBulkFileInput {
+  /** SHA-256 content hash (hex-encoded, 64 chars) */
+  contentHash: string;
+  /** MIME type of the file */
+  contentType: string;
+  /** Original filename (optional) */
+  filename?: string;
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
+  key?: string;
+  /** File size in bytes */
+  size: number;
+}
+export interface UploadPlatformSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
+export interface UploadSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
 /** A filter to be used against `ApiSchema` object types. All fields are combined with a logical ‘and.’ */
 export interface ApiSchemaFilter {
   /** Checks for all expressions in this list. */
@@ -18575,6 +19897,10 @@ export interface RouteFilter {
   targetApiExists?: boolean;
   /** Filter by the object’s `targetApiId` field. */
   targetApiId?: UUIDFilter;
+  /** Filter by the object’s `targetBucket` relation. */
+  targetBucket?: BucketFilter;
+  /** A related `targetBucket` exists. */
+  targetBucketExists?: boolean;
   /** Filter by the object’s `targetBucketId` field. */
   targetBucketId?: UUIDFilter;
   /** Filter by the object’s `targetFunctionId` field. */
@@ -18595,6 +19921,213 @@ export interface RouteFilter {
   targetSiteId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `Bucket` object types. All fields are combined with a logical ‘and.’ */
+export interface BucketFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Filter by the object’s `allowCustomKeys` field. */
+  allowCustomKeys?: BooleanFilter;
+  /** Filter by the object’s `allowedMimeTypes` field. */
+  allowedMimeTypes?: StringListFilter;
+  /** Filter by the object’s `allowedOrigins` field. */
+  allowedOrigins?: StringListFilter;
+  /** Checks for all expressions in this list. */
+  and?: BucketFilter[];
+  /** Filter by the object’s `bucketsByDestinationBucketId` relation. */
+  bucketsByDestinationBucketId?: BucketToManyBucketFilter;
+  /** `bucketsByDestinationBucketId` exist. */
+  bucketsByDestinationBucketIdExist?: boolean;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `destinationBucket` relation. */
+  destinationBucket?: BucketFilter;
+  /** A related `destinationBucket` exists. */
+  destinationBucketExists?: boolean;
+  /** Filter by the object’s `destinationBucketId` field. */
+  destinationBucketId?: UUIDFilter;
+  /** Filter by the object’s `files` relation. */
+  files?: BucketToManyFileFilter;
+  /** `files` exist. */
+  filesExist?: boolean;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `maxFileSize` field. */
+  maxFileSize?: BigIntFilter;
+  /** Negates the expression. */
+  not?: BucketFilter;
+  /** Checks for any expressions in this list. */
+  or?: BucketFilter[];
+  /** Filter by the object’s `physicalName` field. */
+  physicalName?: StringFilter;
+  /** Filter by the object’s `provisionRequestedAt` field. */
+  provisionRequestedAt?: DatetimeFilter;
+  /** Filter by the object’s `sites` relation. */
+  sites?: BucketToManySiteFilter;
+  /** `sites` exist. */
+  sitesExist?: boolean;
+  /** Filter by the object’s `stagingTtl` field. */
+  stagingTtl?: IntervalFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `type` field. */
+  type?: BucketTypeFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `File` object types. All fields are combined with a logical ‘and.’ */
+export interface FileFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: FileFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: BucketFilter;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `contentHash` field. */
+  contentHash?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `expiryEnqueuedAt` field. */
+  expiryEnqueuedAt?: DatetimeFilter;
+  /** Filter by the object’s `filename` field. */
+  filename?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
+  /** Filter by the object’s `mimeType` field. */
+  mimeType?: StringFilter;
+  /** Negates the expression. */
+  not?: FileFilter;
+  /** Checks for any expressions in this list. */
+  or?: FileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
+  /** Filter by the object’s `promotedAt` field. */
+  promotedAt?: DatetimeFilter;
+  /** Filter by the object’s `rejectionReason` field. */
+  rejectionReason?: StringFilter;
+  /** Filter by the object’s `size` field. */
+  size?: BigIntFilter;
+  /** Filter by the object’s `status` field. */
+  status?: FileStatusFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `upload` field. */
+  upload?: ConstructiveInternalTypeUploadFilter;
+}
+/** A filter to be used against `Site` object types. All fields are combined with a logical ‘and.’ */
+export interface SiteFilter {
+  /** Filter by the object’s `activeCommitId` field. */
+  activeCommitId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: SiteFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: BucketFilter;
+  /** A related `bucket` exists. */
+  bucketExists?: boolean;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `emailSiteIdentity` relation. */
+  emailSiteIdentity?: EmailSiteIdentityFilter;
+  /** A related `emailSiteIdentity` exists. */
+  emailSiteIdentityExists?: boolean;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `installationId` field. */
+  installationId?: UUIDFilter;
+  /** Filter by the object’s `installationMemberSlug` field. */
+  installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
+  /** Filter by the object’s `isPublished` field. */
+  isPublished?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: SiteFilter;
+  /** Checks for any expressions in this list. */
+  or?: SiteFilter[];
+  /** Filter by the object’s `pages` relation. */
+  pages?: SiteToManyPageFilter;
+  /** `pages` exist. */
+  pagesExist?: boolean;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `routesByServingSiteId` relation. */
+  routesByServingSiteId?: SiteToManyRouteFilter;
+  /** `routesByServingSiteId` exist. */
+  routesByServingSiteIdExist?: boolean;
+  /** Filter by the object’s `routesByTargetSiteId` relation. */
+  routesByTargetSiteId?: SiteToManyRouteFilter;
+  /** `routesByTargetSiteId` exist. */
+  routesByTargetSiteIdExist?: boolean;
+  /** Filter by the object’s `siteAppLinks` relation. */
+  siteAppLinks?: SiteToManySiteAppLinkFilter;
+  /** `siteAppLinks` exist. */
+  siteAppLinksExist?: boolean;
+  /** Filter by the object’s `siteDeepLinks` relation. */
+  siteDeepLinks?: SiteToManySiteDeepLinkFilter;
+  /** `siteDeepLinks` exist. */
+  siteDeepLinksExist?: boolean;
+  /** Filter by the object’s `siteErrorPages` relation. */
+  siteErrorPages?: SiteToManySiteErrorPageFilter;
+  /** `siteErrorPages` exist. */
+  siteErrorPagesExist?: boolean;
+  /** Filter by the object’s `siteMetadatum` relation. */
+  siteMetadatum?: SiteMetadatumFilter;
+  /** A related `siteMetadatum` exists. */
+  siteMetadatumExists?: boolean;
+  /** Filter by the object’s `siteModules` relation. */
+  siteModules?: SiteToManySiteModuleFilter;
+  /** `siteModules` exist. */
+  siteModulesExist?: boolean;
+  /** Filter by the object’s `siteRelease` relation. */
+  siteRelease?: SiteReleaseFilter;
+  /** A related `siteRelease` exists. */
+  siteReleaseExists?: boolean;
+  /** Filter by the object’s `siteThemes` relation. */
+  siteThemes?: SiteToManySiteThemeFilter;
+  /** `siteThemes` exist. */
+  siteThemesExist?: boolean;
+  /** Filter by the object’s `siteWebConfig` relation. */
+  siteWebConfig?: SiteWebConfigFilter;
+  /** A related `siteWebConfig` exists. */
+  siteWebConfigExists?: boolean;
+  /** Filter by the object’s `title` field. */
+  title?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `CheckConstraint` object types. All fields are combined with a logical ‘and.’ */
 export interface CheckConstraintFilter {
@@ -20596,6 +22129,199 @@ export interface PlatformApiSchemaFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
+/** A filter to be used against `PlatformBucket` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformBucketFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Filter by the object’s `allowCustomKeys` field. */
+  allowCustomKeys?: BooleanFilter;
+  /** Filter by the object’s `allowedMimeTypes` field. */
+  allowedMimeTypes?: StringListFilter;
+  /** Filter by the object’s `allowedOrigins` field. */
+  allowedOrigins?: StringListFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformBucketFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `destinationBucket` relation. */
+  destinationBucket?: PlatformBucketFilter;
+  /** A related `destinationBucket` exists. */
+  destinationBucketExists?: boolean;
+  /** Filter by the object’s `destinationBucketId` field. */
+  destinationBucketId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `maxFileSize` field. */
+  maxFileSize?: BigIntFilter;
+  /** Negates the expression. */
+  not?: PlatformBucketFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformBucketFilter[];
+  /** Filter by the object’s `physicalName` field. */
+  physicalName?: StringFilter;
+  /** Filter by the object’s `platformBucketsByDestinationBucketId` relation. */
+  platformBucketsByDestinationBucketId?: PlatformBucketToManyPlatformBucketFilter;
+  /** `platformBucketsByDestinationBucketId` exist. */
+  platformBucketsByDestinationBucketIdExist?: boolean;
+  /** Filter by the object’s `platformFilesByBucketId` relation. */
+  platformFilesByBucketId?: PlatformBucketToManyPlatformFileFilter;
+  /** `platformFilesByBucketId` exist. */
+  platformFilesByBucketIdExist?: boolean;
+  /** Filter by the object’s `platformSitesByBucketId` relation. */
+  platformSitesByBucketId?: PlatformBucketToManyPlatformSiteFilter;
+  /** `platformSitesByBucketId` exist. */
+  platformSitesByBucketIdExist?: boolean;
+  /** Filter by the object’s `provisionRequestedAt` field. */
+  provisionRequestedAt?: DatetimeFilter;
+  /** Filter by the object’s `stagingTtl` field. */
+  stagingTtl?: IntervalFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `type` field. */
+  type?: BucketTypeFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `PlatformFile` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformFileFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformFileFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: PlatformBucketFilter;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `contentHash` field. */
+  contentHash?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `expiryEnqueuedAt` field. */
+  expiryEnqueuedAt?: DatetimeFilter;
+  /** Filter by the object’s `filename` field. */
+  filename?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
+  /** Filter by the object’s `mimeType` field. */
+  mimeType?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformFileFilter[];
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
+  /** Filter by the object’s `promotedAt` field. */
+  promotedAt?: DatetimeFilter;
+  /** Filter by the object’s `rejectionReason` field. */
+  rejectionReason?: StringFilter;
+  /** Filter by the object’s `size` field. */
+  size?: BigIntFilter;
+  /** Filter by the object’s `status` field. */
+  status?: FileStatusFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `upload` field. */
+  upload?: ConstructiveInternalTypeUploadFilter;
+}
+/** A filter to be used against `PlatformSite` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformSiteFilter {
+  /** Filter by the object’s `activeCommitId` field. */
+  activeCommitId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformSiteFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: PlatformBucketFilter;
+  /** A related `bucket` exists. */
+  bucketExists?: boolean;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `installationId` field. */
+  installationId?: UUIDFilter;
+  /** Filter by the object’s `installationMemberSlug` field. */
+  installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
+  /** Filter by the object’s `isPublished` field. */
+  isPublished?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformSiteFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformSiteFilter[];
+  /** Filter by the object’s `platformEmailSiteIdentityBySiteId` relation. */
+  platformEmailSiteIdentityBySiteId?: PlatformEmailSiteIdentityFilter;
+  /** A related `platformEmailSiteIdentityBySiteId` exists. */
+  platformEmailSiteIdentityBySiteIdExists?: boolean;
+  /** Filter by the object’s `platformPagesBySiteId` relation. */
+  platformPagesBySiteId?: PlatformSiteToManyPlatformPageFilter;
+  /** `platformPagesBySiteId` exist. */
+  platformPagesBySiteIdExist?: boolean;
+  /** Filter by the object’s `platformSiteAppLinksBySiteId` relation. */
+  platformSiteAppLinksBySiteId?: PlatformSiteToManyPlatformSiteAppLinkFilter;
+  /** `platformSiteAppLinksBySiteId` exist. */
+  platformSiteAppLinksBySiteIdExist?: boolean;
+  /** Filter by the object’s `platformSiteDeepLinksBySiteId` relation. */
+  platformSiteDeepLinksBySiteId?: PlatformSiteToManyPlatformSiteDeepLinkFilter;
+  /** `platformSiteDeepLinksBySiteId` exist. */
+  platformSiteDeepLinksBySiteIdExist?: boolean;
+  /** Filter by the object’s `platformSiteErrorPagesBySiteId` relation. */
+  platformSiteErrorPagesBySiteId?: PlatformSiteToManyPlatformSiteErrorPageFilter;
+  /** `platformSiteErrorPagesBySiteId` exist. */
+  platformSiteErrorPagesBySiteIdExist?: boolean;
+  /** Filter by the object’s `platformSiteMetadatumBySiteId` relation. */
+  platformSiteMetadatumBySiteId?: PlatformSiteMetadatumFilter;
+  /** A related `platformSiteMetadatumBySiteId` exists. */
+  platformSiteMetadatumBySiteIdExists?: boolean;
+  /** Filter by the object’s `platformSiteModulesBySiteId` relation. */
+  platformSiteModulesBySiteId?: PlatformSiteToManyPlatformSiteModuleFilter;
+  /** `platformSiteModulesBySiteId` exist. */
+  platformSiteModulesBySiteIdExist?: boolean;
+  /** Filter by the object’s `platformSiteReleaseBySiteId` relation. */
+  platformSiteReleaseBySiteId?: PlatformSiteReleaseFilter;
+  /** A related `platformSiteReleaseBySiteId` exists. */
+  platformSiteReleaseBySiteIdExists?: boolean;
+  /** Filter by the object’s `platformSiteThemesBySiteId` relation. */
+  platformSiteThemesBySiteId?: PlatformSiteToManyPlatformSiteThemeFilter;
+  /** `platformSiteThemesBySiteId` exist. */
+  platformSiteThemesBySiteIdExist?: boolean;
+  /** Filter by the object’s `platformSiteWebConfigBySiteId` relation. */
+  platformSiteWebConfigBySiteId?: PlatformSiteWebConfigFilter;
+  /** A related `platformSiteWebConfigBySiteId` exists. */
+  platformSiteWebConfigBySiteIdExists?: boolean;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `title` field. */
+  title?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
 /** A filter to be used against `PlatformDomainEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformDomainEventFilter {
   /** Filter by the object’s `actorId` field. */
@@ -21433,95 +23159,6 @@ export interface IntFilter {
   /** Not included in the specified list. */
   notIn?: number[];
 }
-/** A filter to be used against `Site` object types. All fields are combined with a logical ‘and.’ */
-export interface SiteFilter {
-  /** Filter by the object’s `activeCommitId` field. */
-  activeCommitId?: UUIDFilter;
-  /** Checks for all expressions in this list. */
-  and?: SiteFilter[];
-  /** Filter by the object’s `bucketId` field. */
-  bucketId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdByPrincipal` field. */
-  createdByPrincipal?: UUIDFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `emailSiteIdentity` relation. */
-  emailSiteIdentity?: EmailSiteIdentityFilter;
-  /** A related `emailSiteIdentity` exists. */
-  emailSiteIdentityExists?: boolean;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `installationId` field. */
-  installationId?: UUIDFilter;
-  /** Filter by the object’s `installationMemberSlug` field. */
-  installationMemberSlug?: StringFilter;
-  /** Filter by the object’s `isLocked` field. */
-  isLocked?: BooleanFilter;
-  /** Filter by the object’s `isPublished` field. */
-  isPublished?: BooleanFilter;
-  /** Filter by the object’s `name` field. */
-  name?: StringFilter;
-  /** Negates the expression. */
-  not?: SiteFilter;
-  /** Checks for any expressions in this list. */
-  or?: SiteFilter[];
-  /** Filter by the object’s `pages` relation. */
-  pages?: SiteToManyPageFilter;
-  /** `pages` exist. */
-  pagesExist?: boolean;
-  /** Filter by the object’s `resourceId` field. */
-  resourceId?: UUIDFilter;
-  /** Filter by the object’s `routesByServingSiteId` relation. */
-  routesByServingSiteId?: SiteToManyRouteFilter;
-  /** `routesByServingSiteId` exist. */
-  routesByServingSiteIdExist?: boolean;
-  /** Filter by the object’s `routesByTargetSiteId` relation. */
-  routesByTargetSiteId?: SiteToManyRouteFilter;
-  /** `routesByTargetSiteId` exist. */
-  routesByTargetSiteIdExist?: boolean;
-  /** Filter by the object’s `siteAppLinks` relation. */
-  siteAppLinks?: SiteToManySiteAppLinkFilter;
-  /** `siteAppLinks` exist. */
-  siteAppLinksExist?: boolean;
-  /** Filter by the object’s `siteDeepLinks` relation. */
-  siteDeepLinks?: SiteToManySiteDeepLinkFilter;
-  /** `siteDeepLinks` exist. */
-  siteDeepLinksExist?: boolean;
-  /** Filter by the object’s `siteErrorPages` relation. */
-  siteErrorPages?: SiteToManySiteErrorPageFilter;
-  /** `siteErrorPages` exist. */
-  siteErrorPagesExist?: boolean;
-  /** Filter by the object’s `siteMetadatum` relation. */
-  siteMetadatum?: SiteMetadatumFilter;
-  /** A related `siteMetadatum` exists. */
-  siteMetadatumExists?: boolean;
-  /** Filter by the object’s `siteModules` relation. */
-  siteModules?: SiteToManySiteModuleFilter;
-  /** `siteModules` exist. */
-  siteModulesExist?: boolean;
-  /** Filter by the object’s `siteRelease` relation. */
-  siteRelease?: SiteReleaseFilter;
-  /** A related `siteRelease` exists. */
-  siteReleaseExists?: boolean;
-  /** Filter by the object’s `siteThemes` relation. */
-  siteThemes?: SiteToManySiteThemeFilter;
-  /** `siteThemes` exist. */
-  siteThemesExist?: boolean;
-  /** Filter by the object’s `siteWebConfig` relation. */
-  siteWebConfig?: SiteWebConfigFilter;
-  /** A related `siteWebConfig` exists. */
-  siteWebConfigExists?: boolean;
-  /** Filter by the object’s `title` field. */
-  title?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `updatedByPrincipal` field. */
-  updatedByPrincipal?: UUIDFilter;
-}
 /** A filter to be used against `Redirect` object types. All fields are combined with a logical ‘and.’ */
 export interface RedirectFilter {
   /** Checks for all expressions in this list. */
@@ -21552,6 +23189,130 @@ export interface RedirectFilter {
   toHost?: StringFilter;
   /** Filter by the object’s `toPath` field. */
   toPath?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against BigInt fields. All fields are combined with a logical ‘and.’ */
+export interface BigIntFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
+/** A filter to be used against `SiteMetadatum` object types. All fields are combined with a logical ‘and.’ */
+export interface SiteMetadatumFilter {
+  /** Checks for all expressions in this list. */
+  and?: SiteMetadatumFilter[];
+  /** Filter by the object’s `appleTouchIcon` field. */
+  appleTouchIcon?: ConstructiveInternalTypeImageFilter;
+  /** Filter by the object’s `canonicalUrl` field. */
+  canonicalUrl?: StringFilter;
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `favicon` field. */
+  favicon?: ConstructiveInternalTypeImageFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `logo` field. */
+  logo?: ConstructiveInternalTypeImageFilter;
+  /** Negates the expression. */
+  not?: SiteMetadatumFilter;
+  /** Filter by the object’s `ogImage` field. */
+  ogImage?: ConstructiveInternalTypeImageFilter;
+  /** Checks for any expressions in this list. */
+  or?: SiteMetadatumFilter[];
+  /** Filter by the object’s `robots` field. */
+  robots?: StringFilter;
+  /** Filter by the object’s `robotsSeededFrom` field. */
+  robotsSeededFrom?: JSONFilter;
+  /** Filter by the object’s `site` relation. */
+  site?: SiteFilter;
+  /** Filter by the object’s `siteId` field. */
+  siteId?: UUIDFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `title` field. */
+  title?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `SiteRelease` object types. All fields are combined with a logical ‘and.’ */
+export interface SiteReleaseFilter {
+  /** Checks for all expressions in this list. */
+  and?: SiteReleaseFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `manifest` field. */
+  manifest?: JSONFilter;
+  /** Negates the expression. */
+  not?: SiteReleaseFilter;
+  /** Checks for any expressions in this list. */
+  or?: SiteReleaseFilter[];
+  /** Filter by the object’s `site` relation. */
+  site?: SiteFilter;
+  /** Filter by the object’s `siteId` field. */
+  siteId?: UUIDFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `SiteWebConfig` object types. All fields are combined with a logical ‘and.’ */
+export interface SiteWebConfigFilter {
+  /** Checks for all expressions in this list. */
+  and?: SiteWebConfigFilter[];
+  /** Filter by the object’s `cleanUrls` field. */
+  cleanUrls?: BooleanFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `indexDocument` field. */
+  indexDocument?: StringFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: SiteWebConfigFilter;
+  /** Checks for any expressions in this list. */
+  or?: SiteWebConfigFilter[];
+  /** Filter by the object’s `site` relation. */
+  site?: SiteFilter;
+  /** Filter by the object’s `siteId` field. */
+  siteId?: UUIDFilter;
+  /** Filter by the object’s `spaFallback` field. */
+  spaFallback?: BooleanFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -21876,31 +23637,6 @@ export interface EmailProviderAccountFilter {
   /** Filter by the object’s `webhookSigningSecretName` field. */
   webhookSigningSecretName?: StringFilter;
 }
-/** A filter to be used against BigInt fields. All fields are combined with a logical ‘and.’ */
-export interface BigIntFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: string;
-  /** Equal to the specified value. */
-  equalTo?: string;
-  /** Greater than the specified value. */
-  greaterThan?: string;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: string;
-  /** Included in the specified list. */
-  in?: string[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: string;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: string;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: string;
-  /** Not equal to the specified value. */
-  notEqualTo?: string;
-  /** Not included in the specified list. */
-  notIn?: string[];
-}
 /** A filter to be used against `PlatformApi` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformApiFilter {
   /** Checks for all expressions in this list. */
@@ -21935,6 +23671,99 @@ export interface PlatformApiFilter {
   platformCorsSettingByApiIdExists?: boolean;
   /** Filter by the object’s `roleName` field. */
   roleName?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `PlatformSiteMetadatum` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformSiteMetadatumFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformSiteMetadatumFilter[];
+  /** Filter by the object’s `appleTouchIcon` field. */
+  appleTouchIcon?: ConstructiveInternalTypeImageFilter;
+  /** Filter by the object’s `canonicalUrl` field. */
+  canonicalUrl?: StringFilter;
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `favicon` field. */
+  favicon?: ConstructiveInternalTypeImageFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `logo` field. */
+  logo?: ConstructiveInternalTypeImageFilter;
+  /** Negates the expression. */
+  not?: PlatformSiteMetadatumFilter;
+  /** Filter by the object’s `ogImage` field. */
+  ogImage?: ConstructiveInternalTypeImageFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformSiteMetadatumFilter[];
+  /** Filter by the object’s `robots` field. */
+  robots?: StringFilter;
+  /** Filter by the object’s `robotsSeededFrom` field. */
+  robotsSeededFrom?: JSONFilter;
+  /** Filter by the object’s `site` relation. */
+  site?: PlatformSiteFilter;
+  /** Filter by the object’s `siteId` field. */
+  siteId?: UUIDFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `title` field. */
+  title?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `PlatformSiteRelease` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformSiteReleaseFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformSiteReleaseFilter[];
+  /** Filter by the object’s `commitId` field. */
+  commitId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `manifest` field. */
+  manifest?: JSONFilter;
+  /** Negates the expression. */
+  not?: PlatformSiteReleaseFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformSiteReleaseFilter[];
+  /** Filter by the object’s `site` relation. */
+  site?: PlatformSiteFilter;
+  /** Filter by the object’s `siteId` field. */
+  siteId?: UUIDFilter;
+  /** Filter by the object’s `storeId` field. */
+  storeId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `PlatformSiteWebConfig` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformSiteWebConfigFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformSiteWebConfigFilter[];
+  /** Filter by the object’s `cleanUrls` field. */
+  cleanUrls?: BooleanFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `indexDocument` field. */
+  indexDocument?: StringFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: PlatformSiteWebConfigFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformSiteWebConfigFilter[];
+  /** Filter by the object’s `site` relation. */
+  site?: PlatformSiteFilter;
+  /** Filter by the object’s `siteId` field. */
+  siteId?: UUIDFilter;
+  /** Filter by the object’s `spaFallback` field. */
+  spaFallback?: BooleanFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -22033,85 +23862,6 @@ export interface PlatformManagedDomainFilter {
   verificationStatus?: StringFilter;
   /** Filter by the object’s `verifiedAt` field. */
   verifiedAt?: DatetimeFilter;
-}
-/** A filter to be used against `PlatformSite` object types. All fields are combined with a logical ‘and.’ */
-export interface PlatformSiteFilter {
-  /** Filter by the object’s `activeCommitId` field. */
-  activeCommitId?: UUIDFilter;
-  /** Checks for all expressions in this list. */
-  and?: PlatformSiteFilter[];
-  /** Filter by the object’s `bucketId` field. */
-  bucketId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdByPrincipal` field. */
-  createdByPrincipal?: UUIDFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `installationId` field. */
-  installationId?: UUIDFilter;
-  /** Filter by the object’s `installationMemberSlug` field. */
-  installationMemberSlug?: StringFilter;
-  /** Filter by the object’s `isLocked` field. */
-  isLocked?: BooleanFilter;
-  /** Filter by the object’s `isPublished` field. */
-  isPublished?: BooleanFilter;
-  /** Filter by the object’s `name` field. */
-  name?: StringFilter;
-  /** Negates the expression. */
-  not?: PlatformSiteFilter;
-  /** Checks for any expressions in this list. */
-  or?: PlatformSiteFilter[];
-  /** Filter by the object’s `platformEmailSiteIdentityBySiteId` relation. */
-  platformEmailSiteIdentityBySiteId?: PlatformEmailSiteIdentityFilter;
-  /** A related `platformEmailSiteIdentityBySiteId` exists. */
-  platformEmailSiteIdentityBySiteIdExists?: boolean;
-  /** Filter by the object’s `platformPagesBySiteId` relation. */
-  platformPagesBySiteId?: PlatformSiteToManyPlatformPageFilter;
-  /** `platformPagesBySiteId` exist. */
-  platformPagesBySiteIdExist?: boolean;
-  /** Filter by the object’s `platformSiteAppLinksBySiteId` relation. */
-  platformSiteAppLinksBySiteId?: PlatformSiteToManyPlatformSiteAppLinkFilter;
-  /** `platformSiteAppLinksBySiteId` exist. */
-  platformSiteAppLinksBySiteIdExist?: boolean;
-  /** Filter by the object’s `platformSiteDeepLinksBySiteId` relation. */
-  platformSiteDeepLinksBySiteId?: PlatformSiteToManyPlatformSiteDeepLinkFilter;
-  /** `platformSiteDeepLinksBySiteId` exist. */
-  platformSiteDeepLinksBySiteIdExist?: boolean;
-  /** Filter by the object’s `platformSiteErrorPagesBySiteId` relation. */
-  platformSiteErrorPagesBySiteId?: PlatformSiteToManyPlatformSiteErrorPageFilter;
-  /** `platformSiteErrorPagesBySiteId` exist. */
-  platformSiteErrorPagesBySiteIdExist?: boolean;
-  /** Filter by the object’s `platformSiteMetadatumBySiteId` relation. */
-  platformSiteMetadatumBySiteId?: PlatformSiteMetadatumFilter;
-  /** A related `platformSiteMetadatumBySiteId` exists. */
-  platformSiteMetadatumBySiteIdExists?: boolean;
-  /** Filter by the object’s `platformSiteModulesBySiteId` relation. */
-  platformSiteModulesBySiteId?: PlatformSiteToManyPlatformSiteModuleFilter;
-  /** `platformSiteModulesBySiteId` exist. */
-  platformSiteModulesBySiteIdExist?: boolean;
-  /** Filter by the object’s `platformSiteReleaseBySiteId` relation. */
-  platformSiteReleaseBySiteId?: PlatformSiteReleaseFilter;
-  /** A related `platformSiteReleaseBySiteId` exists. */
-  platformSiteReleaseBySiteIdExists?: boolean;
-  /** Filter by the object’s `platformSiteThemesBySiteId` relation. */
-  platformSiteThemesBySiteId?: PlatformSiteToManyPlatformSiteThemeFilter;
-  /** `platformSiteThemesBySiteId` exist. */
-  platformSiteThemesBySiteIdExist?: boolean;
-  /** Filter by the object’s `platformSiteWebConfigBySiteId` relation. */
-  platformSiteWebConfigBySiteId?: PlatformSiteWebConfigFilter;
-  /** A related `platformSiteWebConfigBySiteId` exists. */
-  platformSiteWebConfigBySiteIdExists?: boolean;
-  /** Filter by the object’s `resourceId` field. */
-  resourceId?: UUIDFilter;
-  /** Filter by the object’s `title` field. */
-  title?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `updatedByPrincipal` field. */
-  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `PlatformEmailProviderAccount` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformEmailProviderAccountFilter {
@@ -22223,105 +23973,6 @@ export interface ApiSettingFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
-/** A filter to be used against `SiteMetadatum` object types. All fields are combined with a logical ‘and.’ */
-export interface SiteMetadatumFilter {
-  /** Checks for all expressions in this list. */
-  and?: SiteMetadatumFilter[];
-  /** Filter by the object’s `appleTouchIcon` field. */
-  appleTouchIcon?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `canonicalUrl` field. */
-  canonicalUrl?: StringFilter;
-  /** Filter by the object’s `commitId` field. */
-  commitId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `favicon` field. */
-  favicon?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `logo` field. */
-  logo?: ConstructiveInternalTypeImageFilter;
-  /** Negates the expression. */
-  not?: SiteMetadatumFilter;
-  /** Filter by the object’s `ogImage` field. */
-  ogImage?: ConstructiveInternalTypeImageFilter;
-  /** Checks for any expressions in this list. */
-  or?: SiteMetadatumFilter[];
-  /** Filter by the object’s `robots` field. */
-  robots?: StringFilter;
-  /** Filter by the object’s `robotsSeededFrom` field. */
-  robotsSeededFrom?: JSONFilter;
-  /** Filter by the object’s `site` relation. */
-  site?: SiteFilter;
-  /** Filter by the object’s `siteId` field. */
-  siteId?: UUIDFilter;
-  /** Filter by the object’s `storeId` field. */
-  storeId?: UUIDFilter;
-  /** Filter by the object’s `title` field. */
-  title?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-}
-/** A filter to be used against `SiteRelease` object types. All fields are combined with a logical ‘and.’ */
-export interface SiteReleaseFilter {
-  /** Checks for all expressions in this list. */
-  and?: SiteReleaseFilter[];
-  /** Filter by the object’s `commitId` field. */
-  commitId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `manifest` field. */
-  manifest?: JSONFilter;
-  /** Negates the expression. */
-  not?: SiteReleaseFilter;
-  /** Checks for any expressions in this list. */
-  or?: SiteReleaseFilter[];
-  /** Filter by the object’s `site` relation. */
-  site?: SiteFilter;
-  /** Filter by the object’s `siteId` field. */
-  siteId?: UUIDFilter;
-  /** Filter by the object’s `storeId` field. */
-  storeId?: UUIDFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-}
-/** A filter to be used against `SiteWebConfig` object types. All fields are combined with a logical ‘and.’ */
-export interface SiteWebConfigFilter {
-  /** Checks for all expressions in this list. */
-  and?: SiteWebConfigFilter[];
-  /** Filter by the object’s `cleanUrls` field. */
-  cleanUrls?: BooleanFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `indexDocument` field. */
-  indexDocument?: StringFilter;
-  /** Filter by the object’s `metadata` field. */
-  metadata?: JSONFilter;
-  /** Negates the expression. */
-  not?: SiteWebConfigFilter;
-  /** Checks for any expressions in this list. */
-  or?: SiteWebConfigFilter[];
-  /** Filter by the object’s `site` relation. */
-  site?: SiteFilter;
-  /** Filter by the object’s `siteId` field. */
-  siteId?: UUIDFilter;
-  /** Filter by the object’s `spaFallback` field. */
-  spaFallback?: BooleanFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-}
 /** A filter to be used against `PlatformApiSetting` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformApiSettingFilter {
   /** Checks for all expressions in this list. */
@@ -22412,99 +24063,6 @@ export interface PlatformCorsSettingFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
-/** A filter to be used against `PlatformSiteMetadatum` object types. All fields are combined with a logical ‘and.’ */
-export interface PlatformSiteMetadatumFilter {
-  /** Checks for all expressions in this list. */
-  and?: PlatformSiteMetadatumFilter[];
-  /** Filter by the object’s `appleTouchIcon` field. */
-  appleTouchIcon?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `canonicalUrl` field. */
-  canonicalUrl?: StringFilter;
-  /** Filter by the object’s `commitId` field. */
-  commitId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `favicon` field. */
-  favicon?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `logo` field. */
-  logo?: ConstructiveInternalTypeImageFilter;
-  /** Negates the expression. */
-  not?: PlatformSiteMetadatumFilter;
-  /** Filter by the object’s `ogImage` field. */
-  ogImage?: ConstructiveInternalTypeImageFilter;
-  /** Checks for any expressions in this list. */
-  or?: PlatformSiteMetadatumFilter[];
-  /** Filter by the object’s `robots` field. */
-  robots?: StringFilter;
-  /** Filter by the object’s `robotsSeededFrom` field. */
-  robotsSeededFrom?: JSONFilter;
-  /** Filter by the object’s `site` relation. */
-  site?: PlatformSiteFilter;
-  /** Filter by the object’s `siteId` field. */
-  siteId?: UUIDFilter;
-  /** Filter by the object’s `storeId` field. */
-  storeId?: UUIDFilter;
-  /** Filter by the object’s `title` field. */
-  title?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-}
-/** A filter to be used against `PlatformSiteRelease` object types. All fields are combined with a logical ‘and.’ */
-export interface PlatformSiteReleaseFilter {
-  /** Checks for all expressions in this list. */
-  and?: PlatformSiteReleaseFilter[];
-  /** Filter by the object’s `commitId` field. */
-  commitId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `manifest` field. */
-  manifest?: JSONFilter;
-  /** Negates the expression. */
-  not?: PlatformSiteReleaseFilter;
-  /** Checks for any expressions in this list. */
-  or?: PlatformSiteReleaseFilter[];
-  /** Filter by the object’s `site` relation. */
-  site?: PlatformSiteFilter;
-  /** Filter by the object’s `siteId` field. */
-  siteId?: UUIDFilter;
-  /** Filter by the object’s `storeId` field. */
-  storeId?: UUIDFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-}
-/** A filter to be used against `PlatformSiteWebConfig` object types. All fields are combined with a logical ‘and.’ */
-export interface PlatformSiteWebConfigFilter {
-  /** Checks for all expressions in this list. */
-  and?: PlatformSiteWebConfigFilter[];
-  /** Filter by the object’s `cleanUrls` field. */
-  cleanUrls?: BooleanFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `indexDocument` field. */
-  indexDocument?: StringFilter;
-  /** Filter by the object’s `metadata` field. */
-  metadata?: JSONFilter;
-  /** Negates the expression. */
-  not?: PlatformSiteWebConfigFilter;
-  /** Checks for any expressions in this list. */
-  or?: PlatformSiteWebConfigFilter[];
-  /** Filter by the object’s `site` relation. */
-  site?: PlatformSiteFilter;
-  /** Filter by the object’s `siteId` field. */
-  siteId?: UUIDFilter;
-  /** Filter by the object’s `spaFallback` field. */
-  spaFallback?: BooleanFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-}
 /** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
 export interface EmbedTextResponse {
@@ -22590,6 +24148,20 @@ export type DomainsAssignSubdomainPayloadSelect = {
     select: DomainSelect;
   };
 };
+export interface FilesRenamePayload {
+  clientMutationId?: string | null;
+  fileEdge?: FileEdge | null;
+  result?: File | null;
+}
+export type FilesRenamePayloadSelect = {
+  clientMutationId?: boolean;
+  fileEdge?: {
+    select: FileEdgeSelect;
+  };
+  result?: {
+    select: FileSelect;
+  };
+};
 export interface MintSitePreviewTokenPayload {
   clientMutationId?: string | null;
   result?: MintSitePreviewTokenRecord[] | null;
@@ -22626,6 +24198,20 @@ export type PlatformDomainsAssignSubdomainPayloadSelect = {
   };
   result?: {
     select: PlatformDomainSelect;
+  };
+};
+export interface PlatformFilesRenamePayload {
+  clientMutationId?: string | null;
+  platformFileEdge?: PlatformFileEdge | null;
+  result?: PlatformFile | null;
+}
+export type PlatformFilesRenamePayloadSelect = {
+  clientMutationId?: boolean;
+  platformFileEdge?: {
+    select: PlatformFileEdgeSelect;
+  };
+  result?: {
+    select: PlatformFileSelect;
   };
 };
 export interface PlatformMintSitePreviewTokenPayload {
@@ -22880,6 +24466,88 @@ export type UpdateFunctionPayloadSelect = {
     select: FunctionEdgeSelect;
   };
 };
+export interface UploadFilePayload {
+  /** Whether this file was deduplicated (content already exists) */
+  deduplicated: boolean;
+  /** Presigned URL expiry time (null if deduplicated) */
+  expiresAt?: string | null;
+  /** The projection document for the created file: {id, key, bucket_id, mime, size, filename?}. Store this verbatim in an image/upload column — its `id` is what keeps the object from being garbage collected while the column still references it. After the upload is confirmed, use `file.id` to query the file row's `downloadUrl`. */
+  file?: Record<string, unknown> | null;
+  /** The file ID (UUID) */
+  fileId: string;
+  /** The S3 object key */
+  key: string;
+  /** The exact headers the PUT to uploadUrl must send (Content-Type and every header the URL is signed over, e.g. x-amz-checksum-sha256 and x-amz-meta-upload-id). Forward them as-is. Null if deduplicated. */
+  uploadHeaders?: Record<string, unknown> | null;
+  /** Presigned PUT URL (null if deduplicated) */
+  uploadUrl?: string | null;
+}
+export type UploadFilePayloadSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface UploadFileBulkPayload {
+  files: UploadFileBulkFilePayload[];
+}
+export type UploadFileBulkPayloadSelect = {
+  files?: {
+    select: UploadFileBulkFilePayloadSelect;
+  };
+};
+export interface UploadPlatformFilePayload {
+  /** Whether this file was deduplicated (content already exists) */
+  deduplicated: boolean;
+  /** Presigned URL expiry time (null if deduplicated) */
+  expiresAt?: string | null;
+  /** The projection document for the created file: {id, key, bucket_id, mime, size, filename?}. Store this verbatim in an image/upload column — its `id` is what keeps the object from being garbage collected while the column still references it. After the upload is confirmed, use `file.id` to query the file row's `downloadUrl`. */
+  file?: Record<string, unknown> | null;
+  /** The file ID (UUID) */
+  fileId: string;
+  /** The S3 object key */
+  key: string;
+  /** The exact headers the PUT to uploadUrl must send (Content-Type and every header the URL is signed over, e.g. x-amz-checksum-sha256 and x-amz-meta-upload-id). Forward them as-is. Null if deduplicated. */
+  uploadHeaders?: Record<string, unknown> | null;
+  /** Presigned PUT URL (null if deduplicated) */
+  uploadUrl?: string | null;
+}
+export type UploadPlatformFilePayloadSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface UploadPlatformFileBulkPayload {
+  files: UploadPlatformFileBulkFilePayload[];
+}
+export type UploadPlatformFileBulkPayloadSelect = {
+  files?: {
+    select: UploadPlatformFileBulkFilePayloadSelect;
+  };
+};
+export interface PlatformSiteFileUploadPayload {
+  files?: PlatformSiteFileUploadResult[] | null;
+}
+export type PlatformSiteFileUploadPayloadSelect = {
+  files?: {
+    select: PlatformSiteFileUploadResultSelect;
+  };
+};
+export interface SiteFileUploadPayload {
+  files?: SiteFileUploadResult[] | null;
+}
+export type SiteFileUploadPayloadSelect = {
+  files?: {
+    select: SiteFileUploadResultSelect;
+  };
+};
 export interface CreateApiPayload {
   /** The `Api` that was created by this mutation. */
   api?: Api | null;
@@ -23012,6 +24680,51 @@ export type DeleteApiSettingPayloadSelect = {
   };
   apiSettingEdge?: {
     select: ApiSettingEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface CreateBucketPayload {
+  /** The `Bucket` that was created by this mutation. */
+  bucket?: Bucket | null;
+  bucketEdge?: BucketEdge | null;
+  clientMutationId?: string | null;
+}
+export type CreateBucketPayloadSelect = {
+  bucket?: {
+    select: BucketSelect;
+  };
+  bucketEdge?: {
+    select: BucketEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface UpdateBucketPayload {
+  /** The `Bucket` that was updated by this mutation. */
+  bucket?: Bucket | null;
+  bucketEdge?: BucketEdge | null;
+  clientMutationId?: string | null;
+}
+export type UpdateBucketPayloadSelect = {
+  bucket?: {
+    select: BucketSelect;
+  };
+  bucketEdge?: {
+    select: BucketEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface DeleteBucketPayload {
+  /** The `Bucket` that was deleted by this mutation. */
+  bucket?: Bucket | null;
+  bucketEdge?: BucketEdge | null;
+  clientMutationId?: string | null;
+}
+export type DeleteBucketPayloadSelect = {
+  bucket?: {
+    select: BucketSelect;
+  };
+  bucketEdge?: {
+    select: BucketEdgeSelect;
   };
   clientMutationId?: boolean;
 };
@@ -23915,6 +25628,36 @@ export type DeleteFieldPayloadSelect = {
     select: FieldEdgeSelect;
   };
 };
+export interface UpdateFilePayload {
+  clientMutationId?: string | null;
+  /** The `File` that was updated by this mutation. */
+  file?: File | null;
+  fileEdge?: FileEdge | null;
+}
+export type UpdateFilePayloadSelect = {
+  clientMutationId?: boolean;
+  file?: {
+    select: FileSelect;
+  };
+  fileEdge?: {
+    select: FileEdgeSelect;
+  };
+};
+export interface DeleteFilePayload {
+  clientMutationId?: string | null;
+  /** The `File` that was deleted by this mutation. */
+  file?: File | null;
+  fileEdge?: FileEdge | null;
+}
+export type DeleteFilePayloadSelect = {
+  clientMutationId?: boolean;
+  file?: {
+    select: FileSelect;
+  };
+  fileEdge?: {
+    select: FileEdgeSelect;
+  };
+};
 export interface CreateForeignKeyConstraintBehaviorPayload {
   clientMutationId?: string | null;
   /** The `ForeignKeyConstraintBehavior` that was created by this mutation. */
@@ -24470,6 +26213,51 @@ export type DeletePlatformApiSettingPayloadSelect = {
     select: PlatformApiSettingEdgeSelect;
   };
 };
+export interface CreatePlatformBucketPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformBucket` that was created by this mutation. */
+  platformBucket?: PlatformBucket | null;
+  platformBucketEdge?: PlatformBucketEdge | null;
+}
+export type CreatePlatformBucketPayloadSelect = {
+  clientMutationId?: boolean;
+  platformBucket?: {
+    select: PlatformBucketSelect;
+  };
+  platformBucketEdge?: {
+    select: PlatformBucketEdgeSelect;
+  };
+};
+export interface UpdatePlatformBucketPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformBucket` that was updated by this mutation. */
+  platformBucket?: PlatformBucket | null;
+  platformBucketEdge?: PlatformBucketEdge | null;
+}
+export type UpdatePlatformBucketPayloadSelect = {
+  clientMutationId?: boolean;
+  platformBucket?: {
+    select: PlatformBucketSelect;
+  };
+  platformBucketEdge?: {
+    select: PlatformBucketEdgeSelect;
+  };
+};
+export interface DeletePlatformBucketPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformBucket` that was deleted by this mutation. */
+  platformBucket?: PlatformBucket | null;
+  platformBucketEdge?: PlatformBucketEdge | null;
+}
+export type DeletePlatformBucketPayloadSelect = {
+  clientMutationId?: boolean;
+  platformBucket?: {
+    select: PlatformBucketSelect;
+  };
+  platformBucketEdge?: {
+    select: PlatformBucketEdgeSelect;
+  };
+};
 export interface CreatePlatformCorsSettingPayload {
   clientMutationId?: string | null;
   /** The `PlatformCorsSetting` that was created by this mutation. */
@@ -24783,6 +26571,36 @@ export type DeletePlatformEmailSiteIdentityPayloadSelect = {
   };
   platformEmailSiteIdentityEdge?: {
     select: PlatformEmailSiteIdentityEdgeSelect;
+  };
+};
+export interface UpdatePlatformFilePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformFile` that was updated by this mutation. */
+  platformFile?: PlatformFile | null;
+  platformFileEdge?: PlatformFileEdge | null;
+}
+export type UpdatePlatformFilePayloadSelect = {
+  clientMutationId?: boolean;
+  platformFile?: {
+    select: PlatformFileSelect;
+  };
+  platformFileEdge?: {
+    select: PlatformFileEdgeSelect;
+  };
+};
+export interface DeletePlatformFilePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformFile` that was deleted by this mutation. */
+  platformFile?: PlatformFile | null;
+  platformFileEdge?: PlatformFileEdge | null;
+}
+export type DeletePlatformFilePayloadSelect = {
+  clientMutationId?: boolean;
+  platformFile?: {
+    select: PlatformFileSelect;
+  };
+  platformFileEdge?: {
+    select: PlatformFileEdgeSelect;
   };
 };
 export interface CreatePlatformManagedDomainPayload {
@@ -26780,6 +28598,18 @@ export type DomainEdgeSelect = {
     select: DomainSelect;
   };
 };
+/** A `File` edge in the connection. */
+export interface FileEdge {
+  cursor?: string | null;
+  /** The `File` at the end of the edge. */
+  node?: File | null;
+}
+export type FileEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: FileSelect;
+  };
+};
 export interface MintSitePreviewTokenRecord {
   expiresAt?: string | null;
   token?: string | null;
@@ -26798,6 +28628,18 @@ export type PlatformDomainEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: PlatformDomainSelect;
+  };
+};
+/** A `PlatformFile` edge in the connection. */
+export interface PlatformFileEdge {
+  cursor?: string | null;
+  /** The `PlatformFile` at the end of the edge. */
+  node?: PlatformFile | null;
+}
+export type PlatformFileEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlatformFileSelect;
   };
 };
 export interface PlatformMintSitePreviewTokenRecord {
@@ -26972,6 +28814,94 @@ export type DatabaseEdgeSelect = {
     select: DatabaseSelect;
   };
 };
+export interface UploadFileBulkFilePayload {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: Record<string, unknown> | null;
+  fileId: string;
+  key: string;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type UploadFileBulkFilePayloadSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface UploadPlatformFileBulkFilePayload {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: Record<string, unknown> | null;
+  fileId: string;
+  key: string;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type UploadPlatformFileBulkFilePayloadSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface PlatformSiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type PlatformSiteFileUploadResultSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  pending?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface SiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type SiteFileUploadResultSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  pending?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
 /** A `Api` edge in the connection. */
 export interface ApiEdge {
   cursor?: string | null;
@@ -27006,6 +28936,18 @@ export type ApiSettingEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: ApiSettingSelect;
+  };
+};
+/** A `Bucket` edge in the connection. */
+export interface BucketEdge {
+  cursor?: string | null;
+  /** The `Bucket` at the end of the edge. */
+  node?: Bucket | null;
+}
+export type BucketEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: BucketSelect;
   };
 };
 /** A `CheckConstraint` edge in the connection. */
@@ -27366,6 +29308,18 @@ export type PlatformApiSettingEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: PlatformApiSettingSelect;
+  };
+};
+/** A `PlatformBucket` edge in the connection. */
+export interface PlatformBucketEdge {
+  cursor?: string | null;
+  /** The `PlatformBucket` at the end of the edge. */
+  node?: PlatformBucket | null;
+}
+export type PlatformBucketEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlatformBucketSelect;
   };
 };
 /** A `PlatformCorsSetting` edge in the connection. */

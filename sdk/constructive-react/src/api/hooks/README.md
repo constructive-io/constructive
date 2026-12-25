@@ -51,6 +51,11 @@ function App() {
 | `useAstMigrationQuery` | Query | Get one astMigration |
 | `useUpdateAstMigrationMutation` | Mutation | Update a astMigration |
 | `useDeleteAstMigrationMutation` | Mutation | Delete a astMigration |
+| `useBucketsQuery` | Query | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useBucketQuery` | Query | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useCreateBucketMutation` | Mutation | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useUpdateBucketMutation` | Mutation | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useDeleteBucketMutation` | Mutation | Logical storage containers that group files with shared access policies and CDN behavior |
 | `useCheckConstraintsQuery` | Query | List all checkConstraints |
 | `useCheckConstraintQuery` | Query | Get one checkConstraint |
 | `useCreateCheckConstraintMutation` | Mutation | Create a checkConstraint |
@@ -151,6 +156,10 @@ function App() {
 | `useCreateFieldMutation` | Mutation | Create a field |
 | `useUpdateFieldMutation` | Mutation | Update a field |
 | `useDeleteFieldMutation` | Mutation | Delete a field |
+| `useFilesQuery` | Query | Individual file records within buckets, with immutable identity fields and mutable metadata |
+| `useFileQuery` | Query | Individual file records within buckets, with immutable identity fields and mutable metadata |
+| `useUpdateFileMutation` | Mutation | Individual file records within buckets, with immutable identity fields and mutable metadata |
+| `useDeleteFileMutation` | Mutation | Individual file records within buckets, with immutable identity fields and mutable metadata |
 | `useForeignKeyConstraintBehaviorsQuery` | Query | List all foreignKeyConstraintBehaviors |
 | `useForeignKeyConstraintBehaviorQuery` | Query | Get one foreignKeyConstraintBehavior |
 | `useCreateForeignKeyConstraintBehaviorMutation` | Mutation | Create a foreignKeyConstraintBehavior |
@@ -221,6 +230,11 @@ function App() {
 | `useCreatePlatformApiSettingMutation` | Mutation | Per-API feature flag overrides; NULL columns inherit from database_settings |
 | `useUpdatePlatformApiSettingMutation` | Mutation | Per-API feature flag overrides; NULL columns inherit from database_settings |
 | `useDeletePlatformApiSettingMutation` | Mutation | Per-API feature flag overrides; NULL columns inherit from database_settings |
+| `usePlatformBucketsQuery` | Query | Logical storage containers that group files with shared access policies and CDN behavior |
+| `usePlatformBucketQuery` | Query | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useCreatePlatformBucketMutation` | Mutation | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useUpdatePlatformBucketMutation` | Mutation | Logical storage containers that group files with shared access policies and CDN behavior |
+| `useDeletePlatformBucketMutation` | Mutation | Logical storage containers that group files with shared access policies and CDN behavior |
 | `usePlatformCorsSettingsQuery` | Query | Scope-wide and per-API CORS origin configuration; NULL api_id means scope-wide default |
 | `usePlatformCorsSettingQuery` | Query | Scope-wide and per-API CORS origin configuration; NULL api_id means scope-wide default |
 | `useCreatePlatformCorsSettingMutation` | Mutation | Scope-wide and per-API CORS origin configuration; NULL api_id means scope-wide default |
@@ -256,6 +270,10 @@ function App() {
 | `useCreatePlatformEmailSiteIdentityMutation` | Mutation | Binds a site to the identity it sends as. Unique on site_id: one identity per site, but many sites may share an identity. |
 | `useUpdatePlatformEmailSiteIdentityMutation` | Mutation | Binds a site to the identity it sends as. Unique on site_id: one identity per site, but many sites may share an identity. |
 | `useDeletePlatformEmailSiteIdentityMutation` | Mutation | Binds a site to the identity it sends as. Unique on site_id: one identity per site, but many sites may share an identity. |
+| `usePlatformFilesQuery` | Query | Individual file records within buckets, with immutable identity fields and mutable metadata |
+| `usePlatformFileQuery` | Query | Individual file records within buckets, with immutable identity fields and mutable metadata |
+| `useUpdatePlatformFileMutation` | Mutation | Individual file records within buckets, with immutable identity fields and mutable metadata |
+| `useDeletePlatformFileMutation` | Mutation | Individual file records within buckets, with immutable identity fields and mutable metadata |
 | `usePlatformGetSitePreviewsQuery` | Query | List all platformGetSitePreviews |
 | `usePlatformManagedDomainsQuery` | Query | Platform-operated hostnames whose DNS and certificate lifecycle the platform drives |
 | `usePlatformManagedDomainQuery` | Query | Platform-operated hostnames whose DNS and certificate lifecycle the platform drives |
@@ -502,10 +520,12 @@ Requires both an embedding provider and a chat provider to be configured. |
 | `useCreateFunctionFromSourceMutation` | Mutation | Creates a `Function` from its `CREATE FUNCTION` source text. |
 | `useDeleteSitePreviewMutation` | Mutation | deleteSitePreview |
 | `useDomainsAssignSubdomainMutation` | Mutation | domainsAssignSubdomain |
+| `useFilesRenameMutation` | Mutation | filesRename |
 | `useMintSitePreviewTokenMutation` | Mutation | mintSitePreviewToken |
 | `usePagesInstallPagesMutation` | Mutation | pagesInstallPages |
 | `usePlatformDeleteSitePreviewMutation` | Mutation | platformDeleteSitePreview |
 | `usePlatformDomainsAssignSubdomainMutation` | Mutation | platformDomainsAssignSubdomain |
+| `usePlatformFilesRenameMutation` | Mutation | platformFilesRename |
 | `usePlatformMintSitePreviewTokenMutation` | Mutation | platformMintSitePreviewToken |
 | `usePlatformPagesInstallPagesMutation` | Mutation | platformPagesInstallPages |
 | `usePlatformProvisionSitePreviewMutation` | Mutation | platformProvisionSitePreview |
@@ -541,6 +561,12 @@ Example usage:
 | `useSuspendDatabaseMutation` | Mutation | suspendDatabase |
 | `useUnsuspendDatabaseMutation` | Mutation | unsuspendDatabase |
 | `useUpdateFunctionFromSourceMutation` | Mutation | Replaces a `Function`'s definition from its source text; its database, schema and exposure are unchanged. |
+| `useUploadFileMutation` | Mutation | Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL. |
+| `useUploadFilesMutation` | Mutation | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
+| `useUploadPlatformFileMutation` | Mutation | Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL. |
+| `useUploadPlatformFilesMutation` | Mutation | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
+| `useUploadPlatformSiteFilesMutation` | Mutation | uploadPlatformSiteFiles |
+| `useUploadSiteFilesMutation` | Mutation | uploadSiteFiles |
 
 ## Table Hooks
 
@@ -621,6 +647,27 @@ const { data: item } = useAstMigrationQuery({
   selection: { fields: { actionId: true, actionName: true, actorId: true, createdAt: true, databaseId: true, deploy: true, deploys: true, id: true, name: true, payload: true, requires: true, revert: true, verify: true } },
 });
 
+```
+
+### Bucket
+
+```typescript
+// List all buckets
+const { data, isLoading } = useBucketsQuery({
+  selection: { fields: { actorId: true, allowCustomKeys: true, allowedMimeTypes: true, allowedOrigins: true, createdAt: true, databaseId: true, description: true, destinationBucketId: true, id: true, isPublic: true, key: true, maxBulkFiles: true, maxFileSize: true, physicalName: true, provisionRequestedAt: true, stagingTtl: true, tags: true, type: true, updatedAt: true } },
+});
+
+// Get one bucket
+const { data: item } = useBucketQuery({
+  id: '<UUID>',
+  selection: { fields: { actorId: true, allowCustomKeys: true, allowedMimeTypes: true, allowedOrigins: true, createdAt: true, databaseId: true, description: true, destinationBucketId: true, id: true, isPublic: true, key: true, maxBulkFiles: true, maxFileSize: true, physicalName: true, provisionRequestedAt: true, stagingTtl: true, tags: true, type: true, updatedAt: true } },
+});
+
+// Create a bucket
+const { mutate: create } = useCreateBucketMutation({
+  selection: { fields: { id: true } },
+});
+create({ actorId: '<UUID>', allowCustomKeys: '<Boolean>', allowedMimeTypes: '<String>', allowedOrigins: '<String>', databaseId: '<UUID>', description: '<String>', destinationBucketId: '<UUID>', isPublic: '<Boolean>', key: '<String>', maxFileSize: '<BigInt>', physicalName: '<String>', provisionRequestedAt: '<Datetime>', stagingTtl: '<Interval>', tags: '<String>', type: '<BucketType>' });
 ```
 
 ### CheckConstraint
@@ -1043,6 +1090,22 @@ const { mutate: create } = useCreateFieldMutation({
 create({ apiRequired: '<Boolean>', category: '<ObjectCategory>', chk: '<JSON>', chkExpr: '<JSON>', databaseId: '<UUID>', defaultValue: '<JSON>', description: '<String>', fieldOrder: '<Int>', generationExpression: '<JSON>', generationType: '<String>', identityGeneration: '<String>', identityOptions: '<JSON>', isRequired: '<Boolean>', label: '<String>', max: '<Float>', min: '<Float>', name: '<String>', regexp: '<String>', smartTags: '<JSON>', tableId: '<UUID>', tags: '<String>', type: '<JSON>' });
 ```
 
+### File
+
+```typescript
+// List all files
+const { data, isLoading } = useFilesQuery({
+  selection: { fields: { actorId: true, bucketId: true, contentHash: true, createdAt: true, databaseId: true, description: true, expiryEnqueuedAt: true, filePath: true, filename: true, id: true, isPublic: true, key: true, logicalKey: true, mimeType: true, previousVersionId: true, promotedAt: true, rejectionReason: true, size: true, status: true, tags: true, updatedAt: true, upload: true } },
+});
+
+// Get one file
+const { data: item } = useFileQuery({
+  id: '<UUID>',
+  selection: { fields: { actorId: true, bucketId: true, contentHash: true, createdAt: true, databaseId: true, description: true, expiryEnqueuedAt: true, filePath: true, filename: true, id: true, isPublic: true, key: true, logicalKey: true, mimeType: true, previousVersionId: true, promotedAt: true, rejectionReason: true, size: true, status: true, tags: true, updatedAt: true, upload: true } },
+});
+
+```
+
 ### ForeignKeyConstraintBehavior
 
 ```typescript
@@ -1342,6 +1405,27 @@ const { mutate: create } = useCreatePlatformApiSettingMutation({
 create({ apiId: '<UUID>', enableAggregates: '<Boolean>', enableBulk: '<Boolean>', enableConnectionFilter: '<Boolean>', enableI18N: '<Boolean>', enableIntrospection: '<Boolean>', enableLlm: '<Boolean>', enableLtree: '<Boolean>', enableManyToMany: '<Boolean>', enablePostgis: '<Boolean>', enablePresignedUploads: '<Boolean>', enableRealtime: '<Boolean>', enableSearch: '<Boolean>', idleInTransactionTimeoutMs: '<BigInt>', lockTimeoutMs: '<BigInt>', maxConcurrentRequests: '<Int>', maxPageSize: '<Int>', maxQueryCost: '<Int>', maxQueryDepth: '<Int>', maxQueueWaitMs: '<Int>', maxRequestBytes: '<Int>', options: '<JSON>', rateLimitBurst: '<Int>', rateLimitRpm: '<Int>', statementTimeoutMs: '<BigInt>' });
 ```
 
+### PlatformBucket
+
+```typescript
+// List all platformBuckets
+const { data, isLoading } = usePlatformBucketsQuery({
+  selection: { fields: { actorId: true, allowCustomKeys: true, allowedMimeTypes: true, allowedOrigins: true, createdAt: true, description: true, destinationBucketId: true, id: true, isPublic: true, key: true, maxBulkFiles: true, maxFileSize: true, physicalName: true, provisionRequestedAt: true, stagingTtl: true, tags: true, type: true, updatedAt: true } },
+});
+
+// Get one platformBucket
+const { data: item } = usePlatformBucketQuery({
+  id: '<UUID>',
+  selection: { fields: { actorId: true, allowCustomKeys: true, allowedMimeTypes: true, allowedOrigins: true, createdAt: true, description: true, destinationBucketId: true, id: true, isPublic: true, key: true, maxBulkFiles: true, maxFileSize: true, physicalName: true, provisionRequestedAt: true, stagingTtl: true, tags: true, type: true, updatedAt: true } },
+});
+
+// Create a platformBucket
+const { mutate: create } = useCreatePlatformBucketMutation({
+  selection: { fields: { id: true } },
+});
+create({ actorId: '<UUID>', allowCustomKeys: '<Boolean>', allowedMimeTypes: '<String>', allowedOrigins: '<String>', description: '<String>', destinationBucketId: '<UUID>', isPublic: '<Boolean>', key: '<String>', maxFileSize: '<BigInt>', physicalName: '<String>', provisionRequestedAt: '<Datetime>', stagingTtl: '<Interval>', tags: '<String>', type: '<BucketType>' });
+```
+
 ### PlatformCorsSetting
 
 ```typescript
@@ -1487,6 +1571,22 @@ const { mutate: create } = useCreatePlatformEmailSiteIdentityMutation({
   selection: { fields: { id: true } },
 });
 create({ emailIdentityId: '<UUID>', siteId: '<UUID>' });
+```
+
+### PlatformFile
+
+```typescript
+// List all platformFiles
+const { data, isLoading } = usePlatformFilesQuery({
+  selection: { fields: { actorId: true, bucketId: true, contentHash: true, createdAt: true, description: true, expiryEnqueuedAt: true, filePath: true, filename: true, id: true, isPublic: true, key: true, logicalKey: true, mimeType: true, previousVersionId: true, promotedAt: true, rejectionReason: true, size: true, status: true, tags: true, updatedAt: true, upload: true } },
+});
+
+// Get one platformFile
+const { data: item } = usePlatformFileQuery({
+  id: '<UUID>',
+  selection: { fields: { actorId: true, bucketId: true, contentHash: true, createdAt: true, description: true, expiryEnqueuedAt: true, filePath: true, filename: true, id: true, isPublic: true, key: true, logicalKey: true, mimeType: true, previousVersionId: true, promotedAt: true, rejectionReason: true, size: true, status: true, tags: true, updatedAt: true, upload: true } },
+});
+
 ```
 
 ### PlatformGetSitePreviewsRecord
@@ -2676,6 +2776,17 @@ domainsAssignSubdomain
   |----------|------|
   | `input` | DomainsAssignSubdomainInput (required) |
 
+### `useFilesRenameMutation`
+
+filesRename
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | FilesRenameInput (required) |
+
 ### `useMintSitePreviewTokenMutation`
 
 mintSitePreviewToken
@@ -2719,6 +2830,17 @@ platformDomainsAssignSubdomain
   | Argument | Type |
   |----------|------|
   | `input` | PlatformDomainsAssignSubdomainInput (required) |
+
+### `usePlatformFilesRenameMutation`
+
+platformFilesRename
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | PlatformFilesRenameInput (required) |
 
 ### `usePlatformMintSitePreviewTokenMutation`
 
@@ -2984,3 +3106,69 @@ Replaces a `Function`'s definition from its source text; its database, schema an
   | Argument | Type |
   |----------|------|
   | `input` | UpdateFunctionFromSourceInput (required) |
+
+### `useUploadFileMutation`
+
+Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadFileInput (required) |
+
+### `useUploadFilesMutation`
+
+Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadFileBulkInput (required) |
+
+### `useUploadPlatformFileMutation`
+
+Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadPlatformFileInput (required) |
+
+### `useUploadPlatformFilesMutation`
+
+Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadPlatformFileBulkInput (required) |
+
+### `useUploadPlatformSiteFilesMutation`
+
+uploadPlatformSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadPlatformSiteFileBulkInput (required) |
+
+### `useUploadSiteFilesMutation`
+
+uploadSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadSiteFileBulkInput (required) |

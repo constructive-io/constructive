@@ -19,6 +19,7 @@ import {
   apiSchemaKeys,
   apiSettingKeys,
   astMigrationKeys,
+  bucketKeys,
   checkConstraintKeys,
   compositeTypeKeys,
   corsSettingKeys,
@@ -39,6 +40,7 @@ import {
   exclusionConstraintKeys,
   fieldBehaviorKeys,
   fieldKeys,
+  fileKeys,
   foreignKeyConstraintBehaviorKeys,
   foreignKeyConstraintKeys,
   fullTextSearchKeys,
@@ -54,6 +56,7 @@ import {
   platformApiKeys,
   platformApiSchemaKeys,
   platformApiSettingKeys,
+  platformBucketKeys,
   platformCorsSettingKeys,
   platformDomainKeys,
   platformDomainEventKeys,
@@ -61,6 +64,7 @@ import {
   platformEmailIdentityKeys,
   platformEmailProviderAccountKeys,
   platformEmailSiteIdentityKeys,
+  platformFileKeys,
   platformGetSitePreviewsRecordKeys,
   platformManagedDomainKeys,
   platformPageKeys,
@@ -190,6 +194,20 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: astMigrationKeys.detail(id),
+      }),
+  },
+  /** Invalidate bucket queries */ bucket: {
+    /** Invalidate all bucket queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: bucketKeys.all,
+      }),
+    /** Invalidate bucket list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: bucketKeys.lists(),
+      }),
+    /** Invalidate a specific bucket */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: bucketKeys.detail(id),
       }),
   },
   /** Invalidate checkConstraint queries */ checkConstraint: {
@@ -517,6 +535,20 @@ export const invalidate = {
         queryKey: fieldKeys.detail(id),
       }),
   },
+  /** Invalidate file queries */ file: {
+    /** Invalidate all file queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: fileKeys.all,
+      }),
+    /** Invalidate file list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: fileKeys.lists(),
+      }),
+    /** Invalidate a specific file */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: fileKeys.detail(id),
+      }),
+  },
   /** Invalidate foreignKeyConstraintBehavior queries */ foreignKeyConstraintBehavior: {
     /** Invalidate all foreignKeyConstraintBehavior queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -763,6 +795,23 @@ export const invalidate = {
         queryKey: platformApiSettingKeys.detail(id),
       }),
   },
+  /** Invalidate platformBucket queries */ platformBucket: {
+    /** Invalidate all platformBucket queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformBucketKeys.all,
+      }),
+    /** Invalidate platformBucket list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformBucketKeys.lists(),
+      }),
+    /** Invalidate a specific platformBucket */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformBucketKeys.detail(id),
+      }),
+  },
   /** Invalidate platformCorsSetting queries */ platformCorsSetting: {
     /** Invalidate all platformCorsSetting queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -880,6 +929,23 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: platformEmailSiteIdentityKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformFile queries */ platformFile: {
+    /** Invalidate all platformFile queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFileKeys.all,
+      }),
+    /** Invalidate platformFile list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFileKeys.lists(),
+      }),
+    /** Invalidate a specific platformFile */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFileKeys.detail(id),
       }),
   },
   /** Invalidate platformGetSitePreviewsRecord queries */ platformGetSitePreviewsRecord: {
@@ -1661,6 +1727,11 @@ export const remove = {
       queryKey: astMigrationKeys.detail(id),
     });
   },
+  /** Remove bucket from cache */ bucket: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: bucketKeys.detail(id),
+    });
+  },
   /** Remove checkConstraint from cache */ checkConstraint: (
     queryClient: QueryClient,
     id: string | number
@@ -1806,6 +1877,11 @@ export const remove = {
       queryKey: fieldKeys.detail(id),
     });
   },
+  /** Remove file from cache */ file: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: fileKeys.detail(id),
+    });
+  },
   /** Remove foreignKeyConstraintBehavior from cache */ foreignKeyConstraintBehavior: (
     queryClient: QueryClient,
     id: string | number
@@ -1914,6 +1990,14 @@ export const remove = {
       queryKey: platformApiSettingKeys.detail(id),
     });
   },
+  /** Remove platformBucket from cache */ platformBucket: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformBucketKeys.detail(id),
+    });
+  },
   /** Remove platformCorsSetting from cache */ platformCorsSetting: (
     queryClient: QueryClient,
     id: string | number
@@ -1968,6 +2052,14 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: platformEmailSiteIdentityKeys.detail(id),
+    });
+  },
+  /** Remove platformFile from cache */ platformFile: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformFileKeys.detail(id),
     });
   },
   /** Remove platformGetSitePreviewsRecord from cache */ platformGetSitePreviewsRecord: (

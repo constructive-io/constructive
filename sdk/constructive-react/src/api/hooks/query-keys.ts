@@ -55,6 +55,15 @@ export const astMigrationKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...astMigrationKeys.details(), id] as const,
 } as const;
+export const bucketKeys = {
+  /** All bucket queries */ all: ['bucket'] as const,
+  /** List query keys */ lists: () => [...bucketKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...bucketKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...bucketKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...bucketKeys.details(), id] as const,
+} as const;
 export const checkConstraintKeys = {
   /** All checkConstraint queries */ all: ['checkconstraint'] as const,
   /** List query keys */ lists: () => [...checkConstraintKeys.all, 'list'] as const,
@@ -235,6 +244,15 @@ export const fieldKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...fieldKeys.details(), id] as const,
 } as const;
+export const fileKeys = {
+  /** All file queries */ all: ['file'] as const,
+  /** List query keys */ lists: () => [...fileKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...fileKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...fileKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...fileKeys.details(), id] as const,
+} as const;
 export const foreignKeyConstraintBehaviorKeys = {
   /** All foreignKeyConstraintBehavior queries */ all: ['foreignkeyconstraintbehavior'] as const,
   /** List query keys */ lists: () => [...foreignKeyConstraintBehaviorKeys.all, 'list'] as const,
@@ -372,6 +390,15 @@ export const platformApiSettingKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformApiSettingKeys.details(), id] as const,
 } as const;
+export const platformBucketKeys = {
+  /** All platformBucket queries */ all: ['platformbucket'] as const,
+  /** List query keys */ lists: () => [...platformBucketKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformBucketKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformBucketKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformBucketKeys.details(), id] as const,
+} as const;
 export const platformCorsSettingKeys = {
   /** All platformCorsSetting queries */ all: ['platformcorssetting'] as const,
   /** List query keys */ lists: () => [...platformCorsSettingKeys.all, 'list'] as const,
@@ -436,6 +463,15 @@ export const platformEmailSiteIdentityKeys = {
   /** Detail query keys */ details: () => [...platformEmailSiteIdentityKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformEmailSiteIdentityKeys.details(), id] as const,
+} as const;
+export const platformFileKeys = {
+  /** All platformFile queries */ all: ['platformfile'] as const,
+  /** List query keys */ lists: () => [...platformFileKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformFileKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformFileKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformFileKeys.details(), id] as const,
 } as const;
 export const platformGetSitePreviewsRecordKeys = {
   /** All platformGetSitePreviewsRecord queries */ all: ['platformgetsitepreviewsrecord'] as const,
@@ -910,6 +946,7 @@ export const queryKeys = {
   apiSchema: apiSchemaKeys,
   apiSetting: apiSettingKeys,
   astMigration: astMigrationKeys,
+  bucket: bucketKeys,
   checkConstraint: checkConstraintKeys,
   compositeType: compositeTypeKeys,
   corsSetting: corsSettingKeys,
@@ -930,6 +967,7 @@ export const queryKeys = {
   exclusionConstraint: exclusionConstraintKeys,
   fieldBehavior: fieldBehaviorKeys,
   field: fieldKeys,
+  file: fileKeys,
   foreignKeyConstraintBehavior: foreignKeyConstraintBehaviorKeys,
   foreignKeyConstraint: foreignKeyConstraintKeys,
   fullTextSearch: fullTextSearchKeys,
@@ -945,6 +983,7 @@ export const queryKeys = {
   platformApi: platformApiKeys,
   platformApiSchema: platformApiSchemaKeys,
   platformApiSetting: platformApiSettingKeys,
+  platformBucket: platformBucketKeys,
   platformCorsSetting: platformCorsSettingKeys,
   platformDomain: platformDomainKeys,
   platformDomainEvent: platformDomainEventKeys,
@@ -952,6 +991,7 @@ export const queryKeys = {
   platformEmailIdentity: platformEmailIdentityKeys,
   platformEmailProviderAccount: platformEmailProviderAccountKeys,
   platformEmailSiteIdentity: platformEmailSiteIdentityKeys,
+  platformFile: platformFileKeys,
   platformGetSitePreviewsRecord: platformGetSitePreviewsRecordKeys,
   platformManagedDomain: platformManagedDomainKeys,
   platformPage: platformPageKeys,

@@ -13,10 +13,12 @@ import type {
   CreateFunctionFromSourceInput,
   DeleteSitePreviewInput,
   DomainsAssignSubdomainInput,
+  FilesRenameInput,
   MintSitePreviewTokenInput,
   PagesInstallPagesInput,
   PlatformDeleteSitePreviewInput,
   PlatformDomainsAssignSubdomainInput,
+  PlatformFilesRenameInput,
   PlatformMintSitePreviewTokenInput,
   PlatformPagesInstallPagesInput,
   PlatformProvisionSitePreviewInput,
@@ -40,16 +42,24 @@ import type {
   SuspendDatabaseInput,
   UnsuspendDatabaseInput,
   UpdateFunctionFromSourceInput,
+  UploadFileInput,
+  UploadFileBulkInput,
+  UploadPlatformFileInput,
+  UploadPlatformFileBulkInput,
+  UploadPlatformSiteFileBulkInput,
+  UploadSiteFileBulkInput,
   AcceptDatabaseTransferPayload,
   ApplyRlsPayload,
   CancelDatabaseTransferPayload,
   CreateFunctionPayload,
   DeleteSitePreviewPayload,
   DomainsAssignSubdomainPayload,
+  FilesRenamePayload,
   MintSitePreviewTokenPayload,
   PagesInstallPagesPayload,
   PlatformDeleteSitePreviewPayload,
   PlatformDomainsAssignSubdomainPayload,
+  PlatformFilesRenamePayload,
   PlatformMintSitePreviewTokenPayload,
   PlatformPagesInstallPagesPayload,
   PlatformProvisionSitePreviewPayload,
@@ -73,16 +83,24 @@ import type {
   SuspendDatabasePayload,
   UnsuspendDatabasePayload,
   UpdateFunctionPayload,
+  UploadFilePayload,
+  UploadFileBulkPayload,
+  UploadPlatformFilePayload,
+  UploadPlatformFileBulkPayload,
+  PlatformSiteFileUploadPayload,
+  SiteFileUploadPayload,
   AcceptDatabaseTransferPayloadSelect,
   ApplyRlsPayloadSelect,
   CancelDatabaseTransferPayloadSelect,
   CreateFunctionPayloadSelect,
   DeleteSitePreviewPayloadSelect,
   DomainsAssignSubdomainPayloadSelect,
+  FilesRenamePayloadSelect,
   MintSitePreviewTokenPayloadSelect,
   PagesInstallPagesPayloadSelect,
   PlatformDeleteSitePreviewPayloadSelect,
   PlatformDomainsAssignSubdomainPayloadSelect,
+  PlatformFilesRenamePayloadSelect,
   PlatformMintSitePreviewTokenPayloadSelect,
   PlatformPagesInstallPagesPayloadSelect,
   PlatformProvisionSitePreviewPayloadSelect,
@@ -106,6 +124,12 @@ import type {
   SuspendDatabasePayloadSelect,
   UnsuspendDatabasePayloadSelect,
   UpdateFunctionPayloadSelect,
+  UploadFilePayloadSelect,
+  UploadFileBulkPayloadSelect,
+  UploadPlatformFilePayloadSelect,
+  UploadPlatformFileBulkPayloadSelect,
+  PlatformSiteFileUploadPayloadSelect,
+  SiteFileUploadPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface AcceptDatabaseTransferVariables {
@@ -130,6 +154,9 @@ export interface DeleteSitePreviewVariables {
 export interface DomainsAssignSubdomainVariables {
   input: DomainsAssignSubdomainInput;
 }
+export interface FilesRenameVariables {
+  input: FilesRenameInput;
+}
 export interface MintSitePreviewTokenVariables {
   input: MintSitePreviewTokenInput;
 }
@@ -141,6 +168,9 @@ export interface PlatformDeleteSitePreviewVariables {
 }
 export interface PlatformDomainsAssignSubdomainVariables {
   input: PlatformDomainsAssignSubdomainInput;
+}
+export interface PlatformFilesRenameVariables {
+  input: PlatformFilesRenameInput;
 }
 export interface PlatformMintSitePreviewTokenVariables {
   input: PlatformMintSitePreviewTokenInput;
@@ -234,6 +264,40 @@ export interface UnsuspendDatabaseVariables {
  */
 export interface UpdateFunctionFromSourceVariables {
   input: UpdateFunctionFromSourceInput;
+}
+/**
+ * Variables for uploadFile
+ * Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+ */
+export interface UploadFileVariables {
+  input: UploadFileInput;
+}
+/**
+ * Variables for uploadFiles
+ * Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+ */
+export interface UploadFilesVariables {
+  input: UploadFileBulkInput;
+}
+/**
+ * Variables for uploadPlatformFile
+ * Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+ */
+export interface UploadPlatformFileVariables {
+  input: UploadPlatformFileInput;
+}
+/**
+ * Variables for uploadPlatformFiles
+ * Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+ */
+export interface UploadPlatformFilesVariables {
+  input: UploadPlatformFileBulkInput;
+}
+export interface UploadPlatformSiteFilesVariables {
+  input: UploadPlatformSiteFileBulkInput;
+}
+export interface UploadSiteFilesVariables {
+  input: UploadSiteFileBulkInput;
 }
 export function createMutationOperations(client: OrmClient) {
   return {
@@ -411,6 +475,35 @@ export function createMutationOperations(client: OrmClient) {
           'DomainsAssignSubdomainPayload'
         ),
       }),
+    filesRename: <S extends FilesRenamePayloadSelect>(
+      args: FilesRenameVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, FilesRenamePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        filesRename: InferSelectResult<FilesRenamePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'FilesRename',
+        fieldName: 'filesRename',
+        ...buildCustomDocument(
+          'mutation',
+          'FilesRename',
+          'filesRename',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'FilesRenameInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'FilesRenamePayload'
+        ),
+      }),
     mintSitePreviewToken: <S extends MintSitePreviewTokenPayloadSelect>(
       args: MintSitePreviewTokenVariables,
       options: {
@@ -528,6 +621,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'PlatformDomainsAssignSubdomainPayload'
+        ),
+      }),
+    platformFilesRename: <S extends PlatformFilesRenamePayloadSelect>(
+      args: PlatformFilesRenameVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformFilesRenamePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        platformFilesRename: InferSelectResult<PlatformFilesRenamePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'PlatformFilesRename',
+        fieldName: 'platformFilesRename',
+        ...buildCustomDocument(
+          'mutation',
+          'PlatformFilesRename',
+          'platformFilesRename',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'PlatformFilesRenameInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformFilesRenamePayload'
         ),
       }),
     platformMintSitePreviewToken: <S extends PlatformMintSitePreviewTokenPayloadSelect>(
@@ -1213,6 +1335,180 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'UpdateFunctionPayload'
+        ),
+      }),
+    uploadFile: <S extends UploadFilePayloadSelect>(
+      args: UploadFileVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, UploadFilePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadFile: InferSelectResult<UploadFilePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadFile',
+        fieldName: 'uploadFile',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadFile',
+          'uploadFile',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadFileInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'UploadFilePayload'
+        ),
+      }),
+    uploadFiles: <S extends UploadFileBulkPayloadSelect>(
+      args: UploadFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, UploadFileBulkPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadFiles: InferSelectResult<UploadFileBulkPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadFiles',
+        fieldName: 'uploadFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadFiles',
+          'uploadFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'UploadFileBulkPayload'
+        ),
+      }),
+    uploadPlatformFile: <S extends UploadPlatformFilePayloadSelect>(
+      args: UploadPlatformFileVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, UploadPlatformFilePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadPlatformFile: InferSelectResult<UploadPlatformFilePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadPlatformFile',
+        fieldName: 'uploadPlatformFile',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadPlatformFile',
+          'uploadPlatformFile',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadPlatformFileInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'UploadPlatformFilePayload'
+        ),
+      }),
+    uploadPlatformFiles: <S extends UploadPlatformFileBulkPayloadSelect>(
+      args: UploadPlatformFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, UploadPlatformFileBulkPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadPlatformFiles: InferSelectResult<UploadPlatformFileBulkPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadPlatformFiles',
+        fieldName: 'uploadPlatformFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadPlatformFiles',
+          'uploadPlatformFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadPlatformFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'UploadPlatformFileBulkPayload'
+        ),
+      }),
+    uploadPlatformSiteFiles: <S extends PlatformSiteFileUploadPayloadSelect>(
+      args: UploadPlatformSiteFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformSiteFileUploadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadPlatformSiteFiles: InferSelectResult<PlatformSiteFileUploadPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadPlatformSiteFiles',
+        fieldName: 'uploadPlatformSiteFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadPlatformSiteFiles',
+          'uploadPlatformSiteFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadPlatformSiteFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformSiteFileUploadPayload'
+        ),
+      }),
+    uploadSiteFiles: <S extends SiteFileUploadPayloadSelect>(
+      args: UploadSiteFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SiteFileUploadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadSiteFiles: InferSelectResult<SiteFileUploadPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadSiteFiles',
+        fieldName: 'uploadSiteFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadSiteFiles',
+          'uploadSiteFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadSiteFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SiteFileUploadPayload'
         ),
       }),
   };

@@ -1,13 +1,13 @@
 ---
 name: orm-api
-description: ORM client for the api API — provides typed CRUD operations for 91 tables and 49 custom operations
+description: ORM client for the api API — provides typed CRUD operations for 95 tables and 57 custom operations
 ---
 
 # orm-api
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the api API — provides typed CRUD operations for 91 tables and 49 custom operations
+ORM client for the api API — provides typed CRUD operations for 95 tables and 57 custom operations
 
 ## Usage
 
@@ -15,7 +15,7 @@ ORM client for the api API — provides typed CRUD operations for 91 tables and 
 // Import the ORM client
 import { db } from './orm';
 
-// Available models: api, apiSchema, apiSetting, astMigration, checkConstraint, compositeType, corsSetting, database, ...
+// Available models: api, apiSchema, apiSetting, astMigration, bucket, checkConstraint, compositeType, corsSetting, ...
 db.<model>.findMany({ select: { id: true } }).execute()
 db.<model>.findOne({ id: '<UUID>', select: { id: true } }).execute()
 db.<model>.create({ data: { ... }, select: { id: true } }).execute()
@@ -41,6 +41,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [api-schema](references/api-schema.md)
 - [api-setting](references/api-setting.md)
 - [ast-migration](references/ast-migration.md)
+- [bucket](references/bucket.md)
 - [check-constraint](references/check-constraint.md)
 - [composite-type](references/composite-type.md)
 - [cors-setting](references/cors-setting.md)
@@ -61,6 +62,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [exclusion-constraint](references/exclusion-constraint.md)
 - [field-behavior](references/field-behavior.md)
 - [field](references/field.md)
+- [file](references/file.md)
 - [foreign-key-constraint-behavior](references/foreign-key-constraint-behavior.md)
 - [foreign-key-constraint](references/foreign-key-constraint.md)
 - [full-text-search](references/full-text-search.md)
@@ -76,6 +78,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-api](references/platform-api.md)
 - [platform-api-schema](references/platform-api-schema.md)
 - [platform-api-setting](references/platform-api-setting.md)
+- [platform-bucket](references/platform-bucket.md)
 - [platform-cors-setting](references/platform-cors-setting.md)
 - [platform-domain](references/platform-domain.md)
 - [platform-domain-event](references/platform-domain-event.md)
@@ -83,6 +86,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-email-identity](references/platform-email-identity.md)
 - [platform-email-provider-account](references/platform-email-provider-account.md)
 - [platform-email-site-identity](references/platform-email-site-identity.md)
+- [platform-file](references/platform-file.md)
 - [platform-get-site-previews-record](references/platform-get-site-previews-record.md)
 - [platform-managed-domain](references/platform-managed-domain.md)
 - [platform-page](references/platform-page.md)
@@ -150,10 +154,12 @@ See the `references/` directory for detailed per-entity API documentation:
 - [create-function-from-source](references/create-function-from-source.md)
 - [delete-site-preview](references/delete-site-preview.md)
 - [domains-assign-subdomain](references/domains-assign-subdomain.md)
+- [files-rename](references/files-rename.md)
 - [mint-site-preview-token](references/mint-site-preview-token.md)
 - [pages-install-pages](references/pages-install-pages.md)
 - [platform-delete-site-preview](references/platform-delete-site-preview.md)
 - [platform-domains-assign-subdomain](references/platform-domains-assign-subdomain.md)
+- [platform-files-rename](references/platform-files-rename.md)
 - [platform-mint-site-preview-token](references/platform-mint-site-preview-token.md)
 - [platform-pages-install-pages](references/platform-pages-install-pages.md)
 - [platform-provision-site-preview](references/platform-provision-site-preview.md)
@@ -177,3 +183,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [suspend-database](references/suspend-database.md)
 - [unsuspend-database](references/unsuspend-database.md)
 - [update-function-from-source](references/update-function-from-source.md)
+- [upload-file](references/upload-file.md)
+- [upload-files](references/upload-files.md)
+- [upload-platform-file](references/upload-platform-file.md)
+- [upload-platform-files](references/upload-platform-files.md)
+- [upload-platform-site-files](references/upload-platform-site-files.md)
+- [upload-site-files](references/upload-site-files.md)
