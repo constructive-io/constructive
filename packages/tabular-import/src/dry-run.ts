@@ -48,19 +48,23 @@ export async function previewDuplicates(input: DryRunInput): Promise<DryRunPrevi
   const rows = 'rows' in input ? input.rows : planRows(input.csv, input.table, input.choice, input.links);
   const fields = new Map(table?.fields.map((field) => [field.name, field]));
   const columns = [...new Set(matchKey.columns)];
-  const protectedColumns = new Set([
-    ...columns, ...table?.ownerFields ?? [],
+  const primaryColumns = new Set([
     ...table?.fields.filter((field) => field.primaryKey).map((field) => field.name) ?? [],
     ...table?.uniqueConstraints?.filter((constraint) => constraint.isPrimary).flatMap((constraint) => constraint.columns) ?? []
+  ]);
+  const protectedColumns = new Set([
+    ...columns, ...table?.ownerFields ?? [], ...primaryColumns
   ]);
   const distinct = new Map<string, Values>();
   const prepared = rows.map(({ row, problems, values }) => {
     const matchKeyValues = Object.fromEntries(columns.filter((column) => Object.hasOwn(values, column))
       .map((column) => [column, values[column]]));
-    const missing = columns.find((column) => !Object.hasOwn(matchKeyValues, column) || !present(matchKeyValues[column]));
+    const missing = columns.filter((column) => !Object.hasOwn(matchKeyValues, column) || !present(matchKeyValues[column]));
+    const required = duplicateMode === 'upsert' ? missing[0]
+      : missing.find((column) => fields.get(column)?.required || primaryColumns.has(column));
     const reason = problems[0]?.reason ?? (!columns.length ? 'Choose match-key columns.'
-      : missing !== undefined ? `A value is missing for match-key column “${missing}”.` : undefined);
-    const key = reason === undefined
+      : required !== undefined ? `A value is missing for match-key column “${required}”.` : undefined);
+    const key = reason === undefined && !missing.length
       ? JSON.stringify(columns.map((column) => identity(matchKeyValues[column], fields.get(column))))
       : undefined;
     if (key !== undefined && !distinct.has(key)) distinct.set(key, matchKeyValues);
@@ -76,9 +80,14 @@ export async function previewDuplicates(input: DryRunInput): Promise<DryRunPrevi
   const result: DryRunPreview = { total: rows.length, toInsert: 0, toUpdate: 0, toSkip: 0, toFail: 0, rows: [] };
   for (const { row, values, matchKeyValues, reason, key } of prepared) {
     const base = { row, matchKeyValues };
-    if (key === undefined) {
+    if (reason !== undefined) {
       result.toFail += 1;
       result.rows.push({ ...base, action: 'fail', reason });
+      continue;
+    }
+    if (key === undefined) {
+      result.toInsert += 1;
+      result.rows.push({ ...base, action: 'insert' });
       continue;
     }
     const existing = state.get(key)!;

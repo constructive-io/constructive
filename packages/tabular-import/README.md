@@ -118,4 +118,7 @@ values for every field you want to diff. The preview counts inserts, updates,
 skips and failures; later duplicates see earlier changes in the same file.
 An upsert with writable columns counts as an update even when its diff is
 empty. With no writable columns it skips, like the writer. The preview
-does not simulate unrelated constraints or changes made after the lookup.
+predicts an insert for a missing nullable key in fail or skip mode, assuming
+the target uses ordinary SQL NULL uniqueness semantics; upsert requires
+a complete key. The preview does not simulate unrelated constraints or
+changes made after the lookup.

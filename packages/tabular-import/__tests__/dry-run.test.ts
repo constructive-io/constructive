@@ -18,18 +18,51 @@ test.each(['fail', 'skip', 'upsert'] as const)('previews database and intra-file
   });
   expect(lookupExisting).toHaveBeenCalledWith([{ region: 'EU', id: 0 }, { region: 'US', id: 0 }]);
   const conflict = duplicateMode === 'upsert' ? 'update' : duplicateMode;
-  expect(result.rows.map(({ action }) => action)).toEqual([conflict, 'insert', conflict, conflict, 'fail', 'fail']);
+  expect(result.rows.map(({ action }) => action)).toEqual([
+    conflict, 'insert', conflict, conflict, duplicateMode === 'upsert' ? 'fail' : 'insert', 'fail'
+  ]);
   expect(result).toMatchObject({
-    total: 6, toInsert: 1, toUpdate: duplicateMode === 'upsert' ? 3 : 0,
-    toSkip: duplicateMode === 'skip' ? 3 : 0, toFail: duplicateMode === 'fail' ? 5 : 2
+    total: 6, toInsert: duplicateMode === 'upsert' ? 1 : 2, toUpdate: duplicateMode === 'upsert' ? 3 : 0,
+    toSkip: duplicateMode === 'skip' ? 3 : 0, toFail: { fail: 4, skip: 1, upsert: 2 }[duplicateMode]
   });
-  expect(result.rows[4].reason).toContain('id');
+  if (duplicateMode === 'upsert') expect(result.rows[4].reason).toContain('id');
   expect(result.rows[5].reason).toBe('Invalid name.');
   if (duplicateMode === 'upsert') {
     expect(result.rows[0]).toMatchObject({ changed: true, diff: [{ column: 'name', before: 'Old', after: 'New' }] });
     expect(result.rows[2]).toMatchObject({ changed: true, diff: [{ column: 'name', before: 'First', after: 'Second' }] });
     expect(result.rows[3]).toMatchObject({ changed: false, diff: [] });
   }
+});
+
+test.each(['fail', 'skip', 'upsert'] as const)('handles blank and missing nullable CSV match keys in %s mode', async (duplicateMode) => {
+  const table: ImportTable = {
+    name: 'people', label: 'People', ownerFields: [],
+    fields: [
+      { name: 'name', label: 'Name', kind: 'text', required: true },
+      { name: 'email', label: 'Email', kind: 'email', required: false }
+    ]
+  };
+  const lookupExisting = jest.fn(async (): ReturnType<DryRunInput['lookupExisting']> => [null]);
+  const result = await previewDuplicates({
+    csv: readCsv('name,email\nJules,  \nLian\nEli,new@example.com'),
+    table, choice: { table: 'people', mapping: ['name', 'email'], dateOrder: 'mdy' },
+    duplicateMode, matchKey: { columns: ['email'] }, lookupExisting
+  });
+  const nullable = duplicateMode === 'upsert' ? 'fail' : 'insert';
+  expect(result.rows.map(({ action }) => action)).toEqual([nullable, nullable, 'insert']);
+  expect(lookupExisting).toHaveBeenCalledWith([{ email: 'new@example.com' }]);
+});
+
+test('does not treat a missing non-nullable match key as an insert', async () => {
+  const table: ImportTable = {
+    name: 'people', label: 'People', ownerFields: [],
+    fields: [{ name: 'email', label: 'Email', kind: 'email', required: true }]
+  };
+  const result = await previewDuplicates({
+    rows: [row(2, {})], table, duplicateMode: 'skip',
+    matchKey: { columns: ['email'] }, lookupExisting: async () => []
+  });
+  expect(result.rows).toEqual([expect.objectContaining({ action: 'fail', reason: expect.stringContaining('email') })]);
 });
 
 test('plans CSV rows and protects owner and primary columns from updates', async () => {
