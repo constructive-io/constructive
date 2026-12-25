@@ -101,6 +101,8 @@ export interface GraphileCacheEntry {
   handler: Express;
   httpServer: HttpServer;
   cacheKey: string;
+  /** Database whose pool the handler queries; disposing that pool evicts the entry. */
+  database?: string;
   createdAt: number;
   heapBytes: number;
   /** Idempotent release for pgServices owned by this exact preset generation. */
@@ -338,7 +340,8 @@ const unregister = pgCache.registerCleanupCallback((pgPoolKey: string) => {
 
   // Remove graphile entries that reference this pool key
   graphileCache.forEach((entry, k) => {
-    if (entry.cacheKey.includes(pgPoolKey)) {
+    // Exact matches only: disposing the pool of `app` must not evict `app2`.
+    if (entry.database === pgPoolKey || entry.cacheKey === pgPoolKey) {
       log.debug(`Removing graphileCache[${k}] due to pgPool[${pgPoolKey}] disposal`);
       manualEvictionKeys.add(k);
       graphileCache.delete(k);

@@ -37,9 +37,12 @@ import { Logger } from '@pgpmjs/logger';
 import { WebSocket } from 'ws';
 
 import { Enrollment } from './config';
+import { Diagnosis, diagnoseNetwork } from './diagnose';
 import { listPath, PathAccessError, readPath } from './files';
+import { RunnerHealth, RunnerState, writeHeartbeat } from './heartbeat';
 import { PolicyViolationError, resolveSpawn, RunnerPolicy } from './policy';
 import { pipeProcess, ptyProcess, SessionProcess } from './process';
+import { backoffDelay, classifyError, RECONNECT_INITIAL_MS, RECONNECT_MAX_MS } from './retry';
 
 /** Stop presenting a credential this long before it expires. */
 const CREDENTIAL_SKEW_MS = 30_000;
@@ -50,6 +53,17 @@ const CREDENTIAL_SKEW_MS = 30_000;
  * dropped rather than growing a detached session without limit.
  */
 const SCROLLBACK_LIMIT = 64 * 1024;
+
+const HANDSHAKE_TIMEOUT_MS = 10_000;
+const PING_INTERVAL_MS = 15_000;
+/** Silence after which a socket that still reads as open is given up. */
+const LIVENESS_TIMEOUT_MS = 45_000;
+/** How often an unchanged diagnosis is looked at again. */
+const DIAGNOSE_INTERVAL_MS = 60_000;
+const ALERT_AFTER_MS = 5 * 60_000;
+const HEARTBEAT_INTERVAL_MS = 10_000;
+/** Rejections of the enrollment token itself before the runner stops dialing. */
+const MAX_ENROLLMENT_REJECTIONS = 2;
 
 /**
  * Signals delivered as the terminal's own control characters instead of to a
@@ -81,9 +95,27 @@ export interface EnrollmentRunnerOptions {
   enrollment: Enrollment;
   policy: RunnerPolicy;
   logger: Logger;
-  /** First reconnect delay in ms; doubles up to `reconnectMaxMs`. */
+  /** First reconnect delay in ms; doubles up to `reconnectMaxMs`, with jitter. */
   reconnectInitialMs?: number;
   reconnectMaxMs?: number;
+  handshakeTimeoutMs?: number;
+  pingIntervalMs?: number;
+  livenessTimeoutMs?: number;
+  /** How long a connection may stay down before `onAlert` is called. */
+  alertAfterMs?: number;
+  /** Called once per outage, and at once for a failure retrying cannot fix. */
+  onAlert?: (alert: RunnerAlert) => void;
+  diagnose?: (relayUrl: string, cause: string) => Promise<Diagnosis>;
+}
+
+export interface RunnerAlert {
+  machineId: string;
+  state: RunnerState;
+  /** When the connection was lost, in epoch ms. */
+  since: number;
+  /** The failing layer, when it has been diagnosed. */
+  layer?: Diagnosis['layer'];
+  detail: string;
 }
 
 /** The connection for one enrollment: dial, serve sessions, redial on drop. */
@@ -104,7 +136,23 @@ export class EnrollmentRunner {
    * back to the enrollment token and is issued a fresh one.
    */
   private credential: { value: string; expiresAt: number } | null = null;
-  private reconnectDelayMs: number;
+  private readonly handshakeTimeoutMs: number;
+  private readonly pingIntervalMs: number;
+  private readonly livenessTimeoutMs: number;
+  private readonly alertAfterMs: number;
+  private readonly onAlert?: (alert: RunnerAlert) => void;
+  private readonly diagnose: (relayUrl: string, cause: string) => Promise<Diagnosis>;
+  private attempts = 0;
+  private enrollmentRejections = 0;
+  private state: RunnerState = 'connecting';
+  private stateSince = Date.now();
+  private diagnosis: Diagnosis | null = null;
+  private diagnosedAt = 0;
+  private diagnosing = false;
+  private lastError = 'connection closed';
+  private lastActivityAt = 0;
+  private livenessTimer: NodeJS.Timeout | null = null;
+  private alertTimer: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private stopped = false;
 
@@ -112,13 +160,22 @@ export class EnrollmentRunner {
     this.enrollment = options.enrollment;
     this.policy = options.policy;
     this.logger = options.logger;
-    this.reconnectInitialMs = options.reconnectInitialMs ?? 250;
-    this.reconnectMaxMs = options.reconnectMaxMs ?? 10_000;
-    this.reconnectDelayMs = this.reconnectInitialMs;
+    this.reconnectInitialMs = options.reconnectInitialMs ?? RECONNECT_INITIAL_MS;
+    this.reconnectMaxMs = options.reconnectMaxMs ?? RECONNECT_MAX_MS;
+    this.handshakeTimeoutMs = options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
+    this.pingIntervalMs = options.pingIntervalMs ?? PING_INTERVAL_MS;
+    this.livenessTimeoutMs = options.livenessTimeoutMs ?? LIVENESS_TIMEOUT_MS;
+    this.alertAfterMs = options.alertAfterMs ?? ALERT_AFTER_MS;
+    this.onAlert = options.onAlert;
+    this.diagnose = options.diagnose ?? diagnoseNetwork;
   }
 
   start(): void {
     this.stopped = false;
+    this.attempts = 0;
+    this.enrollmentRejections = 0;
+    this.setState('connecting');
+    this.armAlert();
     this.connect();
   }
 
@@ -128,6 +185,8 @@ export class EnrollmentRunner {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    this.clearLiveness();
+    this.clearAlert();
     // Stopping the daemon is the one case where a live terminal does not
     // survive: the process tree it belongs to is going away with it.
     for (const [sessionId, session] of this.sessions) {
@@ -140,6 +199,17 @@ export class EnrollmentRunner {
 
   get connected(): boolean {
     return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
+  }
+
+  get health(): RunnerHealth {
+    return {
+      machineId: this.enrollment.machineId,
+      state: this.state,
+      since: this.stateSince,
+      ...(this.state === 'degraded' || this.state === 'fatal'
+        ? { detail: this.diagnosis?.message ?? this.lastError }
+        : {})
+    };
   }
 
   /** Sessions this runner still holds, for tests and a future status frame. */
@@ -168,24 +238,138 @@ export class EnrollmentRunner {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(encodeFrame(frame));
   }
 
+  private setState(state: RunnerState): void {
+    if (this.state === state) return;
+    this.state = state;
+    this.stateSince = Date.now();
+  }
+
+  private armAlert(): void {
+    if (this.alertTimer) return;
+    const since = Date.now();
+    this.alertTimer = setTimeout(() => this.alert(since), this.alertAfterMs);
+  }
+
+  private clearAlert(): void {
+    if (this.alertTimer) clearTimeout(this.alertTimer);
+    this.alertTimer = null;
+  }
+
+  private alert(since: number): void {
+    this.onAlert?.({
+      machineId: this.enrollment.machineId,
+      state: this.state,
+      since,
+      ...(this.diagnosis ? { layer: this.diagnosis.layer } : {}),
+      detail: this.diagnosis?.message ?? this.lastError
+    });
+  }
+
+  private clearLiveness(): void {
+    if (this.livenessTimer) clearInterval(this.livenessTimer);
+    this.livenessTimer = null;
+  }
+
+  /**
+   * A network that drops packets closes nothing, so an open socket has to keep
+   * proving it: ping it, and terminate it once nothing has come back.
+   */
+  private watchLiveness(ws: WebSocket): void {
+    this.clearLiveness();
+    this.lastActivityAt = Date.now();
+    this.livenessTimer = setInterval(() => {
+      if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+      const silentMs = Date.now() - this.lastActivityAt;
+      if (silentMs >= this.livenessTimeoutMs) {
+        this.lastError = `no answer from the relay for ${Math.round(silentMs / 1000)}s`;
+        this.logger.warn(`machine-runner: '${this.enrollment.machineId}' ${this.lastError}; dropping the socket`);
+        ws.terminate();
+        return;
+      }
+      ws.ping();
+    }, this.pingIntervalMs);
+  }
+
+  private async report(since: number): Promise<void> {
+    if (this.diagnosing || Date.now() - this.diagnosedAt < DIAGNOSE_INTERVAL_MS) return;
+    this.diagnosing = true;
+    this.diagnosedAt = Date.now();
+    try {
+      const diagnosis = await this.diagnose(this.enrollment.relayUrl, this.lastError);
+      if (this.stopped || this.state !== 'degraded') return;
+      const changed = diagnosis.message !== this.diagnosis?.message;
+      this.diagnosis = diagnosis;
+      if (changed) {
+        this.logger.warn(
+          `machine-runner: '${this.enrollment.machineId}' degraded at the ${diagnosis.layer} layer since ` +
+            `${new Date(since).toISOString()}: ${diagnosis.message}`
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`machine-runner: network diagnosis failed: ${message}`);
+    } finally {
+      this.diagnosing = false;
+    }
+  }
+
+  /** The relay refused the upgrade with an HTTP status. */
+  private refused(ws: WebSocket, status: number, presentedToken: boolean): void {
+    this.lastError = `relay answered HTTP ${status}`;
+    if (classifyError({ status }) === 'fatal') {
+      // A refused short-lived credential says nothing about the enrollment
+      // token, so drop it and let the next dial present the token.
+      if (!presentedToken) this.credential = null;
+      else this.enrollmentRejections += 1;
+      if (this.enrollmentRejections >= MAX_ENROLLMENT_REJECTIONS) {
+        this.stopped = true;
+        this.setState('fatal');
+        this.diagnosis = null;
+        this.lastError = `relay rejected the enrollment token (HTTP ${status}); enroll this machine again`;
+        this.logger.error(`machine-runner: '${this.enrollment.machineId}' ${this.lastError}`);
+        this.clearAlert();
+        this.alert(this.stateSince);
+      }
+    }
+    ws.terminate();
+  }
+
   private connect(): void {
     const { relayUrl, machineId, database } = this.enrollment;
     const url = new URL(RUNNER_CONNECT_PATH, relayUrl);
+    const secret = this.secret();
     const ws = new WebSocket(url, {
+      handshakeTimeout: this.handshakeTimeoutMs,
       headers: {
-        authorization: `Bearer ${this.secret()}`,
+        authorization: `Bearer ${secret}`,
         [HEADER_MACHINE_ID]: machineId,
         [HEADER_MACHINE_DATABASE]: database
       }
     });
     this.ws = ws;
+    let refusal: string | null = null;
 
     ws.on('open', () => {
-      this.reconnectDelayMs = this.reconnectInitialMs;
       this.logger.info(`machine-runner: '${machineId}' connected to ${relayUrl}`);
+      this.watchLiveness(ws);
+    });
+
+    ws.on('pong', () => {
+      this.lastActivityAt = Date.now();
+    });
+
+    ws.on('ping', () => {
+      this.lastActivityAt = Date.now();
+    });
+
+    ws.on('unexpected-response', (_request, response) => {
+      if (this.ws !== ws) return;
+      this.refused(ws, response.statusCode ?? 0, secret === this.enrollment.token);
+      refusal = this.lastError;
     });
 
     ws.on('message', raw => {
+      this.lastActivityAt = Date.now();
       let frame: Frame;
       try {
         frame = decodeFrame(raw.toString());
@@ -201,12 +385,14 @@ export class EnrollmentRunner {
     // 'close' always follows an errored socket, so the reconnect is scheduled
     // there; here the failure only needs to be visible.
     ws.on('error', err => {
+      this.lastError = refusal ?? err.message;
       this.logger.warn(`machine-runner: '${machineId}' socket error: ${err.message}`);
     });
 
     ws.on('close', () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.clearLiveness();
       // A dropped relay is a detach the tenant never asked for: an interactive
       // terminal keeps running and buffers, so a reattach after the relay comes
       // back finds it alive. A command-mode session has no one to stream to and
@@ -217,15 +403,20 @@ export class EnrollmentRunner {
         session.proc.kill();
         this.sessions.delete(sessionId);
       }
+      if (refusal) this.lastError = refusal;
       if (this.stopped) return;
+      this.setState('degraded');
+      this.armAlert();
+      const delay = backoffDelay(this.attempts, this.reconnectInitialMs, this.reconnectMaxMs);
+      this.attempts += 1;
       this.logger.warn(
-        `machine-runner: '${machineId}' disconnected, reconnecting in ${this.reconnectDelayMs}ms`
+        `machine-runner: '${machineId}' disconnected (${this.lastError}), reconnecting in ${delay}ms`
       );
       this.reconnectTimer = setTimeout(() => {
         this.reconnectTimer = null;
         this.connect();
-      }, this.reconnectDelayMs);
-      this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, this.reconnectMaxMs);
+      }, delay);
+      void this.report(this.stateSince);
     });
   }
 
@@ -331,6 +522,14 @@ export class EnrollmentRunner {
       // and minted a credential to dial with next time. Its value never reaches
       // the log — only that it exists, and for how long.
       this.credential = { value: frame.credential, expiresAt: frame.expiresAt };
+      // Only now is the connection known to work: an accepted socket that drops
+      // before enrolling keeps backing off.
+      this.attempts = 0;
+      this.enrollmentRejections = 0;
+      this.diagnosis = null;
+      this.diagnosedAt = 0;
+      this.clearAlert();
+      this.setState('connected');
       this.logger.info(
         `machine-runner: '${frame.machineId}' enrolled as principal ${frame.principalId}; ` +
           `credential valid for ${Math.max(0, frame.expiresAt - Math.floor(Date.now() / 1000))}s`
@@ -477,39 +676,53 @@ export class EnrollmentRunner {
   }
 }
 
-export interface MachineRunnerOptions {
+export interface MachineRunnerOptions extends Omit<EnrollmentRunnerOptions, 'enrollment'> {
   enrollments: Enrollment[];
-  policy: RunnerPolicy;
-  logger: Logger;
-  reconnectInitialMs?: number;
-  reconnectMaxMs?: number;
+  /** Where to write the heartbeat a watchdog reads. No file when omitted. */
+  heartbeatFile?: string;
+  heartbeatIntervalMs?: number;
 }
 
 /** The daemon: one EnrollmentRunner per enrollment in the config. */
 export class MachineRunner {
   readonly runners: EnrollmentRunner[];
+  private readonly logger: Logger;
+  private readonly heartbeatFile?: string;
+  private readonly heartbeatIntervalMs: number;
+  private heartbeatTimer: NodeJS.Timeout | null = null;
 
   constructor(options: MachineRunnerOptions) {
-    if (options.enrollments.length === 0) {
+    const { enrollments, heartbeatFile, heartbeatIntervalMs, ...runnerOptions } = options;
+    if (enrollments.length === 0) {
       throw new Error('machine-runner: at least one enrollment is required');
     }
-    this.runners = options.enrollments.map(
-      enrollment =>
-        new EnrollmentRunner({
-          enrollment,
-          policy: options.policy,
-          logger: options.logger,
-          reconnectInitialMs: options.reconnectInitialMs,
-          reconnectMaxMs: options.reconnectMaxMs
-        })
+    this.logger = options.logger;
+    this.heartbeatFile = heartbeatFile;
+    this.heartbeatIntervalMs = heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
+    this.runners = enrollments.map(
+      enrollment => new EnrollmentRunner({ ...runnerOptions, enrollment })
     );
   }
 
   start(): void {
     for (const runner of this.runners) runner.start();
+    if (!this.heartbeatFile) return;
+    this.beat();
+    this.heartbeatTimer = setInterval(() => this.beat(), this.heartbeatIntervalMs);
   }
 
   stop(): void {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
     for (const runner of this.runners) runner.stop();
+  }
+
+  private beat(): void {
+    try {
+      writeHeartbeat(this.heartbeatFile, this.runners.map(runner => runner.health));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`machine-runner: cannot write the heartbeat '${this.heartbeatFile}': ${message}`);
+    }
   }
 }

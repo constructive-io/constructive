@@ -29,6 +29,7 @@ import {
 } from 'graphile-settings';
 import { getOperationAST, GraphQLError, parse } from 'graphql';
 import type { IncomingMessage } from 'http';
+import { getPgEnvOptions } from 'pg-env';
 
 import { isGraphqlObservabilityEnabled } from '../diagnostics/observability';
 import errorPage404Message from '../errors/404-message';
@@ -643,6 +644,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         () => createGraphileInstance({
           preset,
           cacheKey: key,
+          database: getPgEnvOptions(opts.pg).database,
           realtimeSchema: api.realtimeModule?.schemaName,
           enableRealtime: api.databaseSettings?.enableRealtime
         }),

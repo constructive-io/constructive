@@ -7,7 +7,8 @@
 // SSE) directly to the Host Daemon's loopback Control API.
 //
 // Lifecycle guarantees:
-//  - Exponential backoff reconnect (250ms -> 10s with jitter)
+//  - Exponential backoff reconnect (1s -> 60s with jitter), forever
+//  - Gives up on credentials only once the enrollment token is refused twice
 //  - Stops cleanly on 4409 (`replaced`) and 4003 (`revoked`) — never flaps!
 //  - `wake()` cuts backoff immediately on OS resume / network online
 //  - Stamps `x-constructive-remote: 1` and `x-constructive-client-id` on every
@@ -28,6 +29,7 @@ import {
 } from '@constructive-db/machine-protocol';
 import { WebSocket } from 'ws';
 
+import { backoffDelay, RETRY_INITIAL_MS, RETRY_MAX_MS } from './backoff.js';
 import type { HostFacts, HostTransport, HostTransportStatus } from './types.js';
 
 const CREDENTIAL_SKEW_MS = 30_000;
@@ -88,12 +90,13 @@ export class ConstructiveTunnelTransport implements HostTransport {
   private lastRelayFrameAt = 0;
   private relayActivitySeq = 0;
   private failures = 0;
+  private enrollmentRejections = 0;
   private stopped = true;
 
   constructor(config: ConstructiveTunnelConfig) {
     this.cfg = config;
-    this.initialMs = config.reconnectInitialMs ?? 250;
-    this.maxMs = config.reconnectMaxMs ?? 10_000;
+    this.initialMs = config.reconnectInitialMs ?? RETRY_INITIAL_MS;
+    this.maxMs = config.reconnectMaxMs ?? RETRY_MAX_MS;
     this.livenessTimeoutMs = config.livenessTimeoutMs ?? DEFAULT_LIVENESS_TIMEOUT_MS;
     this.wakeProbeMs = config.wakeProbeMs ?? DEFAULT_WAKE_PROBE_MS;
   }
@@ -125,6 +128,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     if (!this.stopped) return;
     this.stopped = false;
     this.failures = 0;
+    this.enrollmentRejections = 0;
     this.connect();
   }
 
@@ -267,13 +271,12 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
   private scheduleReconnect(): void {
     if (this.stopped || this.reconnectTimer) return;
-    const base = Math.min(this.maxMs, this.initialMs * 2 ** this.failures);
-    const jitter = Math.floor(Math.random() * Math.min(250, base * 0.25));
+    const delay = backoffDelay(this.failures, this.initialMs, this.maxMs);
     this.failures++;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.connect();
-    }, base + jitter);
+    }, delay);
   }
 
   private connect(): void {
@@ -291,10 +294,11 @@ export class ConstructiveTunnelTransport implements HostTransport {
     }
 
     const handshakeTimeout = Math.min(10_000, Math.max(1_000, this.livenessTimeoutMs));
+    const secret = this.presentedSecret();
     const ws = new WebSocket(url, {
       handshakeTimeout,
       headers: {
-        authorization: `Bearer ${this.presentedSecret()}`,
+        authorization: `Bearer ${secret}`,
         [HEADER_MACHINE_ID]: this.cfg.machineId,
         [HEADER_MACHINE_DATABASE]: this.cfg.databaseId,
       },
@@ -305,11 +309,11 @@ export class ConstructiveTunnelTransport implements HostTransport {
       if (this.ws !== ws) return;
       const status = res.statusCode ?? 0;
       if (status === 401 || status === 403) {
-        // Drop cached lane credential so next retry can try enrollment token once;
-        // if enrollment token itself is rejected twice, mark revoked.
-        if (this.credential) {
+        // A refused lane credential says nothing about the enrollment token, so
+        // drop it; revoke only when the token itself is refused twice in a row.
+        if (secret !== this.cfg.enrollmentToken) {
           this.credential = null;
-        } else {
+        } else if (++this.enrollmentRejections >= 2) {
           this.stopped = true;
           this.setStatus('revoked', `relay refused credentials (HTTP ${status})`);
           ws.terminate();
@@ -379,6 +383,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     case 'enrolled': {
       this.credential = { value: frame.credential, expiresAt: frame.expiresAt };
       this.failures = 0;
+      this.enrollmentRejections = 0;
       this.setStatus('online');
       if (this.ws) {
         this.publishFreshFacts(this.ws);

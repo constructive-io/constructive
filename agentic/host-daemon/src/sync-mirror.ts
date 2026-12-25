@@ -7,6 +7,7 @@
 
 import { fitRunLogEntry } from '@agentic-kit/run-log';
 
+import { backoffDelay } from './backoff.js';
 import { type HarnessId, isHarnessId } from './contracts.js';
 import { type ProjectedSessionEntry, RunLogProjector } from './drivers/index.js';
 import type { BackgroundSyncMirror } from './host-engine.js';
@@ -99,6 +100,9 @@ export interface RunLogSyncMirrorOptions {
     writtenCount: number;
     records: SyncRunEventRecord[];
   }) => void;
+  /** First delay before a failed batch is retried; doubles up to `retryMaxMs` (1s to 60s). */
+  retryInitialMs?: number;
+  retryMaxMs?: number;
   /** Optional error hook; failures are always caught so sync never blocks the hot path. */
   onError?: (
     error: unknown,
@@ -114,6 +118,11 @@ export interface RunLogSyncMirror extends BackgroundSyncMirror {
 }
 
 interface ChatSyncState {
+  latest?: { snapshot: HostChatSnapshot; workspace: HostWorkspace };
+  statusBehind: boolean;
+  retryAttempts: number;
+  retryTimer?: NodeJS.Timeout;
+  deleted: boolean;
   projector: RunLogProjector;
   setNextEntryId: (id: string) => void;
   chain: Promise<void>;
@@ -222,6 +231,11 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
         lastRunStatus: undefined,
         pendingEntries: [],
         cachedGqlTarget: undefined,
+        latest: undefined,
+        statusBehind: false,
+        retryAttempts: 0,
+        retryTimer: undefined,
+        deleted: false,
       };
       states.set(chatId, state);
     }
@@ -475,65 +489,103 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
     return state.chain;
   };
 
-  return {
-    onSnapshotChanged(snapshot: HostChatSnapshot, workspace: HostWorkspace): Promise<void> {
-      const chatId = snapshot.chat.id;
-      return enqueueForChat(chatId, async (state) => {
-        const fresh = projectDeltaEntries(state, snapshot, workspace);
-        if (fresh.length > 0) {
-          state.pendingEntries.push(...fresh);
-        }
-        if (state.pendingEntries.length === 0) return;
+  const clearRetry = (state: ChatSyncState): void => {
+    clearTimeout(state.retryTimer);
+    state.retryTimer = undefined;
+  };
 
-        let target: ResolvedRunLogTarget | null;
-        try {
-          target = await resolveTarget(chatId, state, snapshot, workspace);
-        } catch (err) {
-          opts.onError?.(err, { chatId, phase: 'resolve' });
-          return;
-        }
-        if (!target) return;
+  // A chat that goes quiet after a failure gets no further snapshot, so the
+  // batch needs its own way back.
+  const scheduleRetry = (chatId: string, state: ChatSyncState): void => {
+    if (state.retryTimer || state.deleted) return;
+    const delay = backoffDelay(state.retryAttempts, opts.retryInitialMs, opts.retryMaxMs);
+    state.retryAttempts += 1;
+    state.retryTimer = setTimeout(() => {
+      state.retryTimer = undefined;
+      void sync(state.latest.snapshot, state.latest.workspace);
+    }, delay);
+    state.retryTimer.unref?.();
+  };
 
-        let fitted: SyncTranscriptEntry[];
-        try {
-          fitted = applyFit
-            ? state.pendingEntries.flatMap((entry) => fitRunLogEntry(entry))
-            : state.pendingEntries.slice();
-        } catch (err) {
-          opts.onError?.(err, { chatId, phase: 'append' });
-          return;
-        }
+  const sync = (snapshot: HostChatSnapshot, workspace: HostWorkspace): Promise<void> => {
+    const chatId = snapshot.chat.id;
+    return enqueueForChat(chatId, async (state) => {
+      state.latest = { snapshot, workspace };
+      const fresh = projectDeltaEntries(state, snapshot, workspace);
+      if (fresh.length > 0) {
+        state.pendingEntries.push(...fresh);
+      }
+      if (state.pendingEntries.length === 0 && !state.statusBehind) return;
 
-        try {
-          const records = await target.store.append(target.runId, fitted, {
-            transcriptFormat: PI_TRANSCRIPT_FORMAT,
-            transcriptVersion: PI_TRANSCRIPT_VERSION,
-          });
-          state.pendingEntries = [];
-          if (gqlClient && state.cachedGqlTarget) {
-            const desiredStatus: RunStatus = snapshot.activeTurnId ? 'running' : 'idle';
-            if (state.lastRunStatus !== desiredStatus) {
+      let target: ResolvedRunLogTarget | null;
+      try {
+        target = await resolveTarget(chatId, state, snapshot, workspace);
+      } catch (err) {
+        opts.onError?.(err, { chatId, phase: 'resolve' });
+        scheduleRetry(chatId, state);
+        return;
+      }
+      if (!target) return;
+
+      let fitted: SyncTranscriptEntry[];
+      try {
+        fitted = applyFit
+          ? state.pendingEntries.flatMap((entry) => fitRunLogEntry(entry))
+          : state.pendingEntries.slice();
+      } catch (err) {
+        opts.onError?.(err, { chatId, phase: 'append' });
+        return;
+      }
+
+      try {
+        const records = fitted.length
+          ? await target.store.append(target.runId, fitted, {
+              transcriptFormat: PI_TRANSCRIPT_FORMAT,
+              transcriptVersion: PI_TRANSCRIPT_VERSION,
+            })
+          : [];
+        state.pendingEntries = [];
+        state.statusBehind = false;
+        if (gqlClient && state.cachedGqlTarget) {
+          const desiredStatus: RunStatus = snapshot.activeTurnId ? 'running' : 'idle';
+          if (state.lastRunStatus !== desiredStatus) {
+            try {
+              await gqlClient.updateRun(state.cachedGqlTarget.runId, { status: desiredStatus });
               state.lastRunStatus = desiredStatus;
-              await gqlClient
-                .updateRun(state.cachedGqlTarget.runId, { status: desiredStatus })
-                .catch(() => {});
+            } catch (err) {
+              state.statusBehind = true;
+              opts.onError?.(err, { chatId, phase: 'append' });
             }
           }
-          opts.onSynced?.({
-            chatId,
-            runId: target.runId,
-            writtenCount: records.length,
-            records,
-          });
-        } catch (err) {
-          opts.onError?.(err, { chatId, phase: 'append' });
         }
-      });
-    },
+        if (state.statusBehind) {
+          scheduleRetry(chatId, state);
+        } else {
+          state.retryAttempts = 0;
+          clearRetry(state);
+        }
+        if (fitted.length === 0) return;
+        opts.onSynced?.({
+          chatId,
+          runId: target.runId,
+          writtenCount: records.length,
+          records,
+        });
+      } catch (err) {
+        opts.onError?.(err, { chatId, phase: 'append' });
+        scheduleRetry(chatId, state);
+      }
+    });
+  };
+
+  return {
+    onSnapshotChanged: sync,
 
     onChatDeleted(chatId: string): Promise<void> {
       const existing = states.get(chatId);
       if (!existing) return Promise.resolve();
+      existing.deleted = true;
+      clearRetry(existing);
       const finish = existing.chain.then(async () => {
         const gqlTarget = existing.cachedGqlTarget;
         states.delete(chatId);

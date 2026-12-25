@@ -42,6 +42,14 @@ mode 0600, or wherever `--config <path>` / `MACHINE_RUNNER_CONFIG` points. A
 bare `machine-runner --config <path>` still boots the daemon, which is how the
 deployed unit and the bundle invoke it.
 
+The relay connection is kept up without help: a handshake timeout and
+ping/pong catch a silent network, and redials back off from 1s to 60s with
+jitter until the relay sends `enrolled`. Only a twice-rejected enrollment token
+stops them. While it is down the log names the failing layer (interface, raw IP,
+DNS, TLS or endpoint), and an outage longer than five minutes is logged as an
+alert. `heartbeat.json`, beside the config, is rewritten every 10s for a
+supervisor or watchdog to check.
+
 The config carries a **list of enrollments** — one per relay/database this
 machine is enrolled in — plus the local policy:
 
