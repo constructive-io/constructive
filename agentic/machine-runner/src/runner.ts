@@ -62,8 +62,8 @@ const LIVENESS_TIMEOUT_MS = 45_000;
 const DIAGNOSE_INTERVAL_MS = 60_000;
 const ALERT_AFTER_MS = 5 * 60_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
-/** Rejections of the enrollment token itself before the runner stops dialing. */
-const MAX_ENROLLMENT_REJECTIONS = 2;
+/** Consecutive fatal refusals before the runner stops dialing. */
+const MAX_REJECTIONS = 2;
 
 /**
  * Signals delivered as the terminal's own control characters instead of to a
@@ -144,6 +144,7 @@ export class EnrollmentRunner {
   private readonly diagnose: (relayUrl: string, cause: string) => Promise<Diagnosis>;
   private attempts = 0;
   private enrollmentRejections = 0;
+  private requestRejections = 0;
   private state: RunnerState = 'connecting';
   private stateSince = Date.now();
   private diagnosis: Diagnosis | null = null;
@@ -174,6 +175,7 @@ export class EnrollmentRunner {
     this.stopped = false;
     this.attempts = 0;
     this.enrollmentRejections = 0;
+    this.requestRejections = 0;
     this.setState('connecting');
     this.armAlert();
     this.connect();
@@ -313,23 +315,40 @@ export class EnrollmentRunner {
     }
   }
 
+  /** Stop dialing: only for a refusal that retrying cannot fix. */
+  private giveUp(detail: string): void {
+    this.stopped = true;
+    this.setState('fatal');
+    this.diagnosis = null;
+    this.lastError = detail;
+    this.logger.error(`machine-runner: '${this.enrollment.machineId}' ${detail}`);
+    this.clearAlert();
+    this.alert(this.stateSince);
+  }
+
   /** The relay refused the upgrade with an HTTP status. */
   private refused(ws: WebSocket, status: number, presentedToken: boolean): void {
     this.lastError = `relay answered HTTP ${status}`;
-    if (classifyError({ status }) === 'fatal') {
+    if (status === 401 || status === 403) {
+      this.requestRejections = 0;
       // A refused short-lived credential says nothing about the enrollment
       // token, so drop it and let the next dial present the token.
       if (!presentedToken) this.credential = null;
       else this.enrollmentRejections += 1;
-      if (this.enrollmentRejections >= MAX_ENROLLMENT_REJECTIONS) {
-        this.stopped = true;
-        this.setState('fatal');
-        this.diagnosis = null;
-        this.lastError = `relay rejected the enrollment token (HTTP ${status}); enroll this machine again`;
-        this.logger.error(`machine-runner: '${this.enrollment.machineId}' ${this.lastError}`);
-        this.clearAlert();
-        this.alert(this.stateSince);
+      if (this.enrollmentRejections >= MAX_REJECTIONS) {
+        this.giveUp(`relay rejected the enrollment token (HTTP ${status}); enroll this machine again`);
       }
+    } else if (classifyError({ status }) === 'fatal') {
+      this.enrollmentRejections = 0;
+      this.requestRejections += 1;
+      if (this.requestRejections >= MAX_REJECTIONS) {
+        this.giveUp(
+          `relay rejected the connection request as invalid (HTTP ${status}); check this enrollment's config`
+        );
+      }
+    } else {
+      this.enrollmentRejections = 0;
+      this.requestRejections = 0;
     }
     ws.terminate();
   }
@@ -364,7 +383,10 @@ export class EnrollmentRunner {
 
     ws.on('unexpected-response', (_request, response) => {
       if (this.ws !== ws) return;
-      this.refused(ws, response.statusCode ?? 0, secret === this.enrollment.token);
+      const status = response.statusCode ?? 0;
+      // Set before `refused`, which ends the socket: 'close' reads it.
+      refusal = `relay answered HTTP ${status}`;
+      this.refused(ws, status, secret === this.enrollment.token);
       refusal = this.lastError;
     });
 
@@ -403,7 +425,13 @@ export class EnrollmentRunner {
         session.proc.kill();
         this.sessions.delete(sessionId);
       }
-      if (refusal) this.lastError = refusal;
+      if (refusal) {
+        this.lastError = refusal;
+      } else {
+        // Rejections only count when consecutive.
+        this.enrollmentRejections = 0;
+        this.requestRejections = 0;
+      }
       if (this.stopped) return;
       this.setState('degraded');
       this.armAlert();
@@ -526,6 +554,7 @@ export class EnrollmentRunner {
       // before enrolling keeps backing off.
       this.attempts = 0;
       this.enrollmentRejections = 0;
+      this.requestRejections = 0;
       this.diagnosis = null;
       this.diagnosedAt = 0;
       this.clearAlert();

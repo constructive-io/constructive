@@ -190,6 +190,28 @@ describe('a relay that refuses the upgrade', () => {
     runner.stop();
   });
 
+  it.each([400, 422])('reports HTTP %i as an invalid request, not a rejected token', async status => {
+    const { runner, alerts } = boot(probes());
+    refuse(status);
+    await jest.advanceTimersByTimeAsync(1_000);
+    refuse(status);
+
+    expect(runner.runners[0].health.state).toBe('fatal');
+    expect(alerts[0].detail).toContain(`invalid (HTTP ${status})`);
+    expect(alerts[0].detail).not.toContain('enrollment token');
+    runner.stop();
+  });
+
+  it.each([400, 503])('does not count HTTP %i toward the token rejections', async status => {
+    const { runner } = boot(probes());
+    for (const answer of [401, status, 401]) {
+      refuse(answer);
+      await jest.advanceTimersByTimeAsync(5_000);
+    }
+    expect(runner.runners[0].health.state).not.toBe('fatal');
+    runner.stop();
+  });
+
   it.each([502, 503, 504, 404])('keeps dialing on HTTP %i', async status => {
     const { runner } = boot(probes());
     for (let i = 0; i < 5; i++) {
