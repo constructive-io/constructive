@@ -142,7 +142,7 @@ const CreateEntityTypeZod = strictObject('the input', {
     .describe('Table-name prefix for the provisioned tables (e.g. "org" → org table, org_memberships); defaults to the snake_case of name.')
     .optional(),
   parent_entity: identifierParam()
-    .describe('Parent entity table name, for hierarchical types (e.g. a "team" under an "org"); the backend defaults it to the root entity (org).')
+    .describe('Scope (prefix) of an existing parent entity type, e.g. "school" or "org", not its table name (e.g. "schools"). Defaults to "org".')
     .optional(),
   is_visible: z.boolean().describe('Whether the type shows up in end-user entity listings').optional(),
   has_invites: z.boolean().describe('Provision an invites module ({prefix}_invites + claimed invites)').optional(),
@@ -169,8 +169,8 @@ async function readMemberPrefixes(context: ProjectContext): Promise<Result<strin
 }
 
 /**
- * What create_entity_type checks before it changes anything: the project, a prefix that no entity type and no members
- * of the database have, and no table of the name its entity table takes.
+ * What create_entity_type checks before it changes anything: the project, an existing parent scope if supplied,
+ * and that the new type's prefix and table name are available.
  */
 export async function createEntityTypeReady(params: CreateParams, cwd: string): Promise<Result<ProjectContext>> {
   const ready = await projectReady(cwd);
@@ -187,6 +187,18 @@ export async function createEntityTypeReady(params: CreateParams, cwd: string): 
   }
   const members = await readMemberPrefixes(ready.value);
   if (members.kind === 'failed') return members;
+  if (params.parent_entity !== undefined && !members.value.includes(params.parent_entity)) {
+    return {
+      kind: 'failed',
+      failure: {
+        code: 'invalid-input',
+        message: `Failed to create entity type "${params.name}": "${params.parent_entity}" is not a parent entity scope in this database.`,
+        hint: members.value.length
+          ? `Use a scope (prefix), not a table name. Available scopes: ${listed(members.value.map((name) => `"${name}"`))}.`
+          : 'No parent entity scopes are available in this database.',
+      },
+    };
+  }
   if (members.value.includes(prefix)) {
     return taken(
       `the database has members with the prefix "${prefix}" already, though no entity type made them, so the tables of an entity type with that prefix would take names that exist.`,
