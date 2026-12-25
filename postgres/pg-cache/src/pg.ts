@@ -1,10 +1,10 @@
 import { Logger } from '@pgpmjs/logger';
-import { createHmac, randomBytes } from 'crypto';
 import { parseEnvNumber } from '12factor-env';
+import { createHmac, randomBytes } from 'crypto';
 import pg from 'pg';
 import { getPgEnvOptions, PgConfig, PgPoolConfig } from 'pg-env';
 
-import { getActivePgPoolFactory, PgPoolFactory } from './driver';
+import { getActivePgPoolFactory, PgPoolFactory, PgPoolOptions } from './driver';
 import { pgCache } from './lru';
 import { applyQueryDeadline } from './query-deadline';
 
@@ -134,9 +134,11 @@ export function getPgQueryTimeout(overrides?: PgPoolConfig, fallback = 0): numbe
 export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
   const config = getPgEnvOptions(pgConfig);
   const { user, password, host, port, database } = config;
-  const connectionString = buildConnectionString(user, password, host, port, database);
   const poolConfig = getPgPoolConfig(pgConfig.pool);
-  const pgPool = new pg.Pool({ connectionString, ...poolConfig });
+  const connection = pgConfig.ssl === undefined
+    ? { connectionString: buildConnectionString(user, password, host, port, database) }
+    : { user, password: password || ((): undefined => undefined), host, port, database, ssl: pgConfig.ssl };
+  const pgPool = new pg.Pool({ ...connection, ...poolConfig });
   const policy = {
     queryTimeoutMillis: getPgQueryTimeout(pgConfig.pool),
     keepAliveInitialDelayMillis: poolConfig.keepAliveInitialDelayMillis ?? 10000,
@@ -276,16 +278,16 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
   return pgPool;
 };
 
-/** `[host, port, database, user, password digest]` */
-const poolKey = ({ host, port, database, user, password }: PgConfig): string => {
+/** `[host, port, database, user, password digest, ssl?]` */
+const poolKey = ({ host, port, database, user, password }: PgConfig, ssl?: boolean): string => {
   const digest = createHmac('sha256', keySalt).update(password ?? '').digest('hex').slice(0, 16);
-  return JSON.stringify([host, port, database, user, digest]);
+  return JSON.stringify([host, port, database, user, digest, ...(ssl === undefined ? [] : [ssl])]);
 };
 
-export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig }): pg.Pool => {
+export const getPgPool = (pgConfig: PgPoolOptions): pg.Pool => {
   const config = getPgEnvOptions(pgConfig);
   const { database } = config;
-  const key = poolKey(config);
+  const key = poolKey(config, pgConfig.ssl);
   if (pgCache.has(key)) {
     const cached = pgCache.get(key);
     if (cached) {
@@ -352,8 +354,8 @@ const rebuilds = new Map<string, Promise<pg.Pool>>();
  * cleanup callbacks run so holders drop it. Concurrent calls share one rebuild.
  * Resolves once the old pools have ended or been cut off.
  */
-export const rebuildPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig }): Promise<pg.Pool> => {
-  const key = poolKey(getPgEnvOptions(pgConfig));
+export const rebuildPgPool = (pgConfig: PgPoolOptions): Promise<pg.Pool> => {
+  const key = poolKey(getPgEnvOptions(pgConfig), pgConfig.ssl);
   let rebuild = rebuilds.get(key);
   if (!rebuild) {
     rebuild = (async () => {

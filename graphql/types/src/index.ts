@@ -16,7 +16,9 @@ export {
   constructiveDefaults,
   constructiveGraphqlDefaults,
   ConstructiveGraphQLOptions,
-  ConstructiveOptions} from './constructive';
+  ConstructiveOptions,
+  ResolvedPlacement
+} from './constructive';
 
 // Export GraphQL adapter types
 export {

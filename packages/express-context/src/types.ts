@@ -140,6 +140,8 @@ export interface ApiStructure {
   apiId?: string;
   /** Pool for the database this API is served from. */
   tenantPool: Pool;
+  placementGeneration?: string;
+  placementDatabase?: string;
   anonRole: string;
   roleName: string;
   schema: string[];

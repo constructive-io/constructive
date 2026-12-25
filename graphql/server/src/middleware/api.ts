@@ -10,6 +10,7 @@ import { parseUrl } from '@constructive-io/url-domains';
 import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
 import { NextFunction, Request, Response } from 'express';
+import { clearStorageModuleCache } from 'graphile-presigned-url-plugin';
 import { Pool } from 'pg';
 
 import errorPage50x from '../errors/50x';
@@ -18,8 +19,9 @@ import { isDatabaseUnavailableError } from '../errors/database-availability';
 import { respondWithError } from '../errors/graphql-response';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
 import { validateApiRoles, validateServerLogin } from './api-roles';
-import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
-import { activeRoutingPool, requireApiRole, resolveRouteWithShadow, routeToApiStructure, servedDatabasePool } from './routing';
+import { evictServiceKey, generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
+import { isCurrentPlacement, PlacementError, resolvePlacementTarget } from './placement';
+import { activeRoutingPool, requireApiRole, resolveRouteWithShadow, routeToApiDetails, routeToApiStructure, servedDatabasePool } from './routing';
 
 const log = new Logger('api');
 
@@ -28,6 +30,9 @@ const log = new Logger('api');
 // =============================================================================
 
 const defaultRegistry: LoaderRegistry = createDefaultRegistry();
+
+export const createRequestLoaderRegistry = (opts: ApiOptions): LoaderRegistry =>
+  opts.routerPg?.placementRouting === true ? defaultRegistry : createDefaultRegistry();
 
 /**
  * Drop the settings a host is built from (CORS origins, auth, RLS, database,
@@ -78,7 +83,12 @@ interface ResolveContext {
   cacheKey: string;
   headers: RoutingHeaders;
   host: string;
+  getTenant: (databaseId?: string) => Promise<ApiTenant>;
+  validateSchemas: (pool: Pool) => Promise<string[]>;
+  validatedSchemas?: string[];
 }
+
+type ApiTenant = Pick<ApiStructure, 'tenantPool' | 'placementGeneration' | 'placementDatabase'>;
 
 type ResolutionMode = 
   | 'schemata-header'
@@ -115,11 +125,11 @@ interface ResolvedModuleSettings {
  */
 const buildLoaderContext = (
   routingPool: Pool,
-  opts: ApiOptions,
+  tenantPool: Pool,
   row: ApiRow
 ): LoaderContext => ({
   routingPool,
-  tenantPool: servedDatabasePool(opts),
+  tenantPool,
   databaseId: row.database_id,
   apiId: row.api_id
 });
@@ -234,9 +244,9 @@ export const getSvcKey = (opts: ApiOptions, req: Request): string => {
   return baseKey;
 };
 
-const toApiStructure = (row: ApiRow, opts: ApiOptions, settings: ResolvedModuleSettings = {}): ApiStructure => ({
+const toApiStructure = (row: ApiRow, tenant: ApiTenant, settings: ResolvedModuleSettings = {}): ApiStructure => ({
   apiId: row.api_id,
-  tenantPool: servedDatabasePool(opts),
+  ...tenant,
   anonRole: requireApiRole('anon_role', row.anon_role, row.api_id),
   roleName: requireApiRole('role_name', row.role_name, row.api_id),
   schema: row.schemas || [],
@@ -254,10 +264,11 @@ const toApiStructure = (row: ApiRow, opts: ApiOptions, settings: ResolvedModuleS
 
 const createAdminStructure = (
   opts: ApiOptions,
+  tenant: ApiTenant,
   schemas: string[],
   databaseId?: string
 ): ApiStructure => ({
-  tenantPool: servedDatabasePool(opts),
+  ...tenant,
   anonRole: requireApiRole('anon_role', opts.api?.anonRole, undefined),
   roleName: requireApiRole('role_name', opts.api?.roleName, undefined),
   schema: schemas,
@@ -270,12 +281,18 @@ const createAdminStructure = (
 // Database Queries (API resolution only)
 // =============================================================================
 
-const validateSchemata = async (pool: Pool, schemas: string[]): Promise<string[]> => {
+const validateSchemata = async (pool: Pool, schemas: string[], label: string, source: string[]): Promise<string[]> => {
   const result = await pool.query(
     `SELECT schema_name FROM information_schema.schemata WHERE schema_name = ANY($1::text[])`,
     [schemas]
   );
-  return result.rows.map((row: { schema_name: string }) => row.schema_name);
+  const validatedSchemas = result.rows.map((row: { schema_name: string }) => row.schema_name);
+  if (validatedSchemas.length === 0) {
+    const error = new Error(`No valid schemas found. Configured ${label}: [${source.join(', ')}]`) as Error & { code?: string };
+    error.code = 'NO_VALID_SCHEMAS';
+    throw error;
+  }
+  return validatedSchemas;
 };
 
 const queryByApiName = async (
@@ -327,10 +344,11 @@ const determineMode = (ctx: ResolveContext): ResolutionMode => {
 };
 
 const resolveSchemataHeader = async (
-  ctx: ResolveContext,
-  validatedSchemas: string[]
+  ctx: ResolveContext
 ): Promise<ApiConfigResult> => {
   const { opts, headers } = ctx;
+  const tenant = await ctx.getTenant(headers.databaseId);
+  const validatedSchemas = ctx.validatedSchemas ?? await ctx.validateSchemas(tenant.tenantPool);
   const headerSchemas = parseCommaSeparatedHeader(headers.schemata!);
   const validSet = new Set(validatedSchemas);
   const validHeaderSchemas = headerSchemas.filter((s) => validSet.has(s));
@@ -339,7 +357,7 @@ const resolveSchemataHeader = async (
     return { errorHtml: 'No valid schemas found for the supplied X-Schemata header.' };
   }
 
-  return createAdminStructure(opts, validHeaderSchemas, headers.databaseId);
+  return createAdminStructure(opts, tenant, validHeaderSchemas, headers.databaseId);
 };
 
 const resolveApiNameHeader = async (ctx: ResolveContext): Promise<ApiStructure | null> => {
@@ -353,17 +371,21 @@ const resolveApiNameHeader = async (ctx: ResolveContext): Promise<ApiStructure |
     return null;
   }
 
-  const loaderCtx = buildLoaderContext(routingPool, opts, row);
+  const tenant = await ctx.getTenant(row.database_id);
+  if (!ctx.validatedSchemas) await ctx.validateSchemas(tenant.tenantPool);
+  if (tenant.placementGeneration !== undefined && !isCurrentPlacement(opts, { ...tenant, databaseId: row.database_id })) {
+    throw errors.SCHEMA_BUILD_UNAVAILABLE();
+  }
+  const loaderCtx = buildLoaderContext(routingPool, tenant.tenantPool, row);
   const settings = await resolveModuleSettings(defaultRegistry, loaderCtx);
   log.debug(`[api-name-lookup] resolved schemas: [${row.schemas?.join(', ')}], rlsModule: ${settings.rlsModule ? 'found' : 'none'}, authSettings: ${settings.authSettings ? 'found' : 'none'}`);
-  return toApiStructure(row, opts, settings);
+  return toApiStructure(row, tenant, settings);
 };
 
-const resolveMetaSchemaHeader = (
-  ctx: ResolveContext,
-  validatedSchemas: string[]
-): ApiStructure => {
-  return createAdminStructure(ctx.opts, validatedSchemas, ctx.headers.databaseId);
+const resolveMetaSchemaHeader = async (ctx: ResolveContext): Promise<ApiStructure> => {
+  const tenant = await ctx.getTenant(ctx.headers.databaseId);
+  const validatedSchemas = ctx.validatedSchemas ?? await ctx.validateSchemas(tenant.tenantPool);
+  return createAdminStructure(ctx.opts, tenant, validatedSchemas, ctx.headers.databaseId);
 };
 
 /**
@@ -380,22 +402,31 @@ const resolveScopedRoute = async (ctx: ResolveContext): Promise<ApiStructure | n
   const match = await resolveRouteWithShadow(opts, routingPool, host);
   if (!match) return null;
 
-  const structure = routeToApiStructure(match.route, opts);
-  if (!structure) return null;
+  const placementRouting = opts.routerPg?.placementRouting === true;
+  const details = placementRouting ? routeToApiDetails(match.route, opts) : routeToApiStructure(match.route, opts);
+  if (!details) return null;
 
-  if (match.planeDatabaseId && structure.databaseId !== match.planeDatabaseId) {
+  if (match.planeDatabaseId && details.databaseId !== match.planeDatabaseId) {
     const error = new Error(
-      `host ${host} is owned by database ${match.planeDatabaseId}'s routing plane but routes to database ${structure.databaseId ?? '<none>'}`
+      `host ${host} is owned by database ${match.planeDatabaseId}'s routing plane but routes to database ${details.databaseId ?? '<none>'}`
     ) as Error & { code?: string };
     error.code = 'CROSS_DATABASE_ROUTE';
     throw error;
+  }
+
+  const structure: ApiStructure = placementRouting
+    ? { ...details, ...await ctx.getTenant(details.databaseId) }
+    : details as ApiStructure;
+  if (placementRouting) {
+    await ctx.validateSchemas(structure.tenantPool);
+    if (!isCurrentPlacement(opts, structure)) throw errors.SCHEMA_BUILD_UNAVAILABLE();
   }
 
   log.debug(`[scoped-routing] resolved host=${host} → api=${structure.apiId} databaseId=${structure.databaseId}`);
 
   if (!structure.databaseId || !structure.apiId) return structure;
 
-  const loaderCtx = buildLoaderContext(routingPool, opts, {
+  const loaderCtx = buildLoaderContext(routingPool, structure.tenantPool, {
     api_id: structure.apiId,
     database_id: structure.databaseId,
     role_name: structure.roleName,
@@ -432,44 +463,61 @@ const resolveApiConfig = async (
   req.svc_key = cacheKey;
   const startedUnder = generationOf(cacheKey);
   req.apiGeneration = startedUnder;
+  const placementRouting = opts.routerPg?.placementRouting === true;
+  const getTenant: ResolveContext['getTenant'] = async (databaseId) => {
+    if (!placementRouting) return { tenantPool: servedDatabasePool(opts) };
+    if (!databaseId) throw new PlacementError('PLACEMENT_NOT_FOUND');
+    const { placementGeneration, placementDatabase, tenantPool } = await resolvePlacementTarget(opts, databaseId, (id) => {
+      invalidateApiSettings(id);
+      clearStorageModuleCache(id);
+    });
+    return { placementGeneration, placementDatabase, tenantPool };
+  };
 
   // Check cache first
-  if (svcCache.has(cacheKey)) {
+  const cached = svcCache.get(cacheKey) as ApiStructure | undefined;
+  if (cached) {
     log.debug(`Cache HIT for key=${cacheKey}`);
-    return svcCache.get(cacheKey) as ApiStructure;
+    if (!placementRouting && cached.placementGeneration === undefined) return cached;
+    if (placementRouting && cached.placementGeneration !== undefined) {
+      const target = await getTenant(cached.databaseId);
+      if (generationOf(cacheKey) === startedUnder &&
+          target.placementGeneration === cached.placementGeneration && target.tenantPool === cached.tenantPool &&
+          isCurrentPlacement(opts, cached)) {
+        return cached;
+      }
+    }
+    if (generationOf(cacheKey) === startedUnder) evictServiceKey(cacheKey);
+    if (retries === 0) throw errors.SCHEMA_BUILD_UNAVAILABLE();
+    return resolveApiConfig(opts, req, retries - 1);
   }
 
   log.debug(`Cache MISS for key=${cacheKey}, resolving API`);
 
-  const tenantPool = servedDatabasePool(opts);
+  const tenantPool = placementRouting ? undefined : servedDatabasePool(opts);
   const routingPool = activeRoutingPool(opts);
+  const headers = getRoutingHeaders(req);
+  const apiOpts = opts.api || {};
+  const headerSchemas = headers.schemata ? parseCommaSeparatedHeader(headers.schemata) : [];
+  const candidateSchemas =
+    apiOpts.isPublic === false && headerSchemas.length
+      ? [...new Set([...(apiOpts.metaSchemas || []), ...headerSchemas])]
+      : apiOpts.metaSchemas || [];
+  const source = headerSchemas.length ? headerSchemas : apiOpts.metaSchemas || [];
+  const label = headerSchemas.length ? 'X-Schemata' : 'metaSchemas';
+  const validateSchemas = (pool: Pool) => validateSchemata(pool, candidateSchemas, label, source);
   const ctx: ResolveContext = {
     opts,
     routingPool,
     domain,
     subdomain,
     cacheKey,
-    headers: getRoutingHeaders(req),
-    host: req.get('host') || ''
+    headers,
+    host: req.get('host') || '',
+    getTenant,
+    validateSchemas,
+    validatedSchemas: tenantPool ? await validateSchemas(tenantPool) : undefined
   };
-
-  // Validate schemas upfront for modes that need them
-  const apiOpts = opts.api || {};
-  const headerSchemas = ctx.headers.schemata ? parseCommaSeparatedHeader(ctx.headers.schemata) : [];
-  const candidateSchemas =
-    apiOpts.isPublic === false && headerSchemas.length
-      ? [...new Set([...(apiOpts.metaSchemas || []), ...headerSchemas])]
-      : apiOpts.metaSchemas || [];
-  
-  const validatedSchemas = await validateSchemata(tenantPool, candidateSchemas);
-
-  if (validatedSchemas.length === 0) {
-    const source = headerSchemas.length ? headerSchemas : apiOpts.metaSchemas || [];
-    const label = headerSchemas.length ? 'X-Schemata' : 'metaSchemas';
-    const error = new Error(`No valid schemas found. Configured ${label}: [${source.join(', ')}]`) as Error & { code?: string };
-    error.code = 'NO_VALID_SCHEMAS';
-    throw error;
-  }
 
   // Route to appropriate resolver based on mode
   if (routingPool !== tenantPool) await validateServerLogin(routingPool);
@@ -478,7 +526,7 @@ const resolveApiConfig = async (
 
   switch (mode) {
   case 'schemata-header':
-    result = await resolveSchemataHeader(ctx, validatedSchemas);
+    result = await resolveSchemataHeader(ctx);
     break;
 
   case 'api-name-header':
@@ -486,7 +534,7 @@ const resolveApiConfig = async (
     break;
 
   case 'meta-schema-header':
-    result = resolveMetaSchemaHeader(ctx, validatedSchemas);
+    result = await resolveMetaSchemaHeader(ctx);
     break;
 
   case 'scoped-route':
@@ -496,7 +544,10 @@ const resolveApiConfig = async (
 
   // A lookup can straddle a flush too. Do not repopulate the routing cache
   // (or hand a request a route) read before that invalidation.
-  if (generationOf(cacheKey) !== startedUnder) {
+  const routeChanged = (): boolean =>
+    generationOf(cacheKey) !== startedUnder ||
+    (placementRouting && !!result && !isApiError(result) && !isCurrentPlacement(opts, result));
+  if (routeChanged()) {
     if (retries === 0) throw errors.SCHEMA_BUILD_UNAVAILABLE();
     return resolveApiConfig(opts, req, retries - 1);
   }
@@ -511,9 +562,9 @@ const resolveApiConfig = async (
       }
       await validateApiRoles(result.tenantPool, result);
     } catch (error) {
-      if (generationOf(cacheKey) === startedUnder) throw error;
+      if (!routeChanged()) throw error;
     }
-    if (generationOf(cacheKey) !== startedUnder) {
+    if (routeChanged()) {
       if (retries === 0) throw errors.SCHEMA_BUILD_UNAVAILABLE();
       return resolveApiConfig(opts, req, retries - 1);
     }
@@ -552,6 +603,11 @@ export const createApiMiddleware = (opts: ApiOptions) => {
       log.debug(`Resolved API: databaseId=${apiConfig.databaseId}, schemas=[${apiConfig.schema?.join(', ')}]`);
       next();
     } catch (error: unknown) {
+      if (error instanceof PlacementError) {
+        if (!res.headersSent) respondWithError(req, res, error, { status: error.http, requestId: req.requestId });
+        return;
+      }
+
       // The database could not be reached: the error handler answers that as
       // a retryable 503, the same way for every route.
       if (isDatabaseUnavailableError(error)) {

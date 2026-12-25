@@ -160,6 +160,12 @@ export class PgPoolCacheManager {
     }
   }
 
+  deletePool(pool: pg.Pool): void {
+    for (const [key, { value }] of this.pgCache.dump()) {
+      if (value.pool === pool) this.pgCache.delete(key);
+    }
+  }
+
   clear(): void {
     const entries = [...this.pgCache.entries()];
     this.pgCache.clear();
