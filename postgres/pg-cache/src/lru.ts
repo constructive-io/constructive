@@ -14,7 +14,7 @@ const SYS_EVENTS = ['SIGTERM'];
 
 type PgPoolKey = string;
 
-// Cleanup callback type - called when a pg pool is disposed
+// Receives the database name for getPgPool pools, or the key for manually cached pools.
 export type PoolCleanupCallback = (pgPoolKey: string) => void;
 
 // --- Cache Configuration ---
@@ -44,7 +44,11 @@ class ManagedPgPool {
   public isDisposed = false;
   private disposePromise: Promise<void> | null = null;
 
-  constructor(public readonly pool: pg.Pool, public readonly key: string) {}
+  constructor(
+    public readonly pool: pg.Pool,
+    public readonly key: string,
+    public readonly database?: string
+  ) {}
 
   async dispose(): Promise<void> {
     if (this.isDisposed) return this.disposePromise;
@@ -86,7 +90,7 @@ export class PgPoolCacheManager {
       updateAgeOnGet: true,
       dispose: (managedPool, key, reason) => {
         log.debug(`Disposing pg pool [${key}] (${reason})`);
-        this.notifyCleanup(key);
+        this.notifyCleanup(managedPool.database ?? key);
         this.disposePool(managedPool);
       }
     });
@@ -113,17 +117,18 @@ export class PgPoolCacheManager {
     return this.pgCache.has(key);
   }
 
-  set(key: PgPoolKey, pool: pg.Pool): void {
+  set(key: PgPoolKey, pool: pg.Pool, database?: string): void {
     if (this.closed) throw new Error(`Cannot add to cache after it has been closed (key: ${key})`);
-    this.pgCache.set(key, new ManagedPgPool(pool, key));
+    this.pgCache.set(key, new ManagedPgPool(pool, key, database));
   }
 
   delete(key: PgPoolKey): void {
-    const managedPool = this.pgCache.get(key);
-    const existed = this.pgCache.delete(key);
-    if (!existed && managedPool) {
-      this.notifyCleanup(key);
-      this.disposePool(managedPool);
+    if (this.pgCache.delete(key)) return;
+
+    for (const [poolKey, { value }] of this.pgCache.dump()) {
+      if (value.database === key) {
+        this.pgCache.delete(poolKey);
+      }
     }
   }
 
@@ -131,7 +136,7 @@ export class PgPoolCacheManager {
     const entries = [...this.pgCache.entries()];
     this.pgCache.clear();
     for (const [key, managedPool] of entries) {
-      this.notifyCleanup(key);
+      this.notifyCleanup(managedPool.database ?? key);
       this.disposePool(managedPool);
     }
   }
