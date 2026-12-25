@@ -1,12 +1,22 @@
+import { comparable, present } from './key-values';
 import { mappingProblems } from './match';
 import type { CsvTable } from './parse';
 import { dateOrderOf, type LinkIndex, type PlannedRow, planRows } from './plan';
 import type { DateOrder, ImportChoice, ImportField, ImportTable } from './types';
-import { parseValue } from './values';
 
 export type SheetInput = { name: string; csv: CsvTable };
 
-export type ForeignKeyEdge = { fromTable: string; fromColumn: string; toTable: string; toColumn: string };
+export type ForeignKeyColumns = { fromColumn: string; toColumn: string };
+
+export type ForeignKeyEdge = ForeignKeyColumns & {
+  fromTable: string;
+  toTable: string;
+  /** For a composite key, all columns in order, including the first pair above. */
+  compositeColumns?: readonly ForeignKeyColumns[];
+};
+
+const columnsOf = (edge: ForeignKeyEdge): readonly ForeignKeyColumns[] =>
+  edge.compositeColumns?.length ? edge.compositeColumns : [edge];
 
 export type ParentExtractionRule = {
   sourceSheet: string;
@@ -15,6 +25,8 @@ export type ParentExtractionRule = {
   /** Destination column to the exact source header. */
   columns: Record<string, string>;
   conflictPolicy?: 'first' | 'last' | 'error';
+  /** Fill missing parent attributes across repeats without treating blanks as conflicts. */
+  mergePartialValues?: boolean;
   dateOrder?: DateOrder;
 };
 
@@ -36,6 +48,8 @@ export type NormalizedImportInput = {
   foreignKeys?: readonly ForeignKeyEdge[];
   /** Table -> referenced column -> existing values. */
   existingKeys?: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<unknown>>>;
+  /** Table -> existing rows containing referenced key tuples. */
+  existingRows?: ReadonlyMap<string, readonly Readonly<Record<string, unknown>>[]>;
 };
 
 export type NormalizedRow = PlannedRow & { sourceSheet: string };
@@ -95,33 +109,10 @@ export function topologicalSortTables(tableNames: readonly string[], edges: read
 }
 
 const findField = (table: ImportTable | undefined, name: string) => table?.fields.find((field) => field.name === name);
-const present = (value: unknown) => value !== undefined && value !== null && value !== '';
-
-function comparable(value: unknown, field?: ImportField): string {
-  if (field?.kind === 'integer' || field?.kind === 'bigint' || field?.kind === 'decimal') {
-    const parsed = parseValue(field, String(value), 'mdy');
-    if (parsed.ok) {
-      const [whole, fraction = ''] = String(parsed.value).replace(/^[+-]/, '').split('.');
-      const integral = whole.replace(/^0+/, '') || '0';
-      const fractional = fraction.replace(/0+$/, '');
-      return `${String(parsed.value).startsWith('-') && (integral !== '0' || fractional) ? '-' : ''}${integral}${fractional ? `.${fractional}` : ''}`;
-    }
-  }
-  if (field?.kind === 'uuid') return String(value).toLowerCase();
-  if (field?.kind === 'json' || (typeof value === 'object' && value !== null)) {
-    return JSON.stringify(value, (_, item) =>
-      item !== null && typeof item === 'object' && !Array.isArray(item)
-        ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]))
-        : item
-    );
-  }
-  return String(value);
-}
-
 type RowSource = { indexes: Map<string, number>; header: string[] };
 
 export function planNormalizedImport(input: NormalizedImportInput): NormalizedImportPlan {
-  const { sheets, mappings, extractions = [], existingKeys } = input;
+  const { sheets, mappings, extractions = [], existingKeys, existingRows } = input;
   const issues: NormalizationIssue[] = [];
   const summary: NormalizedImportPlan['summary'] = {
     sheetCount: sheets.length, tableCount: 0, rowCount: 0, readyRows: 0, invalidRows: 0, extractedRows: 0
@@ -167,11 +158,12 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
   const seenEdges = new Set<string>();
   for (const edge of edges) {
     if (!byTarget.has(edge.fromTable)) continue;
-    const id = JSON.stringify([edge.fromTable, edge.fromColumn, edge.toTable, edge.toColumn]);
+    const pairs = columnsOf(edge);
+    const id = JSON.stringify([edge.fromTable, edge.toTable, pairs.map(({ fromColumn, toColumn }) => [fromColumn, toColumn])]);
     if (seenEdges.has(id)) continue;
     seenEdges.add(id);
-    if (!findField(tables.get(edge.fromTable), edge.fromColumn)
-      || (tables.has(edge.toTable) && !findField(tables.get(edge.toTable), edge.toColumn))) {
+    if (pairs.some(({ fromColumn, toColumn }) => !findField(tables.get(edge.fromTable), fromColumn)
+      || (tables.has(edge.toTable) && !findField(tables.get(edge.toTable), toColumn)))) {
       issues.push({ kind: 'mapping', targetTable: edge.fromTable, column: edge.fromColumn, reason: 'A foreign key names an unknown field.' });
       continue;
     }
@@ -189,9 +181,10 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     const outgoing = stageEdges.get(table.name) ?? [];
     const fields = table.fields.map((field): ImportField => {
       if (field.kind !== 'link' || links?.has(field.name)) return field;
-      const edge = outgoing.find((edge) => edge.fromColumn === field.name);
-      if (!edge) return field;
-      const parent = findField(tables.get(edge.toTable), edge.toColumn);
+      const reference = outgoing.flatMap((edge) => columnsOf(edge).map((pair) => ({ ...pair, table: edge.toTable })))
+        .find(({ fromColumn }) => fromColumn === field.name);
+      if (!reference) return field;
+      const parent = findField(tables.get(reference.table), reference.toColumn);
       return { ...field, kind: parent && parent.kind !== 'link' ? parent.kind : 'text', options: parent?.options };
     });
     return planRows(csv, { ...table, fields }, choice, links).map((row): NormalizedRow => {
@@ -206,7 +199,8 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     const problems = !csv ? [`Sheet “${sheetName}” was not found.`]
       : table.name !== targetTable || choice.table !== targetTable ? ['The mapping does not match its target table.']
         : choice.mapping.length !== csv.header.length ? ['The mapping does not fit the sheet columns.']
-          : mappingProblems(choice.mapping, table);
+          : csv.header.length === 0 && csv.records.length === 0 && table.fields.length === 0 ? []
+            : mappingProblems(choice.mapping, table);
     if (problems.length) {
       problems.forEach((reason) => issues.push({ kind: 'mapping', targetTable, sheetName, reason }));
       continue;
@@ -216,7 +210,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
 
   const extracted = new Map<string, { columns: string[]; rows: Map<string, NormalizedRow> }>();
   for (const rule of extractions) {
-    const { sourceSheet: sheetName, targetTable, columns, conflictPolicy = 'error' } = rule;
+    const { sourceSheet: sheetName, targetTable, columns, conflictPolicy = 'error', mergePartialValues } = rule;
     const context = { sheetName, targetTable };
     const csv = sourceSheets.get(sheetName);
     const table = tables.get(targetTable)!;
@@ -282,10 +276,21 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
         continue;
       }
       const names = new Set([...Object.keys(existing.values), ...Object.keys(row.values)]);
-      const different = [...names].some((column) =>
-        Object.hasOwn(existing.values, column) !== Object.hasOwn(row.values, column)
-        || comparable(existing.values[column], findField(table, column)) !== comparable(row.values[column], findField(table, column))
-      );
+      const different = [...names].some((column) => {
+        const before = Object.hasOwn(existing.values, column);
+        const after = Object.hasOwn(row.values, column);
+        if (mergePartialValues && (!before || !after)) return false;
+        return before !== after
+          || comparable(existing.values[column], findField(table, column)) !== comparable(row.values[column], findField(table, column));
+      });
+      if (mergePartialValues && !(different && conflictPolicy === 'error')) {
+        const last = conflictPolicy === 'last';
+        const source = last ? row : existing;
+        const merged = { ...source, values: last ? { ...existing.values, ...row.values } : { ...row.values, ...existing.values } };
+        rowSources.set(merged, rowSources.get(source)!);
+        group.rows.set(key, merged);
+        continue;
+      }
       if (!different) continue;
       if (conflictPolicy === 'last') group.rows.set(key, row);
       else if (conflictPolicy === 'error') {
@@ -302,19 +307,22 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     summary.extractedRows += group.rows.size;
   }
   const keyIndexes = new Map<string, Set<string>>();
-  function keysFor(target: string, column: string) {
-    const id = JSON.stringify([target, column]);
+  function keysFor(target: string, columns: string[]) {
+    const id = JSON.stringify([target, columns]);
     const cached = keyIndexes.get(id);
     if (cached) return cached;
-    const field = findField(tables.get(target), column);
+    const fields = columns.map((column) => findField(tables.get(target), column));
     const keys = new Set<string>();
-    for (const value of existingKeys?.get(target)?.get(column) ?? []) {
-      if (present(value)) keys.add(comparable(value, field));
+    const add = (values: readonly unknown[]) => {
+      if (values.every(present)) keys.add(JSON.stringify(values.map((value, index) => comparable(value, fields[index]))));
+    };
+    const project = (row: Readonly<Record<string, unknown>>) => columns.map((column) => Object.hasOwn(row, column) ? row[column] : undefined);
+    if (columns.length === 1) {
+      for (const value of existingKeys?.get(target)?.get(columns[0]) ?? []) add([value]);
     }
+    for (const row of existingRows?.get(target) ?? []) add(project(row));
     for (const row of byTarget.get(target)?.rows ?? []) {
-      if (!row.problems.length && Object.hasOwn(row.values, column) && present(row.values[column])) {
-        keys.add(comparable(row.values[column], field));
-      }
+      if (!row.problems.length) add(project(row.values));
     }
     keyIndexes.set(id, keys);
     return keys;
@@ -329,15 +337,20 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
           column: problem.column, reason: problem.reason
         });
       }
-      for (const { fromColumn, toTable, toColumn } of stageEdges.get(stage.targetTable) ?? []) {
-        if (!Object.hasOwn(row.values, fromColumn)) continue;
-        const value = row.values[fromColumn];
-        const field = findField(tables.get(toTable), toColumn);
-        if (!present(value) || keysFor(toTable, toColumn).has(comparable(value, field))) continue;
-        const reason = `No matching ${toTable}.${toColumn} for “${String(value)}”.`;
+      for (const edge of stageEdges.get(stage.targetTable) ?? []) {
+        const { fromColumn, toTable } = edge;
+        const pairs = columnsOf(edge);
+        const values = pairs.map(({ fromColumn }) => Object.hasOwn(row.values, fromColumn) ? row.values[fromColumn] : undefined);
+        if (!values.every(present)) continue;
+        const columns = pairs.map(({ toColumn }) => toColumn);
+        const key = JSON.stringify(values.map((value, index) => comparable(value, findField(tables.get(toTable), columns[index]))));
+        if (keysFor(toTable, columns).has(key)) continue;
+        const value = values.join(', ');
+        const target = columns.length === 1 ? `${toTable}.${columns[0]}` : `${toTable} (${columns.join(', ')})`;
+        const reason = `No matching ${target} for “${value}”.`;
         const source = rowSources.get(row)!;
         const columnIndex = source.indexes.get(fromColumn) ?? -1;
-        row.problems.push({ row: row.row, column: source.header[columnIndex] ?? fromColumn, columnIndex, value: String(value), reason });
+        row.problems.push({ row: row.row, column: source.header[columnIndex] ?? fromColumn, columnIndex, value, reason });
         issues.push({
           kind: 'foreign_key', sheetName: row.sourceSheet, targetTable: stage.targetTable, row: row.row,
           column: fromColumn, reason

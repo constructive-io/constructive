@@ -80,16 +80,42 @@ writes, not requests already in flight. Check `failures`, `notSent` and
 
 ## Normalize multiple sheets or tables
 
+Use `planWorkbookImport` to propose joins across named parsed sheets or a
+series of `file:profile_table` artifact data payloads. It combines key names,
+parent uniqueness and observed value overlap, then returns parent-first
+stages or a cycle issue. Review the inferred joins and their match ratios.
+Artifact-based plans are marked `previewOnly` because metadata, preview
+rows and top values can be incomplete or shortened. Supply the original
+parsed sheets before planning a write.
+
 Call `planNormalizedImport` with named `{ name, csv }` sheets and
 `SheetTableMapping` entries. Use `foreignKeys` on each mapping or supply
 global `ForeignKeyEdge` entries. Stages are returned parents first. The planner
 checks references against valid planned parents and an optional
-`existingKeys` map (table → column → set of values).
+`existingKeys` map (table → column → set of values). For composite references
+use `compositeColumns` and supply any existing tuples in `existingRows`
+(table → rows), not as independent column values.
 
-For a denormalized sheet, supply `extractions` with a source sheet, target
+For a denormalized sheet, `inferNormalization` proposes parent tables and
+reports missing or conflicting source cells. Review its `input` before
+passing it to `planNormalizedImport`, or call `planInferredNormalization`
+to infer and plan in one step. To define your own extraction, supply
+`extractions` with a source sheet, target
 table, natural-key columns and a destination-column-to-source-header mapping.
 Provide extraction-only table metadata in `tables` for typed coercion;
 otherwise all projected fields use text. Repeated keys can keep the first
 row, keep the last, or report differing values as an error (the default).
 Review `issues` and `ready` before writing any stage. Planning does not
 create tables, write rows, or generate and substitute parent IDs.
+
+## Preview duplicate handling
+
+Pass planned `rows` or `{ csv, table, choice, links? }` to
+`previewDuplicates` along with the match key, duplicate mode and an async
+`lookupExisting` function. The lookup receives distinct keys and returns
+one existing row or `null` per key in the same order. Return the current
+values for every field you want to diff. The preview counts inserts, updates,
+skips and failures; later duplicates see earlier changes in the same file.
+An upsert with writable columns counts as an update even when its diff is
+empty. With no writable columns it skips, like the writer. The preview
+does not simulate unrelated constraints or changes made after the lookup.
