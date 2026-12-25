@@ -46,11 +46,8 @@ export function buildBulkInsertSQL(
   }
 ): InsertBatch[] {
   // PostgreSQL requires INSERT on every column named in the target list, even
-  // for DEFAULT, so a plain insert names only the columns some row provides.
-  // Upsert keeps them all: its default SET clause is built from them.
-  const inserted = onConflict?.action === 'UPDATE'
-    ? columns
-    : columns.filter((c) => rows.some((row) => row[c.name] !== undefined));
+  // for DEFAULT, so name only the columns some row provides.
+  const inserted = columns.filter((c) => rows.some((row) => row[c.name] !== undefined));
   const colNames = inserted.map((c) => `"${c.name}"`);
   const colsPerRow = inserted.length;
   const maxRowsPerBatch = colsPerRow ? Math.floor(PG_MAX_PARAMS / colsPerRow) : rows.length;
@@ -98,13 +95,17 @@ export function buildBulkInsertSQL(
         text += ' DO NOTHING';
       } else if (onConflict.action === 'UPDATE') {
         const setCols =
-          onConflict.updateColumns && onConflict.updateColumns.length > 0
+          onConflict.updateColumns !== undefined
             ? onConflict.updateColumns
-            : columns.map((c) => c.name);
-        const setClause = setCols
-          .map((c) => `"${c}" = EXCLUDED."${c}"`)
-          .join(', ');
-        text += ` DO UPDATE SET ${setClause}`;
+            : inserted.map((c) => c.name);
+        if (setCols.length > 0) {
+          const setClause = setCols
+            .map((c) => `"${c}" = EXCLUDED."${c}"`)
+            .join(', ');
+          text += ` DO UPDATE SET ${setClause}`;
+        } else {
+          text += ' DO NOTHING';
+        }
       }
     }
 
