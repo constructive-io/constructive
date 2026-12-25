@@ -21,6 +21,7 @@
       "createFunctionFromSource",
       "deleteSitePreview",
       "domainsAssignSubdomain",
+      "filesRename",
       "mintSitePreviewToken",
       "pagesInstallPages",
       "provisionBucket",
@@ -33,7 +34,10 @@
       "sitesInstallContentPreset",
       "sitesInstallMantra",
       "sitesProvisionStaticSite",
-      "updateFunctionFromSource"
+      "updateFunctionFromSource",
+      "uploadFile",
+      "uploadFiles",
+      "uploadSiteFiles"
     ],
     "not-for-agents": {
       "EmbeddingChunk": "the embedding jobs write it",
