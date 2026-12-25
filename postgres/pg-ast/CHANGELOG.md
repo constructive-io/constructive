@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.16.0](https://github.com/constructive-io/constructive/compare/pg-ast@3.15.14...pg-ast@3.16.0) (2026-12-25)
+
+**Note:** Version bump only for package pg-ast
+
 ## [3.15.14](https://github.com/constructive-io/constructive/compare/pg-ast@3.15.13...pg-ast@3.15.14) (2026-12-11)
 
 **Note:** Version bump only for package pg-ast

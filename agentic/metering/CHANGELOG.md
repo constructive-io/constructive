@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.7.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/metering@0.6.3...@agentic-kit/metering@0.7.0) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/metering
+
 ## [0.6.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/metering@0.6.2...@agentic-kit/metering@0.6.3) (2026-12-04)
 
 **Note:** Version bump only for package @agentic-kit/metering

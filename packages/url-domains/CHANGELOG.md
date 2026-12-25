@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.33.0](https://github.com/constructive-io/constructive/compare/@constructive-io/url-domains@2.32.3...@constructive-io/url-domains@2.33.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/url-domains
+
 ## [2.32.3](https://github.com/constructive-io/constructive/compare/@constructive-io/url-domains@2.32.2...@constructive-io/url-domains@2.32.3) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/url-domains

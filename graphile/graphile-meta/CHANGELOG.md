@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.18.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.17.2...graphile-meta@1.18.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-meta
+
 ## [1.17.2](https://github.com/constructive-io/constructive/compare/graphile-meta@1.17.1...graphile-meta@1.17.2) (2026-12-25)
 
 **Note:** Version bump only for package graphile-meta

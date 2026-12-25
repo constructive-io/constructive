@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.21.0](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.18...constructive-test@1.21.0) (2026-12-25)
+
+**Note:** Version bump only for package constructive-test
+
 ## [1.20.18](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.17...constructive-test@1.20.18) (2026-12-25)
 
 **Note:** Version bump only for package constructive-test

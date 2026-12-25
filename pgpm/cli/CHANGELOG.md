@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.43.0](https://github.com/constructive-io/constructive/compare/pgpm@5.42.29...pgpm@5.43.0) (2026-12-25)
+
+**Note:** Version bump only for package pgpm
+
 ## [5.42.29](https://github.com/constructive-io/constructive/compare/pgpm@5.42.28...pgpm@5.42.29) (2026-12-25)
 
 **Note:** Version bump only for package pgpm

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.32.0](https://github.com/constructive-io/constructive/compare/@constructive-io/upload-client@0.31.5...@constructive-io/upload-client@0.32.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/upload-client
+
 ## [0.31.5](https://github.com/constructive-io/constructive/compare/@constructive-io/upload-client@0.31.4...@constructive-io/upload-client@0.31.5) (2026-12-04)
 
 **Note:** Version bump only for package @constructive-io/upload-client

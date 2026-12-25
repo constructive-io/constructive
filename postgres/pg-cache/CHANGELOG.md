@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.33.0](https://github.com/constructive-io/constructive/compare/pg-cache@3.32.0...pg-cache@3.33.0) (2026-12-25)
+
+**Note:** Version bump only for package pg-cache
+
 # [3.32.0](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.12...pg-cache@3.32.0) (2026-12-25)
 
 ### Bug Fixes

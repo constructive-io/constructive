@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/compute-client",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Cloud run and schedule lifecycle client for Constructive Compute",
   "main": "index.js",

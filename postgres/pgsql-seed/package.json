@@ -1,6 +1,6 @@
 {
   "name": "pgsql-seed",
-  "version": "3.18.17",
+  "version": "3.19.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL seeding utilities with pgpm integration - batteries included",
   "main": "index.js",

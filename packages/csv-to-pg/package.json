@@ -1,6 +1,6 @@
 {
   "name": "csv-to-pg",
-  "version": "4.17.3",
+  "version": "4.18.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "csv to pg statements",
   "main": "index.js",
