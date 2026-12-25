@@ -304,7 +304,14 @@ export type TunnelPayloadEncoding = 'utf8' | 'base64';
 export interface TunnelEnrolledFrame {
   type: 'enrolled';
   machineId: string;
+  /** The identity the machine itself acts as. */
   principalId: string;
+  /**
+   * The user who owns the machine, as the platform has it now. Compare it with
+   * a call's `clientId` to tell the owner from anyone else. A relay from before
+   * this field leaves it out; treat that as "owner unknown", never as a match.
+   */
+  ownerId?: string;
   credential: string;
   expiresAt: number;
 }
@@ -521,6 +528,7 @@ export function decodeTunnelFrame(raw: string): TunnelFrame {
     if (
       !isNonEmptyString(frame.machineId) ||
       !isNonEmptyString(frame.principalId) ||
+      (frame.ownerId !== undefined && !isNonEmptyString(frame.ownerId)) ||
       !isNonEmptyString(frame.credential) ||
       typeof frame.expiresAt !== 'number'
     ) {

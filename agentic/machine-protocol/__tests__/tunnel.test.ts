@@ -21,12 +21,26 @@ import {
 } from '../src/tunnel';
 
 describe('machine-protocol v2 tunnel codec', () => {
+  test('an enrolled frame may leave the owner out, but not empty', () => {
+    const frame = { type: 'enrolled', machineId: 'm1', principalId: 'p1', credential: 'c', expiresAt: 1 };
+    expect(decodeTunnelFrame(JSON.stringify(frame))).not.toHaveProperty('ownerId');
+    expect(() => decodeTunnelFrame(JSON.stringify({ ...frame, ownerId: '' }))).toThrow(/malformed/);
+  });
+
   test('round-trips every v2 tunnel frame type', () => {
     const frames: TunnelFrame[] = [
       {
         type: 'enrolled',
         machineId: 'm1',
         principalId: 'p1',
+        credential: 'cnc_lane_v1.tok',
+        expiresAt: 1700000000
+      },
+      {
+        type: 'enrolled',
+        machineId: 'm1',
+        principalId: 'p1',
+        ownerId: 'u1',
         credential: 'cnc_lane_v1.tok',
         expiresAt: 1700000000
       },
