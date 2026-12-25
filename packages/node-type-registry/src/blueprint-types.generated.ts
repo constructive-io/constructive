@@ -921,7 +921,7 @@ export interface SearchVectorParams {
   };
   /* Column names that feed the embedding. Used by stale trigger to detect content changes. */
   source_fields?: string[];
-  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -1048,7 +1048,7 @@ export interface ProcessChunksParams {
   dimensions?: number;
   /* Distance metric for the HNSW index on chunk embeddings */
   metric?: 'cosine' | 'l2' | 'ip';
-  /* Embedding model identifier for per-chunk embeddings. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier for per-chunk embeddings. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -1159,7 +1159,7 @@ export interface ProcessFileEmbeddingParams {
   index_options?: {
     [key: string]: unknown;
   };
-  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small", "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small", "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -1236,7 +1236,7 @@ export interface ProcessImageEmbeddingParams {
   index_options?: {
     [key: string]: unknown;
   };
-  /* Embedding model identifier (e.g. "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier (e.g. "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;

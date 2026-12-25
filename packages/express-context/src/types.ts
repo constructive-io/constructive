@@ -245,17 +245,14 @@ export interface EventsConfig {
   recordError: string | null;
 }
 
+/**
+ * The models one database's requests run against, as the database configured
+ * them. A null model is not configured there: the caller uses its runtime
+ * default. Provider and base URL are the deployment's, never the database's.
+ */
 export interface LlmConfig {
-  embeddingProvider: string;
-  embeddingModel: string;
-  embeddingBaseUrl: string;
-  embeddingDimensions: number | null;
-  chatProvider: string | null;
+  embeddingModel: string | null;
   chatModel: string | null;
-  chatBaseUrl: string | null;
-  rateLimitRpm: number | null;
-  maxTokensPerRequest: number | null;
-  ragContextLimit: number | null;
 }
 
 /**
@@ -380,11 +377,11 @@ export interface ConstructiveContext {
   useBilling(entityId?: string): Promise<BillingClient | null>;
 
   /**
-   * Resolve per-database LLM provider config.
+   * Resolve the models this database's requests run against.
    *
-   * Returns the resolved LlmConfig from the llm_module table, or null
-   * if the module is not provisioned for this database. Callers should
-   * fall back to environment variables when null.
+   * Returns the models the database configured, or null when it has none.
+   * Callers fall back to their runtime configuration for a null config or a
+   * null model.
    *
    * Lazy: only resolves the llm loader on first call.
    * Cached: subsequent calls return the same config instance.

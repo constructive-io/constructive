@@ -79,7 +79,6 @@ export type {
   EmbeddingIntent,
   EmbeddingResult,
   GraphileLlmOptions,
-  LlmModuleData,
   LlmUsage,
   RagDefaults
 } from './types';
