@@ -106,6 +106,20 @@ test('skip falls back to matching existing rows and ignoring duplicate-key refus
   expect(result).toMatchObject({ added: 1, skipped: 2, failures: [], notSent: 0 });
 });
 
+test.each([
+  { errors: [{ message: 'Already present', extensions: { code: 'UNIQUE_VIOLATION' } }] },
+  { code: 'UNIQUE_VIOLATION', message: 'Already present' },
+  { message: 'UNIQUE_VIOLATION' },
+  { errors: [{ message: 'Already present', extensions: { code: '23505' } }] },
+  { code: 23505 },
+  { message: 'Database error 23505' }
+])('skips a single-row duplicate identified by %j', async (error) => {
+  const createOne = jest.fn().mockRejectedValue(error);
+  expect(await writeRows({ createOne }, table, [row(2)], { duplicateMode: 'skip' })).toMatchObject({
+    added: 0, skipped: 1, notSent: 0, failures: []
+  });
+});
+
 test('upsert limits each bulk update to present, mapped non-key and non-owner columns', async () => {
   const bulkUpsert = jest.fn()
     .mockResolvedValueOnce({ affectedCount: 1, addedCount: 1, updatedCount: 0 })

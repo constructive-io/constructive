@@ -57,7 +57,7 @@ export type WriteOptions = {
 const BATCH_ROWS = 200;
 const BATCH_BYTES = 900_000;
 const UNCONFIRMED = 'The server did not confirm this row. Check the table before you import it again.';
-const DUPLICATE = /duplicate key|violates unique constraint|\b23505\b/i;
+const DUPLICATE = /duplicate key|violates unique constraint|\b(?:UNIQUE_VIOLATION|23505)\b/i;
 
 function errorParts(error: unknown): Values[] {
   if (!error || typeof error !== 'object') return [];
@@ -77,7 +77,7 @@ function errorParts(error: unknown): Values[] {
 
 function duplicateError(error: unknown, message: string): boolean {
   return DUPLICATE.test(message)
-    || errorParts(error).some((part) => part.code === '23505' || DUPLICATE.test(String(part.message ?? '')));
+    || errorParts(error).some(({ code, message }) => DUPLICATE.test(String(code ?? '')) || DUPLICATE.test(String(message ?? '')));
 }
 
 export function defaultClassifyError(error: unknown): ClassifiedError {
