@@ -157,9 +157,14 @@ describe('sync mirror retry', () => {
   it('does not let a retry of a running snapshot overwrite the queued completion', async () => {
     const statuses: string[] = [];
     let calls = 0;
+    let idleFailed = false;
     const mirror = gqlMirror(async (status) => {
       calls += 1;
       if (calls === 1) throw new Error('ECONNRESET');
+      if (status === 'idle' && !idleFailed) {
+        idleFailed = true;
+        throw new Error('ECONNRESET');
+      }
       // Hold the chat's queue long enough for the retry timer to fire behind it.
       await new Promise((resolve) => setTimeout(resolve, 30));
       statuses.push(status);
