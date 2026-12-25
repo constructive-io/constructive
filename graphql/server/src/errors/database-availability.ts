@@ -15,9 +15,13 @@ const UNAVAILABLE_SQLSTATES = new Set([
   '57P03' // cannot_connect_now
 ]);
 
-/** Socket-level failures reported by Node, and a temporary DNS failure. */
+/**
+ * Socket-level failures reported by Node, and DNS failures: a resolver that
+ * lost the network answers ENOTFOUND for a host that exists.
+ */
 const UNAVAILABLE_SOCKET_CODES = new Set([
   'EAI_AGAIN',
+  'ENOTFOUND',
   'ECONNREFUSED',
   'ECONNRESET',
   'ETIMEDOUT',

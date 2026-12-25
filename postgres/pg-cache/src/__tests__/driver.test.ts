@@ -89,7 +89,8 @@ describe('pg-cache pool-factory seam', () => {
   it.each([
     ['host', { host: 'another-host' }],
     ['port', { port: 5433 }],
-    ['user', { user: 'another-user' }]
+    ['user', { user: 'another-user' }],
+    ['password', { password: 'rotated-password' }]
   ] as const)('uses distinct pools for the same database with a different %s', (_field, overrides) => {
     const cfg = freshConfig();
     const factory = jest.fn(() => createMockPool());
