@@ -718,25 +718,7 @@ async function handleStreamingResponse(
       totalTokens: result.usage.totalTokens
     };
 
-    const persistAssistant = () => ctx.withPgClient(async (client) => {
-      await client.query(
-        `INSERT INTO ${tables.message}
-           (thread_id, actor_id, ${tables.entityColumn}, author_role, parts, model)
-           VALUES ($1, $2, (SELECT ${tables.entityColumn} FROM ${tables.thread} WHERE id = $1), $3, $4, $5)`,
-        [threadId, userId, 'assistant', JSON.stringify([{ type: 'text', text: content }]), model]
-      );
-    });
-    if (mc.hasThreadStatus) {
-      if (content) await persistAssistant();
-      await mc.setTurnStatus('idle');
-    }
-    res.write('data: [DONE]\n\n');
-    res.end();
-    if (content && !mc.hasThreadStatus) {
-      void persistAssistant().catch(err => log.error('Failed to persist assistant message:', err));
-    }
-
-    // Record billing usage + inference log (fire-and-forget)
+    // Record billing usage + inference log before persistence/status updates so storage errors never skip metering
     if (billing && usage.totalTokens > 0) {
       billing.recordUsage(meterSlug, usage.totalTokens, {
         input_tokens: usage.input,
@@ -754,6 +736,24 @@ async function handleStreamingResponse(
         inputTokens: usage.input, outputTokens: usage.output,
         totalTokens: usage.totalTokens, latencyMs, status: 'ok'
       }).catch(() => {});
+    }
+
+    const persistAssistant = () => ctx.withPgClient(async (client) => {
+      await client.query(
+        `INSERT INTO ${tables.message}
+           (thread_id, actor_id, ${tables.entityColumn}, author_role, parts, model)
+           VALUES ($1, $2, (SELECT ${tables.entityColumn} FROM ${tables.thread} WHERE id = $1), $3, $4, $5)`,
+        [threadId, userId, 'assistant', JSON.stringify([{ type: 'text', text: content }]), model]
+      );
+    });
+    if (mc.hasThreadStatus) {
+      if (content) await persistAssistant();
+      await mc.setTurnStatus('idle');
+    }
+    res.write('data: [DONE]\n\n');
+    res.end();
+    if (content && !mc.hasThreadStatus) {
+      void persistAssistant().catch(err => log.error('Failed to persist assistant message:', err));
     }
   } catch (streamErr: any) {
     log.error('Streaming error:', streamErr);
