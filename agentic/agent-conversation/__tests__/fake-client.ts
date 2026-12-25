@@ -41,6 +41,7 @@ export class FakeAgentApi implements GraphQLClient {
   readonly messages: MessageRecord[] = [];
   readonly tasks: TaskRecord[] = [];
   readonly operations: string[] = [];
+  readonly requests: { query: string; variables: Record<string, unknown> }[] = [];
   private seq = 0;
   private clock = 0;
 
@@ -72,16 +73,18 @@ export class FakeAgentApi implements GraphQLClient {
   }
 
   async request<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    const name = /(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? 'anonymous';
+    const name = /\{\s*(\w+)\(/.exec(query)?.[1] ?? 'anonymous';
     this.operations.push(name);
+    this.requests.push({ query: query.replace(/\s+/g, ' '), variables });
     const input = (variables.input ?? {}) as Record<string, any>;
 
     switch (name) {
-    case 'CodeTaskThread': {
-      const thread = this.threads.get(variables.id as string) ?? null;
-      return { agentThread: thread } as T;
+    case 'agentThreads': {
+      const { id } = variables.where as { id: { equalTo: string } };
+      const thread = this.threads.get(id.equalTo);
+      return { agentThreads: { nodes: thread ? [thread] : [] } } as T;
     }
-    case 'CodeTaskCreateThread': {
+    case 'createAgentThread': {
       const thread: ThreadRecord = {
         id: this.nextId('thread'),
         title: input.agentThread.title ?? null,
@@ -95,7 +98,7 @@ export class FakeAgentApi implements GraphQLClient {
       this.threads.set(thread.id, thread);
       return { createAgentThread: { agentThread: thread } } as T;
     }
-    case 'CodeTaskCreateMessage': {
+    case 'createAgentMessage': {
       const m = input.agentMessage;
       const record: MessageRecord = {
         id: this.nextId('msg'),
@@ -110,20 +113,23 @@ export class FakeAgentApi implements GraphQLClient {
       this.messages.push(record);
       return { createAgentMessage: { agentMessage: record } } as T;
     }
-    case 'CodeTaskUpdateMessage': {
+    case 'updateAgentMessage': {
       const record = this.messages.find((m) => m.id === input.id);
-      if (!record) throw new Error(`no such message ${input.id}`);
+      if (!record) return { updateAgentMessage: null } as T;
       record.parts = input.agentMessagePatch.parts;
       return { updateAgentMessage: { agentMessage: record } } as T;
     }
-    case 'CodeTaskInbox': {
-      const after = variables.after as string;
+    case 'agentMessages': {
+      const { threadId, createdAt } = variables.where as {
+        threadId: { equalTo: string };
+        createdAt: { greaterThan: string };
+      };
       const nodes = this.messages.filter(
-        (m) => m.threadId === variables.threadId && m.createdAt > after
-      );
+        (m) => m.threadId === threadId.equalTo && m.createdAt > createdAt.greaterThan
+      ).slice(0, variables.first as number);
       return { agentMessages: { nodes } } as T;
     }
-    case 'CodeTaskCreateTask': {
+    case 'createAgentTask': {
       const t = input.agentTask;
       const parentColumn = 'planId' in t ? 'planId' : 'threadId';
       const record: TaskRecord = {
@@ -138,7 +144,7 @@ export class FakeAgentApi implements GraphQLClient {
       this.tasks.push(record);
       return { createAgentTask: { agentTask: record } } as T;
     }
-    case 'CodeTaskUpdateTask': {
+    case 'updateAgentTask': {
       const record = this.tasks.find((t) => t.id === input.id);
       if (!record) throw new Error(`no such task ${input.id}`);
       Object.assign(record, input.agentTaskPatch);

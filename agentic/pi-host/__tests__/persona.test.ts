@@ -11,28 +11,32 @@ import {
 } from '../src/persona';
 
 const DATABASE_ID = '00000000-0000-0000-0000-0000000000db';
+const PERSONA_FIELDS = 'id slug name systemPrompt resources config';
 
 class FakePersonaApi implements GraphQLClient {
+  readonly requests: { query: string; variables: Record<string, unknown> }[] = [];
+
   constructor(
     readonly personas: PersonaRow[] = [],
     readonly resources: SkillResource[] = []
   ) {}
 
   async request<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    const name = /query\s+(\w+)/.exec(query)?.[1];
+    const name = /\{\s*(\w+)\(/.exec(query)?.[1];
+    this.requests.push({ query: query.replace(/\s+/g, ' '), variables });
+    const where = variables.where as { id?: { equalTo: string }; slug?: { equalTo?: string; in?: string[] } };
     switch (name) {
-    case 'CodeTaskPersonaById':
-      return { agentPersona: this.personas.find((p) => p.id === variables.id) ?? null } as T;
-    case 'CodeTaskPersonaBySlug':
+    case 'agentPersonas':
       return {
         agentPersonas: {
-          nodes: this.personas.filter((p) => p.slug === variables.slug)
+          nodes: this.personas.filter((p) =>
+            where.id ? p.id === where.id.equalTo : p.slug === where.slug?.equalTo
+          )
         }
       } as T;
-    case 'CodeTaskPersonaResources': {
-      const slugs = variables.slugs as string[];
+    case 'agentResources': {
       return {
-        agentResources: { nodes: this.resources.filter((r) => slugs.includes(r.slug)) }
+        agentResources: { nodes: this.resources.filter((r) => where.slug?.in?.includes(r.slug)) }
       } as T;
     }
     default:
@@ -59,9 +63,11 @@ const houseStyle: SkillResource = {
 
 describe('loadPersona', () => {
   it('is null when the run names no persona', async () => {
+    const api = new FakePersonaApi();
     await expect(
-      loadPersona({ client: new FakePersonaApi(), databaseId: DATABASE_ID })
+      loadPersona({ client: api, databaseId: DATABASE_ID })
     ).resolves.toBeNull();
+    expect(api.requests).toEqual([]);
   });
 
   it('loads by slug and by id', async () => {
@@ -70,23 +76,60 @@ describe('loadPersona', () => {
       loadPersona({ client: api, databaseId: DATABASE_ID, personaSlug: 'coder' })
     ).resolves.toMatchObject({ id: 'persona-1' });
     await expect(
-      loadPersona({ client: api, databaseId: DATABASE_ID, personaId: 'persona-1' })
+      loadPersona({ client: api, databaseId: DATABASE_ID, personaId: 'persona-1', personaSlug: 'ignored' })
     ).resolves.toMatchObject({ slug: 'coder' });
+    expect(api.requests).toEqual([
+      {
+        query: expect.stringContaining(`agentPersonas(first: $first, where: $where) { nodes { ${PERSONA_FIELDS} }`),
+        variables: {
+          first: 1, where: { databaseId: { equalTo: DATABASE_ID }, slug: { equalTo: 'coder' } }
+        }
+      },
+      {
+        query: expect.stringContaining(`agentPersonas(where: $where, first: $first) { nodes { ${PERSONA_FIELDS} }`),
+        variables: { where: { id: { equalTo: 'persona-1' } }, first: 1 }
+      }
+    ]);
   });
 
   it('throws when the persona the run was pointed at is absent', async () => {
     await expect(
       loadPersona({ client: new FakePersonaApi(), databaseId: DATABASE_ID, personaSlug: 'ghost' })
     ).rejects.toThrow(PersonaNotFoundError);
+    await expect(
+      loadPersona({ client: new FakePersonaApi([coder]), databaseId: DATABASE_ID, personaId: 'ghost', personaSlug: 'coder' })
+    ).rejects.toThrow('no active agent persona for id ghost');
   });
 });
 
 describe('loadPersonaSkills', () => {
   it('returns the resources the persona names, in order', async () => {
-    const api = new FakePersonaApi([coder], [houseStyle]);
+    const conventions = { ...houseStyle, slug: 'team-conventions' };
+    const api = new FakePersonaApi([coder], [conventions, houseStyle]);
     await expect(
-      loadPersonaSkills({ client: api, databaseId: DATABASE_ID, persona: coder })
-    ).resolves.toEqual([houseStyle]);
+      loadPersonaSkills({
+        client: api, databaseId: DATABASE_ID,
+        persona: { ...coder, resources: ['house-style', null, 'team-conventions'] }
+      })
+    ).resolves.toEqual([houseStyle, conventions]);
+    expect(api.requests[0]).toEqual({
+      query: expect.stringContaining('agentResources(where: $where) { nodes { slug title kind body }'),
+      variables: {
+        where: {
+          databaseId: { equalTo: DATABASE_ID },
+          slug: { in: ['house-style', 'team-conventions'] },
+          isActive: { equalTo: true }
+        }
+      }
+    });
+  });
+
+  it('does not request resources when the persona names none', async () => {
+    const api = new FakePersonaApi();
+    await expect(
+      loadPersonaSkills({ client: api, databaseId: DATABASE_ID, persona: { ...coder, resources: null } })
+    ).resolves.toEqual([]);
+    expect(api.requests).toEqual([]);
   });
 
   it('throws when a named resource is missing rather than running without it', async () => {

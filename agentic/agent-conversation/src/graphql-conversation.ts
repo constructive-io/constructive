@@ -4,10 +4,11 @@
 // a service, a test, an interactive tool. A resource workload uses the node
 // gateway instead (`gateway-conversation.ts`): it holds no tenant credential at
 // all, and the whole point of that lane is that it cannot address a thread it
-// was not launched into. The queries here are the ones the library has always
-// sent; only their caller moved.
+// was not launched into.
 
-import type { GraphQLClient } from './client';
+import { agent } from '@constructive-io/sdk';
+
+import { createGraphQLRequestAdapter, type GraphQLClient } from './client';
 import type {
   AppendMessageInput,
   ConversationClient,
@@ -15,37 +16,35 @@ import type {
   UpdateMessageInput,
   UpdateTaskInput,
 } from './conversation-client';
+import type { MessagePart } from './parts';
 import type { AgentTaskRow, TaskParent } from './tasks';
 import type { AgentMessageRow } from './transcript';
 
-const MESSAGE_FIELDS = 'id threadId authorRole agentId actorId model parts createdAt';
-const TASK_FIELDS = 'id description status orderIndex';
+const MESSAGE_SELECT = {
+  id: true,
+  threadId: true,
+  authorRole: true,
+  agentId: true,
+  actorId: true,
+  model: true,
+  parts: true,
+  createdAt: true,
+} as const;
+const TASK_SELECT = { id: true, description: true, status: true, orderIndex: true } as const;
 
-const CREATE_MESSAGE = `mutation CodeTaskCreateMessage($input: CreateAgentMessageInput!) {
-  createAgentMessage(input: $input) { agentMessage { ${MESSAGE_FIELDS} } }
-}`;
+type MessageCreateData = Parameters<agent.AgentMessageModel['create']>[0]['data'];
+type AgentTaskInput = Parameters<agent.AgentTaskModel['create']>[0]['data'];
 
-const UPDATE_MESSAGE = `mutation CodeTaskUpdateMessage($input: UpdateAgentMessageInput!) {
-  updateAgentMessage(input: $input) { agentMessage { ${MESSAGE_FIELDS} } }
-}`;
+// GraphQL JSON accepts arrays; the SDK represents the scalar as a record.
+function toSdkParts(parts: MessagePart[]): MessageCreateData['parts'] {
+  return parts as unknown as MessageCreateData['parts'];
+}
 
-const NEW_MESSAGES = `query CodeTaskInbox($threadId: UUID!, $after: Datetime) {
-  agentMessages(
-    where: { threadId: { equalTo: $threadId }, createdAt: { greaterThan: $after } }
-    orderBy: [CREATED_AT_ASC]
-    first: 200
-  ) {
-    nodes { ${MESSAGE_FIELDS} }
-  }
-}`;
-
-const CREATE_TASK = `mutation CodeTaskCreateTask($input: CreateAgentTaskInput!) {
-  createAgentTask(input: $input) { agentTask { ${TASK_FIELDS} } }
-}`;
-
-const UPDATE_TASK = `mutation CodeTaskUpdateTask($input: UpdateAgentTaskInput!) {
-  updateAgentTask(input: $input) { agentTask { ${TASK_FIELDS} } }
-}`;
+function toMessageRow(
+  row: Omit<AgentMessageRow, 'parts'> & { parts: MessageCreateData['parts'] | null }
+): AgentMessageRow {
+  return { ...row, parts: row.parts as unknown as AgentMessageRow['parts'] };
+}
 
 export interface GraphQLConversationClientOptions {
   client: GraphQLClient;
@@ -72,6 +71,9 @@ export function createGraphQLConversationClient(
   options: GraphQLConversationClientOptions
 ): ConversationClient {
   const { client, threadId } = options;
+  const { agentMessage, agentTask } = agent.createClient({
+    adapter: createGraphQLRequestAdapter(client),
+  });
   const parent: TaskParent = options.taskParent ?? { column: 'threadId', id: threadId };
   const attribution = {
     ...(options.agentId ? { agentId: options.agentId } : {}),
@@ -80,81 +82,73 @@ export function createGraphQLConversationClient(
 
   return {
     async appendMessage(input: AppendMessageInput): Promise<AgentMessageRow> {
-      const data = await client.request<{
-        createAgentMessage: { agentMessage: AgentMessageRow | null };
-      }>(CREATE_MESSAGE, {
-        input: {
-          agentMessage: {
-            threadId,
-            authorRole: input.authorRole,
-            ...attribution,
-            ...(input.authorRole === 'assistant' && input.model ? { model: input.model } : {}),
-            parts: input.parts,
-          },
+      const data = await agentMessage.create({
+        data: {
+          threadId,
+          authorRole: input.authorRole,
+          ...attribution,
+          ...(input.authorRole === 'assistant' && input.model ? { model: input.model } : {}),
+          parts: toSdkParts(input.parts),
         },
-      });
+        select: MESSAGE_SELECT,
+      }).unwrap();
       const message = data.createAgentMessage?.agentMessage;
       if (!message) throw new Error('createAgentMessage returned no message');
-      return message;
+      return toMessageRow(message);
     },
 
     async updateMessage(input: UpdateMessageInput): Promise<AgentMessageRow> {
-      const data = await client.request<{
-        updateAgentMessage: { agentMessage: AgentMessageRow | null };
-      }>(UPDATE_MESSAGE, {
-        input: { id: input.messageId, agentMessagePatch: { parts: input.parts } },
-      });
+      const data = await agentMessage.update({
+        where: { id: input.messageId },
+        data: { parts: toSdkParts(input.parts) },
+        select: MESSAGE_SELECT,
+      }).unwrap();
       const message = data.updateAgentMessage?.agentMessage;
       if (!message) {
         throw new Error(`updateAgentMessage returned no message for ${input.messageId}`);
       }
-      return message;
+      return toMessageRow(message);
     },
 
     async newMessages(after: string): Promise<AgentMessageRow[]> {
-      const data = await client.request<{ agentMessages: { nodes: AgentMessageRow[] } }>(
-        NEW_MESSAGES,
-        { threadId, after }
-      );
-      return data.agentMessages?.nodes ?? [];
+      const data = await agentMessage.findMany({
+        where: { threadId: { equalTo: threadId }, createdAt: { greaterThan: after } },
+        orderBy: ['CREATED_AT_ASC'],
+        first: 200,
+        select: MESSAGE_SELECT,
+      }).unwrap();
+      return (data.agentMessages?.nodes ?? []).map(toMessageRow);
     },
 
     async createTask(input: CreateTaskInput): Promise<AgentTaskRow> {
-      const data = await client.request<{ createAgentTask: { agentTask: AgentTaskRow | null } }>(
-        CREATE_TASK,
-        {
-          input: {
-            agentTask: {
-              [parent.column]: parent.id,
-              description: input.description,
-              status: input.status,
-              orderIndex: input.orderIndex,
-              source: options.taskSource ?? 'agent',
-              ...(options.actorId ? { actorId: options.actorId } : {}),
-              ...(input.error ? { error: input.error } : {}),
-            },
-          },
-        }
-      );
+      const data = await agentTask.create({
+        // The pinned agent SDK models plan-backed tasks. Some tenants provision thread-backed tasks.
+        data: {
+          [parent.column]: parent.id,
+          description: input.description,
+          status: input.status,
+          orderIndex: input.orderIndex,
+          source: options.taskSource ?? 'agent',
+          ...(options.actorId ? { actorId: options.actorId } : {}),
+          ...(input.error ? { error: input.error } : {}),
+        } as AgentTaskInput,
+        select: TASK_SELECT,
+      }).unwrap();
       const task = data.createAgentTask?.agentTask;
       if (!task) throw new Error(`createAgentTask returned no task for "${input.description}"`);
       return task;
     },
 
     async updateTask(input: UpdateTaskInput): Promise<AgentTaskRow> {
-      const data = await client.request<{ updateAgentTask: { agentTask: AgentTaskRow | null } }>(
-        UPDATE_TASK,
-        {
-          input: {
-            id: input.taskId,
-            agentTaskPatch: {
-              status: input.status,
-              orderIndex: input.orderIndex,
-              ...(input.error ? { error: input.error } : {}),
-            },
-          },
-        }
-      );
+      const data = await agentTask.update({
+        where: { id: input.taskId },
+        data: {
+          status: input.status,
+          orderIndex: input.orderIndex,
+          ...(input.error ? { error: input.error } : {}),
+        },
+        select: TASK_SELECT,
+      }).unwrap();
       const task = data.updateAgentTask?.agentTask;
       if (!task) throw new Error(`updateAgentTask returned no task for ${input.taskId}`);
       return task;
