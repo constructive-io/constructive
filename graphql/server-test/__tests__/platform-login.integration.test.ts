@@ -301,7 +301,8 @@ it('resolves the agent chat loader as the login: every entity scope with its mem
     taskTableName: `${name}_agent_task`,
     membershipsSchemaName: 'tenant-memberships-public',
     membershipsTableName: `${name}_memberships`,
-    membershipsEntityField: 'entity_id'
+    membershipsEntityField: 'entity_id',
+    hasThreadStatus: false
   });
   expect(await agentChatLoader.resolve(ctx)).toEqual({ scopes: [scope('data_room'), scope('org')] });
   agentChatLoader.invalidate();
