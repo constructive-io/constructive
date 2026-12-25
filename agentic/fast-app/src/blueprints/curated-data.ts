@@ -1145,14 +1145,30 @@ export const agentic_crm: CuratedBlueprint = {
               "application/msword",
               "application/vnd.openxmlformats-officedocument.%",
               "application/vnd.ms-excel",
-              "application/vnd.ms-powerpoint"
+              "application/vnd.ms-powerpoint",
+              "image/png",
+              "image/jpeg",
+              "image/tiff"
             ],
             "routes": [
               {
                 "mime_patterns": [
-                  "application/vnd.openxmlformats-officedocument.%"
+                  "application/vnd.openxmlformats-officedocument.%",
+                  "application/msword",
+                  "application/vnd.ms-excel",
+                  "application/vnd.ms-powerpoint",
+                  "text/html%",
+                  "application/xhtml+xml%",
+                  "message/rfc822%"
                 ],
                 "task_identifier": "office:extract_file_text"
+              },
+              {
+                "mime_patterns": [
+                  "audio/%",
+                  "video/%"
+                ],
+                "task_identifier": "media:extract_file_text"
               }
             ]
           }
@@ -2326,6 +2342,7 @@ export const agentic_crm: CuratedBlueprint = {
     {
       "scope": "org",
       "has_agents": true,
+      "has_participants": true,
       "has_resources": true,
       "has_runs": true
     }
@@ -2366,14 +2383,30 @@ export const data_room: CuratedBlueprint = {
               "application/msword",
               "application/vnd.openxmlformats-officedocument.%",
               "application/vnd.ms-excel",
-              "application/vnd.ms-powerpoint"
+              "application/vnd.ms-powerpoint",
+              "image/png",
+              "image/jpeg",
+              "image/tiff"
             ],
             "routes": [
               {
                 "mime_patterns": [
-                  "application/vnd.openxmlformats-officedocument.%"
+                  "application/vnd.openxmlformats-officedocument.%",
+                  "application/msword",
+                  "application/vnd.ms-excel",
+                  "application/vnd.ms-powerpoint",
+                  "text/html%",
+                  "application/xhtml+xml%",
+                  "message/rfc822%"
                 ],
                 "task_identifier": "office:extract_file_text"
+              },
+              {
+                "mime_patterns": [
+                  "audio/%",
+                  "video/%"
+                ],
+                "task_identifier": "media:extract_file_text"
               }
             ]
           }
@@ -3242,14 +3275,30 @@ export const fundraise: CuratedBlueprint = {
               "application/msword",
               "application/vnd.openxmlformats-officedocument.%",
               "application/vnd.ms-excel",
-              "application/vnd.ms-powerpoint"
+              "application/vnd.ms-powerpoint",
+              "image/png",
+              "image/jpeg",
+              "image/tiff"
             ],
             "routes": [
               {
                 "mime_patterns": [
-                  "application/vnd.openxmlformats-officedocument.%"
+                  "application/vnd.openxmlformats-officedocument.%",
+                  "application/msword",
+                  "application/vnd.ms-excel",
+                  "application/vnd.ms-powerpoint",
+                  "text/html%",
+                  "application/xhtml+xml%",
+                  "message/rfc822%"
                 ],
                 "task_identifier": "office:extract_file_text"
+              },
+              {
+                "mime_patterns": [
+                  "audio/%",
+                  "video/%"
+                ],
+                "task_identifier": "media:extract_file_text"
               }
             ]
           }
@@ -4165,14 +4214,30 @@ export const fundraise: CuratedBlueprint = {
               "application/msword",
               "application/vnd.openxmlformats-officedocument.%",
               "application/vnd.ms-excel",
-              "application/vnd.ms-powerpoint"
+              "application/vnd.ms-powerpoint",
+              "image/png",
+              "image/jpeg",
+              "image/tiff"
             ],
             "routes": [
               {
                 "mime_patterns": [
-                  "application/vnd.openxmlformats-officedocument.%"
+                  "application/vnd.openxmlformats-officedocument.%",
+                  "application/msword",
+                  "application/vnd.ms-excel",
+                  "application/vnd.ms-powerpoint",
+                  "text/html%",
+                  "application/xhtml+xml%",
+                  "message/rfc822%"
                 ],
                 "task_identifier": "office:extract_file_text"
+              },
+              {
+                "mime_patterns": [
+                  "audio/%",
+                  "video/%"
+                ],
+                "task_identifier": "media:extract_file_text"
               }
             ]
           }
@@ -4497,6 +4562,15 @@ export const fundraise: CuratedBlueprint = {
           "download_url_expiry_seconds": 1200,
           "default_max_file_size": 1073741824
         }
+      ],
+      "agents": [
+        {
+          "has_agents": true,
+          "has_participants": true,
+          "has_resources": true,
+          "has_runs": true,
+          "has_attachments": true
+        }
       ]
     }
   ],
@@ -4504,6 +4578,7 @@ export const fundraise: CuratedBlueprint = {
     {
       "scope": "org",
       "has_agents": true,
+      "has_participants": true,
       "has_resources": true,
       "has_runs": true
     }
