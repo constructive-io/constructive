@@ -369,6 +369,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** The tables an entity's conversations live in, quoted for interpolation. */
 interface ChatTables {
   thread: string;
+  hasThreadStatus?: boolean;
   message: string | null;
   entityColumn: string;
 }
@@ -411,6 +412,7 @@ async function resolveChatTables(
   const scope: AgentChatScope = candidates[matches[0].idx];
   return {
     thread: tableRef(scope.schemaName, scope.threadTableName),
+    hasThreadStatus: scope.hasThreadStatus,
     message: scope.messageTableName ? tableRef(scope.schemaName, scope.messageTableName) : null,
     entityColumn: escapeIdentifier(scope.entityField)
   };
@@ -551,6 +553,35 @@ async function handleSendMessage(
     }
   }
 
+  const setTurnStatus = async (status: 'working' | 'idle' | 'failed'): Promise<void> => {
+    if (!tables.hasThreadStatus) return;
+    const reason = status === 'idle' ? 'finished' : status === 'failed' ? 'error' : null;
+    await ctx.withPgClient(async (client) => {
+      await client.query(
+        `UPDATE ${tables.thread} SET status = $1, status_reason = $2, status_note = NULL
+         WHERE id = $3 AND ${tables.entityColumn} = $4`,
+        [status, reason, threadId, entityId]
+      );
+    });
+  };
+
+  await setTurnStatus('working');
+  try {
+    await runTurn(req, res, {
+      ctx, chatAdapter, model, body, entityId, userId, threadId, tables, billing,
+      meterSlug, hasThreadStatus: tables.hasThreadStatus === true, setTurnStatus
+    }, threadRow);
+  } catch (err) {
+    await setTurnStatus('failed').catch(statusErr => log.error('Failed to update thread status:', statusErr));
+    throw err;
+  }
+}
+
+async function runTurn(
+  req: Request, res: Response, turn: Omit<MessageContext, 'llmMessages' | 'startTime'>, threadRow: ThreadRow
+): Promise<void> {
+  const { ctx, body, tables, threadId, userId } = turn;
+
   // Persist user messages
   await ctx.withPgClient(async (client) => {
     for (const msg of body.messages) {
@@ -595,27 +626,17 @@ async function handleSendMessage(
     }
   }
 
-  const startTime = Date.now();
-  const shouldStream = body.stream !== false;
-
-  if (shouldStream) {
-    await handleStreamingResponse(req, res, {
-      ctx, chatAdapter, model, llmMessages, body,
-      entityId, userId, threadId,
-      tables,
-      billing, startTime, meterSlug
-    });
+  const message = { ...turn, llmMessages, startTime: Date.now() };
+  if (body.stream !== false) {
+    await handleStreamingResponse(req, res, message);
   } else {
-    await handleBatchResponse(req, res, {
-      ctx, chatAdapter, model, llmMessages, body,
-      entityId, userId, threadId,
-      tables,
-      billing, startTime, meterSlug
-    });
+    await handleBatchResponse(req, res, message);
   }
 }
 
 interface MessageContext {
+  hasThreadStatus: boolean;
+  setTurnStatus: (status: 'working' | 'idle' | 'failed') => Promise<void>;
   ctx: NonNullable<Request['constructive']>;
   chatAdapter: ResolvedChatAdapter;
   model: string;
@@ -680,6 +701,7 @@ async function handleStreamingResponse(
     if (failure) {
       // Headers are sent: the failure travels as an event, and no reply is stored.
       log.error('Model provider failed:', failure);
+      await mc.setTurnStatus('failed');
       res.write(`data: ${JSON.stringify({ id: messageId, error: { message: 'Model provider failed' } })}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
@@ -696,19 +718,22 @@ async function handleStreamingResponse(
       totalTokens: result.usage.totalTokens
     };
 
-    res.write('data: [DONE]\n\n');
-    res.end();
-
-    // Persist assistant message (fire-and-forget)
-    if (content) {
-      ctx.withPgClient(async (client) => {
-        await client.query(
-          `INSERT INTO ${tables.message}
+    const persistAssistant = () => ctx.withPgClient(async (client) => {
+      await client.query(
+        `INSERT INTO ${tables.message}
            (thread_id, actor_id, ${tables.entityColumn}, author_role, parts, model)
            VALUES ($1, $2, (SELECT ${tables.entityColumn} FROM ${tables.thread} WHERE id = $1), $3, $4, $5)`,
-          [threadId, userId, 'assistant', JSON.stringify([{ type: 'text', text: content }]), model]
-        );
-      }).catch((err) => log.error('Failed to persist assistant message:', err));
+        [threadId, userId, 'assistant', JSON.stringify([{ type: 'text', text: content }]), model]
+      );
+    });
+    if (mc.hasThreadStatus) {
+      if (content) await persistAssistant();
+      await mc.setTurnStatus('idle');
+    }
+    res.write('data: [DONE]\n\n');
+    res.end();
+    if (content && !mc.hasThreadStatus) {
+      void persistAssistant().catch(err => log.error('Failed to persist assistant message:', err));
     }
 
     // Record billing usage + inference log (fire-and-forget)
@@ -732,6 +757,7 @@ async function handleStreamingResponse(
     }
   } catch (streamErr: any) {
     log.error('Streaming error:', streamErr);
+    await mc.setTurnStatus('failed').catch(err => log.error('Failed to update thread status:', err));
     const errorEvent = { error: { message: streamErr.message, type: 'stream_error' } };
     res.write(`data: ${JSON.stringify(errorEvent)}\n\n`);
     res.write('data: [DONE]\n\n');
@@ -761,6 +787,7 @@ async function handleBatchResponse(
   const failure = providerFailure(result);
   if (failure) {
     log.error('Model provider failed:', failure);
+    await mc.setTurnStatus('failed');
     res.status(502).json({ error: 'Model provider failed' });
     return;
   }
@@ -808,6 +835,7 @@ async function handleBatchResponse(
     }).catch(() => {});
   }
 
+  await mc.setTurnStatus('idle');
   res.json({
     id: `msg_${Date.now()}`,
     choices: [{

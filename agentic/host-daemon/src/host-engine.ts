@@ -993,7 +993,9 @@ export class HostEngine implements HostController {
               record.summary.status = 'waiting_approval';
               this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
 
-              const decision = await this.approvals.request({ ...req, chatId }, abort.signal);
+              const pending = this.approvals.request({ ...req, chatId }, abort.signal);
+              this.scheduleMirror(chatId);
+              const decision = await pending;
 
               if (tool) {
                 tool.status = decision === 'deny' ? 'denied' : 'approved';
@@ -1001,6 +1003,7 @@ export class HostEngine implements HostController {
               if (!abort.signal.aborted) {
                 record.summary.status = 'running';
                 this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+                this.scheduleMirror(chatId);
               }
               return decision;
             },

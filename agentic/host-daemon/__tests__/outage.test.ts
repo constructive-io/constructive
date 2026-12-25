@@ -154,6 +154,29 @@ describe('sync mirror retry', () => {
     messages: [...snapshot.messages, { id: 'a1', role: 'assistant', text: 'done', at: 3 }],
   } as HostChatSnapshot;
 
+  it('mirrors approval waiting details and resumes without a new transcript entry', async () => {
+    const updateRun = jest.fn(async () => {});
+    const mirror = createRunLogSyncMirror({
+      gql: {
+        listRuns: async () => [],
+        createRun: async () => ({ id: 'run-1' }),
+        appendEvent: async () => {},
+        listEvents: async () => [],
+        updateRun,
+      } as never,
+    });
+    await mirror.onSnapshotChanged({
+      ...running,
+      pendingApprovals: [{ id: 'approval-1', chatId: running.chat.id, tool: 'tool',
+        title: 'Approve tool', message: 'Approve this tool call', createdAt: 1 }],
+    }, workspace);
+    expect(updateRun).toHaveBeenLastCalledWith('run-1', {
+      status: 'waiting', statusReason: 'approval', statusNote: 'Waiting for tool approval',
+    });
+    await mirror.onSnapshotChanged(running, workspace);
+    expect(updateRun).toHaveBeenLastCalledWith('run-1', { status: 'running' });
+  });
+
   it('does not let a retry of a running snapshot overwrite the queued completion', async () => {
     const statuses: string[] = [];
     let calls = 0;
@@ -244,7 +267,7 @@ describe('sync mirror retry', () => {
     await done;
     await mirror.flush();
 
-    expect(statuses).toEqual(['running', 'idle']);
+    expect(statuses).toEqual(['running', 'waiting', 'idle']);
     const asked = events.findIndex((event) => event.includes('p1'));
     const answered = events.findIndex((event) => event.includes('"done"'));
     expect(asked).toBeGreaterThanOrEqual(0);

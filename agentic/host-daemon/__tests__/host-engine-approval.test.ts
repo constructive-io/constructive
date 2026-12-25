@@ -15,11 +15,55 @@ import {
   type HarnessTurnCallbacks,
 } from '../src/harness';
 import { HostEngine } from '../src/host-engine';
+import { createRunLogSyncMirror } from '../src/sync-mirror';
 import type { HostApprovalDecision } from '../src/types';
 import { until } from './test-helpers';
 
 // The ask pi-harness sends: pi's `confirm(title, message)` carries no tool call id.
 const SHELL_ASK = { tool: 'confirm', title: 'Allow shell command?', message: 'echo deny-me' };
+
+test('the live approval path mirrors waiting before a decision and running after it', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-approval-mirror-'));
+  const updateRun = jest.fn(async (_id: string, _patch: { status?: string }) => {});
+  const mirror = createRunLogSyncMirror({
+    gql: {
+      listRuns: async () => [],
+      createRun: async () => ({ id: 'run-1' }),
+      appendEvent: async () => {},
+      listEvents: async () => [],
+      updateRun,
+    } as never,
+  });
+  const engine = new HostEngine({
+    hostId: 'h1',
+    kind: 'headless',
+    harness: createScriptedHarness(async ({ callbacks }) => {
+      await callbacks.requestApproval(SHELL_ASK);
+      return { finalText: 'done' };
+    }),
+    mirror,
+    initialWorkspaces: [{ id: 'ws', name: 'demo', cwd: dir }],
+  });
+  try {
+    const chat = await engine.createChat({ workspaceId: 'ws' });
+    await engine.prompt(chat.id, { text: 'go' });
+    const [ask] = await until(async () => {
+      const asks = await engine.listApprovals(chat.id);
+      return asks.length > 0 && asks;
+    });
+    await mirror.flush(chat.id);
+    expect(updateRun).toHaveBeenLastCalledWith('run-1', {
+      status: 'waiting', statusReason: 'approval', statusNote: 'Waiting for tool approval',
+    });
+    await engine.resolveApproval(ask.id, 'allow');
+    await until(async () => (await engine.getChatSnapshot(chat.id))?.activeTurnId === null);
+    await mirror.flush(chat.id);
+    const statuses = updateRun.mock.calls.flatMap(([, patch]) => patch.status ? [patch.status] : []);
+    expect(statuses.slice(-3)).toEqual(['waiting', 'running', 'idle']);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
 
 async function runTurn(
   script: (callbacks: HarnessTurnCallbacks) => Promise<void>,

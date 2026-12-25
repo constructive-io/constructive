@@ -518,11 +518,14 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
     workspace: HostWorkspace,
   ): Promise<void> => {
     state.latest = { snapshot, workspace };
+    const waiting = snapshot.pendingApprovals.length > 0;
+    const desiredStatus: RunStatus = waiting ? 'waiting' : snapshot.activeTurnId ? 'running' : 'idle';
     const fresh = projectDeltaEntries(state, snapshot, workspace);
     if (fresh.length > 0) {
       state.pendingEntries.push(...fresh);
     }
-    if (state.pendingEntries.length === 0 && !state.statusBehind) return;
+    if (state.pendingEntries.length === 0 && !state.statusBehind &&
+        (!gqlClient || !state.cachedGqlTarget || state.lastRunStatus === desiredStatus)) return;
 
     let target: ResolvedRunLogTarget | null;
     try {
@@ -547,17 +550,19 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
     try {
       const records = fitted.length
         ? await target.store.append(target.runId, fitted, {
-            transcriptFormat: PI_TRANSCRIPT_FORMAT,
-            transcriptVersion: PI_TRANSCRIPT_VERSION,
-          })
+          transcriptFormat: PI_TRANSCRIPT_FORMAT,
+          transcriptVersion: PI_TRANSCRIPT_VERSION,
+        })
         : [];
       state.pendingEntries = [];
       state.statusBehind = false;
       if (gqlClient && state.cachedGqlTarget) {
-        const desiredStatus: RunStatus = snapshot.activeTurnId ? 'running' : 'idle';
         if (state.lastRunStatus !== desiredStatus) {
           try {
-            await gqlClient.updateRun(state.cachedGqlTarget.runId, { status: desiredStatus });
+            await gqlClient.updateRun(state.cachedGqlTarget.runId, {
+              status: desiredStatus,
+              ...(waiting ? { statusReason: 'approval', statusNote: 'Waiting for tool approval' } : {}),
+            });
             state.lastRunStatus = desiredStatus;
           } catch (err) {
             state.statusBehind = true;
