@@ -1,7 +1,7 @@
 import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
 import { createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
-import { createContextMiddleware, createDefaultRegistry } from '@constructive-io/express-context';
+import { createContextMiddleware } from '@constructive-io/express-context';
 import { getEnvOptions, resolveRouterPgConfig } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { serverHttpDefaults } from '@constructive-io/graphql-types';
@@ -32,7 +32,7 @@ import {
   isLoopbackHost
 } from './diagnostics/observability';
 import { createAdmissionControlMiddleware } from './middleware/admission-control';
-import { createApiMiddleware } from './middleware/api';
+import { createApiMiddleware, createRequestLoaderRegistry } from './middleware/api';
 import { createAuthenticateMiddleware, getBearerToken } from './middleware/auth';
 // Auth cookie handling is done via AuthCookiePlugin in grafserv
 import { clientIpMiddleware } from './middleware/client-ip';
@@ -224,7 +224,7 @@ class Server {
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
     app.use(createContextMiddleware({
       getRoutingPool: () => activeRoutingPool(effectiveOpts),
-      loaders: createDefaultRegistry()
+      loaders: createRequestLoaderRegistry(effectiveOpts)
     }));
     // A suspended (or unknown) database is refused before anything is spent on
     // the request; billing and platform admins set that state, the loader reads it.

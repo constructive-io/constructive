@@ -313,6 +313,14 @@ export const routeToApiStructure = (
   route: ResolvedRoute,
   opts: ApiOptions
 ): ApiStructure | null => {
+  const details = routeToApiDetails(route, opts);
+  return details && { ...details, tenantPool: servedDatabasePool(opts) };
+};
+
+export const routeToApiDetails = (
+  route: ResolvedRoute,
+  opts: ApiOptions
+): Omit<ApiStructure, 'tenantPool'> | null => {
   if (route.target_module !== 'apis' && route.target_module !== 'api') {
     return null;
   }
@@ -327,7 +335,6 @@ export const routeToApiStructure = (
 
   return {
     apiId,
-    tenantPool: servedDatabasePool(opts),
     anonRole: requireApiRole('anon_role', config.anon_role, apiId),
     roleName: requireApiRole('role_name', config.role_name, apiId),
     schema: config.schemas,

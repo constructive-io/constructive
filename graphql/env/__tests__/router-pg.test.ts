@@ -70,6 +70,23 @@ describe('router database configuration', () => {
       .toEqual({ database: 'routing', pool: { max: 5 } });
   });
 
+  it.each([['true', true], ['false', false]])('parses the placement-routing flag (%s)', (value, placementRouting) => {
+    const opts = getEnvOptions({}, cwd, { PGDATABASE: 'served', ROUTER_PG_PLACEMENT_ROUTING: value });
+    expect(opts.routerPg).toEqual({ placementRouting });
+    expect(resolveRouterPgConfig(opts)).toBe(opts.pg);
+  });
+
+  it('retains the credential resolver in options but not in router connection configuration', () => {
+    const resolvePlacementCredentials = () => ({ user: 'tenant-login' });
+    const opts = getEnvOptions({ routerPg: { placementRouting: true, resolvePlacementCredentials } }, cwd, {
+      PGDATABASE: 'served',
+      ROUTER_PGDATABASE: 'router'
+    });
+    expect(opts.routerPg.resolvePlacementCredentials).toBe(resolvePlacementCredentials);
+    expect(resolveRouterPgConfig(opts)).toEqual({ ...opts.pg, database: 'router', pool: {} });
+    expect(resolveRouterPgConfig({ ...opts, routerPg: { resolvePlacementCredentials } })).toBe(opts.pg);
+  });
+
   it('inherits served connection and pool settings when only some values are overridden', () => {
     const pg = { host: 'db', port: 5432, user: 'login', password: 'test-password',
       database: 'served', pool: { max: 5, queryTimeoutMillis: 30000 } };

@@ -26,9 +26,9 @@ export interface QueryablePool {
   end(): Promise<void>;
 }
 
-export type PgPoolFactory = (
-  config: Partial<PgConfig> & { pool?: PgPoolConfig }
-) => pg.Pool | QueryablePool;
+export type PgPoolOptions = Partial<PgConfig> & { pool?: PgPoolConfig; ssl?: boolean };
+
+export type PgPoolFactory = (config: PgPoolOptions) => pg.Pool | QueryablePool;
 
 let activeFactory: PgPoolFactory | undefined;
 

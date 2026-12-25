@@ -98,6 +98,17 @@ separate router database is queried in the background. The server logs
 without changing the response. Disable shadow reads to use the configured
 router database for live routing.
 
+Set `routerPg.placementRouting: true` or `ROUTER_PG_PLACEMENT_ROUTING=true`
+to serve GraphQL from the tenant placement returned by the router database.
+The router login needs access to `router_private.resolve_placement(uuid)`.
+Requests recheck the active placement on every request, including cached
+routes. A missing, inactive, or stale placement returns HTTP 503 instead of
+using the served database. An updated generation invalidates the cached route
+and handler; a changed connection replaces the old pool. Placement TLS is
+enforced when enabled in the directory. By default tenant connections use the
+served database credentials; programmatic callers can supply
+`routerPg.resolvePlacementCredentials` to look up a placement's secret reference.
+
 ## Schema notification recovery
 
 `GraphQLServer()` starts a dedicated `LISTEN "schema:update"` session on the

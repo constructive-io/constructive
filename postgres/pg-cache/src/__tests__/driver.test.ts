@@ -131,6 +131,19 @@ describe('pg-cache pool-factory seam', () => {
     }
   });
 
+  it('separates explicit TLS policies and evicts only the requested pool', async () => {
+    const cfg = freshConfig();
+    const encrypted = getPgPool({ ...cfg, ssl: true });
+    const unencrypted = getPgPool({ ...cfg, ssl: false });
+    expect(encrypted).not.toBe(unencrypted);
+    expect(encrypted.options.ssl).toBe(true);
+    expect(unencrypted.options.ssl).toBe(false);
+    pgCache.deletePool(encrypted);
+    await pgCache.waitForDisposals();
+    expect(encrypted.ended).toBe(true);
+    expect(getPgPool({ ...cfg, ssl: false })).toBe(unencrypted);
+  });
+
   it('does not cache a failed pool creation', () => {
     const cfg = freshConfig();
     const pool = createMockPool();

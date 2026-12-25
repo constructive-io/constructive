@@ -8,6 +8,7 @@ import { IncomingMessage, ServerResponse } from 'http';
 import type { Socket } from 'net';
 import type { Duplex } from 'stream';
 
+import { createRequestLoaderRegistry } from './api';
 import { authenticateRequest, getBearerToken } from './auth';
 import { activeRoutingPool } from './routing';
 
@@ -246,7 +247,10 @@ export async function authenticatedWebSocketRequest(
   if (!req.token && requiresAuth) {
     throw new SafeError('Authentication required', { code: 'UNAUTHENTICATED' });
   }
-  req.constructive = buildContext(req, { getRoutingPool: () => activeRoutingPool(opts), loaders });
+  req.constructive = buildContext(req, {
+    getRoutingPool: () => activeRoutingPool(opts),
+    loaders: opts.routerPg?.placementRouting === true ? createRequestLoaderRegistry(opts) : loaders
+  });
   const standing = await req.constructive?.useModule('standing');
   if (standing && (!standing.exists || standing.suspended)) {
     throw new SafeError('Access suspended', { code: 'ACCESS_SUSPENDED' });
