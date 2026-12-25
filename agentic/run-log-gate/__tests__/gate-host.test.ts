@@ -31,6 +31,23 @@ describe('createRunLogGateHost', () => {
     expect(host().hasUI).toBe(true);
   });
 
+  it('marks a request as waiting for approval and resumes after a decision', async () => {
+    const setRunState = jest.fn(async () => {});
+    const pending = host({ setRunState }).confirmTool('call-1', 'Allow tool?', '', undefined, TARGET);
+    await flush();
+    expect(setRunState).toHaveBeenCalledWith({
+      status: 'waiting', statusReason: 'approval', statusNote: 'Waiting for tool approval'
+    });
+    await resolveApproval(store, 'run-1', { toolCallId: 'call-1', decision: 'approved' });
+    await expect(pending).resolves.toBe(true);
+    expect(setRunState).toHaveBeenLastCalledWith({ status: 'running' });
+  });
+
+  it('propagates a failed status write', async () => {
+    const gate = host({ setRunState: async () => { throw new Error('write failed'); } });
+    await expect(gate.confirmTool('call-1', 'Allow tool?', '', undefined, TARGET)).rejects.toThrow('write failed');
+  });
+
   it('asks in the log, with the target, the title and the message a human reads', async () => {
     const requested: unknown[] = [];
     const gate = host({ onRequested: (request) => requested.push(request) });

@@ -199,6 +199,7 @@ export interface AgentChatScope {
   entityField: string;
   schemaName: string;
   threadTableName: string | null;
+  hasThreadStatus?: boolean;
   messageTableName: string | null;
   taskTableName: string | null;
   membershipsSchemaName: string;

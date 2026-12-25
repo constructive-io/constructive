@@ -40,6 +40,7 @@ import {
   serverAppendDocument,
 } from './documents';
 import { type RunLogNames, runLogNames } from './names';
+import type { StatusDetails, ThreadStatus } from './thread-status';
 import type { GraphqlRequest } from './transport';
 
 const GRAPHQL_JSON_PARSER_LIMIT_BYTES = 100 * 1024;
@@ -49,6 +50,7 @@ export type RunStatus =
   | 'running'
   | 'waiting'
   | 'idle'
+  | 'interrupted'
   | 'succeeded'
   | 'failed'
   | 'cancelled';
@@ -76,7 +78,7 @@ export const isTerminalStatus = (status: string): boolean =>
  * execution and is null for an idle run — the attach/detach history lives in the
  * log, so a null here means "holds no compute right now", never "never ran".
  */
-export interface RunSummary {
+export interface RunSummary extends StatusDetails {
   id: string;
   threadId: string | null;
   /** Who invoked the run. */
@@ -122,7 +124,7 @@ export interface CreateRunInput {
 }
 
 /** The lifecycle columns a host that owns a run moves as it runs. */
-export interface RunPatch {
+export interface RunPatch extends StatusDetails {
   status?: RunStatus;
   error?: string | null;
   startedAt?: string | null;
@@ -135,10 +137,15 @@ export interface CreateThreadInput {
   mode?: 'ask' | 'agent';
 }
 
-export interface ThreadSummary {
+export interface ThreadSummary extends StatusDetails {
   id: string;
+  status?: string;
   title: string | null;
   createdAt: string | null;
+}
+
+export interface ThreadPatch extends StatusDetails {
+  status?: ThreadStatus;
 }
 
 export interface ListRunsArgs {
@@ -153,6 +160,8 @@ export interface RunLogClientOptions {
   runTable?: string;
   eventTable?: string;
   threadTable?: string;
+  /** Select status metadata on modules provisioned with thread status support. */
+  hasThreadStatus?: boolean;
   /** Use the server-owned append mutation. Enable only on a schema that exposes it. */
   serverOwnedAppend?: boolean;
   /**
@@ -198,6 +207,7 @@ export class GraphqlRunLogClient implements RunLogStore {
   readonly readers: TranscriptReaderRegistry;
   private readonly request: GraphqlRequest;
   private readonly serverOwnedAppend: boolean;
+  private readonly hasThreadStatus: boolean;
   private readonly maxAppendAttempts: number;
   private readonly newId: () => string;
   private readonly now: () => Date;
@@ -205,6 +215,7 @@ export class GraphqlRunLogClient implements RunLogStore {
   constructor(options: RunLogClientOptions) {
     this.request = options.request;
     this.serverOwnedAppend = options.serverOwnedAppend ?? false;
+    this.hasThreadStatus = options.hasThreadStatus ?? false;
     this.names = runLogNames(
       options.runTable,
       options.eventTable,
@@ -222,7 +233,7 @@ export class GraphqlRunLogClient implements RunLogStore {
     if (args.threadId) where.threadId = { equalTo: args.threadId };
     if (args.status) where.status = { equalTo: args.status };
     const data = await this.request<Record<string, { nodes: RunSummary[] }>>(
-      runsDocument(this.names),
+      runsDocument(this.names, this.hasThreadStatus),
       {
         first: args.first ?? DEFAULT_RUN_LIMIT,
         where: Object.keys(where).length > 0 ? where : undefined,
@@ -239,7 +250,7 @@ export class GraphqlRunLogClient implements RunLogStore {
   async createThread(input: CreateThreadInput = {}): Promise<ThreadSummary> {
     const data = await this.request<
       Record<string, Record<string, ThreadSummary | undefined>>
-    >(createThreadDocument(this.names), {
+    >(createThreadDocument(this.names, this.hasThreadStatus), {
       input: {
         [this.names.thread]: {
           ...(input.title === undefined ? {} : { title: input.title }),
@@ -260,7 +271,7 @@ export class GraphqlRunLogClient implements RunLogStore {
   async createRun(input: CreateRunInput): Promise<RunSummary> {
     const data = await this.request<
       Record<string, Record<string, RunSummary | undefined>>
-    >(createRunDocument(this.names), {
+    >(createRunDocument(this.names, this.hasThreadStatus), {
       input: {
         [this.names.run]: {
           threadId: input.threadId,
@@ -290,7 +301,7 @@ export class GraphqlRunLogClient implements RunLogStore {
     }
     const data = await this.request<
       Record<string, Record<string, RunSummary | undefined>>
-    >(advanceRunDocument(this.names), {
+    >(advanceRunDocument(this.names, this.hasThreadStatus), {
       input: { id: runId, [this.names.runPatch]: patch },
     });
     const run = data[this.names.updateRun]?.[this.names.run];
@@ -302,9 +313,28 @@ export class GraphqlRunLogClient implements RunLogStore {
     return run;
   }
 
+  async updateThread(threadId: string, patch: ThreadPatch): Promise<ThreadSummary> {
+    if (Object.keys(patch).length === 0) {
+      throw new Error(`thread ${threadId}: updateThread called with an empty patch`);
+    }
+    const { thread, threadType } = this.names;
+    const mutation = `update${threadType}`;
+    const data = await this.request<Record<string, Record<string, ThreadSummary | undefined>>>(
+      `mutation UpdateThread($input: Update${threadType}Input!) {
+        ${mutation}(input: $input) {
+          ${thread} { id title createdAt status ${this.hasThreadStatus ? 'statusReason statusNote statusChangedAt' : ''} }
+        }
+      }`,
+      { input: { id: threadId, [`${thread}Patch`]: patch } },
+    );
+    const updated = data[mutation]?.[thread];
+    if (!updated) throw new Error(`thread ${threadId} was not updated; it is not visible or not writable by this user`);
+    return updated;
+  }
+
   async getRun(runId: string): Promise<RunSummary> {
     const data = await this.request<Record<string, { nodes: RunSummary[] }>>(
-      runDocument(this.names),
+      runDocument(this.names, this.hasThreadStatus),
       { where: { id: { equalTo: runId } } }
     );
     const run = data[this.names.runs].nodes[0];

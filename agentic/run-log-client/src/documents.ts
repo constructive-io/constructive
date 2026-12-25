@@ -35,6 +35,10 @@ export const RUN_FIELDS = `
       finishedAt
       createdAt`;
 
+const STATUS_FIELDS = 'statusReason statusNote statusChangedAt';
+const runFields = (hasThreadStatus: boolean): string =>
+  hasThreadStatus ? `${RUN_FIELDS} ${STATUS_FIELDS}` : RUN_FIELDS;
+
 // The columns are named for what they describe rather than for the harness that
 // writes them, which is the shape `@agentic-kit/run-log`'s record asserts.
 export const EVENT_FIELDS = `
@@ -45,18 +49,18 @@ export const EVENT_FIELDS = `
       transcriptVersion
       entry`;
 
-export const runsDocument = (names: RunLogNames): string => `
+export const runsDocument = (names: RunLogNames, hasThreadStatus = false): string => `
 query Runs($first: Int!, $where: ${names.runType}Filter) {
   ${names.runs}(first: $first, where: $where, orderBy: [CREATED_AT_DESC]) {
-    nodes {${RUN_FIELDS}
+    nodes {${runFields(hasThreadStatus)}
     }
   }
 }`;
 
-export const runDocument = (names: RunLogNames): string => `
+export const runDocument = (names: RunLogNames, hasThreadStatus = false): string => `
 query Run($where: ${names.runType}Filter!) {
   ${names.runs}(first: 1, where: $where) {
-    nodes {${RUN_FIELDS}
+    nodes {${runFields(hasThreadStatus)}
     }
   }
 }`;
@@ -93,10 +97,10 @@ mutation ServerAppendRunEvents($input: ${names.eventType}AppendInput!) {
  * `principal_id` and `entity_id` the session's claims rather than anything this
  * client could pass. Only the columns a host legitimately chooses are sent.
  */
-export const createRunDocument = (names: RunLogNames): string => `
+export const createRunDocument = (names: RunLogNames, hasThreadStatus = false): string => `
 mutation CreateRun($input: Create${names.runType}Input!) {
   ${names.createRun}(input: $input) {
-    ${names.run} {${RUN_FIELDS}
+    ${names.run} {${runFields(hasThreadStatus)}
     }
   }
 }`;
@@ -105,21 +109,21 @@ mutation CreateRun($input: Create${names.runType}Input!) {
  * Open the thread a run hangs from. `agent_run.thread_id` is required and a
  * local host is the first writer of its own conversation, so it creates one.
  */
-export const createThreadDocument = (names: RunLogNames): string => `
+export const createThreadDocument = (names: RunLogNames, hasThreadStatus = false): string => `
 mutation CreateThread($input: Create${names.threadType}Input!) {
   ${names.createThread}(input: $input) {
     ${names.thread} {
       id
       title
-      createdAt
+      createdAt${hasThreadStatus ? `\n      status ${STATUS_FIELDS}` : ''}
     }
   }
 }`;
 
-export const advanceRunDocument = (names: RunLogNames): string => `
+export const advanceRunDocument = (names: RunLogNames, hasThreadStatus = false): string => `
 mutation AdvanceRun($input: Update${names.runType}Input!) {
   ${names.updateRun}(input: $input) {
-    ${names.run} {${RUN_FIELDS}
+    ${names.run} {${runFields(hasThreadStatus)}
     }
   }
 }`;

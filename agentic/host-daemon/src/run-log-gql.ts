@@ -6,7 +6,7 @@ import {
   type RunLogReadStore,
   START,
 } from '@agentic-kit/run-log';
-import type { RunStatus } from '@agentic-kit/run-log-client';
+import type { RunStatus, StatusDetails } from '@agentic-kit/run-log-client';
 import { createGraphqlRequest } from '@agentic-kit/run-log-client';
 import { agent } from '@constructive-io/sdk';
 
@@ -20,7 +20,7 @@ export type RunInput = {
   startedAt?: string;
 };
 
-export type RunPatch = {
+export type RunPatch = StatusDetails & {
   status?: RunStatus;
   placement?: string;
   lastEventSeq?: number;

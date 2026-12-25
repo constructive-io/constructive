@@ -186,7 +186,7 @@ function createMockConstructiveContext(overrides: any = {}) {
     withPgClient: jest.fn(async (fn: any) => {
       const mockClient = {
         query: jest.fn(async (sql: string, _params?: any[]) => {
-          overrides.onQuery?.(sql);
+          overrides.onQuery?.(sql, _params);
           // Which scope's memberships table holds the entity
           if (sql.includes('AS idx')) {
             return queryResults.entityScope ?? { rows: [{ idx: 0 }] };
@@ -290,6 +290,30 @@ describe('agentic-server router', () => {
   });
 
   describe('POST /v1/threads/:thread_id/messages', () => {
+    it.each([
+      [false, false, 200, []],
+      [true, false, 200, [['working', null], ['idle', 'finished']]],
+      [true, true, 502, [['working', null], ['failed', 'error']]],
+    ])('tracks status support=%s and provider failure=%s', async (hasThreadStatus, failure, status, expected) => {
+      const transitions: unknown[] = [];
+      const ctx = createMockConstructiveContext({
+        modules: { agentChat: { scopes: AGENT_CHAT.scopes.map(scope => ({ ...scope, hasThreadStatus })) } },
+        onQuery: (sql: string, params: unknown[]) => {
+          if (sql.includes('SET status =')) transitions.push(params.slice(0, 2));
+        }
+      });
+      mockStreamFailure.message = failure ? 'fetch failed' : null;
+      try {
+        const res = await makeRequest(createTestApp(ctx))
+          .post('/v1/threads/thread-001/messages')
+          .send({ messages: [{ role: 'user', content: 'Hello' }], stream: false });
+        expect(res.status).toBe(status);
+        expect(transitions).toEqual(expected);
+      } finally {
+        mockStreamFailure.message = null;
+      }
+    });
+
     it('returns 401 when userId is null', async () => {
       const ctx = createMockConstructiveContext({ userId: null });
       const app = createTestApp(ctx);
