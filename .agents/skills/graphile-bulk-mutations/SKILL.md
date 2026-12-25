@@ -1,6 +1,6 @@
 ---
 name: graphile-bulk-mutations
-description: Opt tables into bulk GraphQL mutations (`bulkCreate*`, `bulkUpsert*`, `bulkUpdate*`, `bulkDelete*`) and handle duplicate/conflict modes (`onConflict: IGNORE` to keep existing, `bulkUpsert*` with `constraint` + `updateColumns` to overwrite mapped fields) via `graphile-bulk-mutations` and `DataBulk`. Use when enabling bulk imports, choosing match keys / conflict resolution, or debugging missing bulk mutations or column-grant errors.
+description: "Opt tables into bulk GraphQL mutations (`bulkCreate*`, `bulkUpsert*`, `bulkUpdate*`, `bulkDelete*`) and handle duplicate/conflict modes (`onConflict: IGNORE` to keep existing, `bulkUpsert*` with `constraint` + `updateColumns` to overwrite mapped fields) via `graphile-bulk-mutations` and `DataBulk`. Use when enabling bulk imports, choosing match keys / conflict resolution, or debugging missing bulk mutations or column-grant errors."
 compatibility: PostGraphile v5, graphile-bulk-mutations, constructive-db DataBulk
 metadata:
   author: constructive-io
