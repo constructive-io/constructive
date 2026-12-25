@@ -3114,6 +3114,7 @@ CRUD operations for PlatformProposalsChunk records.
 | `embedding` | Vector | Yes |
 | `embeddingVectorDistance` | Float | No |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `platformProposalsId` | UUID | Yes |
 | `searchScore` | Float | No |
@@ -3123,13 +3124,13 @@ CRUD operations for PlatformProposalsChunk records.
 
 ```typescript
 // List all platformProposalsChunk records
-const items = await db.platformProposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.platformProposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.platformProposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.platformProposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.platformProposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformProposalsId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.platformProposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformProposalsId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformProposalsChunk.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -4420,6 +4421,7 @@ CRUD operations for ProposalsChunk records.
 | `embedding` | Vector | Yes |
 | `embeddingVectorDistance` | Float | No |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `proposalsId` | UUID | Yes |
 | `searchScore` | Float | No |
@@ -4429,13 +4431,13 @@ CRUD operations for ProposalsChunk records.
 
 ```typescript
 // List all proposalsChunk records
-const items = await db.proposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.proposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.proposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.proposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.proposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>', proposalsId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.proposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', proposalsId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.proposalsChunk.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -5475,6 +5477,43 @@ databaseReadFunctionGraph
 
 ```typescript
 const result = await db.query.databaseReadFunctionGraph({ graphId: '<UUID>' }).execute();
+```
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
 ```
 
 ### `db.query.readFunctionGraph`

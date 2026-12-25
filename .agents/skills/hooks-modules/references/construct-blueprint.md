@@ -7,7 +7,7 @@ Requests a build of a blueprint: snapshots its definition into a pending bluepri
 ## Usage
 
 ```typescript
-const { mutate } = useConstructBlueprintMutation(); mutate({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } });
+const { mutate } = useConstructBlueprintMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useConstructBlueprintMutation(); mutate({ input: { blueprintI
 ### Use useConstructBlueprintMutation
 
 ```typescript
-const { mutate, isLoading } = useConstructBlueprintMutation();
+const { mutate, isPending } = useConstructBlueprintMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { blueprintId: '<UUID>', schemaId: '<UUID>' } });
 ```

@@ -359,6 +359,12 @@ function App() {
 | `useBillingUsageSyncStatusQuery` | Query | billingUsageSyncStatus |
 | `useCaptureAppLimitDefaultsQuery` | Query | captureAppLimitDefaults |
 | `useCaptureOrgLimitDefaultsQuery` | Query | captureOrgLimitDefaults |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useGrantBillingCreditsMutation` | Mutation | grantBillingCredits |
 | `useProvisionBucketMutation` | Mutation | Reconcile an S3 bucket for a logical bucket in the database.
 Records the request on the bucket row via RLS; the bucket's job
@@ -1779,6 +1785,35 @@ captureOrgLimitDefaults
 
 - **Type:** query
 - **Arguments:** none
+
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useGrantBillingCreditsMutation`
 

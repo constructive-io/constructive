@@ -31,6 +31,7 @@ const db = createClient({
 | `principalEntity` | findMany, findOne, update, delete |
 | `principalScopeOverride` | findMany, findOne, update, delete |
 | `roleType` | findMany, findOne, create, update, delete |
+| `stepUpOptionsRecord` | findMany, findOne, update, delete |
 | `userConnectedAccount` | findMany, findOne, update, delete |
 | `user` | findMany, findOne, create, update, delete |
 | `userSetting` | findMany, findOne, create, update, delete |
@@ -268,6 +269,7 @@ CRUD operations for Principal records.
 | `id` | UUID | Yes |
 | `isReadOnly` | Boolean | Yes |
 | `name` | String | Yes |
+| `orgId` | UUID | Yes |
 | `ownerId` | UUID | Yes |
 | `parentPrincipalId` | UUID | Yes |
 | `updatedAt` | Datetime | No |
@@ -278,10 +280,10 @@ CRUD operations for Principal records.
 
 ```typescript
 // List all principal records
-const items = await db.principal.findMany({ select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
+const items = await db.principal.findMany({ select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
 
 // Get one by principalId
-const item = await db.principal.findOne({ principalId: '<UUID>', select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
+const item = await db.principal.findOne({ principalId: '<UUID>', select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
 
 // Update
 const updated = await db.principal.update({ where: { principalId: '<UUID>' }, data: { apiKeyMaxDuration: '<Interval>' }, select: { principalId: true } }).execute();
@@ -385,6 +387,36 @@ const updated = await db.roleType.update({ where: { id: '<Int>' }, data: { name:
 const deleted = await db.roleType.delete({ where: { id: '<Int>' } }).execute();
 ```
 
+### `db.stepUpOptionsRecord`
+
+CRUD operations for StepUpOptionsRecord records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `acceptsShortcuts` | Boolean | Yes |
+| `attribute` | String | Yes |
+| `channel` | String | Yes |
+| `method` | String | Yes |
+| `serverVerified` | Boolean | Yes |
+
+**Operations:**
+
+```typescript
+// List all stepUpOptionsRecord records
+const items = await db.stepUpOptionsRecord.findMany({ select: { acceptsShortcuts: true, attribute: true, channel: true, method: true, serverVerified: true } }).execute();
+
+// Get one by id
+const item = await db.stepUpOptionsRecord.findOne({ id: '<UUID>', select: { acceptsShortcuts: true, attribute: true, channel: true, method: true, serverVerified: true } }).execute();
+
+// Update
+const updated = await db.stepUpOptionsRecord.update({ where: { id: '<UUID>' }, data: { acceptsShortcuts: '<Boolean>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.stepUpOptionsRecord.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.userConnectedAccount`
 
 CRUD operations for UserConnectedAccount records.
@@ -470,25 +502,34 @@ CRUD operations for UserSetting records.
 
 | Field | Type | Editable |
 |-------|------|----------|
+| `chatCount` | String | Yes |
+| `chatSort` | String | Yes |
+| `compactionEnabled` | Boolean | Yes |
 | `createdAt` | Datetime | No |
+| `defaultPermissionMode` | String | Yes |
+| `defaultThinkingLevel` | String | Yes |
+| `hideThinkingBlock` | Boolean | Yes |
 | `id` | UUID | No |
 | `ownerId` | UUID | Yes |
+| `showSuggestedPrompts` | Boolean | Yes |
+| `sidebarSections` | JSON | Yes |
+| `theme` | String | Yes |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
 
 ```typescript
 // List all userSetting records
-const items = await db.userSetting.findMany({ select: { createdAt: true, id: true, ownerId: true, updatedAt: true } }).execute();
+const items = await db.userSetting.findMany({ select: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.userSetting.findOne({ id: '<UUID>', select: { createdAt: true, id: true, ownerId: true, updatedAt: true } }).execute();
+const item = await db.userSetting.findOne({ id: '<UUID>', select: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.userSetting.create({ data: { ownerId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.userSetting.create({ data: { chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' }, select: { id: true } }).execute();
 
 // Update
-const updated = await db.userSetting.update({ where: { id: '<UUID>' }, data: { ownerId: '<UUID>' }, select: { id: true } }).execute();
+const updated = await db.userSetting.update({ where: { id: '<UUID>' }, data: { chatCount: '<String>' }, select: { id: true } }).execute();
 
 // Delete
 const deleted = await db.userSetting.delete({ where: { id: '<UUID>' } }).execute();
@@ -620,6 +661,22 @@ currentUserId
 const result = await db.query.currentUserId().execute();
 ```
 
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
 ### `db.query.getMfaStatus`
 
 getMfaStatus
@@ -631,6 +688,27 @@ getMfaStatus
 const result = await db.query.getMfaStatus().execute();
 ```
 
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
+
 ### `db.query.requireStepUp`
 
 requireStepUp
@@ -640,10 +718,13 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `acceptsShortcuts` | Boolean |
+  | `maxAge` | IntervalInput |
+  | `methods` | [String] |
   | `stepUpType` | String |
 
 ```typescript
-const result = await db.query.requireStepUp({ stepUpType: '<String>' }).execute();
+const result = await db.query.requireStepUp({ acceptsShortcuts: '<Boolean>', maxAge: '<IntervalInput>', methods: '<String>', stepUpType: '<String>' }).execute();
 ```
 
 ### `db.query.signInOptions`

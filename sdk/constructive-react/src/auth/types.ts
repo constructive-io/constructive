@@ -78,6 +78,7 @@ export interface Principal {
   id: string | null;
   isReadOnly: boolean | null;
   name: string | null;
+  orgId: string | null;
   ownerId: string | null;
   parentPrincipalId: string | null;
   updatedAt: string | null;
@@ -107,6 +108,13 @@ export interface RoleType {
   id: number | null;
   name: string | null;
 }
+export interface StepUpOptionsRecord {
+  acceptsShortcuts: boolean | null;
+  attribute: string | null;
+  channel: string | null;
+  method: string | null;
+  serverVerified: boolean | null;
+}
 export interface UserConnectedAccount {
   createdAt: string | null;
   details: unknown | null;
@@ -133,9 +141,18 @@ export interface User {
   username: string | null;
 }
 export interface UserSetting {
+  chatCount: string | null;
+  chatSort: string | null;
+  compactionEnabled: boolean | null;
   createdAt: string | null;
+  defaultPermissionMode: string | null;
+  defaultThinkingLevel: string | null;
+  hideThinkingBlock: boolean | null;
   id: string | null;
   ownerId: string | null;
+  showSuggestedPrompts: boolean | null;
+  sidebarSections: unknown | null;
+  theme: string | null;
   updatedAt: string | null;
 }
 export interface UserSettingsSecurity {

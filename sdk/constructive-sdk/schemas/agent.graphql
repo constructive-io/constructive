@@ -18159,6 +18159,11 @@ type RagResponse {
 
 """A source chunk retrieved during RAG context assembly."""
 type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
   """The text content of the retrieved chunk."""
   content: String!
 

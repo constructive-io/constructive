@@ -339,6 +339,8 @@ export interface Principal {
   isReadOnly?: boolean | null;
   /** Human-readable label for this principal (e.g., billing-bot, ci-deploy-key) */
   name?: string | null;
+  /** The organization that owns this org principal; NULL for personal principals */
+  orgId?: string | null;
   /** The human user who owns and manages this principal */
   ownerId?: string | null;
   /** Principal this child principal derives its authority from; NULL for principals that derive from owner_id */
@@ -383,6 +385,13 @@ export interface RoleType {
   id: number;
   name?: string | null;
 }
+export interface StepUpOptionsRecord {
+  acceptsShortcuts?: boolean | null;
+  attribute?: string | null;
+  channel?: string | null;
+  method?: string | null;
+  serverVerified?: boolean | null;
+}
 export interface UserConnectedAccount {
   createdAt?: string | null;
   details?: Record<string, unknown> | null;
@@ -415,9 +424,27 @@ export interface User {
 }
 /** Per-user settings and preferences. Extended by other modules (i18n, notifications, MFA) via metaschema.create_field(). */
 export interface UserSetting {
+  /** Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all) */
+  chatCount?: string | null;
+  /** Sidebar chat list sort order (newest, recent) */
+  chatSort?: string | null;
+  /** Whether automatic context compaction is enabled */
+  compactionEnabled?: boolean | null;
   createdAt?: string | null;
+  /** Default tool-approval mode for new chats (ask, workspace, full) */
+  defaultPermissionMode?: string | null;
+  /** Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max) */
+  defaultThinkingLevel?: string | null;
+  /** Whether to hide model thinking blocks in chat transcripts */
+  hideThinkingBlock?: boolean | null;
   id: string;
   ownerId?: string | null;
+  /** Whether to show suggested prompts on the new-chat screen */
+  showSuggestedPrompts?: boolean | null;
+  /** Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats) */
+  sidebarSections?: Record<string, unknown> | null;
+  /** Preferred UI color theme (system, light, dark) */
+  theme?: string | null;
   updatedAt?: string | null;
 }
 /** Per-user security settings for MFA configuration (separate from user_settings preferences) */
@@ -494,6 +521,7 @@ export interface PhoneNumberRelations {
   owner?: UserWithRelations | null;
 }
 export interface PrincipalRelations {
+  org?: UserWithRelations | null;
   owner?: UserWithRelations | null;
   parentPrincipal?: PrincipalWithRelations | null;
   user?: UserWithRelations | null;
@@ -510,6 +538,7 @@ export interface PrincipalScopeOverrideRelations {
   principal?: PrincipalWithRelations | null;
 }
 export interface RoleTypeRelations {}
+export interface StepUpOptionsRecordRelations {}
 export interface UserConnectedAccountRelations {}
 export interface UserRelations {
   ownedUserSetting?: UserSettingWithRelations | null;
@@ -518,6 +547,7 @@ export interface UserRelations {
   authAuditLog?: ConnectionResult<AuditLogAuthWithRelations>;
   cryptoAddresses?: ConnectionResult<CryptoAddressWithRelations>;
   emails?: ConnectionResult<EmailWithRelations>;
+  org_principals?: ConnectionResult<PrincipalWithRelations>;
   phoneNumbers?: ConnectionResult<PhoneNumberWithRelations>;
   principals?: ConnectionResult<PrincipalWithRelations>;
   scopedPrincipals?: ConnectionResult<PrincipalEntityWithRelations>;
@@ -544,6 +574,7 @@ export type PrincipalEntityWithRelations = PrincipalEntity & PrincipalEntityRela
 export type PrincipalScopeOverrideWithRelations = PrincipalScopeOverride &
   PrincipalScopeOverrideRelations;
 export type RoleTypeWithRelations = RoleType & RoleTypeRelations;
+export type StepUpOptionsRecordWithRelations = StepUpOptionsRecord & StepUpOptionsRecordRelations;
 export type UserConnectedAccountWithRelations = UserConnectedAccount &
   UserConnectedAccountRelations;
 export type UserWithRelations = User & UserRelations;
@@ -636,11 +667,15 @@ export type PrincipalSelect = {
   id?: boolean;
   isReadOnly?: boolean;
   name?: boolean;
+  orgId?: boolean;
   ownerId?: boolean;
   parentPrincipalId?: boolean;
   updatedAt?: boolean;
   useAdminOwner?: boolean;
   userId?: boolean;
+  org?: {
+    select: UserSelect;
+  };
   owner?: {
     select: UserSelect;
   };
@@ -704,6 +739,13 @@ export type RoleTypeSelect = {
   id?: boolean;
   name?: boolean;
 };
+export type StepUpOptionsRecordSelect = {
+  acceptsShortcuts?: boolean;
+  attribute?: boolean;
+  channel?: boolean;
+  method?: boolean;
+  serverVerified?: boolean;
+};
 export type UserConnectedAccountSelect = {
   createdAt?: boolean;
   details?: boolean;
@@ -762,6 +804,12 @@ export type UserSelect = {
     where?: EmailFilter;
     orderBy?: EmailOrderBy[];
   };
+  org_principals?: {
+    select: PrincipalSelect;
+    first?: number;
+    where?: PrincipalFilter;
+    orderBy?: PrincipalOrderBy[];
+  };
   phoneNumbers?: {
     select: PhoneNumberSelect;
     first?: number;
@@ -788,9 +836,18 @@ export type UserSelect = {
   };
 };
 export type UserSettingSelect = {
+  chatCount?: boolean;
+  chatSort?: boolean;
+  compactionEnabled?: boolean;
   createdAt?: boolean;
+  defaultPermissionMode?: boolean;
+  defaultThinkingLevel?: boolean;
+  hideThinkingBlock?: boolean;
   id?: boolean;
   ownerId?: boolean;
+  showSuggestedPrompts?: boolean;
+  sidebarSections?: boolean;
+  theme?: boolean;
   updatedAt?: boolean;
   owner?: {
     select: UserSelect;
@@ -1018,6 +1075,12 @@ export interface PrincipalFilter {
   not?: PrincipalFilter;
   /** Checks for any expressions in this list. */
   or?: PrincipalFilter[];
+  /** Filter by the object’s `org` relation. */
+  org?: UserFilter;
+  /** A related `org` exists. */
+  orgExists?: boolean;
+  /** Filter by the object’s `orgId` field. */
+  orgId?: UUIDFilter;
   /** Filter by the object’s `owner` relation. */
   owner?: UserFilter;
   /** Filter by the object’s `ownerId` field. */
@@ -1111,6 +1174,16 @@ export interface RoleTypeFilter {
   /** Checks for any expressions in this list. */
   or?: RoleTypeFilter[];
 }
+export interface StepUpOptionsRecordFilter {
+  acceptsShortcuts?: BooleanFilter;
+  attribute?: StringFilter;
+  channel?: StringFilter;
+  method?: StringFilter;
+  serverVerified?: BooleanFilter;
+  and?: StepUpOptionsRecordFilter[];
+  or?: StepUpOptionsRecordFilter[];
+  not?: StepUpOptionsRecordFilter;
+}
 export interface UserConnectedAccountFilter {
   /** Checks for all expressions in this list. */
   and?: UserConnectedAccountFilter[];
@@ -1160,6 +1233,10 @@ export interface UserFilter {
   not?: UserFilter;
   /** Checks for any expressions in this list. */
   or?: UserFilter[];
+  /** Filter by the object’s `org_principals` relation. */
+  org_principals?: UserToManyPrincipalFilter;
+  /** `org_principals` exist. */
+  org_principalsExist?: boolean;
   /** Filter by the object’s `ownedUserSetting` relation. */
   ownedUserSetting?: UserSettingFilter;
   /** A related `ownedUserSetting` exists. */
@@ -1212,8 +1289,20 @@ export interface UserFilter {
 export interface UserSettingFilter {
   /** Checks for all expressions in this list. */
   and?: UserSettingFilter[];
+  /** Filter by the object’s `chatCount` field. */
+  chatCount?: StringFilter;
+  /** Filter by the object’s `chatSort` field. */
+  chatSort?: StringFilter;
+  /** Filter by the object’s `compactionEnabled` field. */
+  compactionEnabled?: BooleanFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
+  /** Filter by the object’s `defaultPermissionMode` field. */
+  defaultPermissionMode?: StringFilter;
+  /** Filter by the object’s `defaultThinkingLevel` field. */
+  defaultThinkingLevel?: StringFilter;
+  /** Filter by the object’s `hideThinkingBlock` field. */
+  hideThinkingBlock?: BooleanFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Negates the expression. */
@@ -1224,6 +1313,12 @@ export interface UserSettingFilter {
   owner?: UserFilter;
   /** Filter by the object’s `ownerId` field. */
   ownerId?: UUIDFilter;
+  /** Filter by the object’s `showSuggestedPrompts` field. */
+  showSuggestedPrompts?: BooleanFilter;
+  /** Filter by the object’s `sidebarSections` field. */
+  sidebarSections?: JSONFilter;
+  /** Filter by the object’s `theme` field. */
+  theme?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -1436,6 +1531,8 @@ export type PrincipalOrderBy =
   | 'NAME_ASC'
   | 'NAME_DESC'
   | 'NATURAL'
+  | 'ORG_ID_ASC'
+  | 'ORG_ID_DESC'
   | 'OWNER_ID_ASC'
   | 'OWNER_ID_DESC'
   | 'PARENT_PRINCIPAL_ID_ASC'
@@ -1494,6 +1591,20 @@ export type RoleTypeOrderBy =
   | 'NATURAL'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC';
+export type StepUpOptionsRecordsOrderBy =
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'NATURAL'
+  | 'ACCEPTS_SHORTCUTS_ASC'
+  | 'ACCEPTS_SHORTCUTS_DESC'
+  | 'ATTRIBUTE_ASC'
+  | 'ATTRIBUTE_DESC'
+  | 'CHANNEL_ASC'
+  | 'CHANNEL_DESC'
+  | 'METHOD_ASC'
+  | 'METHOD_DESC'
+  | 'SERVER_VERIFIED_ASC'
+  | 'SERVER_VERIFIED_DESC';
 export type UserConnectedAccountOrderBy =
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
@@ -1539,8 +1650,20 @@ export type UserOrderBy =
   | 'USERNAME_ASC'
   | 'USERNAME_DESC';
 export type UserSettingOrderBy =
+  | 'CHAT_COUNT_ASC'
+  | 'CHAT_COUNT_DESC'
+  | 'CHAT_SORT_ASC'
+  | 'CHAT_SORT_DESC'
+  | 'COMPACTION_ENABLED_ASC'
+  | 'COMPACTION_ENABLED_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
+  | 'DEFAULT_PERMISSION_MODE_ASC'
+  | 'DEFAULT_PERMISSION_MODE_DESC'
+  | 'DEFAULT_THINKING_LEVEL_ASC'
+  | 'DEFAULT_THINKING_LEVEL_DESC'
+  | 'HIDE_THINKING_BLOCK_ASC'
+  | 'HIDE_THINKING_BLOCK_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
   | 'NATURAL'
@@ -1548,6 +1671,12 @@ export type UserSettingOrderBy =
   | 'OWNER_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'SHOW_SUGGESTED_PROMPTS_ASC'
+  | 'SHOW_SUGGESTED_PROMPTS_DESC'
+  | 'SIDEBAR_SECTIONS_ASC'
+  | 'SIDEBAR_SECTIONS_DESC'
+  | 'THEME_ASC'
+  | 'THEME_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 export type UserSettingsSecurityOrderBy =
@@ -1760,6 +1889,7 @@ export interface PrincipalPatch {
   expiresAt?: string | null;
   isReadOnly?: boolean | null;
   name?: string | null;
+  orgId?: string | null;
   ownerId?: string | null;
   parentPrincipalId?: string | null;
   useAdminOwner?: boolean | null;
@@ -1823,6 +1953,22 @@ export interface DeleteRoleTypeInput {
   clientMutationId?: string;
   id: number;
 }
+export interface StepUpOptionsRecordPatch {
+  acceptsShortcuts?: boolean | null;
+  attribute?: string | null;
+  channel?: string | null;
+  method?: string | null;
+  serverVerified?: boolean | null;
+}
+export interface UpdateStepUpOptionsRecordInput {
+  clientMutationId?: string;
+  id: string;
+  stepUpOptionsRecordPatch: StepUpOptionsRecordPatch;
+}
+export interface DeleteStepUpOptionsRecordInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface UserConnectedAccountPatch {
   details?: Record<string, unknown> | null;
   identifier?: string | null;
@@ -1866,11 +2012,29 @@ export interface DeleteUserInput {
 export interface CreateUserSettingInput {
   clientMutationId?: string;
   userSetting: {
+    chatCount?: string;
+    chatSort?: string;
+    compactionEnabled?: boolean;
+    defaultPermissionMode?: string;
+    defaultThinkingLevel?: string;
+    hideThinkingBlock?: boolean;
     ownerId?: string;
+    showSuggestedPrompts?: boolean;
+    sidebarSections?: Record<string, unknown>;
+    theme?: string;
   };
 }
 export interface UserSettingPatch {
+  chatCount?: string | null;
+  chatSort?: string | null;
+  compactionEnabled?: boolean | null;
+  defaultPermissionMode?: string | null;
+  defaultThinkingLevel?: string | null;
+  hideThinkingBlock?: boolean | null;
   ownerId?: string | null;
+  showSuggestedPrompts?: boolean | null;
+  sidebarSections?: Record<string, unknown> | null;
+  theme?: string | null;
 }
 export interface UpdateUserSettingInput {
   clientMutationId?: string;
@@ -1975,6 +2139,9 @@ export const connectionFieldsMap = {
     child_principals: 'Principal',
     principalEntities: 'PrincipalEntity',
     principalScopeOverrides: 'PrincipalScopeOverride',
+    org: {
+      one: 'User',
+    },
     owner: {
       one: 'User',
     },
@@ -2005,6 +2172,7 @@ export const connectionFieldsMap = {
     authAuditLog: 'AuditLogAuth',
     cryptoAddresses: 'CryptoAddress',
     emails: 'Email',
+    org_principals: 'Principal',
     phoneNumbers: 'PhoneNumber',
     principals: 'Principal',
     scopedPrincipals: 'PrincipalEntity',
@@ -2044,7 +2212,26 @@ export const connectionFieldsMap = {
       }
   >
 >;
+/** An interval of time that has passed where the smallest distinct unit is a second. */
 // ============ Custom Input Types (from schema) ============
+export interface IntervalInput {
+  /** A quantity of days. */
+  days?: number;
+  /** A quantity of hours. */
+  hours?: number;
+  /** A quantity of minutes. */
+  minutes?: number;
+  /** A quantity of months. */
+  months?: number;
+  /**
+   * A quantity of seconds. This is the only non-integer field, as all the other
+   * fields will dump their overflow into a smaller unit of time. Intervals don’t
+   * have a smaller unit than seconds.
+   */
+  seconds?: number;
+  /** A quantity of years. */
+  years?: number;
+}
 export interface ApproveDeviceInput {
   approvalToken: string;
   clientMutationId?: string;
@@ -2697,15 +2884,6 @@ export interface UserToManyEmailFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: EmailFilter;
 }
-/** A filter to be used against many `PhoneNumber` object types. All fields are combined with a logical ‘and.’ */
-export interface UserToManyPhoneNumberFilter {
-  /** Filters to entities where every related entity matches. */
-  every?: PhoneNumberFilter;
-  /** Filters to entities where no related entity matches. */
-  none?: PhoneNumberFilter;
-  /** Filters to entities where at least one related entity matches. */
-  some?: PhoneNumberFilter;
-}
 /** A filter to be used against many `Principal` object types. All fields are combined with a logical ‘and.’ */
 export interface UserToManyPrincipalFilter {
   /** Filters to entities where every related entity matches. */
@@ -2714,6 +2892,15 @@ export interface UserToManyPrincipalFilter {
   none?: PrincipalFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: PrincipalFilter;
+}
+/** A filter to be used against many `PhoneNumber` object types. All fields are combined with a logical ‘and.’ */
+export interface UserToManyPhoneNumberFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PhoneNumberFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PhoneNumberFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PhoneNumberFilter;
 }
 /** A filter to be used against ConstructiveInternalTypeImage fields. All fields are combined with a logical ‘and.’ */
 export interface ConstructiveInternalTypeImageFilter {
@@ -2876,9 +3063,27 @@ export interface UserInput {
 }
 /** An input for mutations affecting `UserSetting` */
 export interface UserSettingInput {
+  /** Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all) */
+  chatCount?: string;
+  /** Sidebar chat list sort order (newest, recent) */
+  chatSort?: string;
+  /** Whether automatic context compaction is enabled */
+  compactionEnabled?: boolean;
   createdAt?: string;
+  /** Default tool-approval mode for new chats (ask, workspace, full) */
+  defaultPermissionMode?: string;
+  /** Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max) */
+  defaultThinkingLevel?: string;
+  /** Whether to hide model thinking blocks in chat transcripts */
+  hideThinkingBlock?: boolean;
   id?: string;
   ownerId?: string;
+  /** Whether to show suggested prompts on the new-chat screen */
+  showSuggestedPrompts?: boolean;
+  /** Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats) */
+  sidebarSections?: Record<string, unknown>;
+  /** Preferred UI color theme (system, light, dark) */
+  theme?: string;
   updatedAt?: string;
 }
 /** An input for mutations affecting `UserSettingsSecurity` */
@@ -2927,25 +3132,6 @@ export interface WebauthnCredentialInput {
   /** Random per-user handle sent to authenticators as user.id. Privacy-preserving; NOT the internal user UUID. */
   webauthnUserId: string;
 }
-/** An interval of time that has passed where the smallest distinct unit is a second. */
-export interface IntervalInput {
-  /** A quantity of days. */
-  days?: number;
-  /** A quantity of hours. */
-  hours?: number;
-  /** A quantity of minutes. */
-  minutes?: number;
-  /** A quantity of months. */
-  months?: number;
-  /**
-   * A quantity of seconds. This is the only non-integer field, as all the other
-   * fields will dump their overflow into a smaller unit of time. Intervals don’t
-   * have a smaller unit than seconds.
-   */
-  seconds?: number;
-  /** A quantity of years. */
-  years?: number;
-}
 /** A filter to be used against `Principal` object types. All fields are combined with a logical ‘and.’ */
 export interface PrincipalFilter {
   /** Checks for all expressions in this list. */
@@ -2976,6 +3162,12 @@ export interface PrincipalFilter {
   not?: PrincipalFilter;
   /** Checks for any expressions in this list. */
   or?: PrincipalFilter[];
+  /** Filter by the object’s `org` relation. */
+  org?: UserFilter;
+  /** A related `org` exists. */
+  orgExists?: boolean;
+  /** Filter by the object’s `orgId` field. */
+  orgId?: UUIDFilter;
   /** Filter by the object’s `owner` relation. */
   owner?: UserFilter;
   /** Filter by the object’s `ownerId` field. */
@@ -3415,6 +3607,10 @@ export interface UserFilter {
   not?: UserFilter;
   /** Checks for any expressions in this list. */
   or?: UserFilter[];
+  /** Filter by the object’s `org_principals` relation. */
+  org_principals?: UserToManyPrincipalFilter;
+  /** `org_principals` exist. */
+  org_principalsExist?: boolean;
   /** Filter by the object’s `ownedUserSetting` relation. */
   ownedUserSetting?: UserSettingFilter;
   /** A related `ownedUserSetting` exists. */
@@ -3627,8 +3823,20 @@ export interface StringListFilter {
 export interface UserSettingFilter {
   /** Checks for all expressions in this list. */
   and?: UserSettingFilter[];
+  /** Filter by the object’s `chatCount` field. */
+  chatCount?: StringFilter;
+  /** Filter by the object’s `chatSort` field. */
+  chatSort?: StringFilter;
+  /** Filter by the object’s `compactionEnabled` field. */
+  compactionEnabled?: BooleanFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
+  /** Filter by the object’s `defaultPermissionMode` field. */
+  defaultPermissionMode?: StringFilter;
+  /** Filter by the object’s `defaultThinkingLevel` field. */
+  defaultThinkingLevel?: StringFilter;
+  /** Filter by the object’s `hideThinkingBlock` field. */
+  hideThinkingBlock?: BooleanFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Negates the expression. */
@@ -3639,6 +3847,12 @@ export interface UserSettingFilter {
   owner?: UserFilter;
   /** Filter by the object’s `ownerId` field. */
   ownerId?: UUIDFilter;
+  /** Filter by the object’s `showSuggestedPrompts` field. */
+  showSuggestedPrompts?: BooleanFilter;
+  /** Filter by the object’s `sidebarSections` field. */
+  sidebarSections?: JSONFilter;
+  /** Filter by the object’s `theme` field. */
+  theme?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -3705,7 +3919,18 @@ export interface FullTextFilter {
   /** Not included in the specified list. */
   notIn?: string[];
 }
+/** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
 export interface GetMfaStatusRecord {
   backupCodesCount?: number | null;
   emailMfaEnabled?: boolean | null;
@@ -3717,6 +3942,22 @@ export type GetMfaStatusRecordSelect = {
   emailMfaEnabled?: boolean;
   smsMfaEnabled?: boolean;
   totpEnabled?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
 };
 export interface SignInOptionsRecord {
   allowAnonymousSessions?: boolean | null;
@@ -4727,6 +4968,26 @@ export type FileVersionSelect = {
   size?: boolean;
   url?: boolean;
   width?: boolean;
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 export interface CompleteMfaChallengeRecord {
   accessToken?: string | null;

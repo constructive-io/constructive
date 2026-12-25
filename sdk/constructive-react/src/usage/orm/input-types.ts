@@ -11022,6 +11022,33 @@ export type BillingUsageSyncStatusRecordSelect = {
   pending?: boolean;
   reported?: boolean;
 };
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
+};
 export interface GrantBillingCreditsPayload {
   clientMutationId?: string | null;
   result?: string | null;
@@ -13567,6 +13594,26 @@ export type DeleteTransferUsageSummaryPayloadSelect = {
   transferUsageSummaryEdge?: {
     select: TransferUsageSummaryEdgeSelect;
   };
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 /** A `AppLimitCap` edge in the connection. */
 export interface AppLimitCapEdge {

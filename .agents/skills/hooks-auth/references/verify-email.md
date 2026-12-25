@@ -7,7 +7,7 @@ React Query mutation hook for verifyEmail
 ## Usage
 
 ```typescript
-const { mutate } = useVerifyEmailMutation(); mutate({ input: { emailId: '<UUID>', password: '<String>', token: '<String>' } });
+const { mutate } = useVerifyEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { emailId: '<UUID>', password: '<String>', token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useVerifyEmailMutation(); mutate({ input: { emailId: '<UUID>'
 ### Use useVerifyEmailMutation
 
 ```typescript
-const { mutate, isLoading } = useVerifyEmailMutation();
+const { mutate, isPending } = useVerifyEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { emailId: '<UUID>', password: '<String>', token: '<String>' } });
 ```

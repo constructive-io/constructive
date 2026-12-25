@@ -12,8 +12,8 @@ csdk user-setting list --where.<field>.<op> <value> --orderBy <values>
 csdk user-setting list --limit 10 --after <cursor>
 csdk user-setting find-first --where.<field>.<op> <value>
 csdk user-setting get --id <UUID>
-csdk user-setting create [--ownerId <UUID>]
-csdk user-setting update --id <UUID> [--ownerId <UUID>]
+csdk user-setting create [--chatCount <String>] [--chatSort <String>] [--compactionEnabled <Boolean>] [--defaultPermissionMode <String>] [--defaultThinkingLevel <String>] [--hideThinkingBlock <Boolean>] [--ownerId <UUID>] [--showSuggestedPrompts <Boolean>] [--sidebarSections <JSON>] [--theme <String>]
+csdk user-setting update --id <UUID> [--chatCount <String>] [--chatSort <String>] [--compactionEnabled <Boolean>] [--defaultPermissionMode <String>] [--defaultThinkingLevel <String>] [--hideThinkingBlock <Boolean>] [--ownerId <UUID>] [--showSuggestedPrompts <Boolean>] [--sidebarSections <JSON>] [--theme <String>]
 csdk user-setting delete --id <UUID>
 ```
 
@@ -58,7 +58,7 @@ csdk user-setting list --where.id.equalTo <value> --orderBy ID_ASC
 ### Create a userSetting
 
 ```bash
-csdk user-setting create [--ownerId <UUID>]
+csdk user-setting create [--chatCount <String>] [--chatSort <String>] [--compactionEnabled <Boolean>] [--defaultPermissionMode <String>] [--defaultThinkingLevel <String>] [--hideThinkingBlock <Boolean>] [--ownerId <UUID>] [--showSuggestedPrompts <Boolean>] [--sidebarSections <JSON>] [--theme <String>]
 ```
 
 ### Get a userSetting by id

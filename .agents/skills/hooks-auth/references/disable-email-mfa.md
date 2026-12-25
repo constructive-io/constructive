@@ -7,7 +7,7 @@ React Query mutation hook for disableEmailMfa
 ## Usage
 
 ```typescript
-const { mutate } = useDisableEmailMfaMutation(); mutate({ input: '<DisableEmailMfaInput>' });
+const { mutate } = useDisableEmailMfaMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DisableEmailMfaInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDisableEmailMfaMutation(); mutate({ input: '<DisableEmailM
 ### Use useDisableEmailMfaMutation
 
 ```typescript
-const { mutate, isLoading } = useDisableEmailMfaMutation();
+const { mutate, isPending } = useDisableEmailMfaMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DisableEmailMfaInput>' });
 ```

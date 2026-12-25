@@ -108,6 +108,15 @@ export const roleTypeMutationKeys = {
   /** Delete roleType mutation key */ delete: (id: string | number) =>
     ['mutation', 'roletype', 'delete', id] as const,
 } as const;
+export const stepUpOptionsRecordMutationKeys = {
+  /** All stepUpOptionsRecord mutation keys */ all: ['mutation', 'stepupoptionsrecord'] as const,
+  /** Create stepUpOptionsRecord mutation key */ create: () =>
+    ['mutation', 'stepupoptionsrecord', 'create'] as const,
+  /** Update stepUpOptionsRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'stepupoptionsrecord', 'update', id] as const,
+  /** Delete stepUpOptionsRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'stepupoptionsrecord', 'delete', id] as const,
+} as const;
 export const userConnectedAccountMutationKeys = {
   /** All userConnectedAccount mutation keys */ all: ['mutation', 'userconnectedaccount'] as const,
   /** Create userConnectedAccount mutation key */ create: () =>
@@ -446,6 +455,7 @@ export const mutationKeys = {
   principalEntity: principalEntityMutationKeys,
   principalScopeOverride: principalScopeOverrideMutationKeys,
   roleType: roleTypeMutationKeys,
+  stepUpOptionsRecord: stepUpOptionsRecordMutationKeys,
   userConnectedAccount: userConnectedAccountMutationKeys,
   user: userMutationKeys,
   userSetting: userSettingMutationKeys,

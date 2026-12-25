@@ -19,8 +19,8 @@ csdk platform-proposals-chunk list --limit 10 --after <cursor>
 csdk platform-proposals-chunk find-first --where.<field>.<op> <value>
 csdk platform-proposals-chunk search <query>
 csdk platform-proposals-chunk get --id <UUID>
-csdk platform-proposals-chunk create --body <String> --platformProposalsId <UUID> [--actorId <UUID>] [--chunkIndex <Int>] [--embedding <Vector>] [--metadata <JSON>]
-csdk platform-proposals-chunk update --id <UUID> [--actorId <UUID>] [--body <String>] [--chunkIndex <Int>] [--embedding <Vector>] [--metadata <JSON>] [--platformProposalsId <UUID>]
+csdk platform-proposals-chunk create --body <String> --platformProposalsId <UUID> [--actorId <UUID>] [--chunkIndex <Int>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
+csdk platform-proposals-chunk update --id <UUID> [--actorId <UUID>] [--body <String>] [--chunkIndex <Int>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>] [--platformProposalsId <UUID>]
 csdk platform-proposals-chunk delete --id <UUID>
 ```
 
@@ -95,7 +95,7 @@ csdk platform-proposals-chunk search "query" --limit 10 --select id,body,searchS
 ### Create a platformProposalsChunk
 
 ```bash
-csdk platform-proposals-chunk create --body <String> --platformProposalsId <UUID> [--actorId <UUID>] [--chunkIndex <Int>] [--embedding <Vector>] [--metadata <JSON>]
+csdk platform-proposals-chunk create --body <String> --platformProposalsId <UUID> [--actorId <UUID>] [--chunkIndex <Int>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
 ```
 
 ### Get a platformProposalsChunk by id

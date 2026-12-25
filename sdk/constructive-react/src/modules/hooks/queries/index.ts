@@ -181,3 +181,5 @@ export * from './useWebauthnCredentialsModulesQuery';
 export * from './useWebauthnCredentialsModuleQuery';
 export * from './useWebhookModulesQuery';
 export * from './useWebhookModuleQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

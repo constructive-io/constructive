@@ -7,7 +7,7 @@ React Query mutation hook for createOrgPrincipal
 ## Usage
 
 ```typescript
-const { mutate } = useCreateOrgPrincipalMutation(); mutate({ input: { bypassStepUp: '<Boolean>', isReadOnly: '<Boolean>', name: '<String>', orgId: '<UUID>', useAdminOwner: '<Boolean>' } });
+const { mutate } = useCreateOrgPrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { bypassStepUp: '<Boolean>', isReadOnly: '<Boolean>', name: '<String>', orgId: '<UUID>', useAdminOwner: '<Boolean>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreateOrgPrincipalMutation(); mutate({ input: { bypassStep
 ### Use useCreateOrgPrincipalMutation
 
 ```typescript
-const { mutate, isLoading } = useCreateOrgPrincipalMutation();
+const { mutate, isPending } = useCreateOrgPrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { bypassStepUp: '<Boolean>', isReadOnly: '<Boolean>', name: '<String>', orgId: '<UUID>', useAdminOwner: '<Boolean>' } });
 ```

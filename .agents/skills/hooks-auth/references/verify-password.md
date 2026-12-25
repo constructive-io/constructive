@@ -7,7 +7,7 @@ React Query mutation hook for verifyPassword
 ## Usage
 
 ```typescript
-const { mutate } = useVerifyPasswordMutation(); mutate({ input: { password: '<String>' } });
+const { mutate } = useVerifyPasswordMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { password: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useVerifyPasswordMutation(); mutate({ input: { password: '<St
 ### Use useVerifyPasswordMutation
 
 ```typescript
-const { mutate, isLoading } = useVerifyPasswordMutation();
+const { mutate, isPending } = useVerifyPasswordMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { password: '<String>' } });
 ```

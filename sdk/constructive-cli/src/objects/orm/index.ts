@@ -10,12 +10,15 @@ import { GetAllTreeNodesRecordModel } from './models/getAllTreeNodesRecord';
 import { ObjectModel } from './models/object';
 import { RefModel } from './models/ref';
 import { StoreModel } from './models/store';
+import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
+export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
 /**
  * Create an ORM client instance
@@ -48,6 +51,7 @@ export function createClient(config: OrmClientConfig) {
     object: new ObjectModel(client),
     ref: new RefModel(client),
     store: new StoreModel(client),
+    query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };
 }

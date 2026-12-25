@@ -8,7 +8,7 @@ Useful for client-side vector operations when you need the raw vector.
 ## Usage
 
 ```typescript
-useEmbedTextQuery({ text: '<String>' })
+useEmbedTextQuery({ variables: { text: '<String>' }, selection: { fields: { dimensions: true, vector: true } } })
 ```
 
 ## Examples
@@ -16,5 +16,5 @@ useEmbedTextQuery({ text: '<String>' })
 ### Use useEmbedTextQuery
 
 ```typescript
-const { data, isLoading } = useEmbedTextQuery({ text: '<String>' });
+const { data, isLoading } = useEmbedTextQuery({ variables: { text: '<String>' }, selection: { fields: { dimensions: true, vector: true } } });
 ```

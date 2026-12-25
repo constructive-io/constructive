@@ -7,7 +7,7 @@ React Query mutation hook for platformResourceInstallationsInstall
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformResourceInstallationsInstallMutation(); mutate({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } });
+const { mutate } = usePlatformResourceInstallationsInstallMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformResourceInstallationsInstallMutation(); mutate({ i
 ### Use usePlatformResourceInstallationsInstallMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformResourceInstallationsInstallMutation();
+const { mutate, isPending } = usePlatformResourceInstallationsInstallMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { definitionIds: '<UUID>', name: '<String>', namespaceId: '<UUID>', newParams: '<JSON>', slug: '<String>' } });
 ```

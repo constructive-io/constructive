@@ -10,6 +10,8 @@ import bucketCmd from './commands/bucket';
 import fileCmd from './commands/file';
 import platformBucketCmd from './commands/platform-bucket';
 import platformFileCmd from './commands/platform-file';
+import embedTextCmd from './commands/embed-text';
+import ragQueryCmd from './commands/rag-query';
 import filesRenameCmd from './commands/files-rename';
 import platformFilesRenameCmd from './commands/platform-files-rename';
 import provisionBucketCmd from './commands/provision-bucket';
@@ -31,6 +33,8 @@ const createCommandMap: () => Record<
   file: fileCmd,
   'platform-bucket': platformBucketCmd,
   'platform-file': platformFileCmd,
+  'embed-text': embedTextCmd,
+  'rag-query': ragQueryCmd,
   'files-rename': filesRenameCmd,
   'platform-files-rename': platformFilesRenameCmd,
   'provision-bucket': provisionBucketCmd,
@@ -40,7 +44,7 @@ const createCommandMap: () => Record<
   'upload-platform-files': uploadPlatformFilesCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  bucket               bucket CRUD operations\n  file                 file CRUD operations\n  platform-bucket      platformBucket CRUD operations\n  platform-file        platformFile CRUD operations\n  files-rename         filesRename\n  platform-files-rename platformFilesRename\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  upload-file          Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-files         Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n  upload-platform-file Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-platform-files Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  bucket               bucket CRUD operations\n  file                 file CRUD operations\n  platform-bucket      platformBucket CRUD operations\n  platform-file        platformFile CRUD operations\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  files-rename         filesRename\n  platform-files-rename platformFilesRename\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  upload-file          Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-files         Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n  upload-platform-file Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-platform-files Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

@@ -30,6 +30,12 @@ csdk auth set-token <your-token>
 | `file` | file CRUD operations |
 | `platform-bucket` | platformBucket CRUD operations |
 | `platform-file` | platformFile CRUD operations |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `files-rename` | filesRename |
 | `platform-files-rename` | platformFilesRename |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
@@ -251,6 +257,35 @@ CRUD operations for PlatformFile records.
 **Required create fields:** `actorId`, `bucketId`, `contentHash`, `description`, `expiryEnqueuedAt`, `filename`, `isPublic`, `key`, `logicalKey`, `mimeType`, `previousVersionId`, `promotedAt`, `rejectionReason`, `size`, `status`, `tags`, `upload`
 
 ## Custom Operations
+
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `files-rename`
 

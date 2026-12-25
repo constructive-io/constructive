@@ -7860,6 +7860,8 @@ export interface PlatformAgentEdge {
 }
 /** A source chunk retrieved during RAG context assembly. */
 export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
   /** The text content of the retrieved chunk. */
   content: string;
   /** The parent row ID this chunk belongs to. */

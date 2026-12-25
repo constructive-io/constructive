@@ -7,7 +7,7 @@ React Query mutation hook for disableSmsMfa
 ## Usage
 
 ```typescript
-const { mutate } = useDisableSmsMfaMutation(); mutate({ input: '<DisableSmsMfaInput>' });
+const { mutate } = useDisableSmsMfaMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DisableSmsMfaInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDisableSmsMfaMutation(); mutate({ input: '<DisableSmsMfaIn
 ### Use useDisableSmsMfaMutation
 
 ```typescript
-const { mutate, isLoading } = useDisableSmsMfaMutation();
+const { mutate, isPending } = useDisableSmsMfaMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DisableSmsMfaInput>' });
 ```

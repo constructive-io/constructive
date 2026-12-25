@@ -16,6 +16,7 @@ export interface AgentModule {
   eventTableName: string | null;
   hasAgents: boolean | null;
   hasAttachments: boolean | null;
+  hasDelegation: boolean | null;
   hasMachinePlacement: boolean | null;
   hasParticipants: boolean | null;
   hasPlans: boolean | null;
@@ -53,6 +54,8 @@ export interface AgentModule {
   settleRunCostFunctionName: string | null;
   taskTableId: string | null;
   taskTableName: string | null;
+  threadLinkTableId: string | null;
+  threadLinkTableName: string | null;
   threadTableId: string | null;
   threadTableName: string | null;
   workspaceTableId: string | null;

@@ -2228,6 +2228,15 @@ input EmailPatch {
   updatedAt: Datetime
 }
 
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
+}
+
 """All input for the `enableEmailMfa` mutation."""
 input EnableEmailMfaInput {
   """
@@ -4408,6 +4417,14 @@ type Principal {
   name: String!
 
   """Reads a single `User` that is related to this `Principal`."""
+  org: User
+
+  """
+  The organization that owns this org principal; NULL for personal principals
+  """
+  orgId: UUID
+
+  """Reads a single `User` that is related to this `Principal`."""
   owner: User
 
   """The human user who owns and manages this principal"""
@@ -4679,6 +4696,15 @@ input PrincipalFilter {
   """Checks for any expressions in this list."""
   or: [PrincipalFilter!]
 
+  """Filter by the object’s `org` relation."""
+  org: UserFilter
+
+  """A related `org` exists."""
+  orgExists: Boolean
+
+  """Filter by the object’s `orgId` field."""
+  orgId: UUIDFilter
+
   """Filter by the object’s `owner` relation."""
   owner: UserFilter
 
@@ -4740,6 +4766,8 @@ enum PrincipalOrderBy {
   NAME_ASC
   NAME_DESC
   NATURAL
+  ORG_ID_ASC
+  ORG_ID_DESC
   OWNER_ID_ASC
   OWNER_ID_DESC
   PARENT_PRINCIPAL_ID_ASC
@@ -5052,6 +5080,15 @@ type Query {
     """
     where: EmailFilter
   ): EmailConnection
+
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
   getMfaStatus: GetMfaStatusRecord
 
   """Reads and enables pagination through a set of `IdentityProvider`."""
@@ -5229,7 +5266,27 @@ type Query {
     """
     where: PrincipalFilter
   ): PrincipalConnection
-  requireStepUp(stepUpType: String): Boolean
+
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+  requireStepUp(acceptsShortcuts: Boolean, maxAge: IntervalInput, methods: [String], stepUpType: String): Boolean
 
   """Reads and enables pagination through a set of `RoleType`."""
   roleTypes(
@@ -5260,6 +5317,21 @@ type Query {
     where: RoleTypeFilter
   ): RoleTypeConnection
   signInOptions: SignInOptionsRecord
+
+  """Reads and enables pagination through a set of `StepUpOptionsRecord`."""
+  stepUpOptions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): StepUpOptionsConnection
 
   """Reads and enables pagination through a set of `UserConnectedAccount`."""
   userConnectedAccounts(
@@ -5406,6 +5478,38 @@ type Query {
     """
     where: WebauthnCredentialFilter
   ): WebauthnCredentialConnection
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 """All input for the `refreshAccessToken` mutation."""
@@ -6243,6 +6347,42 @@ type SignUpSmsRecord {
   accessTokenExpiresAt: Datetime
   outDeviceToken: String
   userId: UUID
+}
+
+"""A connection to a list of `StepUpOptionsRecord` values."""
+type StepUpOptionsConnection {
+  """
+  A list of edges which contains the `StepUpOptionsRecord` and cursor to aid in pagination.
+  """
+  edges: [StepUpOptionsEdge]!
+
+  """A list of `StepUpOptionsRecord` objects."""
+  nodes: [StepUpOptionsRecord]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `StepUpOptionsRecord` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `StepUpOptionsRecord` edge in the connection."""
+type StepUpOptionsEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `StepUpOptionsRecord` at the end of the edge."""
+  node: StepUpOptionsRecord
+}
+
+type StepUpOptionsRecord {
+  acceptsShortcuts: Boolean
+  attribute: String
+  channel: String
+  method: String
+  serverVerified: Boolean
 }
 
 """
@@ -7116,6 +7256,35 @@ type User {
   ): EmailConnection!
   id: UUID!
 
+  """Reads and enables pagination through a set of `Principal`."""
+  org_principals(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `Principal`."""
+    orderBy: [PrincipalOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PrincipalFilter
+  ): PrincipalConnection!
+
   """Reads a single `UserSetting` that is related to this `User`."""
   ownedUserSetting: UserSetting
 
@@ -7436,6 +7605,12 @@ input UserFilter {
   """Checks for any expressions in this list."""
   or: [UserFilter!]
 
+  """Filter by the object’s `org_principals` relation."""
+  org_principals: UserToManyPrincipalFilter
+
+  """`org_principals` exist."""
+  org_principalsExist: Boolean
+
   """Filter by the object’s `ownedUserSetting` relation."""
   ownedUserSetting: UserSettingFilter
 
@@ -7561,12 +7736,44 @@ input UserPatch {
 Per-user settings and preferences. Extended by other modules (i18n, notifications, MFA) via metaschema.create_field().
 """
 type UserSetting {
+  """
+  Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all)
+  """
+  chatCount: String
+
+  """Sidebar chat list sort order (newest, recent)"""
+  chatSort: String
+
+  """Whether automatic context compaction is enabled"""
+  compactionEnabled: Boolean
   createdAt: Datetime
+
+  """Default tool-approval mode for new chats (ask, workspace, full)"""
+  defaultPermissionMode: String
+
+  """
+  Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max)
+  """
+  defaultThinkingLevel: String
+
+  """Whether to hide model thinking blocks in chat transcripts"""
+  hideThinkingBlock: Boolean
   id: UUID!
 
   """Reads a single `User` that is related to this `UserSetting`."""
   owner: User
   ownerId: UUID!
+
+  """Whether to show suggested prompts on the new-chat screen"""
+  showSuggestedPrompts: Boolean
+
+  """
+  Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats)
+  """
+  sidebarSections: JSON
+
+  """Preferred UI color theme (system, light, dark)"""
+  theme: String
   updatedAt: Datetime
 }
 
@@ -7603,8 +7810,26 @@ input UserSettingFilter {
   """Checks for all expressions in this list."""
   and: [UserSettingFilter!]
 
+  """Filter by the object’s `chatCount` field."""
+  chatCount: StringFilter
+
+  """Filter by the object’s `chatSort` field."""
+  chatSort: StringFilter
+
+  """Filter by the object’s `compactionEnabled` field."""
+  compactionEnabled: BooleanFilter
+
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
+
+  """Filter by the object’s `defaultPermissionMode` field."""
+  defaultPermissionMode: StringFilter
+
+  """Filter by the object’s `defaultThinkingLevel` field."""
+  defaultThinkingLevel: StringFilter
+
+  """Filter by the object’s `hideThinkingBlock` field."""
+  hideThinkingBlock: BooleanFilter
 
   """Filter by the object’s `id` field."""
   id: UUIDFilter
@@ -7621,22 +7846,75 @@ input UserSettingFilter {
   """Filter by the object’s `ownerId` field."""
   ownerId: UUIDFilter
 
+  """Filter by the object’s `showSuggestedPrompts` field."""
+  showSuggestedPrompts: BooleanFilter
+
+  """Filter by the object’s `sidebarSections` field."""
+  sidebarSections: JSONFilter
+
+  """Filter by the object’s `theme` field."""
+  theme: StringFilter
+
   """Filter by the object’s `updatedAt` field."""
   updatedAt: DatetimeFilter
 }
 
 """An input for mutations affecting `UserSetting`"""
 input UserSettingInput {
+  """
+  Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all)
+  """
+  chatCount: String
+
+  """Sidebar chat list sort order (newest, recent)"""
+  chatSort: String
+
+  """Whether automatic context compaction is enabled"""
+  compactionEnabled: Boolean
   createdAt: Datetime
+
+  """Default tool-approval mode for new chats (ask, workspace, full)"""
+  defaultPermissionMode: String
+
+  """
+  Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max)
+  """
+  defaultThinkingLevel: String
+
+  """Whether to hide model thinking blocks in chat transcripts"""
+  hideThinkingBlock: Boolean
   id: UUID
   ownerId: UUID
+
+  """Whether to show suggested prompts on the new-chat screen"""
+  showSuggestedPrompts: Boolean
+
+  """
+  Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats)
+  """
+  sidebarSections: JSON
+
+  """Preferred UI color theme (system, light, dark)"""
+  theme: String
   updatedAt: Datetime
 }
 
 """Methods to use when ordering `UserSetting`."""
 enum UserSettingOrderBy {
+  CHAT_COUNT_ASC
+  CHAT_COUNT_DESC
+  CHAT_SORT_ASC
+  CHAT_SORT_DESC
+  COMPACTION_ENABLED_ASC
+  COMPACTION_ENABLED_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
+  DEFAULT_PERMISSION_MODE_ASC
+  DEFAULT_PERMISSION_MODE_DESC
+  DEFAULT_THINKING_LEVEL_ASC
+  DEFAULT_THINKING_LEVEL_DESC
+  HIDE_THINKING_BLOCK_ASC
+  HIDE_THINKING_BLOCK_DESC
   ID_ASC
   ID_DESC
   NATURAL
@@ -7644,6 +7922,12 @@ enum UserSettingOrderBy {
   OWNER_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  SHOW_SUGGESTED_PROMPTS_ASC
+  SHOW_SUGGESTED_PROMPTS_DESC
+  SIDEBAR_SECTIONS_ASC
+  SIDEBAR_SECTIONS_DESC
+  THEME_ASC
+  THEME_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
@@ -7652,9 +7936,41 @@ enum UserSettingOrderBy {
 Represents an update to a `UserSetting`. Fields that are set will be updated.
 """
 input UserSettingPatch {
+  """
+  Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all)
+  """
+  chatCount: String
+
+  """Sidebar chat list sort order (newest, recent)"""
+  chatSort: String
+
+  """Whether automatic context compaction is enabled"""
+  compactionEnabled: Boolean
   createdAt: Datetime
+
+  """Default tool-approval mode for new chats (ask, workspace, full)"""
+  defaultPermissionMode: String
+
+  """
+  Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max)
+  """
+  defaultThinkingLevel: String
+
+  """Whether to hide model thinking blocks in chat transcripts"""
+  hideThinkingBlock: Boolean
   id: UUID
   ownerId: UUID
+
+  """Whether to show suggested prompts on the new-chat screen"""
+  showSuggestedPrompts: Boolean
+
+  """
+  Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats)
+  """
+  sidebarSections: JSON
+
+  """Preferred UI color theme (system, light, dark)"""
+  theme: String
   updatedAt: Datetime
 }
 

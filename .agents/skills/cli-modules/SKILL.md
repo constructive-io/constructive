@@ -1,13 +1,13 @@
 ---
 name: cli-modules
-description: CLI tool (csdk) for the modules API — provides CRUD commands for 89 tables and 3 custom operations
+description: CLI tool (csdk) for the modules API — provides CRUD commands for 89 tables and 5 custom operations
 ---
 
 # cli-modules
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the modules API — provides CRUD commands for 89 tables and 3 custom operations
+CLI tool (csdk) for the modules API — provides CRUD commands for 89 tables and 5 custom operations
 
 ## Usage
 
@@ -145,6 +145,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [webauthn-auth-module](references/webauthn-auth-module.md)
 - [webauthn-credentials-module](references/webauthn-credentials-module.md)
 - [webhook-module](references/webhook-module.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [construct-blueprint](references/construct-blueprint.md)
 - [copy-template-to-blueprint](references/copy-template-to-blueprint.md)
 - [provision-bucket](references/provision-bucket.md)
