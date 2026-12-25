@@ -6,9 +6,7 @@
 //
 //   node scripts/sync-blueprints.mjs [--check] <constructive-db checkout>
 //
-// Entity-type `agents` are stripped on the way in, as the desktop's copy of this script did ("the backend cannot
-// construct them yet"; whether to keep stripping them is constructive-desktop#562). Everything else, access settings
-// and file-processing nodes included, is copied as it is upstream.
+// Everything — access settings, entity-type `agents`, and file-processing nodes — is copied as it is upstream.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,7 +29,6 @@ const blueprints = SHIPPED.map((slug) => {
   const file = join(source, slug, 'blueprint.json');
   if (!existsSync(file)) fail(`constructive-db has no ${slug} blueprint at ${file}.`);
   const def = JSON.parse(readFileSync(file, 'utf8'));
-  for (const entity of def.entity_types ?? []) delete entity.agents;
   def.tables ??= [];
   return { slug, json: `${JSON.stringify(def, null, 2)}\n`, def };
 });
@@ -70,7 +67,7 @@ try {
 for (const { file, text } of outputs) writeFileSync(join(target, file), text);
 writeFileSync(
   join(target, 'SOURCE.md'),
-  `Synced from constructive-db \`packages/blueprints\` at \`${commit}\` by \`scripts/sync-blueprints.mjs\`; entity-type \`agents\` stripped (see the script). Do not edit by hand.\n`
+  `Synced from constructive-db \`packages/blueprints\` at \`${commit}\` by \`scripts/sync-blueprints.mjs\`. Do not edit by hand.\n`
 );
 console.log(`Synced ${SHIPPED.join(', ')} from constructive-db ${commit}: ${changed.length ? changed.map(({ file }) => file).join(', ') : 'no changes'}.`);
 
