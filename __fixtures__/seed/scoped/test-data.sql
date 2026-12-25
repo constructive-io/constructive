@@ -100,7 +100,7 @@ VALUES
       'api_id', 'e257c53d-6ba6-40de-b679-61b37188a316',
       'database_id', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9',
       'is_public', false,
-      'schemas', jsonb_build_array('simple-pets-public', 'simple-pets-private', 'simple-pets-pets-public')
+      'schemas', jsonb_build_array('simple-pets-public', 'simple-pets-pets-public')
     )
   ),
   (
@@ -170,9 +170,8 @@ VALUES
   -- app API schemas (public + pets_public)
   ('71181146-890e-4991-9da7-3dddf87d9e01', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6dbae92a-5450-401b-1ed5-d69e7754940d', '6c9997a4-591b-4cb3-9313-4ef45d6f134e'),
   ('71181146-890e-4991-9da7-3dddf87d9e02', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6dba6f21-0193-43f4-3bdb-61b4b956b6b6', '6c9997a4-591b-4cb3-9313-4ef45d6f134e'),
-  -- private API schemas (public + private + pets_public)
+  -- private API schemas (public + pets_public)
   ('71181146-890e-4991-9da7-3dddf87d9e03', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6dbae92a-5450-401b-1ed5-d69e7754940d', 'e257c53d-6ba6-40de-b679-61b37188a316'),
-  ('71181146-890e-4991-9da7-3dddf87d9e04', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6dba9876-043f-48ee-399d-ddc991ad978d', 'e257c53d-6ba6-40de-b679-61b37188a316'),
   ('71181146-890e-4991-9da7-3dddf87d9e05', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6dba6f21-0193-43f4-3bdb-61b4b956b6b6', 'e257c53d-6ba6-40de-b679-61b37188a316')
 ON CONFLICT (id) DO NOTHING;
 

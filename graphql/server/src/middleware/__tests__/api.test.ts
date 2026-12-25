@@ -74,6 +74,7 @@ describe('api middleware routing priority', () => {
   it('uses the same X-Api-Name priority when resolving and caching API config', async () => {
     const query = jest.fn(async (_sql: string, params: unknown[]) => {
       if (_sql.includes('pg_catalog.pg_roles')) return { rows: [] };
+      if (_sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'api_public' }] };
       if (Array.isArray(params[0])) {
         return {
           rows: (params[0] as string[]).map((schemaName) => ({
@@ -147,6 +148,7 @@ describe('missing served role on an X-Api-Name row', () => {
     const query = jest.fn(async (_sql: string, params: unknown[]) => {
       if (_sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
       if (_sql.includes('pg_catalog.pg_roles')) return { rows: forbidden.map((rolname) => ({ rolname, reason: 'superuser or BYPASSRLS' })) };
+      if (_sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'api_public' }] };
       if (Array.isArray(params[0])) {
         return { rows: (params[0] as string[]).map((schema_name) => ({ schema_name })) };
       }
@@ -219,6 +221,20 @@ describe('missing served role on an X-Api-Name row', () => {
     expect(result).toMatchObject({ roleName: 'authenticated', anonRole: 'anonymous' });
     expect(svcCache.get('api:db-123:customer-api')).toBe(result);
   });
+
+  it('refuses an API by name if any schema belongs to another database', async () => {
+    poolWithApiRow({ schemas: ['api_public', 'other_tenant_public'] });
+    const req = request();
+    const res = { status: jest.fn().mockReturnThis(), send: jest.fn() };
+    const next = jest.fn();
+
+    await createApiMiddleware(createPrivateOptions())(req, res as unknown as Response, next);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(req.api).toBeUndefined();
+    expect(next).not.toHaveBeenCalled();
+    expect(svcCache.size).toBe(0);
+  });
 });
 
 
@@ -235,6 +251,7 @@ describe('API resolution across listener recovery', () => {
     let reads = 0;
     const query = jest.fn(async (_sql: string, params: unknown[]) => {
       if (_sql.includes('pg_catalog.pg_roles')) return { rows: [] };
+      if (_sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'new_schema' }] };
       if (Array.isArray(params[0])) return { rows: [{ schema_name: 'metaschema_public' }] };
       return ++reads === 1 ? pendingLookup : { rows: [{ ...row, schemas: ['new_schema'] }] };
     });
@@ -267,6 +284,9 @@ describe('API resolution across listener recovery', () => {
           return firstValidation;
         }
         if (sql.includes('information_schema.schemata')) return { rows: [{ schema_name: 'metaschema_public' }] };
+        if (sql.includes('function_resolution.database_export_catalog')) {
+          return { rows: [{ schema_name: 'old_schema' }, { schema_name: 'new_schema' }] };
+        }
         const version = ++reads === 1 ? 'old' : 'new';
         return { rows: [{
           api_id: 'api-123', database_id: 'db-123', role_name: `${version}_role`,
@@ -300,6 +320,7 @@ describe('API resolution across listener recovery', () => {
     let reads = 0;
     const query = jest.fn(async (sql: string, params: unknown[]) => {
       if (sql === SERVER_LOGIN_VALIDATION_SQL) return { rows: [] };
+      if (sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'api_public' }] };
       if (sql.includes('pg_catalog.pg_roles')) {
         if (stage === 'validation') evictServiceKey('api:db-123:customer-api');
         return { rows: [] };
@@ -451,6 +472,7 @@ describe('server login that can bypass RLS', () => {
       if (Array.isArray(params[0])) {
         return { rows: (params[0] as string[]).map((schema_name) => ({ schema_name })) };
       }
+      if (sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'api_public' }] };
       return { rows: [{
         api_id: 'api-123', database_id: 'db-123', role_name: 'authenticated',
         anon_role: 'anonymous', is_public: false, schemas: ['api_public']
