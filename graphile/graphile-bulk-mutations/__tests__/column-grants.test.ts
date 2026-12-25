@@ -53,13 +53,15 @@ const upsert = (values: string, updateColumns?: string[]) => {
   });
 };
 
-it('leaves a column that may not be inserted out of the row input', async () => {
-  const result = await query<{ __type: { inputFields: { name: string }[] } }>({
-    query: '{ __type(name: "NoteBulkCreateItem") { inputFields { name } } }'
-  });
-  const names = result.data?.__type.inputFields.map((f) => f.name);
-  expect(names).toContain('title');
-  expect(names).not.toContain('locked');
+it('leaves a column that may not be inserted out of the row inputs', async () => {
+  for (const typeName of ['NoteBulkCreateItem', 'NoteBulkUpsertItem']) {
+    const result = await query<{ __type: { inputFields: { name: string }[] } }>({
+      query: `{ __type(name: "${typeName}") { inputFields { name } } }`
+    });
+    const names = result.data?.__type.inputFields.map((f) => f.name);
+    expect(names).toContain('title');
+    expect(names).not.toContain('locked');
+  }
 });
 
 it('leaves a column that may not be updated out of the upsert column enum', async () => {
