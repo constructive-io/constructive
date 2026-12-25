@@ -30,6 +30,16 @@ test('reports a cycle between named foreign keys rather than emitting invalid st
   expect(plan).toMatchObject({ ready: false, stages: [], issues: [{ kind: 'cycle', reason: expect.stringContaining('teams, leads') }] });
 });
 
+test('overlapping generic ID aliases do not create a cycle between unrelated sheets', () => {
+  const plan = planWorkbookImport([
+    sheet('Orders', 'id,amount\n1,5\n2,6'),
+    sheet('Products', 'external_id,name\n1,Widget\n2,Sprocket')
+  ]);
+  expect(plan.foreignKeys).toEqual([]);
+  expect(plan.issues).toEqual([]);
+  expect(plan.ready).toBe(true);
+});
+
 test('validates composite foreign keys as tuples (not independent values) and accepts optional references', () => {
   const plan = planWorkbookImport([
     sheet('Sales', 'id,store_region,store_code\n1,West,11\n2,East,11\n3,West,12\n4,East,12\n5,North,11\n6,North,12\n7,,12'),

@@ -156,8 +156,9 @@ function inferJoins(tables: WorkbookTable[], minMatchRatio: number): InferredFor
         const role = keyRole(header, parent.entity);
         if (!role) return [];
         const choices = child.headers.flatMap((name, from) => {
-          const qualified = name !== role && keyRole(name, parent.entity)
-            && canonicalRole(keyRole(name, parent.entity)!) === canonicalRole(role);
+          const sourceRole = keyRole(name, parent.entity);
+          const qualified = sourceRole !== undefined && !KEY_PARTS.includes(name)
+            && canonicalRole(sourceRole) === canonicalRole(role);
           const shared = name === role && header === role;
           return qualified || shared ? [{ from, to, strength: qualified ? 2 : 0, qualifier: QUALIFIERS.has(role) }] : [];
         }).sort((a, b) => b.strength - a.strength);
