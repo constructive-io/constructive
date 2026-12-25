@@ -534,13 +534,18 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
               const info = await verifyAssertion(tx, settings, response, challengeId, settings.requireUserVerification);
               const { rows } = await tx.query({
                 text: `SELECT user_id, access_token, access_token_expires_at
-                  FROM ${procedure(settings, 'webauthn_finish_sign_in')}($1, $2, $3, $4, $5::uuid)`,
+                  FROM ${procedure(settings, 'webauthn_finish_sign_in')}($1, $2, $3, $4, $5::uuid, $6)`,
                 values: [
                   credentialId,
                   info.newCounter,
                   info.credentialBackedUp,
                   'bearer',
-                  challengeId
+                  challengeId,
+                  // Whether the user was verified on the authenticator (PIN or
+                  // biometric), as the checked assertion says. The tenant
+                  // decides what an unverified one may do: it refuses it for an
+                  // account that has a second factor on.
+                  info.userVerified
                 ]
               });
               return rows[0];

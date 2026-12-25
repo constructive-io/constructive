@@ -111,12 +111,28 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
 
+-- Stand-in for the tenant's rule on unverified assertions: an account listed
+-- here has a second factor on, and a passkey that did not verify the user
+-- (no PIN, no biometric) does not sign it in.
+CREATE TABLE "simple-pets-auth-private".webauthn_second_factor_users (
+  user_id uuid PRIMARY KEY
+);
+
 CREATE FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(
   credential_id text, new_sign_count bigint, new_backup_state boolean,
   credential_kind text DEFAULT 'access_token', challenge_id uuid DEFAULT NULL,
+  user_verified boolean DEFAULT false,
   OUT user_id uuid, OUT access_token text, OUT access_token_expires_at timestamptz
 ) AS $$
 BEGIN
+  IF user_verified IS NOT TRUE AND EXISTS (
+    SELECT 1
+    FROM "simple-pets-auth-private".webauthn_credentials w
+    JOIN "simple-pets-auth-private".webauthn_second_factor_users f ON f.user_id = w.user_id
+    WHERE w.credential_id = webauthn_finish_sign_in.credential_id
+  ) THEN
+    RAISE EXCEPTION 'WEBAUTHN_USER_VERIFICATION_REQUIRED' USING ERRCODE = 'P0001';
+  END IF;
   UPDATE "simple-pets-auth-private".webauthn_challenges c SET consumed = true
   WHERE c.id = challenge_id AND c.name = 'webauthn_sign_in_challenge' AND NOT c.consumed;
   IF NOT FOUND THEN
@@ -179,7 +195,7 @@ GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_registratio
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_begin_sign_in(uuid) TO anonymous, authenticated;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_challenge_matches(text, text, uuid) TO administrator;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_credential_for_assertion(text, uuid) TO administrator;
-GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(text, bigint, boolean, text, uuid) TO administrator;
+GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(text, bigint, boolean, text, uuid, boolean) TO administrator;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_step_up(text, bigint, boolean, boolean, uuid) TO administrator;
 
 -- ─── Routing-plane policy ────────────────────────────────────────────────────

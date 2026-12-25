@@ -6,6 +6,7 @@
  */
 
 import path from 'path';
+import type { PgTestClient } from 'pgsql-test/test-client';
 import type supertest from 'supertest';
 
 import { getConnections, seed } from '../src';
@@ -60,6 +61,7 @@ const STEP_UP_FINISH = `
 
 describe('WebAuthn over GraphQL', () => {
   let request: supertest.Agent;
+  let pg: PgTestClient;
   let teardown: () => Promise<void>;
 
   const post = (query: string, variables: Record<string, unknown> = {}, headers: Record<string, string> = {}) => {
@@ -69,7 +71,7 @@ describe('WebAuthn over GraphQL', () => {
   };
 
   beforeAll(async () => {
-    ({ request, teardown } = await getConnections(
+    ({ request, pg, teardown } = await getConnections(
       {
         schemas,
         authRole: 'anonymous',
@@ -149,6 +151,37 @@ describe('WebAuthn over GraphQL', () => {
     });
     const cookies = ([] as string[]).concat(finish.headers['set-cookie'] ?? []);
     expect(cookies.some((c) => c.startsWith('constructive_session=session-token'))).toBe(true);
+  });
+
+  // The server reports whether the assertion was user-verified; the tenant
+  // refuses an unverified one for an account that has a second factor on.
+  describe('an account with a second factor on', () => {
+    const USER = 'bbbbbbbb-0000-4000-8000-000000000002';
+    const SECOND_FACTOR = '"simple-pets-auth-private".webauthn_second_factor_users';
+
+    beforeEach(() => pg.query(`INSERT INTO ${SECOND_FACTOR} (user_id) VALUES ($1)`, [USER]));
+    afterEach(() => pg.query(`DELETE FROM ${SECOND_FACTOR} WHERE user_id = $1`, [USER]));
+
+    it('is not signed in by a passkey that did not verify the user', async () => {
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginSignIn();
+      expect(options.userVerification).toBe('preferred');
+      const response = await authenticator.assertion(options, ORIGIN, 1);
+      const finish = await post(SIGN_IN_FINISH, { response, challengeId });
+      expect(codeOf(finish)).toBe('WEBAUTHN_USER_VERIFICATION_REQUIRED');
+      expect(finish.body.data?.webauthnSignInFinish ?? null).toBeNull();
+      const cookies = ([] as string[]).concat(finish.headers['set-cookie'] ?? []);
+      expect(cookies.some((c) => c.startsWith('constructive_session='))).toBe(false);
+    });
+
+    it('is signed in by a passkey that did', async () => {
+      const { authenticator } = await register();
+      const { options, challengeId } = await beginSignIn();
+      const response = await authenticator.assertion({ ...options, userVerification: 'required' }, ORIGIN, 1);
+      const finish = await post(SIGN_IN_FINISH, { response, challengeId });
+      expect(finish.body.errors).toBeUndefined();
+      expect(finish.body.data.webauthnSignInFinish).toMatchObject({ accessToken: 'session-token', userId: USER });
+    });
   });
 
   it('consumes a sign-in challenge once', async () => {
