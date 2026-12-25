@@ -2428,6 +2428,15 @@ export const data_room: CuratedBlueprint = {
           "download_url_expiry_seconds": 1200,
           "default_max_file_size": 1073741824
         }
+      ],
+      "agents": [
+        {
+          "has_agents": true,
+          "has_participants": true,
+          "has_resources": true,
+          "has_runs": true,
+          "has_attachments": true
+        }
       ]
     }
   ]
