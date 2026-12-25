@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { deploySite, type GraphQLExecutor } from '@constructive-io/site-deploy';
+import { deploySite } from '@constructive-io/site-deploy';
 
 import type { AuthSite } from '../src/deploy/auth-site';
 import { deployStaticApp } from '../src/deploy/deploy-app';
@@ -19,7 +19,8 @@ jest.mock('../src/deploy/auth-site', () => ({
   })
 }));
 jest.mock('../src/graphql', () => ({
-  createGraphQLExecutor: (): GraphQLExecutor => async () => ({ __type: { fields: [{ name: 'commitId' }] } })
+  createApiClient: () =>
+    jest.requireActual('./mock-api-client').mockApiClient(() => ({ data: { siteReleases: { nodes: [] as unknown[] } } }))
 }));
 
 describe('deployStaticApp live verification', () => {
@@ -63,6 +64,11 @@ describe('deployStaticApp live verification', () => {
       ownerBearer: 'test'
     });
 
+    // The CAS deploy is handed the generated api client, not a raw executor.
+    const { api } = jest.mocked(deploySite).mock.calls.at(-1)![0];
+    expect(typeof api.siteRelease.findMany).toBe('function');
+    expect(typeof api.mutation.uploadSiteFiles).toBe('function');
+    expect(result.mode).toBe('cas');
     expect(fetch).toHaveBeenCalledTimes(verify ? 1 : 0);
     expect(result.liveCheck).toEqual(verify ? { url: 'https://demo.example.test', ok: true, status: 200 } : undefined);
   });

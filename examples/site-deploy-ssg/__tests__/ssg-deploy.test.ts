@@ -4,7 +4,7 @@
  * roll back.
  */
 
-import { deployNames, deploySite, publishCommit } from '@constructive-io/site-deploy';
+import { deploySite, publishCommit } from '@constructive-io/site-deploy';
 import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -13,7 +13,6 @@ import { buildSite } from '../src/ssg';
 import { createMockServer } from './mock-server';
 
 const CONTENT = join(__dirname, '..', 'content');
-const names = deployNames();
 
 let work: string;
 let content: string;
@@ -46,9 +45,18 @@ const deployOptions = (server: ReturnType<typeof createMockServer>) => ({
 test('the mock reports an absent release asset without issuing a PUT URL', async () => {
   const server = createMockServer();
   const contentHash = 'a'.repeat(64);
-  const result = await server.api('mutation { uploadSiteFiles(input: $input) { files { key } } }', {
-    input: { checkOnly: true, files: [{ contentHash }] },
-  });
+  const result = await server.api.mutation
+    .uploadSiteFiles(
+      {
+        input: {
+          siteId: 'site-1',
+          checkOnly: true,
+          files: [{ contentHash, contentType: 'text/html', size: 1 }],
+        },
+      },
+      { select: { files: { select: { logicalKey: true, key: true, deduplicated: true, pending: true } } } },
+    )
+    .unwrap();
 
   expect(result.uploadSiteFiles).toEqual({
     files: [{ logicalKey: `cas/sha256/${contentHash}`, key: null, deduplicated: false, pending: false }],
@@ -105,7 +113,7 @@ test('publishing the previewed commit is the same pointer move', async () => {
   const first = await deploySite({ ...deployOptions(server), preview: 'play' });
   expect(server.activeCommitId).toBeNull();
 
-  await publishCommit(server.api, names, 'site-1', first.commitId);
+  await publishCommit(server.api, 'site-1', first.commitId);
   expect(server.activeCommitId).toBe(first.commitId);
 });
 
@@ -132,9 +140,9 @@ test('editing one page re-uploads one file and leaves production behind', async 
   expect(server.activeCommitId).toBe(first.commitId);
 
   // Publishing then rolling back is one mutation each way.
-  await publishCommit(server.api, names, 'site-1', second.commitId);
+  await publishCommit(server.api, 'site-1', second.commitId);
   expect(server.activeCommitId).toBe(second.commitId);
-  await publishCommit(server.api, names, 'site-1', first.commitId);
+  await publishCommit(server.api, 'site-1', first.commitId);
   expect(server.activeCommitId).toBe(first.commitId);
 });
 

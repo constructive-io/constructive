@@ -134,7 +134,6 @@ export {
 export type { OrmExecutable } from './graphql';
 export {
   createApiClient,
-  createGraphQLExecutor,
   createModulesClient,
   errorMessage,
   runOrm

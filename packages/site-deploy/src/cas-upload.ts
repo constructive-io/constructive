@@ -10,28 +10,15 @@
 
 import { putToPresignedUrl } from '@constructive-io/upload-client';
 
-import { buildBulkUploadMutation } from './documents';
+import type { SiteDeploySurface } from './client';
 import type { HashedFile } from './manifest';
 import { CAS_PREFIX } from './manifest';
-import type { GraphQLExecutor, PutObject } from './types';
+import type { PutObject } from './types';
 import { DeployError } from './types';
 
-/** One entry of the bulk mutation's payload. */
-interface BulkFilePayload {
-  uploadUrl: string | null;
-  uploadHeaders: Record<string, string> | null;
-  fileId: string;
-  key: string | null;
-  logicalKey: string;
-  deduplicated: boolean;
-  pending?: boolean | null;
-}
-
 export interface UploadCasOptions {
-  /** Executor for the storage target. */
-  storage: GraphQLExecutor;
-  /** Bulk upload mutation field name, e.g. `uploadSiteFiles`. */
-  mutation: string;
+  /** Scope-bound generated operations; only the bulk upload is used here. */
+  surface: Pick<SiteDeploySurface, 'uploadFiles' | 'uploadMutation'>;
   /** Site whose backing bucket receives the files. */
   siteId: string;
   /** Files per mutation call. */
@@ -72,7 +59,6 @@ export async function diffCas(
   options: UploadCasOptions,
   checkOnly = false,
 ): Promise<CasDiff> {
-  const mutation = buildBulkUploadMutation(options.mutation);
   const missing: CasDiff['missing'] = [];
   const deduplicated: HashedFile[] = [];
   const pending: HashedFile[] = [];
@@ -81,25 +67,20 @@ export async function diffCas(
   for (let offset = 0; offset < files.length; offset += options.batchSize) {
     throwIfAborted(options.signal);
     const batch = files.slice(offset, offset + options.batchSize);
-    const data = await options.storage(mutation, {
-      input: {
-        siteId: options.siteId,
-        ...(checkOnly ? { checkOnly } : {}),
-        files: batch.map((file) => ({
-          contentHash: file.hash,
-          contentType: file.contentType,
-          size: file.size,
-          filename: file.path.slice(file.path.lastIndexOf('/') + 1),
-        })),
-      },
+    const results = await options.surface.uploadFiles({
+      siteId: options.siteId,
+      ...(checkOnly ? { checkOnly } : {}),
+      files: batch.map((file) => ({
+        contentHash: file.hash,
+        contentType: file.contentType,
+        size: file.size,
+        filename: file.path.slice(file.path.lastIndexOf('/') + 1),
+      })),
     });
-
-    const payload = (data[options.mutation] ?? null) as { files?: BulkFilePayload[] } | null;
-    const results = payload?.files;
     if (!results || results.length !== batch.length) {
       throw new DeployError(
         'UPLOAD_FAILED',
-        `${options.mutation} returned ${results?.length ?? 0} results for ${batch.length} files`,
+        `${options.surface.uploadMutation} returned ${results?.length ?? 0} results for ${batch.length} files`,
       );
     }
 

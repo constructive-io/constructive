@@ -3,6 +3,9 @@
  * Constructive release.
  *
  * ```ts
+ * import { api as constructiveApi } from '@constructive-io/sdk';
+ *
+ * const api = constructiveApi.createClient({ endpoint, headers });
  * const result = await deploySite({
  *   api,
  *   siteId,
@@ -17,9 +20,9 @@
  * to, or point a preview ref at.
  */
 
+export type { SiteDeployApiClient, SiteDeployScope } from './client';
 export { contentTypeFor, DEFAULT_CONTENT_TYPE } from './content-type';
 export { deploySite, publishCommit } from './deploy';
-export { deployNames } from './documents';
 export type { HashedFile } from './manifest';
 export { buildManifest, CAS_KEY_PATTERN, CAS_PREFIX, casKey, hashBytes, manifestsEqual, normalizePath } from './manifest';
 export type {
@@ -29,12 +32,10 @@ export type {
   DeploySiteOptions,
   DeploySiteResult,
   DeploySource,
-  GraphQLExecutor,
   ManifestEntry,
   PublishCommitOptions,
   PutObject,
   ReleaseManifest,
-  SiteDeployNames,
 } from './types';
 export { DeployError } from './types';
 export { walkDirectory } from './walk';

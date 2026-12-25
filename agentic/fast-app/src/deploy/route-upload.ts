@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-import type { DeploySiteResult, GraphQLExecutor, ManifestEntry, ReleaseManifest } from '@constructive-io/site-deploy';
+import type {
+  DeploySiteResult,
+  ManifestEntry,
+  ReleaseManifest,
+  SiteDeployApiClient
+} from '@constructive-io/site-deploy';
 
 export type StaticFile = {
   /** POSIX-style path relative to the output dir; the served route key. */
@@ -45,13 +50,19 @@ const PUT_TIMEOUT_MS = 30_000;
 const PUT_FLOOR_BYTES_PER_MS = 64;
 const PUT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 6_000, 8_000];
 
-const UPLOAD_SITE_FILES = `
-  mutation UploadSiteFiles($input: UploadSiteFileBulkInput!) {
-    uploadSiteFiles(input: $input) {
-      files { uploadUrl uploadHeaders fileId key logicalKey deduplicated pending }
+const UPLOAD_TICKET_SELECT = {
+  files: {
+    select: {
+      uploadUrl: true,
+      uploadHeaders: true,
+      fileId: true,
+      key: true,
+      logicalKey: true,
+      deduplicated: true,
+      pending: true
     }
   }
-`;
+} as const;
 
 const CONTENT_TYPES: Record<string, string> = {
   html: 'text/html',
@@ -139,11 +150,47 @@ function toUploadInput(file: StaticFile): UploadFileInput {
   };
 }
 
+function toUploadTicket(row: {
+  uploadUrl?: string | null;
+  uploadHeaders?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  deduplicated: boolean;
+  pending?: boolean | null;
+}): UploadFileTicket {
+  return {
+    uploadUrl: row.uploadUrl ?? null,
+    uploadHeaders: (row.uploadHeaders as Record<string, string> | null | undefined) ?? null,
+    fileId: row.fileId ?? null,
+    key: row.key ?? null,
+    logicalKey: row.logicalKey,
+    deduplicated: row.deduplicated,
+    pending: row.pending ?? null
+  };
+}
+
 const KEY_REFUSED_CODES = new Set(['INVALID_KEY', 'INVALID_KEY_LENGTH']);
 
+/**
+ * The server's own error messages (`CODE: detail`). The generated client
+ * throws one error carrying every GraphQL error of the response, so read the
+ * list when it is there rather than the prefixed summary message.
+ */
+function serverMessages(err: unknown): string[] {
+  if (!(err instanceof Error)) return [];
+  const errors = (err as Error & { errors?: unknown }).errors;
+  if (Array.isArray(errors)) {
+    const messages = errors
+      .map((entry) => (entry as { message?: unknown } | null)?.message)
+      .filter((message): message is string => typeof message === 'string');
+    if (messages.length) return messages;
+  }
+  return [err.message];
+}
+
 function isKeyRefusedError(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  return KEY_REFUSED_CODES.has(err.message.split(':')[0]);
+  return serverMessages(err).some((message) => KEY_REFUSED_CODES.has(message.split(':')[0]));
 }
 
 export function isBucketNotReconciledError(err: unknown): boolean {
@@ -171,7 +218,7 @@ async function waitWhileBucketReconciles<T>(
 }
 
 async function requestTicketBatch(
-  api: GraphQLExecutor,
+  api: SiteDeployApiClient,
   siteId: string,
   files: StaticFile[],
   checkOnly?: boolean
@@ -179,14 +226,17 @@ async function requestTicketBatch(
   const tickets: UploadFileTicket[] = [];
   for (let i = 0; i < files.length; i += UPLOAD_BATCH_SIZE) {
     const batch = files.slice(i, i + UPLOAD_BATCH_SIZE).map(toUploadInput);
-    const data = (await api(UPLOAD_SITE_FILES, {
-      input: { siteId, files: batch, ...(checkOnly ? { checkOnly } : {}) }
-    })) as { uploadSiteFiles?: { files?: UploadFileTicket[] | null } | null };
+    const data = await api.mutation
+      .uploadSiteFiles(
+        { input: { siteId, files: batch, ...(checkOnly ? { checkOnly } : {}) } },
+        { select: UPLOAD_TICKET_SELECT }
+      )
+      .unwrap();
     const returned = data.uploadSiteFiles?.files;
     if (!returned || returned.length !== batch.length) {
       throw new Error('uploadSiteFiles returned an unexpected number of file tickets.');
     }
-    tickets.push(...returned);
+    tickets.push(...returned.map(toUploadTicket));
   }
   return tickets;
 }
@@ -210,7 +260,7 @@ async function findRefusedFiles(
 }
 
 export async function requestRouteUploadTickets(
-  api: GraphQLExecutor,
+  api: SiteDeployApiClient,
   siteId: string,
   files: StaticFile[],
   checkOnly?: boolean,
@@ -364,7 +414,8 @@ function buildManifest(files: StaticFile[]): { manifest: ReleaseManifest; digest
 }
 
 export type DeploySiteByRouteOptions = {
-  api: GraphQLExecutor;
+  /** Generated `api` client for the tenant data endpoint. */
+  api: SiteDeployApiClient;
   siteId: string;
   outDir: string;
   dryRun?: boolean;

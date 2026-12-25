@@ -8,7 +8,8 @@
  * the versioning trigger (every manifest write stamps a fresh commit id).
  */
 
-import type { GraphQLExecutor, PutObject, ReleaseManifest } from '@constructive-io/site-deploy';
+import { api as constructiveApi } from '@constructive-io/sdk';
+import type { PutObject, ReleaseManifest, SiteDeployApiClient } from '@constructive-io/site-deploy';
 
 interface ReleaseRow {
   id: string;
@@ -18,7 +19,8 @@ interface ReleaseRow {
 }
 
 export interface MockServer {
-  api: GraphQLExecutor;
+  /** The generated `api` client over the mock transport. */
+  api: SiteDeployApiClient;
   putObject: PutObject;
   /** Managed object keys whose bytes the bucket holds. */
   storedKeys: string[];
@@ -42,7 +44,15 @@ export function createMockServer(): MockServer {
     activeCommitId: null,
     previewRefs: {},
     commits: {},
-    api: async (query, variables) => handle(operationName(query), variables),
+    api: constructiveApi.createClient({
+      adapter: {
+        execute: async <T>(document: string, variables?: Record<string, unknown>) => ({
+          ok: true as const,
+          data: handle(operationName(document), variables ?? {}) as T,
+          errors: undefined,
+        }),
+      },
+    }),
     putObject: async (url, body, contentType, _signal, _contentHash, headers) => {
       assertSignedHeaders(url, headers);
       const hash = url.slice(url.lastIndexOf('/') + 1);
@@ -101,10 +111,15 @@ export function createMockServer(): MockServer {
           result: {
             id: 'route-1',
             previewRef: `preview/${input.name}`,
-            domain: { hostname: `${input.name}--example.${input.apex}` },
+            domainId: `${input.name}--example.${input.apex}`,
           },
         },
       };
+    case 'domains': {
+      // The mock keys a domain by its hostname.
+      const where = variables.where as { id: { equalTo: string } };
+      return { domains: { nodes: [{ hostname: where.id.equalTo }] } };
+    }
     case 'setSitePreview':
       server.previewRefs[input.targetName as string] = input.targetCommitId as string;
       return { setSitePreview: { result: input.targetCommitId } };

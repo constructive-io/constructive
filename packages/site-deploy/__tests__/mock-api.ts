@@ -8,8 +8,34 @@
  * the row) — so the tests exercise real dedupe and rollback semantics.
  */
 
+import { api as constructiveApi } from '@constructive-io/sdk';
+
+import type { SiteDeployApiClient } from '../src/client';
 import { casKey, hashBytes } from '../src/manifest';
-import type { DeployFile, GraphQLExecutor, PutObject, ReleaseManifest } from '../src/types';
+import type { DeployFile, PutObject, ReleaseManifest } from '../src/types';
+
+/** What the mock transport sees: the generated document and its variables. */
+export type MockExecutor = (
+  document: string,
+  variables: Record<string, unknown>,
+) => Promise<Record<string, any>>;
+
+/**
+ * The real generated `api` client over a mock transport, so the tests run the
+ * same typed operations (and the documents the SDK builds for them) as a
+ * deploy against a server does.
+ */
+export function clientFor(execute: MockExecutor): SiteDeployApiClient {
+  return constructiveApi.createClient({
+    adapter: {
+      execute: async <T>(document: string, variables?: Record<string, unknown>) => ({
+        ok: true as const,
+        data: (await execute(document, variables ?? {})) as T,
+        errors: undefined,
+      }),
+    },
+  });
+}
 
 export interface MockCall {
   operation: string;
@@ -28,7 +54,10 @@ export interface MockServerOptions {
 }
 
 export interface MockServer {
-  api: GraphQLExecutor;
+  /** The generated client, bound to this mock. */
+  api: SiteDeployApiClient;
+  /** The transport under `api`, for tests that intercept individual operations. */
+  execute: MockExecutor;
   putObject: PutObject;
   calls: MockCall[];
   puts: { url: string; size: number; contentType: string; headers?: Record<string, string> }[];
@@ -59,7 +88,8 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
     release: options.release ?? null,
     activeCommitId: null,
     previewRefs: {},
-    api: async (query, variables) => {
+    api: undefined as unknown as SiteDeployApiClient,
+    execute: async (query, variables) => {
       const operation = operationName(query);
       server.calls.push({ operation, variables });
       const failure = failOn[operation];
@@ -67,7 +97,7 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
         delete failOn[operation];
         throw failure;
       }
-      return handle(operation, variables);
+      return handleScoped(operation, variables);
     },
     putObject: async (url, body, contentType, _signal, _contentHash, headers) => {
       assertSignedHeaders(url, headers);
@@ -77,6 +107,25 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
     countOf: (operation) => server.calls.filter((call) => call.operation === operation).length,
     firstCall: (operation) => server.calls.find((call) => call.operation === operation)?.variables,
   };
+
+  server.api = clientFor(server.execute);
+
+  /**
+   * The platform lane is the same surface with a `platform` prefix on every
+   * operation, input field and payload field, so it is served by un-prefixing
+   * the request and re-prefixing the response.
+   */
+  function handleScoped(operation: string, variables: Record<string, unknown>) {
+    const plain = unprefixed(operation);
+    if (plain === operation) return handle(operation, variables);
+    const input = variables.input as Record<string, unknown> | undefined;
+    const data = handle(plain, {
+      ...variables,
+      ...(input ? { input: mapKeys(input, unprefixed) } : {}),
+    }) as Record<string, Record<string, unknown>>;
+    const payload = data[plain];
+    return { [operation]: payload && !Array.isArray(payload.nodes) ? mapKeys(payload, prefixed) : payload };
+  }
 
   function handle(operation: string, variables: Record<string, unknown>) {
     const input = (variables.input ?? {}) as Record<string, any>;
@@ -139,10 +188,15 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
           result: {
             id: 'route-1',
             previewRef: `preview/${input.name}`,
-            domain: { hostname: `${input.name}--docs.${input.apex}` },
+            domainId: `${input.name}--docs.${input.apex}`,
           },
         },
       };
+    case 'domains': {
+      // The mock keys a domain by its hostname.
+      const where = variables.where as { id: { equalTo: string } };
+      return { domains: { nodes: [{ hostname: where.id.equalTo }] } };
+    }
     case 'setSitePreview':
       server.previewRefs[input.targetName as string] = input.targetCommitId as string;
       return { setSitePreview: { result: input.targetCommitId } };
@@ -159,8 +213,24 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
   return server;
 }
 
+const PLATFORM_FIELDS = /^(site|siteRelease|siteReleasePatch|sitePatch)$/;
+
+function unprefixed(name: string): string {
+  const match = name.match(/^(.*?)[Pp]latform(.*)$/);
+  if (!match) return name;
+  return match[1] ? `${match[1]}${match[2]}` : `${match[2][0].toLowerCase()}${match[2].slice(1)}`;
+}
+
+function prefixed(name: string): string {
+  return PLATFORM_FIELDS.test(name) ? `platform${name[0].toUpperCase()}${name.slice(1)}` : name;
+}
+
+function mapKeys(record: Record<string, unknown>, rename: (key: string) => string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [rename(key), value]));
+}
+
 /** The mutation/query field being selected, e.g. `uploadSiteFiles`. */
-function operationName(query: string): string {
+export function operationName(query: string): string {
   const match = query.match(/\{\s*(\w+)\(/);
   if (!match) throw new Error(`Could not read an operation from: ${query}`);
   return match[1];

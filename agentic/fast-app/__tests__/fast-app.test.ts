@@ -31,6 +31,7 @@ import {
   planAppSpec,
   probeLiveSite,
   readBuildRecord,
+  requestRouteUploadTickets,
   resolveZeroConfigTemplateArchive,
   runAppDoctor,
   type SiteRow,
@@ -42,6 +43,7 @@ import {
   writeAppEnvLocal,
   writeBuildRecord
 } from '../src';
+import { mockApiClient } from './mock-api-client';
 
 function makeTarEntry(name: string, content: Buffer, typeflag = '0'): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -741,24 +743,79 @@ describe('@agentic-kit/fast-app', () => {
   });
 
   describe('route-based static site deploy & capability detection', () => {
-    it('detects CAS release support from SiteRelease introspection', async () => {
+    it('detects CAS release support from a typed SiteRelease.commitId read', async () => {
+      const documents: string[] = [];
       expect(
-        await supportsCasSiteReleases(async () => ({
-          __type: { fields: [{ name: 'id' }, { name: 'commitId' }] }
-        }))
+        await supportsCasSiteReleases(
+          mockApiClient((document) => {
+            documents.push(document);
+            return { data: { siteReleases: { nodes: [] } } };
+          })
+        )
       ).toBe(true);
+      expect(documents).toHaveLength(1);
+      expect(documents[0]).toContain('siteReleases');
+      expect(documents[0]).toContain('commitId');
+      expect(documents[0]).not.toContain('__type');
 
+      // A backend whose release row is not versioned rejects the selection.
       expect(
-        await supportsCasSiteReleases(async () => ({
-          __type: { fields: [{ name: 'id' }, { name: 'manifest' }] }
-        }))
+        await supportsCasSiteReleases(
+          mockApiClient(() => ({
+            errors: [{ message: 'Cannot query field "commitId" on type "SiteRelease".' }]
+          }))
+        )
       ).toBe(false);
 
       expect(
-        await supportsCasSiteReleases(async () => {
-          throw new Error('introspection disabled');
-        })
+        await supportsCasSiteReleases(
+          mockApiClient(() => {
+            throw new Error('network down');
+          })
+        )
       ).toBe(false);
+    });
+
+    it('names the files the backend refuses to serve', async () => {
+      const file = (key: string) => ({
+        key,
+        absPath: path.join(tmp, key),
+        size: 1,
+        contentHash: 'a'.repeat(64),
+        contentType: 'text/html'
+      });
+      const calls: Array<{ checkOnly?: boolean; routes: string[] }> = [];
+      const api = mockApiClient((_document, variables) => {
+        const input = variables.input as { checkOnly?: boolean; files: Array<{ route: string }> };
+        calls.push({ checkOnly: input.checkOnly, routes: input.files.map((f) => f.route) });
+        if (input.files.some((f) => f.route.includes(' '))) {
+          return { errors: [{ message: 'INVALID_KEY: key contains characters that cannot be served' }] };
+        }
+        return {
+          data: {
+            uploadSiteFiles: {
+              files: input.files.map((f) => ({ logicalKey: f.route, deduplicated: true, pending: false }))
+            }
+          }
+        };
+      });
+
+      await expect(
+        requestRouteUploadTickets(api, 'site-1', [file('ok.html'), file('bad name.html'), file('also bad.html')])
+      ).rejects.toThrow(
+        'The site cannot serve "bad name.html" and 1 other file: rename them with letters, digits, "-", "_" or ".", then deploy again.'
+      );
+      expect(calls[0]).toEqual({ checkOnly: undefined, routes: ['ok.html', 'bad name.html', 'also bad.html'] });
+      expect(calls.slice(1).every((call) => call.checkOnly === true)).toBe(true);
+    });
+
+    it('rethrows an upload error that is not a refused key', async () => {
+      const api = mockApiClient(() => ({ errors: [{ message: 'permission denied for site' }] }));
+      await expect(
+        requestRouteUploadTickets(api, 'site-1', [
+          { key: 'index.html', absPath: '/nope', size: 1, contentHash: 'a'.repeat(64), contentType: 'text/html' }
+        ])
+      ).rejects.toThrow('permission denied for site');
     });
 
     it('uploads changed static files via uploadSiteFiles, skips dotfiles & deduplicated files, and waits for confirmation', async () => {
@@ -775,9 +832,11 @@ describe('@agentic-kit/fast-app', () => {
       const putKeys: string[] = [];
       let initialAttempt = 0;
       let checkRound = 0;
+      const uploadDocuments: string[] = [];
 
       const result = await deploySiteByRoute({
-        api: async (_query, variables) => {
+        api: mockApiClient((document, variables) => {
+          uploadDocuments.push(document);
           const input = variables.input as {
             siteId: string;
             checkOnly?: boolean;
@@ -786,9 +845,9 @@ describe('@agentic-kit/fast-app', () => {
           if (!input.checkOnly) {
             initialAttempt += 1;
             if (initialAttempt === 1) {
-              throw new Error('STORAGE_BUCKET_NOT_RECONCILED: bucket has not yet been reconciled');
+              return { errors: [{ message: 'STORAGE_BUCKET_NOT_RECONCILED: bucket has not yet been reconciled' }] };
             }
-            return {
+            return { data: {
               uploadSiteFiles: {
                 files: input.files.map((f) =>
                   f.route === 'assets/app.js'
@@ -812,10 +871,10 @@ describe('@agentic-kit/fast-app', () => {
                     }
                 )
               }
-            };
+            } };
           }
           checkRound += 1;
-          return {
+          return { data: {
             uploadSiteFiles: {
               files: input.files.map((f) => ({
                 uploadUrl: null as string | null,
@@ -827,8 +886,8 @@ describe('@agentic-kit/fast-app', () => {
                 pending: checkRound < 2
               }))
             }
-          };
-        },
+          } };
+        }),
         siteId: 'site-1',
         outDir,
         confirmPollMs: 5,
@@ -839,6 +898,7 @@ describe('@agentic-kit/fast-app', () => {
       });
 
       expect(initialAttempt).toBe(2);
+      expect(uploadDocuments.every((document) => document.includes('$input: UploadSiteFileBulkInput!'))).toBe(true);
       expect(putKeys).toEqual(['index.html']);
       expect(checkRound).toBe(2);
       expect(result.files).toBe(2);

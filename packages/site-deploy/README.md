@@ -25,14 +25,23 @@ write itself: walk, hash, upload only what is missing, and commit one manifest.
 
 ## Usage
 
-Use the site API endpoint that exposes both the site upload and release
-mutations. A storage-only GraphQL endpoint does not expose those site mutations.
+Every call goes through the generated `api` client from `@constructive-io/sdk`
+— uploads, the release row, previews and publishing are typed operations, with
+no hand-written GraphQL. Point the client at the site API endpoint, which
+exposes both the site upload and release mutations; a storage-only GraphQL
+endpoint does not.
 
 ```typescript
+import { api as constructiveApi } from '@constructive-io/sdk';
 import { deploySite } from '@constructive-io/site-deploy';
 
+const api = constructiveApi.createClient({
+  endpoint: 'https://api.example.com/graphql',
+  headers: { Authorization: `Bearer ${token}` },
+});
+
 const result = await deploySite({
-  api,                     // GraphQL executor for the tenant API
+  api,                     // generated api client for the tenant API
   siteId,
   databaseId,              // required on a site's first deploy
   source: './dist',        // a directory, or the files themselves
@@ -57,12 +66,12 @@ const { previewUrl } = await deploySite({
 Roll back — the same pointer move, to an older commit:
 
 ```typescript
-import { deployNames, publishCommit } from '@constructive-io/site-deploy';
+import { publishCommit } from '@constructive-io/site-deploy';
 
-await publishCommit(api, deployNames(), siteId, previousCommitId);
+await publishCommit(api, siteId, previousCommitId);
 ```
 
-Pass `{ onlyIfLatest: true }` as the fifth argument to skip activation if the
+Pass `{ onlyIfLatest: true }` as the fourth argument to skip activation if the
 release head has moved to another commit. Automatic publishing in `deploySite`
 uses this guard and returns `published: false` if it skips activation. Manifest
 writes and activations for the same site are serialized within the process, not

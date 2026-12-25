@@ -12,15 +12,8 @@
  */
 
 import { diffCas, errorMessage, throwIfAborted, uploadMissing, waitForConfirmation } from './cas-upload';
-import {
-  buildCreateReleaseMutation,
-  buildProvisionPreviewMutation,
-  buildPublishMutation,
-  buildReleaseQuery,
-  buildSetPreviewMutation,
-  buildUpdateReleaseMutation,
-  deployNames,
-} from './documents';
+import type { SiteDeployApiClient, SiteDeployScope, SiteDeploySurface, SiteReleaseRow } from './client';
+import { siteDeploySurface } from './client';
 import type { HashedFile } from './manifest';
 import { buildManifest, hashFile, manifestsEqual } from './manifest';
 import type {
@@ -28,10 +21,8 @@ import type {
   DeploySiteOptions,
   DeploySiteResult,
   DeploySource,
-  GraphQLExecutor,
   PublishCommitOptions,
   ReleaseManifest,
-  SiteDeployNames,
 } from './types';
 import { DeployError } from './types';
 import { walkDirectory } from './walk';
@@ -39,14 +30,6 @@ import { walkDirectory } from './walk';
 /** Preview ref names become hostname labels, so they must be one. */
 const PREVIEW_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const siteLocks = new Map<string, Promise<void>>();
-
-/** The existing release row of a site, if it has one. */
-interface ExistingRelease {
-  id: string;
-  commitId: string | null;
-  storeId: string | null;
-  manifest: ReleaseManifest | null;
-}
 
 /**
  * Deploy a build as an immutable release.
@@ -73,7 +56,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
     onProgress,
   } = options;
 
-  const names: SiteDeployNames = { ...deployNames(scope), ...options.names };
+  const surface = siteDeploySurface(api, scope);
   if (preview !== undefined && !PREVIEW_NAME_PATTERN.test(preview)) {
     throw new DeployError(
       'INVALID_PREVIEW_NAME',
@@ -101,7 +84,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
 
   // 2. The release row is UNIQUE per site, so the first deploy creates it and
   //    every later one patches it — the caller should not have to know which.
-  const existing = await fetchExistingRelease(api, names, siteId);
+  const existing = await surface.findRelease(siteId);
 
   if (
     skipIfUnchanged &&
@@ -128,8 +111,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
 
   // 3. Register the bytes and learn which ones are missing.
   const uploadOptions = {
-    storage: api,
-    mutation: names.bulkUploadMutation,
+    surface,
     siteId,
     batchSize,
     concurrency,
@@ -186,8 +168,8 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   const release = await withSiteLock(siteId, () => {
     throwIfAborted(signal);
     return existing
-      ? updateRelease(api, names, existing.id, manifest)
-      : createRelease(api, names, siteId, databaseId, manifest);
+      ? updateRelease(surface, existing.id, manifest)
+      : createRelease(surface, siteId, databaseId, manifest);
   });
   onProgress?.({
     type: 'manifest',
@@ -213,7 +195,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   // 6. Point things at the commit. Separate steps: a failure here leaves a
   //    complete, retryable release rather than a half-published site.
   if (preview !== undefined) {
-    result.previewUrl = await pointPreview(api, names, {
+    result.previewUrl = await pointPreview(surface, {
       siteId,
       name: preview,
       commitId: release.commitId,
@@ -228,7 +210,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
   }
 
   if (publish) {
-    result.published = await activateCommit(api, names, siteId, release.commitId, { onlyIfLatest: true, signal });
+    result.published = await activateCommit(surface, siteId, release.commitId, { onlyIfLatest: true, signal });
     if (result.published) {
       onProgress?.({ type: 'published', commitId: release.commitId });
     }
@@ -239,18 +221,16 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
 
 /** Move `site.activeCommitId`, optionally skipping commits that are no longer the release head. */
 export async function publishCommit(
-  api: GraphQLExecutor,
-  names: SiteDeployNames,
+  api: SiteDeployApiClient,
   siteId: string,
   commitId: string,
-  options?: PublishCommitOptions,
+  options?: PublishCommitOptions & { scope?: SiteDeployScope },
 ): Promise<void> {
-  await activateCommit(api, names, siteId, commitId, options);
+  await activateCommit(siteDeploySurface(api, options?.scope ?? 'database'), siteId, commitId, options);
 }
 
 async function activateCommit(
-  api: GraphQLExecutor,
-  names: SiteDeployNames,
+  surface: SiteDeploySurface,
   siteId: string,
   commitId: string,
   options?: PublishCommitOptions,
@@ -259,12 +239,10 @@ async function activateCommit(
   return withSiteLock(siteId, async () => {
     try {
       throwIfAborted(signal);
-      const existing = onlyIfLatest ? await fetchExistingRelease(api, names, siteId) : null;
+      const existing = onlyIfLatest ? await surface.findRelease(siteId) : null;
       throwIfAborted(signal);
       if (existing?.commitId && existing.commitId !== commitId) return false;
-      await api(buildPublishMutation(names), {
-        input: { id: siteId, [names.sitePatchField]: { activeCommitId: commitId } },
-      });
+      await surface.activateCommit(siteId, commitId);
       return true;
     } catch (err) {
       if (err instanceof DeployError && err.code === 'ABORTED') throw err;
@@ -304,16 +282,6 @@ async function* iterateSource(
   yield* source as Iterable<DeployFile>;
 }
 
-async function fetchExistingRelease(
-  api: GraphQLExecutor,
-  names: SiteDeployNames,
-  siteId: string,
-): Promise<ExistingRelease | null> {
-  const data = await api(buildReleaseQuery(names), { siteId });
-  const connection = data[names.releasesQuery] as { nodes?: ExistingRelease[] } | null;
-  return connection?.nodes?.[0] ?? null;
-}
-
 interface WrittenRelease {
   id: string;
   commitId: string;
@@ -321,39 +289,26 @@ interface WrittenRelease {
 }
 
 async function createRelease(
-  api: GraphQLExecutor,
-  names: SiteDeployNames,
+  surface: SiteDeploySurface,
   siteId: string,
   databaseId: string | undefined,
   manifest: ReleaseManifest,
 ): Promise<WrittenRelease> {
-  if (!databaseId) {
+  if (surface.requiresDatabaseId && !databaseId) {
     throw new DeployError(
       'MISSING_DATABASE_ID',
       `Site ${siteId} has no release yet, so databaseId is required to create one`,
     );
   }
-  const data = await api(buildCreateReleaseMutation(names), {
-    input: {
-      [names.releaseInputField]: { siteId, databaseId, manifest },
-    },
-  });
-  return readWrittenRelease(data, names);
+  return readWrittenRelease(await surface.createRelease({ siteId, databaseId, manifest }));
 }
 
 async function updateRelease(
-  api: GraphQLExecutor,
-  names: SiteDeployNames,
+  surface: SiteDeploySurface,
   releaseId: string,
   manifest: ReleaseManifest,
 ): Promise<WrittenRelease> {
-  const data = await api(buildUpdateReleaseMutation(names), {
-    input: {
-      id: releaseId,
-      [names.releasePatchField]: { manifest },
-    },
-  });
-  return readWrittenRelease(data, names);
+  return readWrittenRelease(await surface.updateRelease(releaseId, manifest));
 }
 
 /**
@@ -363,16 +318,7 @@ async function updateRelease(
  * back to, or previewed, so a missing id is a hard failure rather than a
  * result with empty strings in it.
  */
-function readWrittenRelease(
-  data: Record<string, unknown>,
-  names: SiteDeployNames,
-): WrittenRelease {
-  const mutation = (data[names.createRelease] ?? data[names.updateRelease]) as
-    | Record<string, unknown>
-    | undefined;
-  const row = mutation?.[names.releasePayloadField] as
-    | { id?: string; commitId?: string; storeId?: string }
-    | undefined;
+function readWrittenRelease(row: SiteReleaseRow | null): WrittenRelease {
   if (!row?.id || !row.commitId || !row.storeId) {
     throw new DeployError(
       'RELEASE_NOT_VERSIONED',
@@ -383,35 +329,22 @@ function readWrittenRelease(
 }
 
 async function pointPreview(
-  api: GraphQLExecutor,
-  names: SiteDeployNames,
+  surface: SiteDeploySurface,
   args: { siteId: string; name: string; commitId: string; apex?: string },
 ): Promise<string | null> {
   try {
     // With an apex, provision so the hostname and its route exist (idempotent
     // and it moves the ref too); without one, just move the ref.
     if (args.apex) {
-      const data = await api(buildProvisionPreviewMutation(names), {
-        input: {
-          siteId: args.siteId,
-          name: args.name,
-          commitId: args.commitId,
-          apex: args.apex,
-        },
+      const hostname = await surface.provisionPreview({
+        siteId: args.siteId,
+        name: args.name,
+        commitId: args.commitId,
+        apex: args.apex,
       });
-      const payload = data[names.provisionPreview] as
-        | { result?: { domain?: { hostname?: string } | null } | null }
-        | null;
-      const hostname = payload?.result?.domain?.hostname;
       return hostname ? `https://${hostname}` : null;
     }
-    await api(buildSetPreviewMutation(names), {
-      input: {
-        targetSiteId: args.siteId,
-        targetName: args.name,
-        targetCommitId: args.commitId,
-      },
-    });
+    await surface.setPreview({ siteId: args.siteId, name: args.name, commitId: args.commitId });
     return null;
   } catch (err) {
     throw new DeployError(
