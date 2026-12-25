@@ -275,9 +275,10 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
 
 export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig }): pg.Pool => {
   const config = getPgEnvOptions(pgConfig);
-  const { database } = config;
-  if (pgCache.has(database)) {
-    const cached = pgCache.get(database);
+  const { host, port, database, user } = config;
+  const key = JSON.stringify([host, port, database, user]);
+  if (pgCache.has(key)) {
+    const cached = pgCache.get(key);
     if (cached) {
       const policy = poolPolicies.get(cached);
       if (policy) {
@@ -316,6 +317,6 @@ export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig })
   const factory = getActivePgPoolFactory() ?? defaultPgPoolFactory;
   const pgPool = factory(pgConfig) as pg.Pool;
 
-  pgCache.set(database, pgPool);
+  pgCache.set(key, pgPool, database);
   return pgPool;
 };
