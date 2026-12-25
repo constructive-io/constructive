@@ -357,7 +357,14 @@ export const BulkTypesPlugin: GraphileConfig.Plugin = {
                     for (const [attrName, attr] of Object.entries(
                       resource.codec.attributes
                     ) as [string, any][]) {
-                      if (attr.extensions?.isInsertable === false) continue;
+                      if (
+                        !build.behavior.pgCodecAttributeMatches(
+                          [resource.codec, attrName],
+                          'attribute:insert'
+                        )
+                      ) {
+                        continue;
+                      }
 
                       const fieldName = inflection.attribute({
                         attributeName: attrName,
