@@ -36,6 +36,7 @@
     "constructive"
   ],
   "dependencies": {
-    "@agentic-kit/run-log": "workspace:^"
+    "@agentic-kit/run-log": "workspace:^",
+    "@constructive-io/graphql-query": "workspace:^"
   }
 }

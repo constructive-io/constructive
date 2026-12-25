@@ -14,12 +14,20 @@ export {
   generateIntrospectionSchema,
 } from './select';
 
-// Mutation generators (CREATE, UPDATE, DELETE)
+// Mutation generators (CREATE, UPDATE, DELETE, APPEND)
 export {
+  type AppendMutationOptions,
+  buildAppendMutation,
   buildPostGraphileCreate,
   buildPostGraphileDelete,
   buildPostGraphileUpdate,
 } from './mutations';
+
+// Subscription generators (DataRealtime)
+export {
+  buildRealtimeSubscription,
+  type RealtimeSubscriptionOptions,
+} from './subscriptions';
 
 // Field selection utilities
 export {
@@ -32,6 +40,8 @@ export {
 // Naming helpers (server-aware inflection)
 export {
   normalizeInflectionValue,
+  toAppendInputTypeName,
+  toAppendMutationName,
   toCamelCasePlural,
   toCreateInputTypeName,
   toCreateMutationName,
@@ -42,6 +52,7 @@ export {
   toOrderByEnumValue,
   toOrderByTypeName,
   toPatchFieldName,
+  toRealtimeSubscriptionName,
   toTableFieldName,
   toUpdateInputTypeName,
   toUpdateMutationName,

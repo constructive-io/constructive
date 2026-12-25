@@ -204,3 +204,42 @@ export function toOrderByTypeName(
   if (table?.inflection?.orderByType) return table.inflection.orderByType;
   return `${ucFirst(guessPlural(tableName))}OrderBy`;
 }
+
+// ---------------------------------------------------------------------------
+// Realtime subscription & append mutation helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve the PostGraphile DataRealtime subscription field name for a table:
+ * `on<Type>Changed` (e.g. `AgentEvent` -> `onAgentEventChanged`).
+ */
+export function toRealtimeSubscriptionName(
+  tableName: string,
+  table?: Table | null,
+): string {
+  const typeName = normalizeInflectionValue(table?.inflection?.typeName) ?? tableName;
+  return `on${ucFirst(typeName)}Changed`;
+}
+
+/**
+ * Resolve the server-owned append mutation field name for an event table:
+ * `<tableFieldName>Append` (e.g. `AgentEvent` -> `agentEventAppend`).
+ */
+export function toAppendMutationName(
+  tableName: string,
+  table?: Table | null,
+): string {
+  return `${toTableFieldName(tableName, table)}Append`;
+}
+
+/**
+ * Resolve the input type name for a server-owned append mutation:
+ * `<Type>AppendInput` (e.g. `AgentEvent` -> `AgentEventAppendInput`).
+ */
+export function toAppendInputTypeName(
+  tableName: string,
+  table?: Table | null,
+): string {
+  const typeName = normalizeInflectionValue(table?.inflection?.typeName) ?? tableName;
+  return `${ucFirst(typeName)}AppendInput`;
+}

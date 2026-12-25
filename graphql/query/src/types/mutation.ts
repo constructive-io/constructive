@@ -8,6 +8,8 @@ import type { FieldSelection } from './selection';
  * Options for mutation operations
  */
 export interface MutationOptions {
+  /** Override the generated GraphQL operation name */
+  operationName?: string;
   /** Fields to return after mutation */
   returning?: string[];
   /** Field selection for returned data */
