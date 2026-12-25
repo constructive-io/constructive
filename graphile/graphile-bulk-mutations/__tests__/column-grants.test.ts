@@ -33,6 +33,26 @@ const insert = (values: string) =>
     query: `mutation { bulkCreateNotes(input: { values: [${values}] }) { affectedCount returning { title } } }`
   });
 
+const upsert = (values: string, updateColumns?: string[]) => {
+  const cols = updateColumns ? `, updateColumns: [${updateColumns.join(', ')}]` : '';
+  return query<{
+    bulkUpsertNotes: {
+      affectedCount: number;
+      returning: { email: string | null; title: string; body: string | null }[];
+    };
+  }>({
+    query: `mutation {
+      bulkUpsertNotes(input: {
+        values: [${values}]
+        onConflict: { constraint: NOTES_EMAIL_KEY${cols} }
+      }) {
+        affectedCount
+        returning { email title body }
+      }
+    }`
+  });
+};
+
 it('leaves a column that may not be inserted out of the row input', async () => {
   const result = await query<{ __type: { inputFields: { name: string }[] } }>({
     query: '{ __type(name: "NoteBulkCreateItem") { inputFields { name } } }'
@@ -42,9 +62,70 @@ it('leaves a column that may not be inserted out of the row input', async () => 
   expect(names).not.toContain('locked');
 });
 
+it('leaves a column that may not be updated out of the upsert column enum', async () => {
+  const result = await query<{ __type: { enumValues: { name: string }[] } }>({
+    query: '{ __type(name: "NoteColumn") { enumValues { name } } }'
+  });
+  const names = result.data?.__type.enumValues.map((v) => v.name);
+  expect(names).toContain('TITLE');
+  expect(names).not.toContain('LOCKED');
+});
+
 it('inserts when some columns have no INSERT or SELECT grant', async () => {
   const result = await insert('{ title: "a" }, { title: "b", body: "text" }');
   expect(result.errors).toBeUndefined();
   expect(result.data?.bulkCreateNotes.affectedCount).toBe(2);
   expect(result.data?.bulkCreateNotes.returning.map((r) => r.title).sort()).toEqual(['a', 'b']);
+});
+
+it('upserts when some columns have no INSERT, UPDATE, or SELECT grant', async () => {
+  const seedResult = await insert(
+    '{ email: "a@example.com", title: "old", body: "keep me" }'
+  );
+  expect(seedResult.errors).toBeUndefined();
+
+  const result = await upsert(
+    '{ email: "a@example.com", title: "updated", body: "not updatable" }, { email: "b@example.com", title: "new", body: "fresh" }'
+  );
+  expect(result.errors).toBeUndefined();
+  expect(result.data?.bulkUpsertNotes.affectedCount).toBe(2);
+  const rows = [...(result.data?.bulkUpsertNotes.returning ?? [])].sort((a, b) =>
+    (a.email ?? '').localeCompare(b.email ?? '')
+  );
+  expect(rows).toEqual([
+    { email: 'a@example.com', title: 'updated', body: 'keep me' },
+    { email: 'b@example.com', title: 'new', body: 'fresh' }
+  ]);
+});
+
+it('respects explicit updateColumns on granted columns', async () => {
+  await insert('{ email: "a@example.com", title: "v1", body: "orig" }');
+  const result = await upsert(
+    '{ email: "a@example.com", title: "v2" }',
+    ['TITLE']
+  );
+  expect(result.errors).toBeUndefined();
+  expect(result.data?.bulkUpsertNotes.returning).toEqual([
+    { email: 'a@example.com', title: 'v2', body: 'orig' }
+  ]);
+});
+
+it('rejects explicit updateColumns on a column without UPDATE grant', async () => {
+  await insert('{ email: "a@example.com", title: "v1", body: "orig" }');
+  const result = await upsert(
+    '{ email: "a@example.com", title: "v2", body: "tampered" }',
+    ['BODY']
+  );
+  expect(result.errors).toBeDefined();
+  expect(result.errors?.[0]?.message).toMatch(/permission denied/i);
+});
+
+it('rejects explicit updateColumns on a secret column with no grants', async () => {
+  await insert('{ email: "a@example.com", title: "v1" }');
+  const result = await upsert(
+    '{ email: "a@example.com", title: "v2" }',
+    ['SECRET']
+  );
+  expect(result.errors).toBeDefined();
+  expect(result.errors?.[0]?.message).toMatch(/permission denied/i);
 });

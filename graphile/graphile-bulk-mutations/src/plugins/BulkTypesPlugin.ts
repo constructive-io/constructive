@@ -175,10 +175,17 @@ export const BulkTypesPlugin: GraphileConfig.Plugin = {
               string,
               { value: string; description: string }
             > = {};
-            for (const [attrName, attr] of Object.entries(
+            for (const [attrName] of Object.entries(
               resource.codec.attributes
             ) as [string, any][]) {
-              if (attr.extensions?.isInsertable === false) continue;
+              if (
+                !build.behavior.pgCodecAttributeMatches(
+                  [resource.codec, attrName],
+                  'attribute:update'
+                )
+              ) {
+                continue;
+              }
               const enumValue = inflection
                 .constantCase(attrName)
                 .toUpperCase();
@@ -188,15 +195,17 @@ export const BulkTypesPlugin: GraphileConfig.Plugin = {
               };
             }
 
-            build.registerEnumType(
-              columnEnumName,
-              { isBulkMutationColumnEnum: true },
-              () => ({
-                description: `Columns of ${typeName} available for upsert SET clause.`,
-                values
-              }),
-              `Column enum for ${typeName}`
-            );
+            if (Object.keys(values).length > 0) {
+              build.registerEnumType(
+                columnEnumName,
+                { isBulkMutationColumnEnum: true },
+                () => ({
+                  description: `Columns of ${typeName} available for upsert SET clause.`,
+                  values
+                }),
+                `Column enum for ${typeName}`
+              );
+            }
           }
 
           // Per-table ON CONFLICT input for insert
@@ -248,30 +257,37 @@ export const BulkTypesPlugin: GraphileConfig.Plugin = {
               { isBulkMutationOnConflictInput: true },
               () => ({
                 description: `ON CONFLICT options for bulk upserting ${typeName}.`,
-                fields: ({ fieldWithHooks }: any) => ({
-                  constraint: fieldWithHooks(
-                    { fieldName: 'constraint' },
-                    () => ({
-                      description:
-                        'The unique constraint to use for conflict detection.',
-                      type: new build.graphql.GraphQLNonNull(
-                        build.getTypeByName(constraintEnumName) as GraphQLInputType
-                      )
-                    })
-                  ),
-                  updateColumns: fieldWithHooks(
-                    { fieldName: 'updateColumns' },
-                    () => ({
-                      description:
-                        'Columns to update on conflict. If omitted, all non-key columns are updated.',
-                      type: new build.graphql.GraphQLList(
-                        new build.graphql.GraphQLNonNull(
-                          build.getTypeByName(columnEnumName) as GraphQLInputType
+                fields: ({ fieldWithHooks }: any) => {
+                  const columnEnumType = build.getTypeByName(columnEnumName) as
+                    | GraphQLInputType
+                    | undefined;
+                  return {
+                    constraint: fieldWithHooks(
+                      { fieldName: 'constraint' },
+                      () => ({
+                        description:
+                          'The unique constraint to use for conflict detection.',
+                        type: new build.graphql.GraphQLNonNull(
+                          build.getTypeByName(constraintEnumName) as GraphQLInputType
                         )
-                      )
-                    })
-                  )
-                })
+                      })
+                    ),
+                    ...(columnEnumType
+                      ? {
+                        updateColumns: fieldWithHooks(
+                          { fieldName: 'updateColumns' },
+                          () => ({
+                            description:
+                                'Columns to update on conflict. If omitted, all provided updatable non-key columns are updated.',
+                            type: new build.graphql.GraphQLList(
+                              new build.graphql.GraphQLNonNull(columnEnumType)
+                            )
+                          })
+                        )
+                      }
+                      : {})
+                  };
+                }
               }),
               `ON CONFLICT input for bulk upsert ${typeName}`
             );
