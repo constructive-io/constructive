@@ -80,9 +80,12 @@ function kept(name: string): string {
 
 function unused(name: string, taken: ReadonlySet<string>): string {
   if (!taken.has(name)) return name;
-  let n = 2;
-  while (taken.has(`${name}_${n}`)) n += 1;
-  return `${name}_${n}`;
+  for (let n = 2; ; n += 1) {
+    const suffix = `_${n}`;
+    const stem = name.slice(0, NAME_LIMIT - suffix.length).replace(/_+$/, '');
+    const candidate = kept(`${stem}${suffix}`);
+    if (!taken.has(candidate)) return candidate;
+  }
 }
 
 export function columnName(raw: string, taken: ReadonlySet<string>, fallback = 'column'): string {

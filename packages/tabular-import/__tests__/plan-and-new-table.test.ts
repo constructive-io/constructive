@@ -1,7 +1,7 @@
 import type { ImportChoice, ImportTable, LinkIndex, NewTable } from '../src';
 import {
   dateOrderOf, distinctLinkValues, errorReportCsv, guessType, mappingOfNewTable, missingRequired,
-  newImportTable, newTableProblem, planRows, proposalView, proposeColumns, readCsv, tableNameOfFile,
+  newImportTable, newTableProblem, planRows, proposalView, proposeColumns, readCsv, tableName, tableNameOfFile,
   tidyNewTable
 } from '../src';
 
@@ -53,6 +53,24 @@ test('suggests stable names and inferred types without treating identifiers as n
   expect(mappingOfNewTable(tidied)).toEqual(['external_id', 'external_id_2', 'name', 'opt_in', 'email']);
   expect(newImportTable({ ...tidied, columns: [{ name: 'code', type: 'text', unique: true }] }).fields[0])
     .toMatchObject({ kind: 'text', required: false, unique: true });
+});
+
+test('deduplicates maximum-length names without re-truncating them on validation', () => {
+  const longName = 'a'.repeat(40);
+  const stem = 'b'.repeat(37);
+  const nameWithSeparator = `${stem}_cd`;
+  const columns = proposeColumns({
+    header: [longName, longName, longName, nameWithSeparator, nameWithSeparator],
+    records: []
+  });
+  expect(columns.map((column) => column?.name)).toEqual([
+    longName, `${'a'.repeat(38)}_2`, `${'a'.repeat(38)}_3`, nameWithSeparator, `${stem}_2`
+  ]);
+  const name = tableName(longName, new Set([longName, `${'a'.repeat(38)}_2`]));
+  expect(name).toBe(`${'a'.repeat(38)}_3`);
+  const newTable: NewTable = { tableName: name, databaseName: null, columns };
+  expect(tidyNewTable(newTable)).toEqual(newTable);
+  expect(newTableProblem(newTable, 5)).toBeNull();
 });
 
 test('exports failed rows with row, original cells and reason', () => {
