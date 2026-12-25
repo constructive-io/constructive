@@ -159,12 +159,29 @@ test('upsert fallback updates an existing row, adds a new one, and fails an inco
   expect(result).toMatchObject({ added: 1, updated: 1, skipped: 0, notSent: 0, failures: [{ row: 4 }] });
 });
 
+test.each(['bulk', 'bulk fallback', 'single'])('upserts key-only rows as insert or ignore (%s)', async (mode) => {
+  const bulkCreate = mode === 'single' ? undefined
+    : mode === 'bulk' ? jest.fn().mockResolvedValue({ affectedCount: 1 })
+      : jest.fn().mockRejectedValue(new Error('Bad row'));
+  const createOne = jest.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(duplicate);
+  const rows = [row(2), row(3)];
+  const result = await writeRows({ bulkCreate, createOne }, table, rows, { duplicateMode: 'upsert', matchKey });
+  if (bulkCreate) {
+    expect(bulkCreate).toHaveBeenCalledWith({
+      values: rows.map((item) => item.values), onConflict: { constraint: 'contacts_email_key', action: 'IGNORE' }
+    });
+  }
+  expect(createOne).toHaveBeenCalledTimes(mode === 'bulk' ? 0 : 2);
+  expect(result).toMatchObject({ added: 1, updated: 0, skipped: 1, notSent: 0, failures: [] });
+});
+
 test('returns empty results and refuses unsafe upserts without sending rows', async () => {
   const createOne = jest.fn();
   expect(await writeRows({ createOne }, table, [])).toEqual({
     added: 0, updated: 0, skipped: 0, failures: [], notSent: 0, stopReason: null
   });
-  expect(await writeRows({ createOne }, table, [row(2)], { duplicateMode: 'upsert', matchKey }))
+  const update = row(2, { email: 'person2@example.com', name: 'Ada' });
+  expect(await writeRows({ createOne }, table, [update], { duplicateMode: 'upsert', matchKey }))
     .toMatchObject({ notSent: 1, stopReason: expect.stringMatching(/upsert/i) });
   expect(createOne).not.toHaveBeenCalled();
 });

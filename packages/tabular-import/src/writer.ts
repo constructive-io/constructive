@@ -248,18 +248,15 @@ export async function writeRows(
   async function writeOne(prepared: PreparedRow) {
     const { row, key, values, columns } = prepared;
     const group = [prepared];
+    const insertOrIgnore = duplicateMode === 'skip' || (duplicateMode === 'upsert' && !columns.length);
     const lookup = transport.findByMatchKey && key ? () => transport.findByMatchKey!(key) : null;
     const update = async (id: string) => {
-      if (!columns.length) {
-        skipped += 1;
-        return;
-      }
       const patch = Object.fromEntries(columns.map((column) => [column, values[column]]));
       const result = await attempt(() => transport.updateOne!(id, patch));
       if (result.ok === false) failAttempt(group, result.error);
       else updated += 1;
     };
-    if (duplicateMode === 'upsert' && (!lookup || !canFallbackUpsert)) {
+    if (duplicateMode === 'upsert' && !insertOrIgnore && (!lookup || !canFallbackUpsert)) {
       fail(row, 'This transport cannot upsert this row individually.');
       return;
     }
@@ -267,7 +264,7 @@ export async function writeRows(
       const found = await attempt(lookup);
       if (found.ok === false) return failAttempt(group, found.error);
       if (found.value !== null) {
-        if (duplicateMode === 'skip') skipped += 1;
+        if (insertOrIgnore) skipped += 1;
         else await update(found.value);
         return;
       }
@@ -278,7 +275,7 @@ export async function writeRows(
       return;
     }
     if (created.error.kind === 'row_error' && duplicateError(created.cause, created.error.message)) {
-      if (duplicateMode === 'skip') {
+      if (insertOrIgnore) {
         skipped += 1;
         return;
       }
@@ -343,9 +340,8 @@ export async function writeRows(
   }
 
   report();
-  if (rows.length && !halted() && duplicateMode === 'upsert') {
-    if (!keyColumns.length) stop('Choose match-key columns before running an upsert.');
-    else if (!canFallbackUpsert && !canBulkUpsert && !canBulkIgnore) stop('This transport does not support upsert for the chosen match key.');
+  if (rows.length && !halted() && duplicateMode === 'upsert' && !keyColumns.length) {
+    stop('Choose match-key columns before running an upsert.');
   }
   if (!halted()) {
     const queue = rows.flatMap((row): PreparedRow[] => {
@@ -370,6 +366,10 @@ export async function writeRows(
       return [{ row, values, key, columns }];
     });
     if (failures.length) report();
+    if (duplicateMode === 'upsert' && !canFallbackUpsert && !canBulkUpsert
+      && queue.length && queue.every(({ columns }) => columns.length)) {
+      stop('This transport does not support upsert for the chosen match key.');
+    }
     if (duplicateMode === 'fail' && !transport.bulkCreate) await individually(queue);
     else {
       for (const batch of batches(queue, (row) => row.values, { maxRows: options.batchRows, maxBytes: options.batchBytes })) {
