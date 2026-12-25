@@ -31,6 +31,7 @@ CREATE INDEX idx_articles_embedding ON llm_test.articles
 CREATE TABLE llm_test.articles_chunks (
   id serial PRIMARY KEY,
   parent_id integer NOT NULL REFERENCES llm_test.articles(id),
+  artifact_id uuid,
   content text NOT NULL,
   embedding vector(3) NOT NULL
 );
@@ -89,5 +90,7 @@ INSERT INTO llm_test.articles_chunks (id, parent_id, content, embedding) VALUES
    '[0, 0.05, 0.95]'),
   (6, 3, 'Transformers have revolutionized NLP with attention mechanisms.',
    '[0, 0.1, 0.9]');
+
+UPDATE llm_test.articles_chunks SET artifact_id = '0a000000-0000-0000-0000-000000000001' WHERE id = 2;
 
 SELECT setval('llm_test.articles_chunks_id_seq', 6);

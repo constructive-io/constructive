@@ -392,20 +392,20 @@ describe('a code of the backend error registry, as the answer to a sign-in', () 
 });
 
 describe('the server error text', () => {
-  const leak = 'permission denied for table constructive_auth_private.sessions';
+  const leak = 'permission denied for table example_data.sessions';
 
   it('never reaches a message: a sign-in failure and a failed revoke name the code only', async () => {
     auth.replies.signIn = () => failure('SOME_SERVER_CODE', leak);
     const error = await signInError(login());
     expect(error.message).toContain('SOME_SERVER_CODE');
-    expect(error.message).not.toContain('constructive_auth_private');
+    expect(error.message).not.toContain('example_data');
 
     auth.replies.revokeApiKey = () => failure('NOT_OWNER', leak);
     selectBackend(store, addBackend(store, auth.backend()).name);
     saveSession(store, { userId: 'user-1', email: 'e', accessToken: 'k', apiKey: 'k', keyId: 'kid-1', signedInAt: 1, issuedFor: auth.backend() });
     const out = await signOut({ store, session: resolveSession({ store, env: {} }) });
     expect(out).toMatchObject({ kind: 'cleared', key: { kind: 'failed', reason: expect.stringContaining('NOT_OWNER') } });
-    expect(JSON.stringify(out)).not.toContain('constructive_auth_private');
+    expect(JSON.stringify(out)).not.toContain('example_data');
   });
 });
 

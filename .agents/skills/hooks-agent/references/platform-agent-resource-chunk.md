@@ -7,8 +7,8 @@ React Query hooks for PlatformAgentResourceChunk data operations
 ## Usage
 
 ```typescript
-usePlatformAgentResourceChunksQuery({ selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } } })
-usePlatformAgentResourceChunkQuery({ id: '<UUID>', selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } } })
+usePlatformAgentResourceChunksQuery({ selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } } })
+usePlatformAgentResourceChunkQuery({ id: '<UUID>', selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } } })
 useCreatePlatformAgentResourceChunkMutation({ selection: { fields: { id: true } } })
 useUpdatePlatformAgentResourceChunkMutation({ selection: { fields: { id: true } } })
 useDeletePlatformAgentResourceChunkMutation({})
@@ -20,7 +20,7 @@ useDeletePlatformAgentResourceChunkMutation({})
 
 ```typescript
 const { data, isLoading } = usePlatformAgentResourceChunksQuery({
-  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = usePlatformAgentResourceChunksQuery({
 const { mutate } = useCreatePlatformAgentResourceChunkMutation({
   selection: { fields: { id: true } },
 });
-mutate({ body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformAgentResourceId: '<UUID>' });
+mutate({ body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformAgentResourceId: '<UUID>' });
 ```

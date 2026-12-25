@@ -217,6 +217,12 @@ function App() {
 | `useCreatePlatformAgentThreadMutation` | Mutation | Top-level AI/LLM conversation thread |
 | `useUpdatePlatformAgentThreadMutation` | Mutation | Top-level AI/LLM conversation thread |
 | `useDeletePlatformAgentThreadMutation` | Mutation | Top-level AI/LLM conversation thread |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useAgentEventAppendMutation` | Mutation | agentEventAppend |
 | `useOrgAgentEventAppendMutation` | Mutation | orgAgentEventAppend |
 | `usePlatformAgentEventAppendMutation` | Mutation | platformAgentEventAppend |
@@ -234,20 +240,20 @@ errors. |
 ```typescript
 // List all agents
 const { data, isLoading } = useAgentsQuery({
-  selection: { fields: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 
 // Get one agent
 const { data: item } = useAgentQuery({
   id: '<UUID>',
-  selection: { fields: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, databaseId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 
 // Create a agent
 const { mutate: create } = useCreateAgentMutation({
   selection: { fields: { id: true } },
 });
-create({ config: '<JSON>', databaseId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' });
+create({ config: '<JSON>', databaseId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' });
 ```
 
 ### AgentEvent
@@ -276,20 +282,20 @@ create({ actorId: '<UUID>', appendKey: '<String>', databaseId: '<UUID>', entry: 
 ```typescript
 // List all agentMessages
 const { data, isLoading } = useAgentMessagesQuery({
-  selection: { fields: { actorId: true, agentId: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
+  selection: { fields: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
 });
 
 // Get one agentMessage
 const { data: item } = useAgentMessageQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, agentId: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
+  selection: { fields: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, databaseId: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
 });
 
 // Create a agentMessage
 const { mutate: create } = useCreateAgentMessageMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', databaseId: '<UUID>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' });
+create({ actorId: '<UUID>', agentId: '<UUID>', attachments: '<Upload>', authorRole: '<String>', databaseId: '<UUID>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' });
 ```
 
 ### AgentPersona
@@ -297,20 +303,20 @@ create({ actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', databaseI
 ```typescript
 // List all agentPersonas
 const { data, isLoading } = useAgentPersonasQuery({
-  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
 });
 
 // Get one agentPersona
 const { data: item } = useAgentPersonaQuery({
   id: '<UUID>',
-  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, databaseId: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
 });
 
 // Create a agentPersona
 const { mutate: create } = useCreateAgentPersonaMutation({
   selection: { fields: { id: true } },
 });
-create({ config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
+create({ config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', profilePicture: '<Image>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
 ```
 
 ### AgentPlan
@@ -360,20 +366,20 @@ create({ content: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>',
 ```typescript
 // List all agentResourceChunks
 const { data, isLoading } = useAgentResourceChunksQuery({
-  selection: { fields: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one agentResourceChunk
 const { data: item } = useAgentResourceChunkQuery({
   id: '<UUID>',
-  selection: { fields: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { agentResourceId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a agentResourceChunk
 const { mutate: create } = useCreateAgentResourceChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ agentResourceId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>' });
+create({ agentResourceId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>' });
 ```
 
 ### AgentResource
@@ -465,20 +471,20 @@ create({ actorId: '<UUID>', approvalFeedback: '<String>', approvalStatus: '<Stri
 ```typescript
 // List all agentThreads
 const { data, isLoading } = useAgentThreadsQuery({
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Get one agentThread
 const { data: item } = useAgentThreadQuery({
   id: '<UUID>',
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, databaseId: true, id: true, isArchived: true, machineId: true, maxHandoffs: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Create a agentThread
 const { mutate: create } = useCreateAgentThreadMutation({
   selection: { fields: { id: true } },
 });
-create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', maxHandoffs: '<Int>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
+create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', databaseId: '<UUID>', isArchived: '<Boolean>', machineId: '<UUID>', maxHandoffs: '<Int>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', permissionMode: '<String>', promptTemplateId: '<UUID>', refs: '<JSON>', status: '<String>', systemPrompt: '<String>', tags: '<String>', thinkingLevel: '<String>', title: '<String>', visibility: '<String>' });
 ```
 
 ### AgentThreadParticipant
@@ -507,20 +513,20 @@ create({ agentId: '<UUID>', databaseId: '<UUID>', ownerId: '<UUID>', threadId: '
 ```typescript
 // List all orgAgents
 const { data, isLoading } = useOrgAgentsQuery({
-  selection: { fields: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 
 // Get one orgAgent
 const { data: item } = useOrgAgentQuery({
   id: '<UUID>',
-  selection: { fields: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, entityId: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 
 // Create a orgAgent
 const { mutate: create } = useCreateOrgAgentMutation({
   selection: { fields: { id: true } },
 });
-create({ config: '<JSON>', entityId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' });
+create({ config: '<JSON>', entityId: '<UUID>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' });
 ```
 
 ### OrgAgentEvent
@@ -570,20 +576,20 @@ create({ actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', delivered
 ```typescript
 // List all orgAgentPersonas
 const { data, isLoading } = useOrgAgentPersonasQuery({
-  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
 });
 
 // Get one orgAgentPersona
 const { data: item } = useOrgAgentPersonaQuery({
   id: '<UUID>',
-  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, entityId: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
 });
 
 // Create a orgAgentPersona
 const { mutate: create } = useCreateOrgAgentPersonaMutation({
   selection: { fields: { id: true } },
 });
-create({ config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', entityId: '<UUID>', isActive: '<Boolean>', name: '<String>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
+create({ config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', entityId: '<UUID>', isActive: '<Boolean>', name: '<String>', profilePicture: '<Image>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
 ```
 
 ### OrgAgentPlan
@@ -633,20 +639,20 @@ create({ content: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>',
 ```typescript
 // List all orgAgentResourceChunks
 const { data, isLoading } = useOrgAgentResourceChunksQuery({
-  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, langCode: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one orgAgentResourceChunk
 const { data: item } = useOrgAgentResourceChunkQuery({
   id: '<UUID>',
-  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, entityId: true, id: true, langCode: true, metadata: true, orgAgentResourceId: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a orgAgentResourceChunk
 const { mutate: create } = useCreateOrgAgentResourceChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' });
+create({ body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', entityId: '<UUID>', langCode: '<String>', metadata: '<JSON>', orgAgentResourceId: '<UUID>' });
 ```
 
 ### OrgAgentResource
@@ -738,20 +744,20 @@ create({ actorId: '<UUID>', approvalFeedback: '<String>', approvalStatus: '<Stri
 ```typescript
 // List all orgAgentThreads
 const { data, isLoading } = useOrgAgentThreadsQuery({
-  selection: { fields: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Get one orgAgentThread
 const { data: item } = useOrgAgentThreadQuery({
   id: '<UUID>',
-  selection: { fields: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, archivedAt: true, createdAt: true, entityId: true, id: true, isArchived: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Create a orgAgentThread
 const { mutate: create } = useCreateOrgAgentThreadMutation({
   selection: { fields: { id: true } },
 });
-create({ agentId: '<UUID>', archivedAt: '<Datetime>', entityId: '<UUID>', isArchived: '<Boolean>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
+create({ agentId: '<UUID>', archivedAt: '<Datetime>', entityId: '<UUID>', isArchived: '<Boolean>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', permissionMode: '<String>', promptTemplateId: '<UUID>', refs: '<JSON>', status: '<String>', systemPrompt: '<String>', tags: '<String>', thinkingLevel: '<String>', title: '<String>', visibility: '<String>' });
 ```
 
 ### PlatformAgent
@@ -759,20 +765,20 @@ create({ agentId: '<UUID>', archivedAt: '<Datetime>', entityId: '<UUID>', isArch
 ```typescript
 // List all platformAgents
 const { data, isLoading } = usePlatformAgentsQuery({
-  selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 
 // Get one platformAgent
 const { data: item } = usePlatformAgentQuery({
   id: '<UUID>',
-  selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 
 // Create a platformAgent
 const { mutate: create } = useCreatePlatformAgentMutation({
   selection: { fields: { id: true } },
 });
-create({ config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' });
+create({ config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' });
 ```
 
 ### PlatformAgentEvent
@@ -801,20 +807,20 @@ create({ actorId: '<UUID>', appendKey: '<String>', entry: '<JSON>', recordedAt: 
 ```typescript
 // List all platformAgentMessages
 const { data, isLoading } = usePlatformAgentMessagesQuery({
-  selection: { fields: { actorId: true, agentId: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
+  selection: { fields: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
 });
 
 // Get one platformAgentMessage
 const { data: item } = usePlatformAgentMessageQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, agentId: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
+  selection: { fields: { actorId: true, agentId: true, attachments: true, authorRole: true, createdAt: true, deliveredRunId: true, id: true, kind: true, model: true, parts: true, threadId: true, updatedAt: true, visibility: true } },
 });
 
 // Create a platformAgentMessage
 const { mutate: create } = useCreatePlatformAgentMessageMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' });
+create({ actorId: '<UUID>', agentId: '<UUID>', attachments: '<Upload>', authorRole: '<String>', deliveredRunId: '<UUID>', kind: '<String>', model: '<String>', parts: '<JSON>', threadId: '<UUID>', visibility: '<String>' });
 ```
 
 ### PlatformAgentPersona
@@ -822,20 +828,20 @@ create({ actorId: '<UUID>', agentId: '<UUID>', authorRole: '<String>', delivered
 ```typescript
 // List all platformAgentPersonas
 const { data, isLoading } = usePlatformAgentPersonasQuery({
-  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
 });
 
 // Get one platformAgentPersona
 const { data: item } = usePlatformAgentPersonaQuery({
   id: '<UUID>',
-  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+  selection: { fields: { config: true, createdAt: true, createdBy: true, createdByPrincipal: true, description: true, id: true, isActive: true, name: true, profilePicture: true, resources: true, slug: true, systemPrompt: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
 });
 
 // Create a platformAgentPersona
 const { mutate: create } = useCreatePlatformAgentPersonaMutation({
   selection: { fields: { id: true } },
 });
-create({ config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
+create({ config: '<JSON>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', isActive: '<Boolean>', name: '<String>', profilePicture: '<Image>', resources: '<String>', slug: '<String>', systemPrompt: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
 ```
 
 ### PlatformAgentPlan
@@ -885,20 +891,20 @@ create({ content: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>',
 ```typescript
 // List all platformAgentResourceChunks
 const { data, isLoading } = usePlatformAgentResourceChunksQuery({
-  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one platformAgentResourceChunk
 const { data: item } = usePlatformAgentResourceChunkQuery({
   id: '<UUID>',
-  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformAgentResourceId: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a platformAgentResourceChunk
 const { mutate: create } = useCreatePlatformAgentResourceChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformAgentResourceId: '<UUID>' });
+create({ body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformAgentResourceId: '<UUID>' });
 ```
 
 ### PlatformAgentResource
@@ -990,23 +996,52 @@ create({ actorId: '<UUID>', approvalFeedback: '<String>', approvalStatus: '<Stri
 ```typescript
 // List all platformAgentThreads
 const { data, isLoading } = usePlatformAgentThreadsQuery({
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Get one platformAgentThread
 const { data: item } = usePlatformAgentThreadQuery({
   id: '<UUID>',
-  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, promptTemplateId: true, status: true, systemPrompt: true, tags: true, title: true, updatedAt: true, visibility: true } },
+  selection: { fields: { agentId: true, agentMode: true, archivedAt: true, createdAt: true, id: true, isArchived: true, machineId: true, mode: true, model: true, ownerId: true, parentThreadId: true, permissionMode: true, promptTemplateId: true, refs: true, status: true, systemPrompt: true, tags: true, thinkingLevel: true, title: true, updatedAt: true, visibility: true } },
 });
 
 // Create a platformAgentThread
 const { mutate: create } = useCreatePlatformAgentThreadMutation({
   selection: { fields: { id: true } },
 });
-create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', promptTemplateId: '<UUID>', status: '<String>', systemPrompt: '<String>', tags: '<String>', title: '<String>', visibility: '<String>' });
+create({ agentId: '<UUID>', agentMode: '<String>', archivedAt: '<Datetime>', isArchived: '<Boolean>', machineId: '<UUID>', mode: '<String>', model: '<String>', ownerId: '<UUID>', parentThreadId: '<UUID>', permissionMode: '<String>', promptTemplateId: '<UUID>', refs: '<JSON>', status: '<String>', systemPrompt: '<String>', tags: '<String>', thinkingLevel: '<String>', title: '<String>', visibility: '<String>' });
 ```
 
 ## Custom Operation Hooks
+
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useAgentEventAppendMutation`
 

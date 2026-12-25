@@ -230,7 +230,7 @@ CREATE POLICY users_select_policy ON app.users
 
 Revert: `DROP POLICY IF EXISTS users_select_policy ON app.users;`
 
-### View (PostgreSQL 17+)
+### View
 
 ```sql
 -- Deploy schemas/app/views/active_users to pg
@@ -244,8 +244,6 @@ AS
   FROM app.users
   WHERE active = true;
 ```
-
-Note: `security_invoker` requires PostgreSQL 17+.
 
 ### Trigger
 

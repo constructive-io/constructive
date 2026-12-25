@@ -67,4 +67,15 @@ describe('captcha environment variables', () => {
       expectedHostnames: ['']
     });
   });
+
+  it.each([
+    ['true', true],
+    ['false', false]
+  ])('reads CAPTCHA_TESTING_KEY_PROOF=%s', (value, expected) => {
+    expect(getGraphQLEnvVars({ CAPTCHA_TESTING_KEY_PROOF: value }).captcha).toEqual({ testingKeyProof: expected });
+  });
+
+  it('leaves testingKeyProof unset when CAPTCHA_TESTING_KEY_PROOF is unset', () => {
+    expect(getGraphQLEnvVars({ CAPTCHA_SECRET_KEY: 'a-secret' }).captcha).toEqual({ secretKey: 'a-secret' });
+  });
 });

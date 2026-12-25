@@ -1,13 +1,13 @@
 ---
 name: cli-api
-description: CLI tool (csdk) for the api API — provides CRUD commands for 91 tables and 45 custom operations
+description: CLI tool (csdk) for the api API — provides CRUD commands for 91 tables and 49 custom operations
 ---
 
 # cli-api
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the api API — provides CRUD commands for 91 tables and 45 custom operations
+CLI tool (csdk) for the api API — provides CRUD commands for 91 tables and 49 custom operations
 
 ## Usage
 
@@ -149,6 +149,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [webauthn-setting](references/webauthn-setting.md)
 - [apply-registry-defaults](references/apply-registry-defaults.md)
 - [email-shared-account](references/email-shared-account.md)
+- [embed-text](references/embed-text.md)
 - [get-site-preview-commit](references/get-site-preview-commit.md)
 - [get-site-release-manifest](references/get-site-release-manifest.md)
 - [page-published](references/page-published.md)
@@ -158,6 +159,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-sites-deep-link-url](references/platform-sites-deep-link-url.md)
 - [platform-sites-site-origin](references/platform-sites-site-origin.md)
 - [platform-verify-site-preview-token](references/platform-verify-site-preview-token.md)
+- [rag-query](references/rag-query.md)
 - [sites-deep-link-url](references/sites-deep-link-url.md)
 - [sites-site-origin](references/sites-site-origin.md)
 - [verify-site-preview-token](references/verify-site-preview-token.md)
@@ -176,6 +178,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-provision-site-preview](references/platform-provision-site-preview.md)
 - [platform-set-site-preview](references/platform-set-site-preview.md)
 - [platform-site-metadata-install-robots](references/platform-site-metadata-install-robots.md)
+- [platform-sites-ensure-auth-routes](references/platform-sites-ensure-auth-routes.md)
 - [platform-sites-install-content-preset](references/platform-sites-install-content-preset.md)
 - [platform-sites-install-mantra](references/platform-sites-install-mantra.md)
 - [platform-sites-provision-static-site](references/platform-sites-provision-static-site.md)
@@ -186,6 +189,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [set-field-order](references/set-field-order.md)
 - [set-site-preview](references/set-site-preview.md)
 - [site-metadata-install-robots](references/site-metadata-install-robots.md)
+- [sites-ensure-auth-routes](references/sites-ensure-auth-routes.md)
 - [sites-install-content-preset](references/sites-install-content-preset.md)
 - [sites-install-mantra](references/sites-install-mantra.md)
 - [sites-provision-static-site](references/sites-provision-static-site.md)

@@ -5,6 +5,7 @@
 
 import { randomUUID } from 'crypto';
 import pg from 'pg';
+import { getPgEnvOptions } from 'pg-env';
 
 import {
   defaultPgPoolFactory,
@@ -25,8 +26,9 @@ const freshConfig = () => {
 };
 
 describe('pg-cache pool-factory seam', () => {
-  afterEach(() => {
+  afterEach(async () => {
     registerPgPoolFactory(undefined);
+    await pgCache.close();
   });
 
   it('defaults to no registered factory', () => {
@@ -58,18 +60,142 @@ describe('pg-cache pool-factory seam', () => {
     pgCache.delete(cfg.database);
   });
 
-  it('caches by database: a second call reuses the pool and does not re-invoke the factory', () => {
+  it('reuses the pool for identical connection configs without re-invoking the factory', () => {
     const cfg = freshConfig();
     const factory = jest.fn<pg.Pool, [any]>(() => createMockPool());
     registerPgPoolFactory(factory);
 
     const first = getPgPool(cfg);
-    const second = getPgPool(cfg);
+    const second = getPgPool({ ...cfg });
 
     expect(first).toBe(second);
     expect(factory).toHaveBeenCalledTimes(1);
 
     pgCache.delete(cfg.database);
+  });
+
+  it('reuses the pool when omitted settings resolve to the same connection config', () => {
+    const { database } = freshConfig();
+    const factory = jest.fn(() => createMockPool());
+    registerPgPoolFactory(factory);
+
+    const first = getPgPool({ database });
+    const second = getPgPool(getPgEnvOptions({ database }));
+
+    expect(first).toBe(second);
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['host', { host: 'another-host' }],
+    ['port', { port: 5433 }],
+    ['user', { user: 'another-user' }],
+    ['password', { password: 'rotated-password' }]
+  ] as const)('uses distinct pools for the same database with a different %s', (_field, overrides) => {
+    const cfg = freshConfig();
+    const factory = jest.fn(() => createMockPool());
+    registerPgPoolFactory(factory);
+
+    const first = getPgPool(cfg);
+    const second = getPgPool({ ...cfg, ...overrides });
+
+    expect(first).not.toBe(second);
+    expect(getPgPool(cfg)).toBe(first);
+    expect(getPgPool({ ...cfg, ...overrides })).toBe(second);
+    expect(factory).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends all pools for a deleted database without ending pools for another database', async () => {
+    const cfg = freshConfig();
+    const callback = jest.fn();
+    const unregister = pgCache.registerCleanupCallback(callback);
+    registerPgPoolFactory(createMockPool);
+
+    try {
+      const first = getPgPool(cfg);
+      const second = getPgPool({ ...cfg, host: 'another-host' });
+      const other = getPgPool(freshConfig());
+
+      pgCache.delete('missing-database');
+      expect(callback).not.toHaveBeenCalled();
+
+      pgCache.delete(cfg.database);
+      await pgCache.waitForDisposals();
+
+      expect(first.end).toHaveBeenCalledTimes(1);
+      expect(second.end).toHaveBeenCalledTimes(1);
+      expect(other.end).not.toHaveBeenCalled();
+      expect(callback.mock.calls).toEqual([[cfg.database], [cfg.database]]);
+    } finally {
+      unregister();
+    }
+  });
+
+  it('does not cache a failed pool creation', () => {
+    const cfg = freshConfig();
+    const pool = createMockPool();
+    const factory = jest.fn(() => pool).mockImplementationOnce(() => {
+      throw new Error('pool creation failed');
+    });
+    registerPgPoolFactory(factory);
+
+    expect(() => getPgPool(cfg)).toThrow('pool creation failed');
+    expect(getPgPool(cfg)).toBe(pool);
+    expect(factory).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects getPgPool without invoking the factory while close() awaits disposal, then recovers after close()', async () => {
+    let releaseEnd!: () => void;
+    const endGate = new Promise<void>((resolve) => {
+      releaseEnd = resolve;
+    });
+    const firstPool = {
+      query: jest.fn(),
+      connect: jest.fn(),
+      end: jest.fn(() => endGate)
+    } as unknown as pg.Pool;
+    const secondPool = createMockPool();
+    const factory = jest.fn<pg.Pool, [any]>()
+      .mockReturnValueOnce(firstPool)
+      .mockReturnValueOnce(secondPool);
+    registerPgPoolFactory(factory);
+
+    const firstCfg = freshConfig();
+    const secondCfg = freshConfig();
+    expect(getPgPool(firstCfg)).toBe(firstPool);
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    const closing = pgCache.close();
+    expect(pgCache.isClosed).toBe(true);
+
+    expect(() => getPgPool(secondCfg)).toThrow(/Cannot add to cache after it has been closed/);
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    releaseEnd();
+    await closing;
+    expect(pgCache.isClosed).toBe(false);
+
+    expect(getPgPool(secondCfg)).toBe(secondPool);
+    expect(factory).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the newly created pool if pgCache.set() throws after factory() returns', () => {
+    const cfg = freshConfig();
+    const pool = createMockPool();
+    const factory = jest.fn(() => pool);
+    registerPgPoolFactory(factory);
+
+    const setSpy = jest.spyOn(pgCache, 'set').mockImplementationOnce(() => {
+      throw new Error('cache set failed');
+    });
+
+    try {
+      expect(() => getPgPool(cfg)).toThrow('cache set failed');
+      expect(factory).toHaveBeenCalledTimes(1);
+      expect(pool.end).toHaveBeenCalledTimes(1);
+    } finally {
+      setSpy.mockRestore();
+    }
   });
 
   it('falls back to defaultPgPoolFactory when nothing is registered', () => {

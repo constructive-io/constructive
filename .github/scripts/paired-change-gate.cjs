@@ -307,10 +307,11 @@ async function inspectRunForPair(run, expectedConstructiveSha, acceptedDbShas, g
     return { ok: false, reason: `run ${run.id} is ${run.status}/${run.conclusion}` };
   }
   // A full run has more jobs than one page holds, and the summary job is last.
+  // GitHub answers 502 for a 100-job page of a full run, so pages stay at 50.
   let summaryAll;
   for (let page = 1, seen = 0; !summaryAll; page += 1) {
     const jobsRes = await gh.apiJson(
-      `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=100&page=${page}`,
+      `/repos/${INTEGRATION_REPO}/actions/runs/${run.id}/jobs?per_page=50&page=${page}`,
     );
     const jobs = jobsRes.jobs || [];
     summaryAll = jobs.find(j => j.name === 'summary · all' && j.conclusion === 'success');

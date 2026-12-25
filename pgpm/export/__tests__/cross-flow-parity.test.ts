@@ -517,15 +517,15 @@ describe('Cross-flow parity: exportMeta vs exportGraphQLMeta', () => {
           VALUES ($1, $2, $3, ARRAY['http://localhost:3000', 'https://example.com']::text[])
         `, [CORS_SETTINGS_ID, DATABASE_ID, API_ID]);
 
-        // surface module config tables (catalog / routing planes)
+        // Example module configuration.
         await pg.query(`
           INSERT INTO metaschema_modules_public.catalog_module (id, database_id, schema_id, public_schema_name, domains_table_name, apis_table_name, sites_table_name, apps_table_name, scope, policies)
-          VALUES ($1, $2, $3, 'catalog_private', 'domains', 'apis', 'sites', 'apps', 'platform', '{"select": "public"}'::jsonb)
+          VALUES ($1, $2, $3, 'example_directory', 'hostnames', 'endpoints', 'pages', 'applications', 'platform', '{"select": "public"}'::jsonb)
         `, [CATALOG_MODULE_ID, DATABASE_ID, SCHEMA_ID_PUB]);
 
         await pg.query(`
           INSERT INTO metaschema_modules_public.route_module (id, database_id, schema_id, catalog_module_id, routes_table_name, hostname_bindings_table_name, route_bindings_table_name, scope, prefix)
-          VALUES ($1, $2, $3, $4, 'routes', 'hostname_bindings', 'route_bindings', 'platform', '')
+          VALUES ($1, $2, $3, $4, 'paths', 'host_entries', 'path_entries', 'platform', '')
         `, [ROUTE_MODULE_ID, DATABASE_ID, SCHEMA_ID_PUB, CATALOG_MODULE_ID]);
 
         // user_auth_module — tests the renamed field from PR #1172
@@ -629,7 +629,7 @@ describe('Cross-flow parity: exportMeta vs exportGraphQLMeta', () => {
     expect(sqlResult['field']).toContain(FIELD_ID_3);
   });
 
-  it('SQL output for routing tables should contain seeded data', async () => {
+  it('SQL export includes the seeded APIs, sites, domains, and schema links', async () => {
     const sqlResult = await exportMeta({
       opts: { pg: dbConfig },
       dbname: dbConfig.database,

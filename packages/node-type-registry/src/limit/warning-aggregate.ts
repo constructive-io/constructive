@@ -6,7 +6,7 @@ export const LimitWarningAggregate: NodeTypeDefinition = {
   category: 'limit_warning',
   display_name: 'Warning Aggregate',
   description:
-    'Attaches an AFTER INSERT trigger that checks if the entity\'s aggregate usage has crossed any warning threshold configured in the limit_warnings table. If a threshold is reached for the first time, enqueues a background job (e.g. email notification). Uses limit_warning_state for one-time dedup per warning/actor/entity triple. Requires a provisioned limits_module with limit_warnings and aggregate limits enabled.',
+    'Queues a warning job the first time an entity’s aggregate usage reaches a configured threshold for an actor. Each warning is sent at most once per actor and entity. Requires limits_module with warnings and aggregate limits enabled.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -18,7 +18,7 @@ export const LimitWarningAggregate: NodeTypeDefinition = {
       scope: {
         type: 'string',
         description:
-          'Membership type prefix that determines which limits_module row to use. Resolved dynamically via memberships_module — supports any provisioned type (e.g. "org", "data_room", "channel", "team").',
+          'Membership type whose limits apply. Use any configured type supported by the database.',
         default: 'org',
       },
       entity_field: {
@@ -31,7 +31,7 @@ export const LimitWarningAggregate: NodeTypeDefinition = {
       entity_lookup: {
         type: 'object',
         description:
-          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. The generator validates all fields against metaschema within the same database_id.',
+          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. All fields must belong to the same database.',
         properties: {
           obj_table: {
             type: 'string',

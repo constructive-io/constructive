@@ -968,9 +968,9 @@ describe('secrets', () => {
     const agentFiles = allFiles().filter((file) => file.includes(`${path.sep}agents${path.sep}`));
     expect(agentFiles).toHaveLength(2);
     for (const file of agentFiles) expect([file, fs.statSync(file).mode & 0o777]).toEqual([file, 0o600]);
-    auth.fail.setPrincipalScope = { code: 'NOT_OWNER', message: 'violates policy on constructive_memberships_private.org_memberships_sprt' };
+    auth.fail.setPrincipalScope = { code: 'NOT_OWNER', message: 'unexpected scope update detail' };
     const error = await grantSchemaChanges({ store, session: personSession(), name: 'helper' }).catch((err) => err);
-    expect(`${error.message} ${JSON.stringify(error)}`).not.toMatch(/cnc_live|person-access-token|person-api-key|person-signin|_private/);
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toMatch(/cnc_live|person-access-token|person-api-key|person-signin|unexpected scope update detail/);
     expect(error.code).toBe('NOT_OWNER');
     expect(JSON.stringify(listAgents({ store }))).not.toMatch(/cnc_live/);
     auth.keys[0].revoked = true;

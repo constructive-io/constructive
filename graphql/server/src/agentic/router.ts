@@ -14,9 +14,9 @@
  * Billing (check_quota + record_usage) and inference logging are automatic
  * when the billing/inference_log modules are provisioned.
  *
- * LLM provider config is resolved per-database via `ctx.useLlm()` from the
- * llm_module table, falling back to env vars (EMBEDDER_*, CHAT_*) when the
- * module is not provisioned.
+ * The model is resolved per-database via `ctx.useLlm()`, falling back to the
+ * runtime configuration (EMBEDDER_MODEL, CHAT_MODEL) when the database sets
+ * none. Provider and base URL are always the deployment's (EMBEDDER_*, CHAT_*).
  */
 
 import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
@@ -158,18 +158,26 @@ class GatewayAdapter implements ChatAdapterLike, EmbeddingAdapterLike {
   private readonly root: string;
   private readonly provider: string;
   private readonly identity: MeteredIdentity | null;
+  private readonly opencodeSession?: string;
 
-  constructor(gatewayUrl: string, provider: string, identity: MeteredIdentity | null) {
+  constructor(
+    gatewayUrl: string,
+    provider: string,
+    identity: MeteredIdentity | null,
+    opencodeSession?: string
+  ) {
     this.root = normalizeGatewayUrl(gatewayUrl);
     this.provider = provider;
     this.identity = identity;
+    this.opencodeSession = opencodeSession?.trim() || undefined;
   }
 
   private headers(): Record<string, string> {
     return {
       'Content-Type': 'application/json',
       'X-LLM-Provider': this.provider,
-      ...(this.identity ? buildIdentityHeaders(this.identity) : {})
+      ...(this.identity ? buildIdentityHeaders(this.identity) : {}),
+      ...(this.opencodeSession ? { 'x-opencode-session': this.opencodeSession } : {})
     };
   }
 
@@ -282,16 +290,17 @@ function resolveMeteredIdentity(
 
 function resolveChatAdapter(
   llm: LlmConfig | null,
-  identity: MeteredIdentity | null
+  identity: MeteredIdentity | null,
+  opencodeSession?: string
 ): ResolvedChatAdapter | null {
   const env = getLlmEnvOptions();
-  const provider = llm?.chatProvider ?? env.chat.provider;
+  const provider = env.chat.provider;
   const model = llm?.chatModel ?? env.chat.model;
-  const baseUrl = llm?.chatBaseUrl ?? env.chat.baseUrl;
+  const baseUrl = env.chat.baseUrl;
 
   if (env.gateway.url) {
     return {
-      adapter: new GatewayAdapter(env.gateway.url, provider, identity),
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity, opencodeSession),
       model,
       baseUrl: env.gateway.url,
       provider
@@ -306,16 +315,17 @@ function resolveChatAdapter(
 
 function resolveEmbeddingAdapter(
   llm: LlmConfig | null,
-  identity: MeteredIdentity | null
+  identity: MeteredIdentity | null,
+  opencodeSession?: string
 ): ResolvedEmbeddingAdapter | null {
   const env = getLlmEnvOptions();
-  const provider = llm?.embeddingProvider ?? env.embedding.provider;
+  const provider = env.embedding.provider;
   const model = llm?.embeddingModel ?? env.embedding.model;
-  const baseUrl = llm?.embeddingBaseUrl ?? env.embedding.baseUrl;
+  const baseUrl = env.embedding.baseUrl;
 
   if (env.gateway.url) {
     return {
-      adapter: new GatewayAdapter(env.gateway.url, provider, identity),
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity, opencodeSession),
       model,
       provider
     };
@@ -518,7 +528,8 @@ async function handleSendMessage(
   // Resolve shared billing client bound to the RLS-verified route entity and LLM config
   const [billing, llm] = await Promise.all([ctx.useBilling(entityId), ctx.useLlm()]);
 
-  const chatAdapter = resolveChatAdapter(llm, resolveMeteredIdentity(ctx, entityId));
+  const opencodeSession = req.get('x-opencode-session')?.trim() || threadId;
+  const chatAdapter = resolveChatAdapter(llm, resolveMeteredIdentity(ctx, entityId), opencodeSession);
   if (!chatAdapter) {
     res.status(503).json({ error: 'No LLM provider configured' });
     return;
@@ -852,7 +863,8 @@ async function handleEmbed(
   }
 
   const llm = await ctx.useLlm();
-  const embedAdapter = resolveEmbeddingAdapter(llm, resolveMeteredIdentity(ctx, entityId));
+  const opencodeSession = req.get('x-opencode-session')?.trim() || undefined;
+  const embedAdapter = resolveEmbeddingAdapter(llm, resolveMeteredIdentity(ctx, entityId), opencodeSession);
   if (!embedAdapter) {
     res.status(503).json({ error: 'No embedding provider configured' });
     return;

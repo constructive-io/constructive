@@ -1,49 +1,30 @@
 /**
- * LLM Module Loader
+ * LLM Model Loader
  *
- * Resolves per-database LLM provider config from metaschema_modules_public.llm_module.
- * Returns embedding and chat provider settings (model, base URL, dimensions, limits).
+ * Resolves the embedding and chat models one database's requests run against,
+ * through the database's login-only reader `function_resolution.model_settings`.
  *
- * When the llm_module table doesn't exist yet (pre-migration), the loader
- * gracefully returns undefined — callers fall back to env vars.
+ * The reader answers with the models the database configured (its own value,
+ * else the platform's), or NULL where none is set. A NULL model is left for
+ * the caller to fill from its runtime configuration (`@constructive-io/llm-env`).
  */
 
 import type { LlmConfig } from '../types';
 import { createModuleLoader } from './create-loader';
-import type { LoaderContext, ModuleLoader } from './types';
+import { type LoaderContext, type ModuleLoader, requireDatabaseId } from './types';
 
 // ─── SQL ────────────────────────────────────────────────────────────────────
 
-const LLM_MODULE_SQL = `
-  SELECT
-    lm.embedding_provider,
-    lm.embedding_model,
-    lm.embedding_base_url,
-    lm.embedding_dimensions,
-    lm.chat_provider,
-    lm.chat_model,
-    lm.chat_base_url,
-    lm.rate_limit_rpm,
-    lm.max_tokens_per_request,
-    lm.rag_context_limit
-  FROM metaschema_modules_public.llm_module lm
-  WHERE lm.database_id = $1
-  LIMIT 1
+const MODEL_SETTINGS_SQL = `
+  SELECT embedding_model, chat_model
+  FROM function_resolution.model_settings($1)
 `;
 
 // ─── Row Types ──────────────────────────────────────────────────────────────
 
-interface LlmModuleRow {
-  embedding_provider: string;
-  embedding_model: string;
-  embedding_base_url: string;
-  embedding_dimensions: number | null;
-  chat_provider: string | null;
+interface ModelSettingsRow {
+  embedding_model: string | null;
   chat_model: string | null;
-  chat_base_url: string | null;
-  rate_limit_rpm: number | null;
-  max_tokens_per_request: number | null;
-  rag_context_limit: number | null;
 }
 
 // ─── Loader ─────────────────────────────────────────────────────────────────
@@ -53,25 +34,18 @@ export const llmLoader: ModuleLoader<LlmConfig> = createModuleLoader<LlmConfig>(
   ttlMs: 5 * 60_000,
   async resolve(ctx: LoaderContext) {
     const { tenantPool, databaseId } = ctx;
+    requireDatabaseId(databaseId, 'llm');
 
-    const result = await tenantPool.query<LlmModuleRow>(
-      LLM_MODULE_SQL,
+    const result = await tenantPool.query<ModelSettingsRow>(
+      MODEL_SETTINGS_SQL,
       [databaseId],
     );
     const row = result.rows[0];
     if (!row) return undefined;
 
     return {
-      embeddingProvider: row.embedding_provider,
       embeddingModel: row.embedding_model,
-      embeddingBaseUrl: row.embedding_base_url,
-      embeddingDimensions: row.embedding_dimensions,
-      chatProvider: row.chat_provider,
       chatModel: row.chat_model,
-      chatBaseUrl: row.chat_base_url,
-      rateLimitRpm: row.rate_limit_rpm,
-      maxTokensPerRequest: row.max_tokens_per_request,
-      ragContextLimit: row.rag_context_limit,
     };
   },
 });

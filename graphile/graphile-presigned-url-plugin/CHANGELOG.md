@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.32.1](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.32.0...graphile-presigned-url-plugin@1.32.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-presigned-url-plugin
+
+# [1.32.0](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.31.2...graphile-presigned-url-plugin@1.32.0) (2026-12-24)
+
+### Features
+
+- **graphile:** file.artifact(kind) field and artifactId on ragQuery sources ([#2245](https://github.com/constructive-io/constructive/issues/2245)) ([9e91f16](https://github.com/constructive-io/constructive/commit/9e91f16c42a72261368882d5aad2f3862624c408))
+
 ## [1.31.2](https://github.com/constructive-io/constructive/compare/graphile-presigned-url-plugin@1.31.1...graphile-presigned-url-plugin@1.31.2) (2026-12-23)
 
 ### Bug Fixes
@@ -688,7 +698,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 - add explicit transaction management (BEGIN/COMMIT/ROLLBACK) + sanitize filename in Content-Disposition ([a17dec9](https://github.com/constructive-io/constructive/commit/a17dec99130b8bcfb2f7b945f1c9387c8d18fdac))
 - replace duck-typing with [@storage](https://github.com/storage)Files smart tag for downloadUrl detection ([b677569](https://github.com/constructive-io/constructive/commit/b6775696914a78646813c7a3a65b169e06e6779f))
-- Use jwt_private.current_database_id() instead of querying metaschema_public.database ([ebea118](https://github.com/constructive-io/constructive/commit/ebea1183c5061235b5c58293fa1b365b5d3fcb6c))
+- Resolve the database from the request identity ([ebea118](https://github.com/constructive-io/constructive/commit/ebea1183c5061235b5c58293fa1b365b5d3fcb6c))
 
 ### Features
 

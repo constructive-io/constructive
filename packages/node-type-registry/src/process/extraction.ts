@@ -21,12 +21,7 @@ export const ProcessExtraction: NodeTypeDefinition = {
   category: 'process',
   display_name: 'File Extraction',
   description:
-    'Creates extraction output fields and a job trigger for file text extraction. ' +
-    'On a storage files table it fires when the file reaches status = \'uploaded\'; ' +
-    'on a business table with a file column it fires on INSERT and on an UPDATE that changes the file; events, when given, replace that default. ' +
-    'The external worker extracts text/metadata from the file (PDF, DOCX, HTML, etc.) ' +
-    'and writes the result back to the configured output fields. ' +
-    'Typically used upstream of ProcessFileEmbedding or ProcessChunks.',
+    'Queues file text extraction and provides configurable fields for the resulting text and metadata. Storage files are queued once uploaded. For business tables, the default is to queue new rows and changes to the file; specify events to override that behavior. An external worker performs the extraction.',
   parameter_schema: {
     type: 'object',
     $defs: conditionDefs,
@@ -114,8 +109,8 @@ export const ProcessExtraction: NodeTypeDefinition = {
         type: 'array',
         items: { type: 'string', enum: ['INSERT', 'UPDATE'] },
         description:
-          'Trigger events that fire the job on a business table. Ignored on a storage ' +
-          'files table, where the trigger is always the status transition to uploaded ' +
+          'Events that queue extraction on a business table. Ignored on a storage ' +
+          'files table, where extraction is queued once the file is uploaded ' +
           '(INSERT is rejected there: the row is still requested).',
         default: ['INSERT']
       },
@@ -124,10 +119,8 @@ export const ProcessExtraction: NodeTypeDefinition = {
         format: 'column-ref',
         description:
           'Name of an upload/image domain column holding the file reference. ' +
-          'When set, the trigger reads the object key, MIME type and bucket id ' +
-          'out of that document (NEW.<file_field> ->> \'key\', ...) instead of ' +
-          'requiring key/mime_type/bucket_id columns beside it, and the MIME ' +
-          'patterns match against <file_field> ->> \'mime\'. ' +
+          'When set, the file reference supplies the object key, MIME type and bucket ID instead of separate columns. ' +
+          'MIME patterns match the reference\'s MIME type. ' +
           'The column may be an array (image[]/upload[]): the lane then runs once per element whose key is new to the array, and text_field (created as jsonb) and metadata_field hold one entry per element, as jsonb objects keyed by the element\'s object key.'
       },
       payload_custom: {
@@ -146,7 +139,7 @@ export const ProcessExtraction: NodeTypeDefinition = {
           ]
         },
         description:
-          'Custom payload key-to-source mapping for the job trigger. A source is ' +
+          'Custom payload key-to-source mapping for the extraction job. A source is ' +
           'either a column name or a read into a jsonb column ' +
           '({"field": "upload", "path": ["key"]}). Defaults to the four file ' +
           'columns, or to the file_field document when file_field is set.'
@@ -157,11 +150,11 @@ export const ProcessExtraction: NodeTypeDefinition = {
       entity_field: {
         type: 'string',
         format: 'column-ref',
-        description: 'Column on the trigger table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger.'
+        description: 'Column on this table that holds or references the entity ID for billing.'
       },
       entity_lookup: {
         type: 'object',
-        description: 'FK lookup configuration for resolving entity_id through a related table. Forwarded to the composed JobTrigger.',
+        description: 'Related-table lookup for the billing entity ID.',
         properties: {
           obj_table: { type: 'string', description: 'Name of the related table to look up entity_id from' },
           obj_schema: { type: 'string', description: 'Schema of the related table (user-facing name, optional)' },

@@ -1,22 +1,5 @@
--- Shared fixture: metaschema + scoped catalog/routing/apps test data
---
--- Scoped routing plane test data: models the "simple-pets" tenant as rows in
--- the published modules
---   - @constructive-db/catalog -> catalog_private
---   - @constructive-db/routing -> routing_public (incl. resolve_route())
---   - @constructive-db/apps    -> apps_public
---
--- The metaschema block below seeds metaschema_public directly so this file can
--- be composed standalone (routing.api_schemas.schema_id FKs
--- metaschema_public.schema).
---
--- `routing_public.{hostname_bindings,route_bindings}` are the
--- compiled indexes read by resolve_route(). The published schema+grants
--- modules ship no binding-sync triggers, so this fixture seeds the compiled
--- binding rows directly alongside the source rows (domains/routes).
---
--- NOTE: does NOT include app-level schemas/tables or row data.
---       Compose with app-schemas/* seeds for that.
+-- Scoped test data for the "simple-pets" tenant: metadata, hostnames, routes,
+-- and apps. Compose with app-schemas/* for application tables and rows.
 
 SET session_replication_role TO replica;
 
@@ -33,10 +16,7 @@ VALUES (
   '425a0f10-0170-5760-85df-2a980c378224'
 ) ON CONFLICT (id) DO NOTHING;
 
--- The platform's own routing plane: `routing_public` is the database-scope
--- plane of the platform database, registered by a `route_module` row like
--- every other plane. The server finds its own plane in routing_planes() by
--- this schema and calls the resolver in the plane's private schema.
+-- Register the platform database so tests can route requests to the tenant.
 INSERT INTO metaschema_public.database (id, owner_id, name, hash, platform)
 VALUES (
   '0b5e0000-0000-4000-8000-000000000001', NULL, 'platform', '0b5e0000-0000-4000-8000-0000000000aa', true
@@ -97,13 +77,8 @@ VALUES (
 ) ON CONFLICT (id) DO NOTHING;
 
 -- =====================================================
--- CATALOG DATA (catalog_private)
+-- CATALOG DATA
 -- =====================================================
---
--- `apis.config` carries the api surface projection the server folds into
--- ApiStructure via resolve_route().resolved_config (api_id, database_id,
--- is_public, schemas); name/dbname/role_name/anon_role are merged in by the
--- resolver from the columns below.
 
 INSERT INTO catalog_private.apis
   (id, owner_scope, owner_key, is_visible, database_id, name, dbname, role_name, anon_role, config)
@@ -175,10 +150,10 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- =====================================================
--- ROUTING DATA (routing_public)
+-- ROUTING DATA
 -- =====================================================
 
--- Routing-side api surfaces (own the api_schemas / settings joins)
+-- APIs for the fixture hostnames.
 INSERT INTO routing_public.apis
   (id, database_id, name, dbname, role_name, anon_role, is_published)
 VALUES
@@ -201,12 +176,7 @@ VALUES
   ('71181146-890e-4991-9da7-3dddf87d9e05', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '6dba6f21-0193-43f4-3bdb-61b4b956b6b6', 'e257c53d-6ba6-40de-b679-61b37188a316')
 ON CONFLICT (id) DO NOTHING;
 
--- Routing-side domains (source rows for the compiled hostname index).
--- Triggers are re-enabled here: the published modules attach only the
--- catalog-sync propagation triggers, whose upserts into catalog_private are
--- idempotent with the direct catalog seeds above. Binding-sync triggers are
--- NOT published, so the compiled hostname_bindings/route_bindings rows are
--- still seeded directly below.
+-- Insert the example domains with normal database behavior enabled.
 SET session_replication_role TO DEFAULT;
 
 INSERT INTO routing_public.domains
@@ -224,14 +194,12 @@ VALUES
   ('91181146-890e-4991-9da7-3dddf87d9e02', '80a2eaaf-f77e-4bfe-8506-df929ef1b8d9', '51181146-890e-4991-9da7-3dddf87d9e79', 'e257c53d-6ba6-40de-b679-61b37188a316', '/', NULL, 0, true)
 ON CONFLICT (id) DO NOTHING;
 
--- Compiled binding indexes read by resolve_route(). The published routing
--- module ships no binding-sync triggers, so seed the compiled rows directly
--- (hostname_bindings.id mirrors the trigger derivation md5(domain_id|hostname)).
+-- Seed the hostname and route associations used by the tests.
 INSERT INTO routing_public.hostname_bindings
   (id, hostname, domain_id, is_wildcard, parent_hostname, managed, verification_status, tls_status, tls_secret_name, updated_at)
 VALUES
-  ((md5(concat('41181146-890e-4991-9da7-3dddf87d9e78', '|', 'app.test.constructive.io')))::uuid, 'app.test.constructive.io', '41181146-890e-4991-9da7-3dddf87d9e78', false, NULL, false, 'verified', 'ready', NULL, now()),
-  ((md5(concat('51181146-890e-4991-9da7-3dddf87d9e79', '|', 'private.test.constructive.io')))::uuid, 'private.test.constructive.io', '51181146-890e-4991-9da7-3dddf87d9e79', false, NULL, false, 'verified', 'ready', NULL, now())
+  ('983a061e-37e9-197f-a733-ab9ad8255abe', 'app.test.constructive.io', '41181146-890e-4991-9da7-3dddf87d9e78', false, NULL, false, 'verified', 'ready', NULL, now()),
+  ('8f20ef46-869f-f158-e510-c43620e64995', 'private.test.constructive.io', '51181146-890e-4991-9da7-3dddf87d9e79', false, NULL, false, 'verified', 'ready', NULL, now())
 ON CONFLICT (hostname) WHERE verification_status = 'verified' DO NOTHING;
 
 INSERT INTO routing_public.route_bindings
@@ -244,7 +212,7 @@ ON CONFLICT (id) DO NOTHING;
 SET session_replication_role TO replica;
 
 -- =====================================================
--- APPS DATA (apps_public)
+-- APPS DATA
 -- =====================================================
 
 INSERT INTO apps_public.apps

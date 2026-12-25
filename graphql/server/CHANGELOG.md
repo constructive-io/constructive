@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.45.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.44.1...@constructive-io/graphql-server@5.45.0) (2026-12-25)
+
+### Features
+
+- **agentic:** forward x-opencode-session header per conversation ([#2258](https://github.com/constructive-io/constructive/issues/2258)) ([96d47fc](https://github.com/constructive-io/constructive/commit/96d47fcf81f1e1e10e91f37c93acb258ccd1f3aa))
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+- **graphql:** add optional router database connection config ([#2263](https://github.com/constructive-io/constructive/issues/2263)) ([4082982](https://github.com/constructive-io/constructive/commit/4082982fa8ed2e4a0e727f00e1b84d34e4e0d9ee))
+- **server:** verifyStepUpProof records a server-verified step-up proof ([#2257](https://github.com/constructive-io/constructive/issues/2257)) ([aa473de](https://github.com/constructive-io/constructive/commit/aa473deacd029d9bfa2521d39f4cf89579330b3c))
+
+## [5.44.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.44.0...@constructive-io/graphql-server@5.44.1) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
 # [5.44.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.43.0...@constructive-io/graphql-server@5.44.0) (2026-12-23)
 
 ### Features

@@ -12,8 +12,8 @@ csdk platform-agent list --where.<field>.<op> <value> --orderBy <values>
 csdk platform-agent list --limit 10 --after <cursor>
 csdk platform-agent find-first --where.<field>.<op> <value>
 csdk platform-agent get --id <UUID>
-csdk platform-agent create --name <String> [--config <JSON>] [--isEphemeral <Boolean>] [--ownerId <UUID>] [--parentId <UUID>] [--personaId <UUID>] [--status <String>] [--systemPrompt <String>]
-csdk platform-agent update --id <UUID> [--config <JSON>] [--isEphemeral <Boolean>] [--name <String>] [--ownerId <UUID>] [--parentId <UUID>] [--personaId <UUID>] [--status <String>] [--systemPrompt <String>]
+csdk platform-agent create --name <String> [--config <JSON>] [--isEphemeral <Boolean>] [--ownerId <UUID>] [--parentId <UUID>] [--personaId <UUID>] [--profilePicture <Image>] [--status <String>] [--systemPrompt <String>]
+csdk platform-agent update --id <UUID> [--config <JSON>] [--isEphemeral <Boolean>] [--name <String>] [--ownerId <UUID>] [--parentId <UUID>] [--personaId <UUID>] [--profilePicture <Image>] [--status <String>] [--systemPrompt <String>]
 csdk platform-agent delete --id <UUID>
 ```
 
@@ -58,7 +58,7 @@ csdk platform-agent list --where.id.equalTo <value> --orderBy ID_ASC
 ### Create a platformAgent
 
 ```bash
-csdk platform-agent create --name <String> [--config <JSON>] [--isEphemeral <Boolean>] [--ownerId <UUID>] [--parentId <UUID>] [--personaId <UUID>] [--status <String>] [--systemPrompt <String>]
+csdk platform-agent create --name <String> [--config <JSON>] [--isEphemeral <Boolean>] [--ownerId <UUID>] [--parentId <UUID>] [--personaId <UUID>] [--profilePicture <Image>] [--status <String>] [--systemPrompt <String>]
 ```
 
 ### Get a platformAgent by id

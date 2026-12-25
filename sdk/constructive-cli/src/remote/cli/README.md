@@ -28,6 +28,7 @@ csdk auth set-token <your-token>
 | `config` | Manage config key-value store (per-context) |
 | `machine` | machine CRUD operations |
 | `machine-message` | machineMessage CRUD operations |
+| `machine-project-location` | machineProjectLocation CRUD operations |
 | `machine-session` | machineSession CRUD operations |
 | `current-database-id` | currentDatabaseId |
 | `machines-enroll` | machinesEnroll |
@@ -148,6 +149,38 @@ CRUD operations for MachineMessage records.
 
 **Required create fields:** `actorId`, `entityId`, `kind`, `ownerId`, `seq`, `sessionId`
 **Optional create fields (backend defaults):** `content`, `createdByPrincipal`, `recordedAt`
+
+### `machine-project-location`
+
+CRUD operations for MachineProjectLocation records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all machineProjectLocation records |
+| `find-first` | Find first matching machineProjectLocation record |
+| `get` | Get a machineProjectLocation by id |
+| `create` | Create a new machineProjectLocation |
+| `update` | Update an existing machineProjectLocation |
+| `delete` | Delete a machineProjectLocation |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `createdAt` | Datetime |
+| `createdBy` | UUID |
+| `createdByPrincipal` | UUID |
+| `cwd` | String |
+| `entityId` | UUID |
+| `id` | UUID |
+| `machineId` | UUID |
+| `projectKey` | String |
+| `updatedAt` | Datetime |
+| `updatedBy` | UUID |
+| `updatedByPrincipal` | UUID |
+
+**Required create fields:** `cwd`, `entityId`, `machineId`, `projectKey`
+**Optional create fields (backend defaults):** `createdBy`, `createdByPrincipal`, `updatedBy`, `updatedByPrincipal`
 
 ### `machine-session`
 

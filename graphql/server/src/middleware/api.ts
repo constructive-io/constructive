@@ -11,7 +11,6 @@ import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
 import { NextFunction, Request, Response } from 'express';
 import { Pool } from 'pg';
-import { getPgPool } from 'pg-cache';
 
 import errorPage50x from '../errors/50x';
 import errorPage404Message from '../errors/404-message';
@@ -20,7 +19,7 @@ import { respondWithError } from '../errors/graphql-response';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
 import { validateApiRoles, validateServerLogin } from './api-roles';
 import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
-import { requireApiRole, resolveRouteAcrossPlanes, routeToApiStructure, servedDatabasePool } from './routing';
+import { requireApiRole, resolveRouteAcrossPlanes, routerDatabasePool, routeToApiStructure, servedDatabasePool } from './routing';
 
 const log = new Logger('api');
 
@@ -73,7 +72,7 @@ interface ApiRow {
 
 interface ResolveContext {
   opts: ApiOptions;
-  pool: Pool;
+  routingPool: Pool;
   domain: string;
   subdomain: string | null;
   cacheKey: string;
@@ -318,17 +317,17 @@ const resolveSchemataHeader = async (
 };
 
 const resolveApiNameHeader = async (ctx: ResolveContext): Promise<ApiStructure | null> => {
-  const { opts, pool, headers } = ctx;
+  const { opts, routingPool, headers } = ctx;
   if (!headers.databaseId) return null;
 
-  const row = await queryByApiName(pool, headers.databaseId, headers.apiName!);
+  const row = await queryByApiName(routingPool, headers.databaseId, headers.apiName!);
   
   if (!row) {
     log.debug(`[api-name-lookup] No API found for databaseId=${headers.databaseId} name=${headers.apiName}`);
     return null;
   }
 
-  const loaderCtx = buildLoaderContext(pool, opts, row);
+  const loaderCtx = buildLoaderContext(routingPool, opts, row);
   const settings = await resolveModuleSettings(defaultRegistry, loaderCtx);
   log.debug(`[api-name-lookup] resolved schemas: [${row.schemas?.join(', ')}], rlsModule: ${settings.rlsModule ? 'found' : 'none'}, authSettings: ${settings.authSettings ? 'found' : 'none'}`);
   return toApiStructure(row, opts, settings);
@@ -350,9 +349,9 @@ const resolveMetaSchemaHeader = (
  * surface. There is no legacy fallback.
  */
 const resolveScopedRoute = async (ctx: ResolveContext): Promise<ApiStructure | null> => {
-  const { opts, pool, host } = ctx;
+  const { opts, routingPool, host } = ctx;
 
-  const match = await resolveRouteAcrossPlanes(pool, host);
+  const match = await resolveRouteAcrossPlanes(routingPool, host);
   if (!match) return null;
 
   const structure = routeToApiStructure(match.route, opts);
@@ -370,7 +369,7 @@ const resolveScopedRoute = async (ctx: ResolveContext): Promise<ApiStructure | n
 
   if (!structure.databaseId || !structure.apiId) return structure;
 
-  const loaderCtx = buildLoaderContext(pool, opts, {
+  const loaderCtx = buildLoaderContext(routingPool, opts, {
     api_id: structure.apiId,
     database_id: structure.databaseId,
     role_name: structure.roleName,
@@ -400,7 +399,6 @@ const resolveApiConfig = async (
   req: Request,
   retries: number
 ): Promise<ApiConfigResult> => {
-  const pool = getPgPool(opts.pg);
   const { domain, subdomains } = getUrlDomains(req);
   const subdomain = getSubdomain(subdomains);
   const cacheKey = getSvcKey(opts, req);
@@ -417,9 +415,11 @@ const resolveApiConfig = async (
 
   log.debug(`Cache MISS for key=${cacheKey}, resolving API`);
 
+  const tenantPool = servedDatabasePool(opts);
+  const routingPool = routerDatabasePool(opts);
   const ctx: ResolveContext = {
     opts,
-    pool,
+    routingPool,
     domain,
     subdomain,
     cacheKey,
@@ -435,7 +435,7 @@ const resolveApiConfig = async (
       ? [...new Set([...(apiOpts.metaSchemas || []), ...headerSchemas])]
       : apiOpts.metaSchemas || [];
   
-  const validatedSchemas = await validateSchemata(pool, candidateSchemas);
+  const validatedSchemas = await validateSchemata(tenantPool, candidateSchemas);
 
   if (validatedSchemas.length === 0) {
     const source = headerSchemas.length ? headerSchemas : apiOpts.metaSchemas || [];
@@ -446,6 +446,7 @@ const resolveApiConfig = async (
   }
 
   // Route to appropriate resolver based on mode
+  if (routingPool !== tenantPool) await validateServerLogin(routingPool);
   const mode = determineMode(ctx);
   let result: ApiConfigResult;
 

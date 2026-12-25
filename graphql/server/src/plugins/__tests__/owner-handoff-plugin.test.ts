@@ -22,7 +22,7 @@ type Response = { rows: Array<Record<string, unknown>> };
 
 const input = (overrides: Partial<OwnerHandoffInput> = {}): OwnerHandoffInput => ({
   userId,
-  platformAuthSchema: 'platform_auth_private',
+  platformAuthSchema: 'example_platform_auth',
   databaseId,
   codeChallenge,
   ...overrides
@@ -32,7 +32,7 @@ const ownerRow = { rows: [{ owner_id: userId }] };
 const evidenceRow = {
   rows: [{ method: 'email', identifier: 'owner@example.com', user_id: userId }]
 };
-const tenantAuthSchemaRow = { rows: [{ schema_name: 'constructive_auth_private' }] };
+const tenantAuthSchemaRow = { rows: [{ schema_name: 'example_tenant_auth' }] };
 const servedSchemaRow = { rows: [{ '?column?': 1 }] };
 const handoffCodeRow = { rows: [{ code: 'handoff-code' }] };
 
@@ -89,7 +89,7 @@ describe('mintTenantOwnerHandoff', () => {
 
     expect(result.code).toBe('handoff-code');
     const spend = findStatement(client.statements, 'sign_in_evidence');
-    expect(spend.text).toContain('DELETE FROM platform_auth_private.sign_in_evidence AS evidence');
+    expect(spend.text).toContain('DELETE FROM example_platform_auth.sign_in_evidence AS evidence');
     expect(spend.text).toContain('candidate.session_id = jwt_private.current_session_id()');
     expect(spend.text).not.toContain('credential_id');
     expect(spend.text).not.toContain('consumed_at');
@@ -174,7 +174,7 @@ describe('mintTenantOwnerHandoff', () => {
 
     const signIn = findStatement(withToken.statements, 'sign_in_platform_identity');
     expect(signIn.text).toBe(
-      'SELECT * FROM constructive_auth_private.sign_in_platform_identity($1, $2, device_token => $3)'
+      'SELECT * FROM example_tenant_auth.sign_in_platform_identity($1, $2, device_token => $3)'
     );
     expect(signIn.values).toEqual(['email', 'owner@example.com', 'approved-device-token']);
 
@@ -215,12 +215,12 @@ const callResolver = (client: ReturnType<typeof fakeClient>) => {
 
 describe('resolvePlatformAuthSchema', () => {
   it('reads the platform auth schema on the connection login lane', async () => {
-    const client = fakeClient({ rows: [{ schema_name: 'platform_auth_private' }] });
+    const client = fakeClient({ rows: [{ schema_name: 'example_platform_auth' }] });
     const { settingsArgs, withPgClient } = callResolver(client);
 
     const schema = await resolvePlatformAuthSchema(withPgClient, databaseId);
 
-    expect(schema).toBe('platform_auth_private');
+    expect(schema).toBe('example_platform_auth');
     expect(settingsArgs).toEqual([null]);
     expect(client.statements).toHaveLength(1);
     expect(client.statements[0].text).toContain(

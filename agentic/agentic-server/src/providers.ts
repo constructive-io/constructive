@@ -94,7 +94,15 @@ export function resolveUpstreamUrl(provider: ResolvedProvider, path: string): st
   return `${provider.baseUrl}${path}`;
 }
 
-export function buildProviderHeaders(provider: ResolvedProvider): Record<string, string> {
+export interface ProviderHeaderOptions {
+  /** Conversation session id forwarded for OpenCode Go gateways. */
+  opencodeSession?: string;
+}
+
+export function buildProviderHeaders(
+  provider: ResolvedProvider,
+  options?: ProviderHeaderOptions
+): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (provider.apiKey) {
     if (provider.type === 'anthropic') {
@@ -103,6 +111,10 @@ export function buildProviderHeaders(provider: ResolvedProvider): Record<string,
     } else {
       headers['Authorization'] = `Bearer ${provider.apiKey}`;
     }
+  }
+  const opencodeSession = options?.opencodeSession?.trim();
+  if (opencodeSession) {
+    headers['x-opencode-session'] = opencodeSession;
   }
   return headers;
 }

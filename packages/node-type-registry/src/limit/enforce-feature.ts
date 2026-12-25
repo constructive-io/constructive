@@ -7,7 +7,7 @@ export const LimitEnforceFeature: NodeTypeDefinition = {
   category: 'limit_enforce',
   display_name: 'Enforce Feature Flag',
   description:
-    'Gates a table behind a feature flag backed by the cap tables. Attaches a BEFORE trigger that checks whether the named feature cap value is > 0. Features are modeled as caps with max=0 (disabled) or max=1 (enabled) in limit_caps / limit_caps_defaults tables. Resolution: COALESCE(per-entity cap, scope default, 0). Gate INSERT and UPDATE when a row can reach the gated state after creation, and narrow the gate with conditions when only some of the table\'s rows are the gated feature.',
+    'Allows selected writes only when the named feature is enabled. An entity override takes precedence over the scope default; if neither is set, the feature is disabled. Include updates if an existing row can enter the gated state, and use conditions to restrict the gate to matching rows.',
   parameter_schema: {
     type: 'object',
     $defs: conditionDefs,
@@ -20,7 +20,7 @@ export const LimitEnforceFeature: NodeTypeDefinition = {
       scope: {
         type: 'string',
         description:
-          'Membership type prefix that determines which limits_module row to use. Resolved dynamically via memberships_module — supports any provisioned type (e.g. "app", "org", "data_room", "channel", "team").',
+          'Membership type whose limits apply. Use any configured type supported by the database.',
         default: 'app',
       },
       entity_field: {
@@ -33,7 +33,7 @@ export const LimitEnforceFeature: NodeTypeDefinition = {
       entity_lookup: {
         type: 'object',
         description:
-          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. The generator validates all fields against metaschema within the same database_id.',
+          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. All fields must belong to the same database.',
         properties: {
           obj_table: {
             type: 'string',
@@ -66,7 +66,7 @@ export const LimitEnforceFeature: NodeTypeDefinition = {
       conditions: {
         ...conditionProperties.conditions,
         description:
-          'Compound conditions for the trigger WHEN clause, so the cap gates a subset of rows rather than the whole table (e.g. only the rows a customer authors on a table the platform also writes). Accepts a single leaf condition, an array of conditions (implicitly AND), or a nested combinator tree ({AND: [...], OR: [...], NOT: {...}}). Each leaf is {field, op, value?, row?, ref?}. Column types are resolved automatically from the table schema.',
+          'Compound conditions that restrict the feature gate to matching rows (e.g. only the rows a customer authors on a table the platform also writes). Accepts a single leaf condition, an array of conditions (implicitly AND), or a nested combinator tree ({AND: [...], OR: [...], NOT: {...}}). Each leaf is {field, op, value?, row?, ref?}. Column types are resolved automatically from the table schema.',
       },
     },
     required: ['feature_name'],

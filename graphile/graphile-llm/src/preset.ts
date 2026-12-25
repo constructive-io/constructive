@@ -5,7 +5,7 @@
  * This is the recommended entry point — add it to your preset's `extends` array.
  *
  * When enabled, this preset:
- * - Resolves an embedder from configuration (llm_module, env vars, or preset options)
+ * - Resolves an embedder from configuration (preset options or env vars; the model per database at request time)
  * - Adds a `text: String` field to `VectorNearbyInput` for text-based vector search
  * - Adds `{column}Text: String` companion fields on mutation inputs for vector columns
  *

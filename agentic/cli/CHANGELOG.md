@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.25.23](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.25.22...@agentic-kit/cli@0.25.23) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
+## [0.25.22](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.25.21...@agentic-kit/cli@0.25.22) (2026-12-24)
+
+**Note:** Version bump only for package @agentic-kit/cli
+
 ## [0.25.21](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.25.20...@agentic-kit/cli@0.25.21) (2026-12-24)
 
 **Note:** Version bump only for package @agentic-kit/cli
@@ -133,7 +141,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 # [0.23.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.22.1...@agentic-kit/cli@0.23.0) (2026-12-02)
 
-- feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094) [constructive-db#4504](https://github.com/constructive-db/issues/4504)
+- feat(agentic)!: the agent kit: the shared session, the MCP server and the typed command layer (#2094) ([9665130](https://github.com/constructive-io/constructive/commit/9665130cccf87e504a3f3dc57c86f5af91e5609d)), closes [#2094](https://github.com/constructive-io/constructive/issues/2094)
 
 ### BREAKING CHANGES
 
@@ -209,8 +217,7 @@ SearchBm25's k1 and b and DataMemberOwner's membership_type had a null
 default under a number or integer type. The blueprint check fills
 defaults before it validates, so it filled null and refused the node:
 a blueprint with a BM25 index or a member-owner table could not leave
-these keys out. The registry, synced from constructive-db, no longer
-gives them a default; the backend reads a missing key as it read null.
+these keys out. The registry now leaves these keys unset when omitted.
 
 - fix(db-tools): the org name lookup asks the auth plane the host names
 
@@ -373,7 +380,7 @@ are named as before, and the server's own text is still left out.
 
 - fix(session): revoke keys from late sign-in responses
 
-- fix(registry): sync DataFileRef schema from constructive-db
+- fix(registry): update the DataFileRef parameter schema
 
 ## [0.22.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.22.0...@agentic-kit/cli@0.22.1) (2026-12-01)
 
@@ -405,11 +412,10 @@ are named as before, and the server's own text is still left out.
 
 ### BREAKING CHANGES
 
-- every Authz parameter_schema refuses a key it does not
-  list, and the membership nodes require a team kind or a member list. In
-  the generated types, AuthzCompositeParams has no BoolExpr (write AND, OR
-  or NOT), membership_type is a number (name a team kind with entity_type),
-  and AuthzValueExistsParams and AuthzValueMatchParams require join.
+- Authorization nodes reject unrecognized parameters. Membership nodes require
+  a team kind or member list; use `entity_type` to name the team kind. Combine
+  rules with `AND`, `OR`, or `NOT`. `AuthzValueExists` and `AuthzValueMatch`
+  require `join`.
 
 the blueprint exports leave @agentic-kit/harness.
 Blueprint, BlueprintZod, FieldBlueprint, TableBlueprint,
@@ -428,10 +434,8 @@ required target. A PlanRule has $type and policy_role. pi's
 ConfirmGateDeps is Partial<ConstructiveGateResolvers>. run-log-gate's
 gatePrompt is gatePrompt(title, message, target), and RunLogGateRequest
 has a required target.
-Stored rules are read in the write shape: describe_schema's policyRules
-and every rule explain_access returns hold $type and policy_role and leave
-out the readOnly keys (stored parse trees and resolved member lists
-included).
+`describe_schema` and `explain_access` return rules in the authoring shape,
+with `$type`and`policy_role` and without read-only fields.
 Tools: manage_entity_types is replaced by list_entity_types,
 create_entity_type and delete_entity_type; provision_database loses
 reprovision (use replace_database); update_field loses new_type (use

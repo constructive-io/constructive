@@ -1,8 +1,6 @@
 import { allNodeTypes } from 'node-type-registry';
 
-// The registry's record of a users table: its columns and the rules the backend stored for it.
-import USERS from '../../../packages/node-type-registry/__tests__/fixtures/sample-users-table.json';
-import { accessFindings, columnGaps, DERIVED_KEYS, explainPolicy, policyDifference, resolveEntityTypes, type TableAccessInput, type TableField, type TablePolicy } from '../src/access';
+import { accessFindings, columnGaps, DERIVED_KEYS, explainPolicy, policyDifference, resolveEntityTypes, type TableAccessInput, type TablePolicy } from '../src/access';
 
 type Privilege = TablePolicy['privileges'][number];
 
@@ -14,15 +12,14 @@ function policy(type: string, privileges: Privilege[], data: Record<string, unkn
   return { type, privileges, permissive: true, data, ...extra };
 }
 
-// A team table as describe_schema returned it on a local stack (the schema names are made up): the backend added
-// sel_field, sprt_table and sprt_schema itself.
+// Synthetic readback with extra fields that callers do not need to supply.
 const LIVE_NOTES: TablePolicy[] = [
-  policy('AuthzEntityMembership', ALL, { sel_field: 'entity_id', sprt_table: 'org_memberships_sprt', sprt_schema: 'app-1a2b3c4d-memberships-private', ...TEAM }, { role: 'authenticated' }),
-  policy('AuthzNotReadOnly', CHANGES, { sprt_table: 'org_memberships_sprt', sprt_schema: 'app-1a2b3c4d-memberships-private', ...TEAM }, { permissive: false, role: 'authenticated' })
+  policy('AuthzEntityMembership', ALL, { sel_field: 'entity_id', sprt_table: 'workspace_members', sprt_schema: 'example', ...TEAM }, { role: 'authenticated' }),
+  policy('AuthzNotReadOnly', CHANGES, { sprt_table: 'workspace_members', sprt_schema: 'example', ...TEAM }, { permissive: false, role: 'authenticated' })
 ];
 
 const LIVE_RAW_COMPOSITE = policy('AuthzComposite', ['select'], {
-  BoolExpr: { args: [{ AuthzAppMembership: { mask: '0000000000010000', bitlen: 16, sprt_table: 'app_memberships_sprt', sprt_schema: 's', membership_type: 1 } }, { A_Expr: { kind: 'AEXPR_OP' } }], boolop: 'AND_EXPR' }
+  BoolExpr: { args: [{ AuthzAppMembership: { is_admin: true } }, { A_Expr: {} }], boolop: 'AND_EXPR' }
 });
 
 const TEAM_RULES = [policy('AuthzEntityMembership', ALL, TEAM), policy('AuthzNotReadOnly', CHANGES, TEAM, { permissive: false })];
@@ -41,9 +38,9 @@ describe('the keys the backend derives', () => {
   });
 
   test('with no team kind, the backend keeps a caller\'s member list, so it is not derived', () => {
-    const kept = { entity_field: 'entity_id', sprt_schema: 's', sprt_table: 'secret_members' };
-    expect(explainPolicy('AuthzEntityMembership', kept)).toContain('The members are read from the table secret_members.');
-    expect(explainPolicy('AuthzEntityMembership', { ...kept, membership_type: 2 })).not.toContain('secret_members');
+    const kept = { entity_field: 'entity_id', sprt_schema: 's', sprt_table: 'reviewers' };
+    expect(explainPolicy('AuthzEntityMembership', kept)).toContain('The members are read from the table reviewers.');
+    expect(explainPolicy('AuthzEntityMembership', { ...kept, membership_type: 2 })).not.toContain('reviewers');
   });
 });
 
@@ -60,11 +57,11 @@ describe('policyDifference: two rule sets by meaning (the read-back after a repl
     const planned = policy('AuthzValueExists', ['select'], { ref_table_id: id, join, conditions: { field: 'kind', op: '=', value: 'a' }, exists: { ref_table_id: id, join } });
     const live = policy('AuthzValueExists', ['select'], {
       ref_table_id: id,
-      ref_schema: 'app-public',
+      ref_schema: 'example',
       ref_table: 'projects',
       join,
       conditions_ast: { A_Expr: {} },
-      exists: { ref_table_id: id, ref_schema: 'app-public', ref_table: 'projects', join },
+      exists: { ref_table_id: id, ref_schema: 'example', ref_table: 'projects', join },
       protected_table_name: 'tasks'
     });
     expect(policyDifference(resolved([planned]), [live])).toEqual({ missing: [], unplanned: [] });
@@ -97,7 +94,7 @@ describe('policyDifference: two rule sets by meaning (the read-back after a repl
   test('a stored raw part: unplanned when not planned; the same data is the same; other data differs', () => {
     expect(only(policyDifference(resolved(TEAM_RULES), [...stored, LIVE_RAW_COMPOSITE]).unplanned)).toEqual([['AuthzComposite', ['select'], true]]);
     expect(policyDifference(resolved([LIVE_RAW_COMPOSITE]), [LIVE_RAW_COMPOSITE])).toEqual({ missing: [], unplanned: [] });
-    const other = policy('AuthzComposite', ['select'], { BoolExpr: { boolop: 'AND_EXPR', args: [{ A_Expr: { kind: 'AEXPR_OP' } }, { AuthzAppMembership: {} }] } });
+    const other = policy('AuthzComposite', ['select'], { BoolExpr: { boolop: 'AND_EXPR', args: [{ A_Expr: {} }, { AuthzAppMembership: {} }] } });
     const { missing, unplanned } = policyDifference(resolved([LIVE_RAW_COMPOSITE]), [other]);
     expect([missing.length, unplanned.length]).toEqual([1, 1]);
   });
@@ -114,8 +111,8 @@ describe('policyDifference: two rule sets by meaning (the read-back after a repl
 
 describe('a rule that names its team kind by entity_type', () => {
   const ORG_TEAM = { entity_field: 'entity_id', entity_type: 'org' };
-  const STORED = { ...TEAM, sel_field: 'entity_id', sprt_table: 'org_memberships_sprt', sprt_schema: 'app-1a2b3c4d-memberships-private' };
-  const NRO_STORED = { ...TEAM, sprt_table: 'org_memberships_sprt', sprt_schema: 'app-1a2b3c4d-memberships-private' };
+  const STORED = { ...TEAM, sel_field: 'entity_id', sprt_table: 'workspace_members', sprt_schema: 'example' };
+  const NRO_STORED = { ...TEAM, sprt_table: 'workspace_members', sprt_schema: 'example' };
   const SCOPES = [{ scope: 'channel', membership_type: 3 }];
 
   test.each<[string, TablePolicy[], TablePolicy[]]>([
@@ -147,23 +144,29 @@ describe('a rule that names its team kind by entity_type', () => {
   });
 });
 
-// describe_schema gives a field's stored default as the JSON of a FieldDefault.
-const tableFieldOf = (field: { name: string; type: string; isRequired: boolean; defaultValue: string | null }): TableField => ({
-  name: field.name,
-  type: field.type,
-  required: field.isRequired,
-  default: field.defaultValue === null ? null : JSON.parse(field.defaultValue)
-});
-
-describe('the users table a fresh database has (the platform makes it)', () => {
-  const users: TableAccessInput = { policies: USERS.policyRules as unknown as TablePolicy[], fields: USERS.fields.map(tableFieldOf) };
+describe('stored rules for a table with an existing id', () => {
+  const table: TableAccessInput = {
+    policies: [
+      policy('AuthzDirectOwner', ['select'], { entity_field: 'id' }),
+      policy('AuthzValueExists', ['select'], {
+        ref_schema: 'example',
+        ref_table: 'reviewers',
+        join: [{ local_column: 'id', ref_column: 'document_id' }]
+      }),
+      policy('AuthzEntityMembership', ['select'], { ...TEAM, entity_field: 'id' }),
+      policy('AuthzPeerOwnership', ['select'], { owner_field: 'id', membership_type: 2 }),
+      policy('AuthzAppMembership', ['select'], { is_admin: true }),
+      LIVE_RAW_COMPOSITE
+    ],
+    fields: [{ name: 'id', type: 'uuid', required: true, default: null }]
+  };
 
   test('a rule that reads the row\'s own id as the person expects no Data node to have made the column', () => {
-    expect(columnGaps(users.fields, users.policies)).toEqual([]);
-    expect(accessFindings(users).map((finding) => finding.id)).not.toContain('reused-column-differs');
+    expect(columnGaps(table.fields, table.policies)).toEqual([]);
+    expect(accessFindings(table).map((finding) => finding.id)).not.toContain('reused-column-differs');
   });
 
   test('each stored rule has a sentence', () => {
-    for (const rule of users.policies) expect(explainPolicy(rule.type, rule.data)).toMatch(/\.$/);
+    for (const rule of table.policies) expect(explainPolicy(rule.type, rule.data)).toMatch(/\.$/);
   });
 });

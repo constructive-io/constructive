@@ -30,11 +30,11 @@ pgsql-test        — manages its own pools independently (test-only)
 `getPgPool(pgConfig)` is the only entry point for obtaining a pool at runtime:
 
 1. Resolve config via `getPgEnvOptions(pgConfig)`.
-2. Check cache by database name — return cached pool if present.
+2. Check cache by resolved host, port, database, and user — return the cached pool if present.
 3. Create `new pg.Pool({ connectionString })`.
 4. Attach a pool-level `error` handler for idle-connection errors
    (e.g. `57P01 admin_shutdown` during database teardown).
-5. Store in cache, keyed by database name.
+5. Store in the cache under that connection identity.
 
 Pools are created with default `pg.Pool` settings (max 10 connections).
 
@@ -51,7 +51,7 @@ them in an LRU cache:
 
 When an entry is evicted (LRU pressure, TTL expiry, or manual deletion):
 
-1. `notifyCleanup(key)` — fires registered cleanup callbacks so downstream
+1. `notifyCleanup(database)` — fires registered cleanup callbacks so downstream
    caches (graphile-cache) can react.
 2. `disposePool(managedPool)` — calls `pool.end()` to close all connections.
 
@@ -124,7 +124,7 @@ graphile-cache registers a cleanup callback with pg-cache:
 
 ```
 pgCache pool disposed → cleanup callback fires →
-  graphile-cache evicts any entries whose cacheKey contains the pool key →
+  graphile-cache evicts any entries whose cacheKey contains the database name →
     disposeEntry() releases PostGraphile instance
 ```
 

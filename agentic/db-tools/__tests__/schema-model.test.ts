@@ -2,7 +2,7 @@ import type { ProjectContext } from '../src/context';
 import { accessOf, type ModelPolicy, readSchemaModel, SchemaReadError } from '../src/schema-model';
 import { columnDefault, normalizeType, readCheck } from '../src/schema-model/normalize';
 
-// Postgres AST JSON as the metaschema stores it.
+// Synthetic expressions for reading field constraints.
 const str = (sval: string) => ({ String: { sval } });
 const col = (name: string) => ({ ColumnRef: { fields: [str(name)] } });
 const inList = (column: string, items: unknown) => ({
@@ -122,8 +122,8 @@ describe('accessOf', () => {
     expect(accessOf(crud('AuthzAppMembership', { data: { is_admin: false, levels: [] } }))).toBe('shared');
   });
 
-  it('ignores the keys the backend fills in for an app membership, as a provisioned table stores them', () => {
-    const resolved = { sprt_table: 'app_memberships', sprt_schema: 'app_private', membership_type: 1 };
+  it('ignores extra stored fields on an app membership rule', () => {
+    const resolved = { sprt_table: 'workspace_members', sprt_schema: 'example', membership_type: 1 };
     expect(accessOf(crud('AuthzAppMembership', { data: resolved }))).toBe('shared');
     expect(accessOf(crud('AuthzAppMemberOwner', { data: { ...resolved, owner_field: 'owner_id' } }))).toBe('private');
   });

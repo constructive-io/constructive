@@ -543,7 +543,7 @@ describe('CursorTracker schema quoting', () => {
     await tracker.drain();
 
     expect(mockPool.query).toHaveBeenCalledWith(
-      expect.stringContaining('realtime_private'),
+      expect.stringContaining(DEFAULT_SCHEMA),
       expect.any(Array),
     );
   });

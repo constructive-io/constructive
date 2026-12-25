@@ -47,7 +47,7 @@ describe('a rule a caller writes, against its node\'s closed parameter_schema', 
     ['NOT of a node', 'AuthzComposite', { NOT: { AuthzDenyAll: {} } }],
     ['AuthzNotReadOnly with entity_type', 'AuthzNotReadOnly', { entity_field: 'entity_id', entity_type: 'org' }],
     ['both team kinds, where the entity type wins', 'AuthzEntityMembership', { ...TEAM, entity_type: 'org' }],
-    ['a member list by name', 'AuthzEntityMembership', { entity_field: 'entity_id', sprt_schema: 's', sprt_table: 'members' }],
+    ['a member list by name', 'AuthzEntityMembership', { entity_field: 'entity_id', sprt_schema: 'example', sprt_table: 'members' }],
     ['the member checks the builder reads', 'AuthzMemberOwner', { ...TEAM, is_admin: true, is_owner: true, mask_column: 'required_caps', mask: '0101', bitlen: 64 }],
     ['AuthzTemporal with one column', 'AuthzTemporal', { valid_from_field: 'starts_at' }],
     ['AuthzValueExists with a table and a join', 'AuthzValueExists', { ref_schema: 's', ref_table: 't', join: [{ local_column: 'a', ref_column: 'b' }] }],
@@ -143,7 +143,7 @@ describe('keys', () => {
 
   test('a key the backend always derives is refused, inside a composite too', () => {
     expect(codes('AuthzEntityMembership', { ...TEAM, mask_column: 'caps', mask_table: 'notes' })).toEqual([['mask_table', 'stored-only-key']]);
-    expect(codes('AuthzAppMembership', { sprt_table: 'app_sprt' })).toEqual([['sprt_table', 'stored-only-key']]);
+    expect(codes('AuthzAppMembership', { sprt_table: 'workspace_members' })).toEqual([['sprt_table', 'stored-only-key']]);
     expect(codes('AuthzComposite', { NOT: { AuthzAppMembership: { membership_type: 1 } } })).toEqual([['NOT.AuthzAppMembership.membership_type', 'stored-only-key']]);
   });
 

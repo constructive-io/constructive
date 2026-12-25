@@ -43,7 +43,8 @@ export const createDevServer = async (
   const cacheKey = `dev:${opts.pg?.database ?? ''}:${schemas.join(',')}:${role}`;
   const instance: GraphileCacheEntry = await createGraphileInstance({
     preset,
-    cacheKey
+    cacheKey,
+    database: getPgEnvOptions(opts.pg).database
   });
 
   const app = express();

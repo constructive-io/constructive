@@ -435,8 +435,13 @@ export class HostEngine implements HostController {
           queue: Promise.resolve(),
         });
       }
-    } catch {
-      // Ignore corrupt state file on cold boot; WAL stays intact.
+    } catch (err) {
+      // Boot without it, but keep the bytes: the next save would overwrite them.
+      const kept = `${file}.corrupt-${Date.now()}`;
+      fs.renameSync(file, kept);
+      console.error(
+        `[host-engine] cannot load ${file} (${err instanceof Error ? err.message : String(err)}); moved to ${kept}`,
+      );
     }
   }
 

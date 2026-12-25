@@ -26,7 +26,7 @@ and `export PGPORT=5433`.
 pgpm docker start
 ```
 
-This starts a PostgreSQL 17 container with default settings:
+This starts a PostgreSQL 18 container with default settings:
 - Container name: `postgres`
 - Port: `5432`
 - User: `postgres`
@@ -110,11 +110,11 @@ pgpm docker start --name test-db --port 5433
 
 ## PostgreSQL Version
 
-The default image `docker.io/constructiveio/postgres-plus:18` includes PostgreSQL 17 which is required for:
+The default image `docker.io/constructiveio/postgres-plus:18` includes PostgreSQL 18 which is required for:
 - `security_invoker` views
-- Latest PostgreSQL features used by Constructive
+- Native `uuidv7()` and latest PostgreSQL features used by Constructive
 
-If you see errors like "unrecognized parameter security_invoker", ensure you're using PostgreSQL 17+.
+If you see errors like "unrecognized parameter security_invoker", ensure you're using PostgreSQL 18+.
 
 ## Troubleshooting
 

@@ -60,6 +60,8 @@ import type {
   UUIDListFilter,
   VectorFilter,
 } from './types';
+export type ConstructiveInternalTypeImage = unknown;
+export type ConstructiveInternalTypeUpload = unknown;
 /** Methods to use when ordering `AgentEvent`. */
 export type AgentEventOrderBy =
   | 'ACTOR_ID_ASC'
@@ -97,6 +99,8 @@ export type AgentMessageOrderBy =
   | 'ACTOR_ID_DESC'
   | 'AGENT_ID_ASC'
   | 'AGENT_ID_DESC'
+  | 'ATTACHMENTS_ASC'
+  | 'ATTACHMENTS_DESC'
   | 'AUTHOR_ROLE_ASC'
   | 'AUTHOR_ROLE_DESC'
   | 'CREATED_AT_ASC'
@@ -145,6 +149,8 @@ export type AgentOrderBy =
   | 'PERSONA_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROFILE_PICTURE_ASC'
+  | 'PROFILE_PICTURE_DESC'
   | 'STATUS_ASC'
   | 'STATUS_DESC'
   | 'SYSTEM_PROMPT_ASC'
@@ -174,6 +180,8 @@ export type AgentPersonaOrderBy =
   | 'NATURAL'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROFILE_PICTURE_ASC'
+  | 'PROFILE_PICTURE_DESC'
   | 'RESOURCES_ASC'
   | 'RESOURCES_DESC'
   | 'SLUG_ASC'
@@ -260,6 +268,8 @@ export type AgentResourceChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -504,16 +514,22 @@ export type AgentThreadOrderBy =
   | 'OWNER_ID_DESC'
   | 'PARENT_THREAD_ID_ASC'
   | 'PARENT_THREAD_ID_DESC'
+  | 'PERMISSION_MODE_ASC'
+  | 'PERMISSION_MODE_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMPT_TEMPLATE_ID_ASC'
   | 'PROMPT_TEMPLATE_ID_DESC'
+  | 'REFS_ASC'
+  | 'REFS_DESC'
   | 'STATUS_ASC'
   | 'STATUS_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
   | 'TAGS_ASC'
   | 'TAGS_DESC'
+  | 'THINKING_LEVEL_ASC'
+  | 'THINKING_LEVEL_DESC'
   | 'TITLE_ASC'
   | 'TITLE_DESC'
   | 'UPDATED_AT_ASC'
@@ -626,6 +642,8 @@ export type OrgAgentOrderBy =
   | 'PERSONA_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROFILE_PICTURE_ASC'
+  | 'PROFILE_PICTURE_DESC'
   | 'STATUS_ASC'
   | 'STATUS_DESC'
   | 'SYSTEM_PROMPT_ASC'
@@ -655,6 +673,8 @@ export type OrgAgentPersonaOrderBy =
   | 'NATURAL'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROFILE_PICTURE_ASC'
+  | 'PROFILE_PICTURE_DESC'
   | 'RESOURCES_ASC'
   | 'RESOURCES_DESC'
   | 'SLUG_ASC'
@@ -739,6 +759,8 @@ export type OrgAgentResourceChunkOrderBy =
   | 'ENTITY_ID_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -975,16 +997,22 @@ export type OrgAgentThreadOrderBy =
   | 'OWNER_ID_DESC'
   | 'PARENT_THREAD_ID_ASC'
   | 'PARENT_THREAD_ID_DESC'
+  | 'PERMISSION_MODE_ASC'
+  | 'PERMISSION_MODE_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMPT_TEMPLATE_ID_ASC'
   | 'PROMPT_TEMPLATE_ID_DESC'
+  | 'REFS_ASC'
+  | 'REFS_DESC'
   | 'STATUS_ASC'
   | 'STATUS_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
   | 'TAGS_ASC'
   | 'TAGS_DESC'
+  | 'THINKING_LEVEL_ASC'
+  | 'THINKING_LEVEL_DESC'
   | 'TITLE_ASC'
   | 'TITLE_DESC'
   | 'UPDATED_AT_ASC'
@@ -1026,6 +1054,8 @@ export type PlatformAgentMessageOrderBy =
   | 'ACTOR_ID_DESC'
   | 'AGENT_ID_ASC'
   | 'AGENT_ID_DESC'
+  | 'ATTACHMENTS_ASC'
+  | 'ATTACHMENTS_DESC'
   | 'AUTHOR_ROLE_ASC'
   | 'AUTHOR_ROLE_DESC'
   | 'CREATED_AT_ASC'
@@ -1070,6 +1100,8 @@ export type PlatformAgentOrderBy =
   | 'PERSONA_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROFILE_PICTURE_ASC'
+  | 'PROFILE_PICTURE_DESC'
   | 'STATUS_ASC'
   | 'STATUS_DESC'
   | 'SYSTEM_PROMPT_ASC'
@@ -1097,6 +1129,8 @@ export type PlatformAgentPersonaOrderBy =
   | 'NATURAL'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'PROFILE_PICTURE_ASC'
+  | 'PROFILE_PICTURE_DESC'
   | 'RESOURCES_ASC'
   | 'RESOURCES_DESC'
   | 'SLUG_ASC'
@@ -1175,6 +1209,8 @@ export type PlatformAgentResourceChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -1411,16 +1447,22 @@ export type PlatformAgentThreadOrderBy =
   | 'OWNER_ID_DESC'
   | 'PARENT_THREAD_ID_ASC'
   | 'PARENT_THREAD_ID_DESC'
+  | 'PERMISSION_MODE_ASC'
+  | 'PERMISSION_MODE_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
   | 'PROMPT_TEMPLATE_ID_ASC'
   | 'PROMPT_TEMPLATE_ID_DESC'
+  | 'REFS_ASC'
+  | 'REFS_DESC'
   | 'STATUS_ASC'
   | 'STATUS_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
   | 'TAGS_ASC'
   | 'TAGS_DESC'
+  | 'THINKING_LEVEL_ASC'
+  | 'THINKING_LEVEL_DESC'
   | 'TITLE_ASC'
   | 'TITLE_DESC'
   | 'UPDATED_AT_ASC'
@@ -1567,6 +1609,8 @@ export interface AgentFilter {
   personaExists?: boolean;
   /** Filter by the object’s `personaId` field. */
   personaId?: UUIDFilter;
+  /** Filter by the object’s `profilePicture` field. */
+  profilePicture?: ConstructiveInternalTypeImageFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
@@ -1592,6 +1636,8 @@ export interface AgentInput {
   parentId?: string;
   /** Persona template this agent was created from */
   personaId?: string;
+  /** Profile picture override (NULL = inherit from persona) */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Agent lifecycle status: active, paused, terminated */
   status?: string;
   /** System prompt override (NULL = inherit from persona) */
@@ -1610,6 +1656,8 @@ export interface AgentMessageFilter {
   agentId?: UUIDFilter;
   /** Checks for all expressions in this list. */
   and?: AgentMessageFilter[];
+  /** Filter by the object’s `attachments` field. */
+  attachments?: ConstructiveInternalTypeUploadListFilter;
   /** Filter by the object’s `authorRole` field. */
   authorRole?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -1649,6 +1697,8 @@ export interface AgentMessageInput {
   actorId?: string;
   /** Agent that authored this message (NULL for human messages) */
   agentId?: string;
+  /** Files this message carries, in the order they were attached */
+  attachments?: ConstructiveInternalTypeUpload[];
   /** Who authored this message: user or assistant */
   authorRole: string;
   createdAt?: string;
@@ -1671,6 +1721,8 @@ export interface AgentMessagePatch {
   actorId?: string;
   /** Agent that authored this message (NULL for human messages) */
   agentId?: string;
+  /** Files this message carries, in the order they were attached */
+  attachments?: ConstructiveInternalTypeUpload[];
   /** Who authored this message: user or assistant */
   authorRole?: string;
   createdAt?: string;
@@ -1709,6 +1761,8 @@ export interface AgentPatch {
   parentId?: string;
   /** Persona template this agent was created from */
   personaId?: string;
+  /** Profile picture override (NULL = inherit from persona) */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Agent lifecycle status: active, paused, terminated */
   status?: string;
   /** System prompt override (NULL = inherit from persona) */
@@ -1745,6 +1799,8 @@ export interface AgentPersonaFilter {
   not?: AgentPersonaFilter;
   /** Checks for any expressions in this list. */
   or?: AgentPersonaFilter[];
+  /** Filter by the object’s `profilePicture` field. */
+  profilePicture?: ConstructiveInternalTypeImageFilter;
   /** Filter by the object’s `resources` field. */
   resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
@@ -1774,6 +1830,8 @@ export interface AgentPersonaInput {
   isActive?: boolean;
   /** Display name for this persona */
   name: string;
+  /** Profile picture shown for this persona and the agents created from it */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Slugs of agent_resource entries to link when spawning */
   resources?: string[];
   /** Unique human-readable identifier for this persona */
@@ -1800,6 +1858,8 @@ export interface AgentPersonaPatch {
   isActive?: boolean;
   /** Display name for this persona */
   name?: string;
+  /** Profile picture shown for this persona and the agents created from it */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Slugs of agent_resource entries to link when spawning */
   resources?: string[];
   /** Unique human-readable identifier for this persona */
@@ -2011,6 +2071,8 @@ export interface AgentResourceChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -2034,6 +2096,8 @@ export interface AgentResourceChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   updatedAt?: string;
 }
@@ -2049,6 +2113,8 @@ export interface AgentResourceChunkPatch {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   updatedAt?: string;
 }
@@ -2708,18 +2774,24 @@ export interface AgentThreadFilter {
   parentThreadExists?: boolean;
   /** Filter by the object’s `parentThreadId` field. */
   parentThreadId?: UUIDFilter;
+  /** Filter by the object’s `permissionMode` field. */
+  permissionMode?: StringFilter;
   /** Filter by the object’s `promptTemplate` relation. */
   promptTemplate?: AgentPromptFilter;
   /** A related `promptTemplate` exists. */
   promptTemplateExists?: boolean;
   /** Filter by the object’s `promptTemplateId` field. */
   promptTemplateId?: UUIDFilter;
+  /** Filter by the object’s `refs` field. */
+  refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
   tags?: StringListFilter;
+  /** Filter by the object’s `thinkingLevel` field. */
+  thinkingLevel?: StringFilter;
   /** Filter by the object’s `title` field. */
   title?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
@@ -2753,14 +2825,20 @@ export interface AgentThreadInput {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Per-thread tool permission mode: ask, workspace, or full */
+  permissionMode?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
+  /** Read-only app mentions referenced by this thread */
+  refs?: unknown;
   /** Current status of this thread */
   status?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
   tags?: string[];
+  /** Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max */
+  thinkingLevel?: string;
   /** Human-readable conversation title */
   title?: string;
   updatedAt?: string;
@@ -2848,14 +2926,20 @@ export interface AgentThreadPatch {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Per-thread tool permission mode: ask, workspace, or full */
+  permissionMode?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
+  /** Read-only app mentions referenced by this thread */
+  refs?: unknown;
   /** Current status of this thread */
   status?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
   tags?: string[];
+  /** Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max */
+  thinkingLevel?: string;
   /** Human-readable conversation title */
   title?: string;
   updatedAt?: string;
@@ -2942,6 +3026,80 @@ export interface AgentToManyAgentThreadParticipantFilter {
   none?: AgentThreadParticipantFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: AgentThreadParticipantFilter;
+}
+/** A filter to be used against ConstructiveInternalTypeImage fields. All fields are combined with a logical ‘and.’ */
+export interface ConstructiveInternalTypeImageFilter {
+  /** Contained by the specified JSON. */
+  containedBy?: ConstructiveInternalTypeImage;
+  /** Contains the specified JSON. */
+  contains?: ConstructiveInternalTypeImage;
+  /** Contains all of the specified keys. */
+  containsAllKeys?: string[];
+  /** Contains any of the specified keys. */
+  containsAnyKeys?: string[];
+  /** Contains the specified key. */
+  containsKey?: string;
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: ConstructiveInternalTypeImage;
+  /** Equal to the specified value. */
+  equalTo?: ConstructiveInternalTypeImage;
+  /** Greater than the specified value. */
+  greaterThan?: ConstructiveInternalTypeImage;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: ConstructiveInternalTypeImage;
+  /** Included in the specified list. */
+  in?: ConstructiveInternalTypeImage[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: ConstructiveInternalTypeImage;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: ConstructiveInternalTypeImage;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: ConstructiveInternalTypeImage;
+  /** Not equal to the specified value. */
+  notEqualTo?: ConstructiveInternalTypeImage;
+  /** Not included in the specified list. */
+  notIn?: ConstructiveInternalTypeImage[];
+}
+/** A filter to be used against ConstructiveInternalTypeUpload List fields. All fields are combined with a logical ‘and.’ */
+export interface ConstructiveInternalTypeUploadListFilter {
+  /** Any array item is equal to the specified value. */
+  anyEqualTo?: ConstructiveInternalTypeUpload;
+  /** Any array item is greater than the specified value. */
+  anyGreaterThan?: ConstructiveInternalTypeUpload;
+  /** Any array item is greater than or equal to the specified value. */
+  anyGreaterThanOrEqualTo?: ConstructiveInternalTypeUpload;
+  /** Any array item is less than the specified value. */
+  anyLessThan?: ConstructiveInternalTypeUpload;
+  /** Any array item is less than or equal to the specified value. */
+  anyLessThanOrEqualTo?: ConstructiveInternalTypeUpload;
+  /** Any array item is not equal to the specified value. */
+  anyNotEqualTo?: ConstructiveInternalTypeUpload;
+  /** Contained by the specified list of values. */
+  containedBy?: ConstructiveInternalTypeUpload[];
+  /** Contains the specified list of values. */
+  contains?: ConstructiveInternalTypeUpload[];
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: ConstructiveInternalTypeUpload[];
+  /** Equal to the specified value. */
+  equalTo?: ConstructiveInternalTypeUpload[];
+  /** Greater than the specified value. */
+  greaterThan?: ConstructiveInternalTypeUpload[];
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: ConstructiveInternalTypeUpload[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: ConstructiveInternalTypeUpload[];
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: ConstructiveInternalTypeUpload[];
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: ConstructiveInternalTypeUpload[];
+  /** Not equal to the specified value. */
+  notEqualTo?: ConstructiveInternalTypeUpload[];
+  /** Overlaps the specified list of values. */
+  overlaps?: ConstructiveInternalTypeUpload[];
 }
 export interface CreateAgentEventInput {
   /** The `AgentEvent` to be created by this mutation. */
@@ -3410,6 +3568,8 @@ export interface OrgAgentFilter {
   personaExists?: boolean;
   /** Filter by the object’s `personaId` field. */
   personaId?: UUIDFilter;
+  /** Filter by the object’s `profilePicture` field. */
+  profilePicture?: ConstructiveInternalTypeImageFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
@@ -3435,6 +3595,8 @@ export interface OrgAgentInput {
   parentId?: string;
   /** Persona template this agent was created from */
   personaId?: string;
+  /** Profile picture override (NULL = inherit from persona) */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Agent lifecycle status: active, paused, terminated */
   status?: string;
   /** System prompt override (NULL = inherit from persona) */
@@ -3552,6 +3714,8 @@ export interface OrgAgentPatch {
   parentId?: string;
   /** Persona template this agent was created from */
   personaId?: string;
+  /** Profile picture override (NULL = inherit from persona) */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Agent lifecycle status: active, paused, terminated */
   status?: string;
   /** System prompt override (NULL = inherit from persona) */
@@ -3588,6 +3752,8 @@ export interface OrgAgentPersonaFilter {
   orgAgentsByPersonaId?: OrgAgentPersonaToManyOrgAgentFilter;
   /** `orgAgentsByPersonaId` exist. */
   orgAgentsByPersonaIdExist?: boolean;
+  /** Filter by the object’s `profilePicture` field. */
+  profilePicture?: ConstructiveInternalTypeImageFilter;
   /** Filter by the object’s `resources` field. */
   resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
@@ -3617,6 +3783,8 @@ export interface OrgAgentPersonaInput {
   isActive?: boolean;
   /** Display name for this persona */
   name: string;
+  /** Profile picture shown for this persona and the agents created from it */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Slugs of agent_resource entries to link when spawning */
   resources?: string[];
   /** Unique human-readable identifier for this persona */
@@ -3643,6 +3811,8 @@ export interface OrgAgentPersonaPatch {
   isActive?: boolean;
   /** Display name for this persona */
   name?: string;
+  /** Profile picture shown for this persona and the agents created from it */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Slugs of agent_resource entries to link when spawning */
   resources?: string[];
   /** Unique human-readable identifier for this persona */
@@ -3850,6 +4020,8 @@ export interface OrgAgentResourceChunkFilter {
   entityId?: UUIDFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -3876,6 +4048,8 @@ export interface OrgAgentResourceChunkInput {
   /** Policy-required field derived from source table (used by AuthzEntityMembership) */
   entityId?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   orgAgentResourceId: string;
   updatedAt?: string;
@@ -3891,6 +4065,8 @@ export interface OrgAgentResourceChunkPatch {
   /** Policy-required field derived from source table (used by AuthzEntityMembership) */
   entityId?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   orgAgentResourceId?: string;
   updatedAt?: string;
@@ -4529,18 +4705,24 @@ export interface OrgAgentThreadFilter {
   parentThreadExists?: boolean;
   /** Filter by the object’s `parentThreadId` field. */
   parentThreadId?: UUIDFilter;
+  /** Filter by the object’s `permissionMode` field. */
+  permissionMode?: StringFilter;
   /** Filter by the object’s `promptTemplate` relation. */
   promptTemplate?: OrgAgentPromptFilter;
   /** A related `promptTemplate` exists. */
   promptTemplateExists?: boolean;
   /** Filter by the object’s `promptTemplateId` field. */
   promptTemplateId?: UUIDFilter;
+  /** Filter by the object’s `refs` field. */
+  refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
   tags?: StringListFilter;
+  /** Filter by the object’s `thinkingLevel` field. */
+  thinkingLevel?: StringFilter;
   /** Filter by the object’s `title` field. */
   title?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
@@ -4568,14 +4750,20 @@ export interface OrgAgentThreadInput {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Per-thread tool permission mode: ask, workspace, or full */
+  permissionMode?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
+  /** Read-only app mentions referenced by this thread */
+  refs?: unknown;
   /** Current status of this thread */
   status?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
   tags?: string[];
+  /** Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max */
+  thinkingLevel?: string;
   /** Human-readable conversation title */
   title?: string;
   updatedAt?: string;
@@ -4602,14 +4790,20 @@ export interface OrgAgentThreadPatch {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Per-thread tool permission mode: ask, workspace, or full */
+  permissionMode?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
+  /** Read-only app mentions referenced by this thread */
+  refs?: unknown;
   /** Current status of this thread */
   status?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
   tags?: string[];
+  /** Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max */
+  thinkingLevel?: string;
   /** Human-readable conversation title */
   title?: string;
   updatedAt?: string;
@@ -4807,6 +5001,8 @@ export interface PlatformAgentFilter {
   platformAgentThreadsByAgentId?: PlatformAgentToManyPlatformAgentThreadFilter;
   /** `platformAgentThreadsByAgentId` exist. */
   platformAgentThreadsByAgentIdExist?: boolean;
+  /** Filter by the object’s `profilePicture` field. */
+  profilePicture?: ConstructiveInternalTypeImageFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
@@ -4830,6 +5026,8 @@ export interface PlatformAgentInput {
   parentId?: string;
   /** Persona template this agent was created from */
   personaId?: string;
+  /** Profile picture override (NULL = inherit from persona) */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Agent lifecycle status: active, paused, terminated */
   status?: string;
   /** System prompt override (NULL = inherit from persona) */
@@ -4848,6 +5046,8 @@ export interface PlatformAgentMessageFilter {
   agentId?: UUIDFilter;
   /** Checks for all expressions in this list. */
   and?: PlatformAgentMessageFilter[];
+  /** Filter by the object’s `attachments` field. */
+  attachments?: ConstructiveInternalTypeUploadListFilter;
   /** Filter by the object’s `authorRole` field. */
   authorRole?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -4885,6 +5085,8 @@ export interface PlatformAgentMessageInput {
   actorId?: string;
   /** Agent that authored this message (NULL for human messages) */
   agentId?: string;
+  /** Files this message carries, in the order they were attached */
+  attachments?: ConstructiveInternalTypeUpload[];
   /** Who authored this message: user or assistant */
   authorRole: string;
   createdAt?: string;
@@ -4907,6 +5109,8 @@ export interface PlatformAgentMessagePatch {
   actorId?: string;
   /** Agent that authored this message (NULL for human messages) */
   agentId?: string;
+  /** Files this message carries, in the order they were attached */
+  attachments?: ConstructiveInternalTypeUpload[];
   /** Who authored this message: user or assistant */
   authorRole?: string;
   createdAt?: string;
@@ -4941,6 +5145,8 @@ export interface PlatformAgentPatch {
   parentId?: string;
   /** Persona template this agent was created from */
   personaId?: string;
+  /** Profile picture override (NULL = inherit from persona) */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Agent lifecycle status: active, paused, terminated */
   status?: string;
   /** System prompt override (NULL = inherit from persona) */
@@ -4975,6 +5181,8 @@ export interface PlatformAgentPersonaFilter {
   platformAgentsByPersonaId?: PlatformAgentPersonaToManyPlatformAgentFilter;
   /** `platformAgentsByPersonaId` exist. */
   platformAgentsByPersonaIdExist?: boolean;
+  /** Filter by the object’s `profilePicture` field. */
+  profilePicture?: ConstructiveInternalTypeImageFilter;
   /** Filter by the object’s `resources` field. */
   resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
@@ -5002,6 +5210,8 @@ export interface PlatformAgentPersonaInput {
   isActive?: boolean;
   /** Display name for this persona */
   name: string;
+  /** Profile picture shown for this persona and the agents created from it */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Slugs of agent_resource entries to link when spawning */
   resources?: string[];
   /** Unique human-readable identifier for this persona */
@@ -5026,6 +5236,8 @@ export interface PlatformAgentPersonaPatch {
   isActive?: boolean;
   /** Display name for this persona */
   name?: string;
+  /** Profile picture shown for this persona and the agents created from it */
+  profilePicture?: ConstructiveInternalTypeImage;
   /** Slugs of agent_resource entries to link when spawning */
   resources?: string[];
   /** Unique human-readable identifier for this persona */
@@ -5221,6 +5433,8 @@ export interface PlatformAgentResourceChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -5245,6 +5459,8 @@ export interface PlatformAgentResourceChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   platformAgentResourceId: string;
   updatedAt?: string;
@@ -5258,6 +5474,8 @@ export interface PlatformAgentResourceChunkPatch {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   platformAgentResourceId?: string;
   updatedAt?: string;
@@ -5882,6 +6100,8 @@ export interface PlatformAgentThreadFilter {
   parentThreadExists?: boolean;
   /** Filter by the object’s `parentThreadId` field. */
   parentThreadId?: UUIDFilter;
+  /** Filter by the object’s `permissionMode` field. */
+  permissionMode?: StringFilter;
   /** Filter by the object’s `platformAgentMessagesByThreadId` relation. */
   platformAgentMessagesByThreadId?: PlatformAgentThreadToManyPlatformAgentMessageFilter;
   /** `platformAgentMessagesByThreadId` exist. */
@@ -5904,12 +6124,16 @@ export interface PlatformAgentThreadFilter {
   promptTemplateExists?: boolean;
   /** Filter by the object’s `promptTemplateId` field. */
   promptTemplateId?: UUIDFilter;
+  /** Filter by the object’s `refs` field. */
+  refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
   tags?: StringListFilter;
+  /** Filter by the object’s `thinkingLevel` field. */
+  thinkingLevel?: StringFilter;
   /** Filter by the object’s `title` field. */
   title?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
@@ -5939,14 +6163,20 @@ export interface PlatformAgentThreadInput {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Per-thread tool permission mode: ask, workspace, or full */
+  permissionMode?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
+  /** Read-only app mentions referenced by this thread */
+  refs?: unknown;
   /** Current status of this thread */
   status?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
   tags?: string[];
+  /** Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max */
+  thinkingLevel?: string;
   /** Human-readable conversation title */
   title?: string;
   updatedAt?: string;
@@ -5975,14 +6205,20 @@ export interface PlatformAgentThreadPatch {
   ownerId?: string;
   /** Parent thread that spawned this sub-conversation */
   parentThreadId?: string;
+  /** Per-thread tool permission mode: ask, workspace, or full */
+  permissionMode?: string;
   /** Optional FK to a shared prompt template */
   promptTemplateId?: string;
+  /** Read-only app mentions referenced by this thread */
+  refs?: unknown;
   /** Current status of this thread */
   status?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
   tags?: string[];
+  /** Reasoning effort level for this thread: off, minimal, low, medium, high, xhigh, or max */
+  thinkingLevel?: string;
   /** Human-readable conversation title */
   title?: string;
   updatedAt?: string;
@@ -6481,6 +6717,13 @@ export interface AgentConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `OrgAgentEvent` values. */
 export interface OrgAgentEventConnection {
   edges: OrgAgentEventEdge[];
@@ -6648,6 +6891,15 @@ export interface PlatformAgentConnection {
   nodes: PlatformAgent[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
 }
 export interface AgentEventAppendPayload {
   clientMutationId?: string | null;
@@ -7605,6 +7857,17 @@ export interface PlatformAgentEdge {
   cursor?: string | null;
   /** The `PlatformAgent` at the end of the edge. */
   node?: PlatformAgent | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A companion link between two tables (history, translations, chunks, realtime subscribers) */
 export interface MetaRelatedTable {

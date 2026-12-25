@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.31.12](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.11...pg-cache@3.31.12) (2026-12-25)
+
+### Bug Fixes
+
+- **pg-cache:** avoid leaking pools when getPgPool races with close() ([#2266](https://github.com/constructive-io/constructive/issues/2266)) ([541fccf](https://github.com/constructive-io/constructive/commit/541fccfcfee4f59ea9b63bb95978ce594f410210))
+- **pg-cache:** key pools by connection identity ([#2262](https://github.com/constructive-io/constructive/issues/2262)) ([c768161](https://github.com/constructive-io/constructive/commit/c76816198985bcf1bdcccb213a759af53eb2f75d))
+
 ## [3.31.11](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.10...pg-cache@3.31.11) (2026-12-22)
 
 ### Bug Fixes

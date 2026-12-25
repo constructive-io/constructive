@@ -48,9 +48,11 @@ const pool = getPgPool({
 // Use the pool
 const result = await pool.query('SELECT NOW()');
 
-// Pool is automatically cached and reused
-const samePool = getPgPool({ database: 'mydb' }); // Returns cached pool
+// If the environment resolves to the same host, port and user, this reuses the pool.
+const samePool = getPgPool({ database: 'mydb' });
 ```
+
+Pools are keyed by resolved host, port, database and user.
 
 ### Direct Cache Access
 
@@ -69,9 +71,13 @@ const cachedPool = pgCache.get('my-pool-key');
 pgCache.delete('my-pool-key');
 ```
 
+For pools created through `getPgPool`, `pgCache.delete(database)` removes
+all cached pools for that database name.
+
 ### Cleanup Callbacks
 
-Register callbacks to be notified when pools are disposed:
+Register callbacks to be notified when pools are disposed. A callback receives
+the database name for a `getPgPool` pool, or the key for a manually cached pool:
 
 ```typescript
 import { pgCache } from 'pg-cache';

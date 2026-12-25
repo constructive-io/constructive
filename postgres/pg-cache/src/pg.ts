@@ -1,4 +1,5 @@
 import { Logger } from '@pgpmjs/logger';
+import { createHmac, randomBytes } from 'crypto';
 import { parseEnvNumber } from '12factor-env';
 import pg from 'pg';
 import { getPgEnvOptions, PgConfig, PgPoolConfig } from 'pg-env';
@@ -8,6 +9,8 @@ import { pgCache } from './lru';
 import { applyQueryDeadline } from './query-deadline';
 
 const log = new Logger('pg-cache');
+// Keys appear in logs, so the password digest in them is salted per process.
+const keySalt = randomBytes(32);
 const poolPolicies = new WeakMap<pg.Pool, {
   queryTimeoutMillis: number;
   keepAliveInitialDelayMillis: number;
@@ -273,11 +276,18 @@ export const defaultPgPoolFactory: PgPoolFactory = (pgConfig): pg.Pool => {
   return pgPool;
 };
 
+/** `[host, port, database, user, password digest]` */
+const poolKey = ({ host, port, database, user, password }: PgConfig): string => {
+  const digest = createHmac('sha256', keySalt).update(password ?? '').digest('hex').slice(0, 16);
+  return JSON.stringify([host, port, database, user, digest]);
+};
+
 export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig }): pg.Pool => {
   const config = getPgEnvOptions(pgConfig);
   const { database } = config;
-  if (pgCache.has(database)) {
-    const cached = pgCache.get(database);
+  const key = poolKey(config);
+  if (pgCache.has(key)) {
+    const cached = pgCache.get(key);
     if (cached) {
       const policy = poolPolicies.get(cached);
       if (policy) {
@@ -310,12 +320,51 @@ export const getPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig })
     }
   }
 
+  if (pgCache.isClosed) {
+    throw new Error(`Cannot add to cache after it has been closed (key: ${key})`);
+  }
+
   // Route through the registered driver (default = pg.Pool over TCP). A custom
   // factory may return any QueryablePool (e.g. an in-process PGlite pool); it is
   // treated as a pg.Pool since that is the only surface consumers use.
   const factory = getActivePgPoolFactory() ?? defaultPgPoolFactory;
   const pgPool = factory(pgConfig) as pg.Pool;
 
-  pgCache.set(database, pgPool);
+  try {
+    pgCache.set(key, pgPool, database);
+  } catch (err) {
+    try {
+      void Promise.resolve(pgPool.end()).catch(() => {});
+    } catch {
+      // Preserve the original cache error if ending the pool throws synchronously.
+    }
+    throw err;
+  }
   return pgPool;
+};
+
+const rebuilds = new Map<string, Promise<pg.Pool>>();
+
+/**
+ * End this connection's pool and create a new one, for a caller that has given
+ * up on the old one (after an outage or a password change). Every pool for the
+ * same host, port, database and user is ended, whichever password built it, and
+ * cleanup callbacks run so holders drop it. Concurrent calls share one rebuild.
+ * Resolves once the old pools have ended or been cut off.
+ */
+export const rebuildPgPool = (pgConfig: Partial<PgConfig> & { pool?: PgPoolConfig }): Promise<pg.Pool> => {
+  const key = poolKey(getPgEnvOptions(pgConfig));
+  let rebuild = rebuilds.get(key);
+  if (!rebuild) {
+    rebuild = (async () => {
+      // Everything in the key but the password digest.
+      const connection = `${JSON.stringify(JSON.parse(key).slice(0, 4)).slice(0, -1)},`;
+      for (const stale of pgCache.keys(connection)) pgCache.delete(stale);
+      const pool = getPgPool(pgConfig);
+      await pgCache.waitForDisposals();
+      return pool;
+    })().finally(() => rebuilds.delete(key));
+    rebuilds.set(key, rebuild);
+  }
+  return rebuild;
 };

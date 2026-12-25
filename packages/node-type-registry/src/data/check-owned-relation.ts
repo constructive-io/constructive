@@ -6,7 +6,7 @@ export const CheckOwnedRelation: NodeTypeDefinition = {
   category: 'check',
   display_name: 'Check Owned Relation',
   description:
-    'Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row (and optionally satisfying target-row conditions). Supports two proof modes: "catalog" (default), proving ownership through a link table carrying (owner_scope, owner_key), and "direct", proving ownership and target conditions directly against the target table (e.g. metaschema_public.* catalog pointers or cross-tier tables) via BEFORE INSERT and BEFORE UPDATE (WHEN DISTINCT) triggers.',
+    'Restricts typed references to rows owned by the same scope owner. Use catalog mode (the default) for registered links, or direct mode to check the referenced row and require optional target conditions.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -36,7 +36,7 @@ export const CheckOwnedRelation: NodeTypeDefinition = {
       allow_system: {
         type: 'boolean',
         description:
-          "Direct mode only: when true, jwt_public.current_role_type() = 'system' bypasses the guard (e.g. internal provisioning linking private schemas)",
+          'Direct mode only: allow system-role writes to bypass the ownership restriction',
         default: false
       },
       pointers: {
@@ -131,11 +131,11 @@ export const CheckOwnedRelation: NodeTypeDefinition = {
       trigger_function_name: {
         type: 'string',
         description:
-          'Guard trigger function name; defaults to tg_<table>_owned_relation_guard'
+          'Optional custom name for the guard function'
       },
       trigger_name: {
         type: 'string',
-        description: 'Guard trigger name; defaults to <table>_owned_relation_guard'
+        description: 'Optional custom name for the guard trigger'
       }
     },
     required: ['pointers']
