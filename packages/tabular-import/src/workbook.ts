@@ -115,6 +115,12 @@ const keyRole = (header: string, entity: string) => KEY_PARTS.find((part) => hea
   || (header.endsWith(part) && singular(header.slice(0, -part.length)) === entity));
 const canonicalRole = (role: string) => ['externalid', 'identifier'].includes(role) ? 'id' : role;
 
+function compatibleKeyKinds(child: FieldKind, parent: FieldKind) {
+  if (child === parent) return true;
+  return (child === 'integer' || child === 'bigint')
+    && (parent === 'integer' || parent === 'bigint' || parent === 'decimal');
+}
+
 function inferJoins(tables: WorkbookTable[], minMatchRatio: number): InferredForeignKey[] {
   const prepared = tables.map((entry) => {
     const { sheet, table, profile, artifact } = entry;
@@ -156,6 +162,7 @@ function inferJoins(tables: WorkbookTable[], minMatchRatio: number): InferredFor
         const role = keyRole(header, parent.entity);
         if (!role) return [];
         const choices = child.headers.flatMap((name, from) => {
+          if (!compatibleKeyKinds(child.table.fields[from].kind, parent.table.fields[to].kind)) return [];
           const sourceRole = keyRole(name, parent.entity);
           const qualified = sourceRole !== undefined && !KEY_PARTS.includes(name)
             && canonicalRole(sourceRole) === canonicalRole(role);

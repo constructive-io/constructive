@@ -63,6 +63,16 @@ test('does not take a non-unique or unmatched candidate for a foreign key', () =
   expect(detectWorkbookForeignKeys([sales, sheet('Stores', 'code,name\n11,First\n13,Other')])).toEqual([]);
 });
 
+test('does not infer a foreign key between text IDs and numeric IDs with matching digits', () => {
+  const plan = planWorkbookImport([
+    sheet('Orders', 'order_id,customer_id\n10,001\n11,002\n12,001'),
+    sheet('Customers', 'id,name\n1,Joy\n2,June')
+  ]);
+  expect(plan.tables.map((table) => table.fields.find((field) =>
+    field.name === 'customer_id' || field.name === 'external_id')?.kind)).toEqual(['text', 'decimal']);
+  expect(plan.foreignKeys).toEqual([]);
+});
+
 test('can use an entity-qualified shared key name and treats ambiguity conservatively', () => {
   const orders = sheet('Orders', 'order_id,customerId\n60,C1\n61,C2\n62,C1');
   const customers = sheet('Customers', 'customer_id,name\nC1,Joy\nC2,June');
