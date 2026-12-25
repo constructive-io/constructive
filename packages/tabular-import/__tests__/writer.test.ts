@@ -127,6 +127,22 @@ test('upsert limits each bulk update to present, mapped non-key and non-owner co
   expect(result).toMatchObject({ added: 1, updated: 1, skipped: 0, failures: [] });
 });
 
+test('splits repeated composite match keys into separate bulk upserts in file order', async () => {
+  const bulkUpsert = jest.fn().mockResolvedValue({});
+  const rows = [
+    row(2, { account: 'one', email: 'same@example.com', name: 'First' }),
+    row(3, { account: 'two', email: 'same@example.com', name: 'Other' }),
+    row(4, { account: 'one', email: 'same@example.com', name: 'Last' })
+  ];
+  const result = await writeRows({ bulkUpsert, createOne: jest.fn() }, table, rows, {
+    duplicateMode: 'upsert', matchKey: { columns: ['account', 'email'], constraint: 'account_email_key' }
+  });
+  expect(bulkUpsert.mock.calls.map(([input]) => input.values)).toEqual([
+    [rows[0].values, rows[1].values], [rows[2].values]
+  ]);
+  expect(result).toMatchObject({ updated: 3, failures: [], notSent: 0 });
+});
+
 test('upsert fallback updates an existing row, adds a new one, and fails an incomplete match key', async () => {
   const findByMatchKey = jest.fn().mockResolvedValueOnce('id-a').mockResolvedValueOnce(null);
   const transport: BulkWriteTransport = {

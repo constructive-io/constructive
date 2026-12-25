@@ -377,9 +377,18 @@ export async function writeRows(
         // Sparse rows must not share a bulk update that would clear an omitted value.
         let start = 0;
         while (start < batch.length && !halted()) {
-          let end = start + 1;
+          let end = start;
           const signature = JSON.stringify(batch[start].columns);
-          while (end < batch.length && JSON.stringify(batch[end].columns) === signature) end += 1;
+          const uniqueMatchKeys = duplicateMode === 'upsert' && canBulkUpsert && batch[start].columns.length
+            ? new Set<string>() : null;
+          while (end < batch.length && JSON.stringify(batch[end].columns) === signature) {
+            if (uniqueMatchKeys) {
+              const key = JSON.stringify(batch[end].key);
+              if (uniqueMatchKeys.has(key)) break;
+              uniqueMatchKeys.add(key);
+            }
+            end += 1;
+          }
           await bulk(batch.slice(start, end));
           start = end;
         }
