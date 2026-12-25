@@ -67,7 +67,7 @@ describe('META_TABLE_CONFIG and META_TABLE_ORDER consistency', () => {
     expect(duplicates).toEqual([]);
   });
 
-  it('every config entry should have a valid schema', () => {
+  it('every config entry should target a supported export schema', () => {
     const validSchemas = [
       'metaschema_public',
       'metaschema_modules_public',

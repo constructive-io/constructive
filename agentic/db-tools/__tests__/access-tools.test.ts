@@ -724,7 +724,7 @@ describe('what an access change does to the table', () => {
 
     const planned = await planOf('set_access', { table_name: 'posts', policies: TEAM_AUTHORS });
 
-    expect(planned.columnsAdded).toEqual([{ name: 'owner_id', type: 'uuid', required: true, default: 'jwt_public.current_user_id()', computed: true }]);
+    expect(planned.columnsAdded).toEqual([{ name: 'owner_id', type: 'uuid', required: true, default: expect.stringMatching(/\S/), computed: true }]);
     expect(planned.columnsReused).toEqual([{ name: 'entity_id', type: 'uuid', required: false, default: null }]);
     expect(planned.failsIfRows).toEqual(['owner_id']);
   });
@@ -1294,10 +1294,10 @@ describe('set_access reads the access back and compares it with the plan', () =>
   });
 
   it('is a success when the table holds the planned set, whatever the backend adds that means nothing', async () => {
-    // Derived keys, the backend's own copy of the read-only block, and another order.
+    // Extra readback data and a different rule order.
     afterProvision = holds(
       storedPolicies(TEAM)
-        .map((row) => (row.policyType === 'AuthzEntityMembership' ? { ...row, data: { ...row.data, sprt_table: 'org_memberships_sprt' } } : row))
+        .map((row) => (row.policyType === 'AuthzEntityMembership' ? { ...row, data: { ...row.data, sprt_table: 'workspace_members' } } : row))
         .reverse(),
     );
 

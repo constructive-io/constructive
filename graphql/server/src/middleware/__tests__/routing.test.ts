@@ -200,7 +200,7 @@ describe('getApiConfig with scoped routing enabled', () => {
   const ownPlane = {
     database_id: 'db-platform',
     schema_name: 'routing_public',
-    resolver_schema_name: 'routing_private',
+    resolver_schema_name: 'example_platform_resolver',
     resolver_function_name: 'resolve_route'
   };
 
@@ -220,7 +220,7 @@ describe('getApiConfig with scoped routing enabled', () => {
     expect(result).toEqual(expect.objectContaining({ apiId: 'api-1', tenantPool: pool }));
     expect(mockGetPgPool).toHaveBeenCalledWith(expect.objectContaining({ database: SERVED_DATABASE }));
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining(`"routing_private".resolve_route($1, '/', NULL)`),
+      expect.stringContaining(`"example_platform_resolver".resolve_route($1, '/', NULL)`),
       ['api.example.com']
     );
   });
@@ -251,7 +251,7 @@ describe('getApiConfig with scoped routing enabled', () => {
           rows: [ownPlane, {
             database_id: 'db-2',
             schema_name: 'tenant-routing-public',
-            resolver_schema_name: 'tenant-routing-private',
+            resolver_schema_name: 'example-tenant-resolver',
             resolver_function_name: null as string | null
           }]
         };
@@ -286,15 +286,15 @@ describe('getApiConfig with scoped routing enabled', () => {
     const tenantPlane = {
       database_id: 'db-1',
       schema_name: 'tenant-routing-public',
-      resolver_schema_name: 'tenant-routing-private',
+      resolver_schema_name: 'example-tenant-resolver',
       resolver_function_name: 'resolve_route'
     };
     const query = jest.fn(async (sql: string, params: unknown[]) => {
       if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane, tenantPlane] };
-      if (sql.includes('"routing_private".resolve_route')) return { rows: [noMatchRoute()] };
-      if (sql.includes('"tenant-routing-private".resolve_route')) return { rows: [matchedRoute()] };
+      if (sql.includes('"example_platform_resolver".resolve_route')) return { rows: [noMatchRoute()] };
+      if (sql.includes('"example-tenant-resolver".resolve_route')) return { rows: [matchedRoute()] };
       throw new Error(`unexpected query: ${sql}`);
     });
     const pool = createPool(query);

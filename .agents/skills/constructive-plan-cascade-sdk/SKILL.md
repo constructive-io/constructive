@@ -188,10 +188,6 @@ const defaultCap = await db.appLimitCapsDefault.findFirst({
 
 Convention: `0 = disabled`, `1 = enabled`, `>1 = numeric config` (e.g. max file size in MB).
 
-For SQL-level details on the `resolve_cap()` COALESCE chain used inside RLS
-policies and triggers, see the `constructive-db-plan-cascade` skill in the
-constructive-db repo.
-
 ---
 
 ## Setting App-Level Defaults (Without Plans)
@@ -266,12 +262,9 @@ await db.appMeterDefault.create({
 |-----------|---------|
 | `db.appMeterDefault` | Default meter catalog for the app |
 
-Note: `balances`, `ledger`, and `usage_summary` are in the private schema
-and accessed via SQL functions (`record_usage`, `check_billing_quota`),
-not directly from the ORM.
+Use the plan and meter interfaces above. The ORM does not expose internal
+billing records.
 
 
 
-**For testing:** Use the test utilities in `constructive-limits` to seed
-defaults in `beforeAll`. See the `constructive-db-plan-cascade` skill in
-the constructive-db repo for SQL-level test patterns.
+**For testing:** Seed app defaults before running the plan and limit tests.

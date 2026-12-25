@@ -5,7 +5,7 @@ export const DataCompositeField: NodeTypeDefinition = {
   slug: 'data_composite_field',
   category: 'data',
   display_name: 'Composite Field',
-  description: "Creates a derived text field that automatically concatenates multiple source fields via BEFORE INSERT/UPDATE triggers. Used to produce a unified text representation (e.g., embedding_text) from multiple columns on a table. The trigger fires with '_000' prefix to run before Search* triggers alphabetically.",
+  description: 'Creates a derived text field that combines the selected source fields and stays up to date when they change. Use it for a unified text representation for search or embeddings.',
   parameter_schema: {
     type: 'object',
     properties: {

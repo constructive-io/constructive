@@ -175,9 +175,8 @@ const primaryTables = tables.filter((t) => !t.derivedFrom);
 const companionsOf = (table) => table.companions.map((c) => ({ ...c, table: byName.get(c.name) }));
 ```
 
-The link comes from the database: constructive-db records each companion in
-`metaschema_public.derives` and stamps a `@derivedFrom {kind, table, schema}`
-smart tag on the companion table, which this plugin reads.
+The plugin uses the companion metadata supplied by the database rather than
+inferring links from table names.
 
 ### Form metadata
 

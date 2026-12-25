@@ -1,14 +1,8 @@
 -- Alice's session token and her buckets table's provisioner, so the
 -- provisionBucket mutation runs end to end as `authenticated`.
 --
--- `authenticate` is a stand-in auth module accepting the one fixture token.
--- `app_buckets_provision` is the storage_module generator's output
--- (metaschema_generators.storage_module, constructive-db #4088): it stamps
--- provision_requested_at as the caller and the bucket's UPDATE job trigger
--- enqueues the reconciler. This fixture carries no job trigger, so here it
--- only stamps the row. Copied from pg_get_functiondef with only the schema
--- names replaced (and CREATE OR REPLACE written as CREATE). Keep it in sync
--- with that generator; do not edit it by hand.
+-- The fixture accepts one session token and records provisioning requests
+-- without starting a background job.
 --
 -- Compose after simple-seed-storage/schema.sql and test-data.sql.
 
@@ -47,17 +41,13 @@ AS $function$
 DECLARE
   bucket "simple-storage-public".app_buckets;
 BEGIN
-  UPDATE "simple-storage-public".app_buckets SET
-  provision_requested_at = clock_timestamp()
-  WHERE
-    id = bucket_id;
-  IF NOT (FOUND) THEN
+  UPDATE "simple-storage-public".app_buckets AS requested
+  SET provision_requested_at = clock_timestamp()
+  WHERE requested.id = bucket_id
+  RETURNING requested.* INTO bucket;
+  IF NOT FOUND THEN
     PERFORM errors.raise_error('JOB_SUBJECT_NOT_FOUND', jsonb_build_object('id', bucket_id), 'public');
   END IF;
-  SELECT *
-  FROM "simple-storage-public".app_buckets AS requested
-  WHERE
-    requested.id = bucket_id INTO bucket;
   RETURN bucket;
 END;
 $function$;

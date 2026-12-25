@@ -272,5 +272,4 @@ This avoids the problem of BM25/pgvector producing unbounded scores that can't b
 
 ## Related Skills
 
-- `constructive-db-search` (private) — SQL-level search strategies and metaschema integration
 - `constructive-graphql-codegen` — code generation from search-enabled schemas

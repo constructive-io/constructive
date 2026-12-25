@@ -6,13 +6,13 @@ function storageConfig(
 ): StorageModuleConfig {
   return {
     id: '11111111-1111-1111-1111-111111111111',
-    bucketsQualifiedName: 'storage_public.app_buckets',
-    filesQualifiedName: 'storage_public.app_files',
-    schemaName: 'storage_public',
-    bucketsTableName: 'app_buckets',
-    filesTableName: 'app_files',
-    recorderQualifiedName: 'storage_private.app_files_record_file',
-    bucketPhysicalNameQualifiedName: 'storage_private.app_buckets_physical_name',
+    bucketsQualifiedName: 'example_files.buckets',
+    filesQualifiedName: 'example_files.files',
+    schemaName: 'example_files',
+    bucketsTableName: 'buckets',
+    filesTableName: 'files',
+    recorderQualifiedName: 'example_storage.record_file',
+    bucketPhysicalNameQualifiedName: 'example_storage.read_bucket_name',
     scope: 'app',
     entityTableId: null,
     entityQualifiedName: null,
@@ -57,7 +57,7 @@ describe('recordManagedFile', () => {
 
     expect(query).toHaveBeenCalledWith({
       text: expect.stringContaining(
-        'SELECT id, key FROM storage_private.app_files_record_file(bucket_id := $1::uuid, key := $2::text',
+        'SELECT id, key FROM example_storage.record_file(bucket_id := $1::uuid, key := $2::text',
       ),
       values: [
         input().bucketId,
@@ -121,7 +121,7 @@ describe('recordManagedFile', () => {
     await expect(
       recordManagedFile({ query }, storageConfig(), { ...input(), path: 'assets' }),
     ).rejects.toThrow(
-      'STORAGE_PATH_SHARES_UNSUPPORTED: storage module 11111111-1111-1111-1111-111111111111 (app_files)',
+      'STORAGE_PATH_SHARES_UNSUPPORTED: storage module 11111111-1111-1111-1111-111111111111 (files)',
     );
     expect(query).not.toHaveBeenCalled();
   });
@@ -132,7 +132,7 @@ describe('recordManagedFile', () => {
     await expect(
       recordManagedFile({ query }, storageConfig({ recorderQualifiedName: null }), input()),
     ).rejects.toThrow(
-      'STORAGE_RECORDER_MISSING: storage module 11111111-1111-1111-1111-111111111111 (app_files)',
+      'STORAGE_RECORDER_MISSING: storage module 11111111-1111-1111-1111-111111111111 (files)',
     );
     expect(query).not.toHaveBeenCalled();
   });
