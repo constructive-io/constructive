@@ -78,18 +78,17 @@ Three files do the work; the flow is deliberately simple:
 
 ```
 MetaSchemaPlugin (plugin.ts)
-  ├─ schema.hooks.finalize                 → seed the legacy metadata cache
-  └─ schema.hooks.GraphQLObjectType_fields → add _meta to the root Query
-                                              └─ first resolution: collectTablesMeta(build, info.schema)
+  ├─ gather.hooks.pgIntrospection_introspection → read pg_attrdef defaults
+  ├─ gather.hooks.pgCodecs_attribute            → attach CHECK values, generated flags, type modifiers
+  └─ schema.hooks.GraphQLObjectType_fields      → add _meta to the root Query
+                                                   └─ first resolution: collectTablesMeta(build, info.schema)
 ```
 
-1. **`finalize` hook** seeds the module-level legacy cache used by existing
-   codegen paths. It is an eager compatibility path, not the runtime authority.
-2. **`GraphQLObjectType_fields` hook** appends `_meta` only when
+1. **`GraphQLObjectType_fields` hook** appends `_meta` only when
    `context.scope.isRootQuery` is true. Its resolver walks
    `build.input.pgRegistry.pgResources`, validates every executable name against
    `info.schema`, and caches the result by final `GraphQLSchema` identity.
-3. **`graphql-meta-field.ts`** constructs all the `Meta*` `GraphQLObjectType`s and
+2. **`graphql-meta-field.ts`** constructs all the `Meta*` `GraphQLObjectType`s and
    the top-level `MetaSchema` type by hand (no PostGraphile codec plumbing — plain
    `graphql` types), so the shape is fully controlled here.
 
