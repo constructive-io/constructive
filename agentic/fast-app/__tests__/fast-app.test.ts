@@ -135,6 +135,16 @@ describe('@agentic-kit/fast-app', () => {
       for (const bp of list) {
         expect(bp.tables.length).toBeGreaterThan(0);
       }
+      const dataRoomEntity = CURATED_BLUEPRINTS.data_room.entity_types?.find((e) => e.prefix === 'data_room');
+      expect(dataRoomEntity?.agents).toEqual([
+        {
+          has_agents: true,
+          has_participants: true,
+          has_resources: true,
+          has_runs: true,
+          has_attachments: true
+        }
+      ]);
     });
 
     it('validates and translates a custom AppSpec into blueprint tables and relations', async () => {
