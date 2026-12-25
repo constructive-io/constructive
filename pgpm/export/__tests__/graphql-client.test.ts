@@ -88,4 +88,21 @@ describe('GraphQLClient table reads', () => {
     const table = await client.describeTable('metaschema_public', 'Thing');
     await expect(client.fetchAllNodes(table, { condition: { domainId: ['a'] } })).rejects.toBeInstanceOf(TableModelError);
   });
+
+  it('leaves out of _meta what an older server does not have', async () => {
+    const client = new GraphQLClient({ endpoint: 'http://mock' });
+    const sent: string[] = [];
+    jest.spyOn(client, 'query').mockImplementation(async (source) => {
+      sent.push(source);
+      if (source.includes('query ConstructiveMetaContract')) {
+        return { queryType: { name: 'Query' }, metaTable: { name: 'MetaTable', fields: [{ name: 'name' }, { name: 'fields' }] } } as never;
+      }
+      return { _meta: { tables: [] } } as never;
+    });
+
+    await expect(client.describeTable('metaschema_public', 'Database')).rejects.toMatchObject({ code: 'TABLE_NOT_FOUND' });
+
+    expect(sent[1]).toContain('name');
+    expect(sent[1]).not.toMatch(/\bscope\b/);
+  });
 });

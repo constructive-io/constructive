@@ -3640,6 +3640,9 @@ importers:
       glob:
         specifier: ^13.0.6
         version: 13.0.6
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       inflekt:
         specifier: ^0.8.1
         version: 0.8.1
@@ -3662,9 +3665,6 @@ importers:
       '@types/pg':
         specifier: ^8.20.4
         version: 8.20.4
-      graphql:
-        specifier: 16.13.0
-        version: 16.13.0
       makage:
         specifier: ^0.8.0
         version: 0.8.0

@@ -5,15 +5,36 @@
 
 import {
   assertMetaQuery,
+  assessMetaContract,
   buildListDocument,
   buildMetaDocument,
   createTableModelResolver,
   type GraphQLExecutor,
+  META_CAPABILITY_INTROSPECTION_DOCUMENT,
+  type MetaCapabilityIntrospectionQuery,
   type MetaQuery,
   type TableModel,
   TableModelError,
   type TableModelResolver
 } from '@constructive-io/data';
+import { Kind, parse, print, visit } from 'graphql';
+
+/** The shared `_meta` document, without the parts of a table that an older server does not have. */
+const metaDocumentFor = (missing: string[]): string =>
+  print(visit(parse(String(buildMetaDocument())), {
+    Field(node) {
+      if (node.name.value !== 'tables') return undefined;
+      return {
+        ...node,
+        selectionSet: {
+          ...node.selectionSet,
+          selections: node.selectionSet.selections.filter(
+            (selection) => selection.kind !== Kind.FIELD || !missing.includes(`MetaTable.${selection.name.value}`)
+          )
+        }
+      };
+    }
+  }));
 
 interface GraphQLClientOptions {
   endpoint: string;
@@ -117,15 +138,19 @@ export class GraphQLClient {
 
   private execute: GraphQLExecutor = (document, variables) => this.query(String(document), variables);
 
+  private async loadTables(): Promise<TableModelResolver> {
+    const contract = await this.execute<MetaCapabilityIntrospectionQuery>(String(META_CAPABILITY_INTROSPECTION_DOCUMENT));
+    const meta = await this.execute<MetaQuery>(metaDocumentFor(assessMetaContract(contract).missing));
+    assertMetaQuery(meta);
+    return createTableModelResolver(meta);
+  }
+
   /**
    * Model one table of a Constructive API from its `_meta`, which is read once per client.
    * Throws `TableModelError` when the API has no such table.
    */
   async describeTable(schemaName: string, typeName: string): Promise<TableModel> {
-    this.tables ??= this.execute<MetaQuery>(String(buildMetaDocument())).then((meta) => {
-      assertMetaQuery(meta);
-      return createTableModelResolver(meta);
-    });
+    this.tables ??= this.loadTables();
     return (await this.tables).resolve(this.execute, `${schemaName}.${typeName}`);
   }
 
