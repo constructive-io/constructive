@@ -1,4 +1,5 @@
 import path from 'path';
+import { getPgPool } from 'pg-cache';
 import type { GetConnectionResult } from 'pgsql-test';
 import { getConnections as getPgConnections } from 'pgsql-test';
 
@@ -16,9 +17,12 @@ const host = 'app.test.constructive.io';
 const query = '{ animals { nodes { name species } } }';
 
 describe.each([
-  { layout: 'the served database', split: false },
-  { layout: 'a separate database', split: true }
-])('routing through $layout', ({ split }) => {
+  { layout: 'the served database', split: false, shadowRead: false, routerSeed: 'matching' },
+  { layout: 'a separate database', split: true, shadowRead: false, routerSeed: 'matching' },
+  { layout: 'the served database with a matching shadow', split: true, shadowRead: true, routerSeed: 'matching' },
+  { layout: 'the served database with a mismatching shadow', split: true, shadowRead: true, routerSeed: 'empty' },
+  { layout: 'the served database with an erroring shadow', split: true, shadowRead: true, routerSeed: 'error' }
+])('routing through $layout', ({ split, shadowRead, routerSeed }) => {
   let served: GetConnectionResult;
   let router: GetConnectionResult | undefined;
   let servedLogin: Awaited<ReturnType<typeof createServerLogin>>;
@@ -28,19 +32,27 @@ describe.each([
   beforeAll(async () => {
     served = await getPgConnections({}, [
       seed.pgpm(workspace),
-      seed.sqlfile([pets('schema.sql'), pets('test-data.sql'), ...(!split ? [routes] : [])])
+      seed.sqlfile([pets('schema.sql'), pets('test-data.sql'), ...(!split || shadowRead ? [routes] : [])])
     ]);
     if (split) {
       router = await getPgConnections({}, [
-        seed.pgpm(workspace),
-        seed.sqlfile([routes])
+        ...(routerSeed !== 'error' ? [seed.pgpm(workspace)] : []),
+        ...(routerSeed === 'matching' ? [seed.sqlfile([routes])] : [])
       ]);
+      if (shadowRead && routerSeed === 'matching') {
+        // The fixture uses current_database(); a mirrored API names the served database.
+        await router.pg.query('UPDATE catalog_private.apis SET dbname = $1 WHERE dbname = current_database()', [
+          served.pg.config.database
+        ]);
+      }
       routerLogin = await createServerLogin(router.pg);
     }
     servedLogin = await createServerLogin(served.pg);
     server = await createTestServer({
       pg: { ...served.pg.config, ...servedLogin },
-      ...(router && { routerPg: { database: router.pg.config.database, ...routerLogin } }),
+      ...(router && {
+        routerPg: { database: router.pg.config.database, ...routerLogin, ...(shadowRead && { shadowRead }) }
+      }),
       api: { isPublic: true, metaSchemas: ['simple-pets-public'] }
     });
   });
@@ -64,6 +76,49 @@ describe.each([
       await served?.teardown();
     }
   });
+
+  if (shadowRead) {
+    it('compares an uncached route without letting the router affect the response', async () => {
+      const routerPool = getPgPool({ ...router.pg.config, ...routerLogin });
+      const routerQuery = jest.spyOn(routerPool, 'query');
+      const output = jest.spyOn(process.stdout, 'write');
+      try {
+        const request = createSuperTestAgent(server);
+        const response = await request.post('/graphql').set('Host', host).send({ query });
+        expect(response.status).toBe(200);
+        expect(response.body.errors).toBeUndefined();
+        expect(response.body.data.animals.nodes).toContainEqual({ name: 'Buddy', species: 'Dog' });
+
+        let seen = 0;
+        do {
+          const queries = routerQuery.mock.results.slice(seen).map(({ value }) => value);
+          seen += queries.length;
+          await Promise.allSettled(queries);
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        } while (routerQuery.mock.results.length > seen);
+
+        expect(routerQuery).toHaveBeenCalledWith(expect.stringContaining('routing_planes()'));
+        const warnings = output.mock.calls.map(([line]) => String(line))
+          .filter((line) => line.includes('[routing-shadow-read]'));
+        if (routerSeed === 'matching') {
+          expect(routerQuery).toHaveBeenCalledWith(expect.stringContaining('resolve_route('), [host]);
+          expect(warnings).toEqual([]);
+        } else {
+          expect(warnings).toHaveLength(1);
+          expect(warnings[0]).toContain(host);
+          expect(warnings[0]).toContain(routerSeed === 'error' ? 'error' : 'mismatch');
+        }
+
+        routerQuery.mockClear();
+        const cached = await request.post('/graphql').set('Host', host).send({ query });
+        expect(cached.body).toEqual(response.body);
+        expect(routerQuery).not.toHaveBeenCalled();
+      } finally {
+        output.mockRestore();
+        routerQuery.mockRestore();
+      }
+    });
+  }
 
   it('boots, resolves a host and serves GraphQL data from the served database', async () => {
     expect(server.httpServer.listening).toBe(true);

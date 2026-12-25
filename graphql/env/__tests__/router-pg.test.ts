@@ -58,6 +58,18 @@ describe('router database configuration', () => {
     expect(resolveRouterPgConfig({ ...opts, routerPg: {} })).toBe(opts.pg);
   });
 
+  it.each([['true', true], ['false', false]])('parses the shadow-read flag (%s)', (value, shadowRead) => {
+    const opts = getEnvOptions({}, cwd, { PGDATABASE: 'served', ROUTER_PG_SHADOW_READ: value });
+    expect(opts.routerPg).toEqual({ shadowRead });
+    expect(resolveRouterPgConfig(opts)).toBe(opts.pg);
+  });
+
+  it('does not pass the shadow-read flag to the connection configuration', () => {
+    const pg = { database: 'served', pool: { max: 5 } };
+    expect(resolveRouterPgConfig({ pg, routerPg: { database: 'routing', shadowRead: true } }))
+      .toEqual({ database: 'routing', pool: { max: 5 } });
+  });
+
   it('inherits served connection and pool settings when only some values are overridden', () => {
     const pg = { host: 'db', port: 5432, user: 'login', password: 'test-password',
       database: 'served', pool: { max: 5, queryTimeoutMillis: 30000 } };

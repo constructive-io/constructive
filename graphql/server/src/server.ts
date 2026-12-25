@@ -48,7 +48,7 @@ import { debugMemory } from './middleware/observability/debug-memory';
 import { localObservabilityOnly } from './middleware/observability/guard';
 import { createRequestLogger } from './middleware/observability/request-logger';
 import { createRequestProtectionMiddleware } from './middleware/request-protection';
-import { routerDatabasePool, servedDatabasePool } from './middleware/routing';
+import { activeRoutingPool, servedDatabasePool } from './middleware/routing';
 import { createStandingMiddleware } from './middleware/standing';
 import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
@@ -223,7 +223,7 @@ class Server {
     app.get('/captcha.css', createChallengeStylesheet(effectiveOpts.captcha));
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
     app.use(createContextMiddleware({
-      getRoutingPool: () => routerDatabasePool(effectiveOpts),
+      getRoutingPool: () => activeRoutingPool(effectiveOpts),
       loaders: createDefaultRegistry()
     }));
     // A suspended (or unknown) database is refused before anything is spent on

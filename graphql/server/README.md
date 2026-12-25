@@ -90,6 +90,14 @@ Unset router settings inherit their values from `pg`; on the same PostgreSQL
 instance, setting only `ROUTER_PGDATABASE` is enough if the login can access both
 databases. GraphQL schemas and queries still use the served database.
 
+To compare routes before switching traffic, set `routerPg.shadowRead: true` or
+`ROUTER_PG_SHADOW_READ=true` (off by default). Live routing and routing
+settings use the served database in this mode. On an uncached host lookup, a
+separate router database is queried in the background. The server logs
+`[routing-shadow-read]` warnings for mismatches and router query errors
+without changing the response. Disable shadow reads to use the configured
+router database for live routing.
+
 ## Schema notification recovery
 
 `GraphQLServer()` starts a dedicated `LISTEN "schema:update"` session on the

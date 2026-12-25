@@ -1,12 +1,15 @@
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
+import { parseEnvBoolean } from '12factor-env';
 
 export const getRouterPgEnv = (env: NodeJS.ProcessEnv): ConstructiveOptions['routerPg'] => {
   const { ROUTER_PGHOST, ROUTER_PGPORT, ROUTER_PGUSER, ROUTER_PGPASSWORD, ROUTER_PGDATABASE } = env;
+  const shadowRead = parseEnvBoolean(env.ROUTER_PG_SHADOW_READ);
   const routerPg: NonNullable<ConstructiveOptions['routerPg']> = {
     ...(ROUTER_PGHOST !== undefined && { host: ROUTER_PGHOST }),
     ...(ROUTER_PGUSER !== undefined && { user: ROUTER_PGUSER }),
     ...(ROUTER_PGPASSWORD !== undefined && { password: ROUTER_PGPASSWORD }),
-    ...(ROUTER_PGDATABASE !== undefined && { database: ROUTER_PGDATABASE })
+    ...(ROUTER_PGDATABASE !== undefined && { database: ROUTER_PGDATABASE }),
+    ...(typeof shadowRead === 'boolean' && { shadowRead })
   };
 
   if (ROUTER_PGPORT !== undefined) {
@@ -23,12 +26,14 @@ export const getRouterPgEnv = (env: NodeJS.ProcessEnv): ConstructiveOptions['rou
 export const resolveRouterPgConfig = (
   { pg, routerPg }: Pick<ConstructiveOptions, 'pg' | 'routerPg'>
 ): ConstructiveOptions['pg'] => {
-  if (!routerPg || Object.keys(routerPg).length === 0) return pg;
+  if (!routerPg) return pg;
 
-  const { pool } = routerPg;
+  const { pool, ...connection } = routerPg;
+  delete connection.shadowRead;
+  if (pool === undefined && Object.keys(connection).length === 0) return pg;
   return {
     ...pg,
-    ...routerPg,
+    ...connection,
     pool: {
       ...pg?.pool,
       ...pool,
