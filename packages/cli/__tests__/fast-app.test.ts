@@ -1,4 +1,4 @@
-import { deployStaticApp, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
+import { deployStaticApp, type LiveMetaTable, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
 import {
   addBackend,
   appEndpoint,
@@ -897,7 +897,7 @@ describe('headless fast-app CLI commands', () => {
       }
     });
 
-    const seedTables = [
+    const seedTables: LiveMetaTable[] = [
       {
         name: 'projects',
         fields: [

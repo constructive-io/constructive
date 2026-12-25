@@ -148,7 +148,7 @@ beforeEach(async () => {
       if (host === 'api-shop.localhost' && query.includes('__schema')) {
         return res.end(JSON.stringify({ data: { __schema: { queryType: { fields: [{ name: 'notes' }, { name: 'currentUser' }] }, mutationType: { fields: [{ name: 'createNote' }] } } } }));
       }
-      if (host === 'api-shop.localhost' && /\bquery ConstructiveMeta(?:Contract)?\b/.test(query)) {
+      if (host === 'api-shop.localhost' && (/\bquery ConstructiveMetaContract\b/.test(query) || query.includes('_meta'))) {
         const field = (name: string, extra = {}) => ({ name, columnName: name, type: { gqlType: name === 'id' ? 'UUID' : 'String', isArray: false }, ...extra });
         const notes = {
           name: 'Note',
@@ -157,7 +157,7 @@ beforeEach(async () => {
           inflection: { tableType: 'Note' },
           fields: [field('id', { isPrimaryKey: true }), field('body'), field('done', { type: { gqlType: 'Boolean', isArray: false } })]
         };
-        return res.end(JSON.stringify(tenantMetaAnswer(query, [notes])));
+        return res.end(JSON.stringify(tenantMetaAnswer(query, [notes]) ?? { data: { _meta: { tables: [notes] } } }));
       }
       // The rows of notes the app user sees, as the app API reads a connection.
       if (host === 'api-shop.localhost' && /\bnotes\(/.test(query)) {
