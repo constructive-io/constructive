@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.31.0](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.30.2...@constructive-io/errors@0.31.0) (2026-12-25)
+
+### Features
+
+- **server:** verifyStepUpProof records a server-verified step-up proof ([#2257](https://github.com/constructive-io/constructive/issues/2257)) ([aa473de](https://github.com/constructive-io/constructive/commit/aa473deacd029d9bfa2521d39f4cf89579330b3c))
+
 ## [0.30.2](https://github.com/constructive-io/constructive/compare/@constructive-io/errors@0.30.1...@constructive-io/errors@0.30.2) (2026-12-19)
 
 ### Bug Fixes

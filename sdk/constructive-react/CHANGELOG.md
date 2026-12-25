@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.25.0](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.24.1...@constructive-io/react@1.25.0) (2026-12-25)
+
+### Features
+
+- **fast-app:** deploy to a bucket-backed app site, never the locked account site ([#2249](https://github.com/constructive-io/constructive/issues/2249)) ([2de1e4e](https://github.com/constructive-io/constructive/commit/2de1e4e5b836b9f64b048f89dad4626f70273960))
+- **sdk:** regenerate agent SDK for thread permissionMode, thinkingLevel, and refs ([#2256](https://github.com/constructive-io/constructive/issues/2256)) ([d3bd0f4](https://github.com/constructive-io/constructive/commit/d3bd0f4473f79dcf050da44f0eccaabc3fcac6d0))
+
 ## [1.24.1](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.24.0...@constructive-io/react@1.24.1) (2026-12-24)
 
 **Note:** Version bump only for package @constructive-io/react

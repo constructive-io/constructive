@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.30.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.29.0...graphile-llm@1.30.0) (2026-12-25)
+
+### Features
+
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+
 # [1.29.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.28.0...graphile-llm@1.29.0) (2026-12-24)
 
 ### Features

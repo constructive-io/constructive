@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.23.19](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.18...@pgpmjs/migrate-client@1.23.19) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
 ## [1.23.18](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.17...@pgpmjs/migrate-client@1.23.18) (2026-12-24)
 
 **Note:** Version bump only for package @pgpmjs/migrate-client

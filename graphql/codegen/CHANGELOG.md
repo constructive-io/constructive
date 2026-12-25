@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.32.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.31.1...@constructive-io/graphql-codegen@5.32.0) (2026-12-25)
+
+### Bug Fixes
+
+- **codegen:** document custom operation hooks with their real variables and selection params ([#2264](https://github.com/constructive-io/constructive/issues/2264)) ([382a2b8](https://github.com/constructive-io/constructive/commit/382a2b8cc5cc0a10373ad90d0fda05058ab05af2))
+
+### Features
+
+- **graphql-codegen:** emit shared sync helpers in generated ORM SDK ([#2255](https://github.com/constructive-io/constructive/issues/2255)) ([7c67d4f](https://github.com/constructive-io/constructive/commit/7c67d4fd6087cbe6175ea266f1acb00b76a1297c))
+
 ## [5.31.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.31.0...@constructive-io/graphql-codegen@5.31.1) (2026-12-24)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.21.6](https://github.com/constructive-io/constructive/compare/graphile-bulk-mutations@1.21.5...graphile-bulk-mutations@1.21.6) (2026-12-25)
+
+**Note:** Version bump only for package graphile-bulk-mutations
+
 ## [1.21.5](https://github.com/constructive-io/constructive/compare/graphile-bulk-mutations@1.21.4...graphile-bulk-mutations@1.21.5) (2026-12-22)
 
 **Note:** Version bump only for package graphile-bulk-mutations

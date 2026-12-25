@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.4.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.3.0...node-type-registry@2.4.0) (2026-12-25)
+
+### Features
+
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+
 # [2.3.0](https://github.com/constructive-io/constructive/compare/node-type-registry@2.2.0...node-type-registry@2.3.0) (2026-12-24)
 
 ### Features
@@ -321,7 +327,7 @@ ConfirmGateDeps is Partial<ConstructiveGateResolvers>. run-log-gate's
 gatePrompt is gatePrompt(title, message, target), and RunLogGateRequest
 has a required target.
 `describe_schema` and `explain_access` return rules in the authoring shape,
-with `$type` and `policy_role` and without read-only fields.
+with `$type`and`policy_role` and without read-only fields.
 Tools: manage_entity_types is replaced by list_entity_types,
 create_entity_type and delete_entity_type; provision_database loses
 reprovision (use replace_database); update_field loses new_type (use

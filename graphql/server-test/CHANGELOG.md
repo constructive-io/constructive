@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.51.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.50.0...graphql-server-test@3.51.0) (2026-12-25)
+
+### Features
+
+- **graphql:** add optional router database connection config ([#2263](https://github.com/constructive-io/constructive/issues/2263)) ([4082982](https://github.com/constructive-io/constructive/commit/4082982fa8ed2e4a0e727f00e1b84d34e4e0d9ee))
+
 # [3.50.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.49.1...graphql-server-test@3.50.0) (2026-12-24)
 
 ### Features

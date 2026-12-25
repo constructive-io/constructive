@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.25.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.25.0...@agentic-kit/harness@0.25.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/harness
+
 # [0.25.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.24.0...@agentic-kit/harness@0.25.0) (2026-12-14)
 
 ### Features
@@ -325,7 +329,7 @@ ConfirmGateDeps is Partial<ConstructiveGateResolvers>. run-log-gate's
 gatePrompt is gatePrompt(title, message, target), and RunLogGateRequest
 has a required target.
 `describe_schema` and `explain_access` return rules in the authoring shape,
-with `$type` and `policy_role` and without read-only fields.
+with `$type`and`policy_role` and without read-only fields.
 Tools: manage_entity_types is replaced by list_entity_types,
 create_entity_type and delete_entity_type; provision_database loses
 reprovision (use replace_database); update_field loses new_type (use

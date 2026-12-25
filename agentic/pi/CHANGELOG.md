@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.36.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.36.4...@agentic-kit/pi@0.36.5) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/pi
+
 ## [0.36.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.36.3...@agentic-kit/pi@0.36.4) (2026-12-24)
 
 **Note:** Version bump only for package @agentic-kit/pi
@@ -442,7 +446,7 @@ ConfirmGateDeps is Partial<ConstructiveGateResolvers>. run-log-gate's
 gatePrompt is gatePrompt(title, message, target), and RunLogGateRequest
 has a required target.
 `describe_schema` and `explain_access` return rules in the authoring shape,
-with `$type` and `policy_role` and without read-only fields.
+with `$type`and`policy_role` and without read-only fields.
 Tools: manage_entity_types is replaced by list_entity_types,
 create_entity_type and delete_entity_type; provision_database loses
 reprovision (use replace_database); update_field loses new_type (use

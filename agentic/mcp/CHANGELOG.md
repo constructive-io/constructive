@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.4.0...@agentic-kit/mcp@0.4.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
 # [0.4.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.3.2...@agentic-kit/mcp@0.4.0) (2026-12-14)
 
 ### Features
