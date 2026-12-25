@@ -3290,6 +3290,13 @@ importers:
         version: 10.9.2(@types/node@25.9.1)(typescript@6.0.3)
     publishDirectory: dist
 
+  packages/tabular-import:
+    devDependencies:
+      makage:
+        specifier: ^0.8.0
+        version: 0.8.0
+    publishDirectory: dist
+
   packages/upload-client:
     dependencies:
       '@constructive-io/fetch':
@@ -16517,7 +16524,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -16701,7 +16708,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data@4.0.6:
