@@ -262,6 +262,18 @@ export class ConstructiveTunnelTransport implements HostTransport {
     }
   }
 
+  /** Waits while the relay socket is backed up, so a slow uplink never grows unbounded RAM. */
+  private async uplinkRoom(signal: AbortSignal): Promise<void> {
+    while (
+      !signal.aborted &&
+      this.ws &&
+      this.ws.readyState === WebSocket.OPEN &&
+      this.ws.bufferedAmount > MAX_OUTBOUND_BUFFER_BYTES
+    ) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+
   private abortAllStreams(): void {
     for (const ac of this.activeStreams.values()) {
       ac.abort();
@@ -479,15 +491,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
         const decoder = isText ? new TextDecoder('utf-8') : null;
         try {
           while (!ac.signal.aborted) {
-            // Apply outbound backpressure so slow host upload links never grow unbounded RAM.
-            while (
-              !ac.signal.aborted &&
-              this.ws &&
-              this.ws.readyState === WebSocket.OPEN &&
-              this.ws.bufferedAmount > MAX_OUTBOUND_BUFFER_BYTES
-            ) {
-              await new Promise((r) => setTimeout(r, 25));
-            }
+            await this.uplinkRoom(ac.signal);
             if (ac.signal.aborted) break;
             const { done, value } = await reader.read();
             if (done) break;
@@ -552,7 +556,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
   /**
    * Executes a loopback RPC against `HostHttpServer` through a bounded keep-alive
-   * `http.Agent` (max 48 sockets) so thundering-herd bursts (e.g. 500+ concurrent
+   * `http.Agent` (max 48 sockets at work) so thundering-herd bursts (e.g. 500+ concurrent
    * remote RPCs) reuse warm loopback connections and never overflow macOS SOMAXCONN.
    */
   private proxyLoopbackRpc(
@@ -565,6 +569,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     return new Promise<void>((resolve, reject) => {
       const isHttps = targetUrl.protocol === 'https:';
       const mod = isHttps ? https : http;
+      const agent = isHttps ? this.rpcHttpsAgent : this.rpcHttpAgent;
       const payloadBuf =
         body === undefined
           ? undefined
@@ -583,7 +588,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
           path: `${targetUrl.pathname}${targetUrl.search}`,
           method: frame.method,
           headers,
-          agent: isHttps ? this.rpcHttpsAgent : this.rpcHttpAgent,
+          agent,
         },
         (res) => {
           const resHeaders: Record<string, string> = {};
@@ -625,6 +630,13 @@ export class ConstructiveTunnelTransport implements HostTransport {
                 });
               }
             }
+            res.pause();
+            // A held answer lends its place out, or 48 of them would keep an interrupt waiting.
+            agent.maxSockets++;
+            void this.uplinkRoom(ac.signal).then(() => {
+              agent.maxSockets--;
+              res.resume();
+            });
           });
 
           res.on('end', () => {
