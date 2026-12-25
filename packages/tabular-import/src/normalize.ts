@@ -1,7 +1,7 @@
 import { mappingProblems } from './match';
 import type { CsvTable } from './parse';
-import { type LinkIndex, type PlannedRow, planRows } from './plan';
-import type { ImportChoice, ImportField, ImportTable } from './types';
+import { dateOrderOf, type LinkIndex, type PlannedRow, planRows } from './plan';
+import type { DateOrder, ImportChoice, ImportField, ImportTable } from './types';
 import { parseValue } from './values';
 
 export type SheetInput = { name: string; csv: CsvTable };
@@ -15,6 +15,7 @@ export type ParentExtractionRule = {
   /** Destination column to the exact source header. */
   columns: Record<string, string>;
   conflictPolicy?: 'first' | 'last' | 'error';
+  dateOrder?: DateOrder;
 };
 
 export type SheetTableMapping = {
@@ -256,7 +257,9 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       records: csv.records.map(({ row, fields }) => ({ row, fields: positions.map((index) => fields[index] ?? '') }))
     };
     const choice: ImportChoice = {
-      table: targetTable, mapping: fields, dateOrder: mappings.find((mapping) => mapping.sheetName === sheetName)?.choice.dateOrder ?? 'mdy'
+      table: targetTable, mapping: fields,
+      dateOrder: rule.dateOrder ?? mappings.find((mapping) => mapping.sheetName === sheetName)?.choice.dateOrder
+        ?? dateOrderOf(projected, table, { mapping: fields }).order
     };
     const rows = readRows(sheetName, projected, table, choice);
 

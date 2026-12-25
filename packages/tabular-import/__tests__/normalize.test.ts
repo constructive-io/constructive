@@ -105,6 +105,29 @@ test('preserves a composite natural key without collisions and reports incomplet
   expect(plan.ready).toBe(false);
 });
 
+test.each([
+  ['13/04/2024', undefined, '2024-04-13'],
+  ['04/05/2024', 'dmy', '2024-05-04']
+] as const)('plans a typed date for an extraction-only sheet (%s, %s)', (value, dateOrder, expected) => {
+  const plan = planNormalizedImport({
+    sheets: [{ name: 'Orders', csv: readCsv(`Code,Start date\n1,${value}`) }],
+    mappings: [],
+    tables: [{
+      ...companies,
+      fields: [
+        companies.fields[0],
+        { name: 'startDate', label: 'Start date', kind: 'date', required: true }
+      ]
+    }],
+    extractions: [{
+      sourceSheet: 'Orders', targetTable: 'companies', naturalKeyColumns: ['code'],
+      columns: { code: 'Code', startDate: 'Start date' }, dateOrder
+    }]
+  });
+  expect(plan.ready).toBe(true);
+  expect(plan.stages[0].rows[0].values).toEqual({ code: 1, startDate: expected });
+});
+
 test('reports configuration and dependency failures as plan issues; empty plans are not ready', () => {
   const empty = planNormalizedImport({ sheets: [], mappings: [] });
   expect(empty).toMatchObject({ ready: false, issues: [], stages: [], summary: { rowCount: 0 } });

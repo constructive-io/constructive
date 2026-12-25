@@ -80,7 +80,7 @@ export function missingRequired(table: ImportTable, choice: ImportChoice): strin
 const isDateKind = (field: ImportField | undefined) =>
   field?.kind === 'date' || field?.kind === 'datetime';
 
-export function dateOrderOf(csv: CsvTable, table: ImportTable, choice: ImportChoice) {
+export function dateOrderOf(csv: CsvTable, table: ImportTable, choice: Pick<ImportChoice, 'mapping'>) {
   const fields = fieldMap(table);
   const columns = choice.mapping.flatMap((name, i) =>
     name && isDateKind(fields.get(name)) ? [i] : []
