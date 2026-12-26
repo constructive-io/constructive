@@ -13,6 +13,12 @@ export type ForeignKeyEdge = ForeignKeyColumns & {
   toTable: string;
   /** For a composite key, all columns in order, including the first pair above. */
   compositeColumns?: readonly ForeignKeyColumns[];
+  /**
+   * The column that receives the parent's primary key on execution, or null to
+   * keep the sheet values. A single-column key defaults to `fromColumn`. A named
+   * column does not need a sheet column.
+   */
+  idColumn?: string | null;
 };
 
 const columnsOf = (edge: ForeignKeyEdge): readonly ForeignKeyColumns[] =>
@@ -71,7 +77,10 @@ export type NormalizationIssue = {
 
 export type NormalizedImportPlan = {
   stages: TableImportStage[];
+  foreignKeys: ForeignKeyEdge[];
   issues: NormalizationIssue[];
+  /** Extracted rows that are in no stage, with the values that could be read. */
+  rejectedRows: Array<{ targetTable: string; values: Record<string, unknown> }>;
   ready: boolean;
   summary: {
     sheetCount: number;
@@ -114,11 +123,12 @@ type RowSource = { indexes: Map<string, number>; header: string[] };
 export function planNormalizedImport(input: NormalizedImportInput): NormalizedImportPlan {
   const { sheets, mappings, extractions = [], existingKeys, existingRows } = input;
   const issues: NormalizationIssue[] = [];
+  const rejectedRows: NormalizedImportPlan['rejectedRows'] = [];
   const summary: NormalizedImportPlan['summary'] = {
     sheetCount: sheets.length, tableCount: 0, rowCount: 0, readyRows: 0, invalidRows: 0, extractedRows: 0
   };
   const targets = [...new Set([...mappings.map((mapping) => mapping.targetTable), ...extractions.map((rule) => rule.targetTable)])];
-  const edges = [...input.foreignKeys ?? [], ...mappings.flatMap((mapping) => (mapping.foreignKeys ?? []).map((fk) => ({
+  const edges: ForeignKeyEdge[] = [...input.foreignKeys ?? [], ...mappings.flatMap((mapping) => (mapping.foreignKeys ?? []).map((fk) => ({
     fromTable: mapping.targetTable, fromColumn: fk.column, toTable: fk.referencesTable, toColumn: fk.referencesColumn
   })))];
   summary.tableCount = targets.length;
@@ -128,7 +138,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     order = topologicalSortTables(targets, edges);
   } catch (error) {
     issues.push({ kind: 'cycle', reason: (error as Error).message });
-    return { stages: [], issues, summary, ready: false };
+    return { stages: [], foreignKeys: edges, issues, rejectedRows, summary, ready: false };
   }
 
   const sourceSheets = new Map<string, CsvTable>();
@@ -163,13 +173,20 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     if (seenEdges.has(id)) continue;
     seenEdges.add(id);
     if (pairs.some(({ fromColumn, toColumn }) => !findField(tables.get(edge.fromTable), fromColumn)
-      || (tables.has(edge.toTable) && !findField(tables.get(edge.toTable), toColumn)))) {
+      || (tables.has(edge.toTable) && !findField(tables.get(edge.toTable), toColumn)))
+      || (edge.idColumn && !findField(tables.get(edge.fromTable), edge.idColumn))) {
       issues.push({ kind: 'mapping', targetTable: edge.fromTable, column: edge.fromColumn, reason: 'A foreign key names an unknown field.' });
       continue;
     }
     const outgoing = stageEdges.get(edge.fromTable) ?? [];
     outgoing.push(edge);
     stageEdges.set(edge.fromTable, outgoing);
+  }
+
+  /** The table as the sheets must fill it: execution fills the `idColumn` of each reference. */
+  function sheetTable(table: ImportTable): ImportTable {
+    const filled = new Set((stageEdges.get(table.name) ?? []).map((edge) => edge.idColumn));
+    return { ...table, fields: table.fields.map((field) => filled.has(field.name) ? { ...field, required: false } : field) };
   }
 
   const rowSources = new Map<NormalizedRow, RowSource>();
@@ -200,12 +217,12 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       : table.name !== targetTable || choice.table !== targetTable ? ['The mapping does not match its target table.']
         : choice.mapping.length !== csv.header.length ? ['The mapping does not fit the sheet columns.']
           : csv.header.length === 0 && csv.records.length === 0 && table.fields.length === 0 ? []
-            : mappingProblems(choice.mapping, table);
+            : mappingProblems(choice.mapping, sheetTable(table));
     if (problems.length) {
       problems.forEach((reason) => issues.push({ kind: 'mapping', targetTable, sheetName, reason }));
       continue;
     }
-    byTarget.get(targetTable)!.rows.push(...readRows(sheetName, csv!, table, choice, links));
+    byTarget.get(targetTable)!.rows.push(...readRows(sheetName, csv!, sheetTable(table), choice, links));
   }
 
   const extracted = new Map<string, { columns: string[]; rows: Map<string, NormalizedRow> }>();
@@ -239,7 +256,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       }
       continue;
     }
-    const problems = mappingProblems(fields, table);
+    const problems = mappingProblems(fields, sheetTable(table));
     if (problems.length) {
       problems.forEach((reason) => issues.push({ kind: 'extraction', ...context, reason }));
       continue;
@@ -255,18 +272,20 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       dateOrder: rule.dateOrder ?? mappings.find((mapping) => mapping.sheetName === sheetName)?.choice.dateOrder
         ?? dateOrderOf(projected, table, { mapping: fields }).order
     };
-    const rows = readRows(sheetName, projected, table, choice);
+    const rows = readRows(sheetName, projected, sheetTable(table), choice);
 
     for (const row of rows) {
       if (row.problems.length) {
         for (const problem of row.problems) {
           issues.push({ kind: 'row', ...context, row: row.row, column: problem.column, reason: problem.reason });
         }
+        rejectedRows.push({ targetTable, values: row.values });
         continue;
       }
       const missing = naturalKeys.find((column) => !Object.hasOwn(row.values, column) || !present(row.values[column]));
       if (missing !== undefined) {
         issues.push({ kind: 'extraction', ...context, row: row.row, column: missing, reason: 'A natural-key value is missing.' });
+        rejectedRows.push({ targetTable, values: row.values });
         continue;
       }
       const key = JSON.stringify(naturalKeys.map((column) => comparable(row.values[column], findField(table, column))));
@@ -328,9 +347,37 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     return keys;
   }
 
+  /** Why execution could not fill an `idColumn` of the row, per column of the sheet's reference. */
+  function unfilledReferences(table: ImportTable, row: NormalizedRow) {
+    const filled = new Set<string>();
+    const blank: Array<{ fromColumn: string; idColumn: string; partial: boolean }> = [];
+    for (const edge of stageEdges.get(table.name) ?? []) {
+      const { idColumn } = edge;
+      if (!idColumn) continue;
+      const cells = columnsOf(edge).map(({ fromColumn }) => row.values[fromColumn]);
+      if (cells.every(present)) filled.add(idColumn);
+      else blank.push({ fromColumn: edge.fromColumn, idColumn, partial: cells.some(present) });
+    }
+    return blank.flatMap(({ fromColumn, idColumn, partial }) => {
+      if (partial) return [{ fromColumn, reason: 'A value of this reference is missing.' }];
+      const field = findField(table, idColumn)!;
+      if (!field.required || table.ownerFields.includes(idColumn) || filled.has(idColumn) || present(row.values[idColumn])) return [];
+      filled.add(idColumn);
+      return [{ fromColumn, reason: `${field.label} is required.` }];
+    });
+  }
+
   for (const stage of stages) {
     for (const row of stage.rows) {
       summary.rowCount += 1;
+      // A row with a refused cell already says why its reference is blank.
+      if (!row.problems.length) {
+        const source = rowSources.get(row)!;
+        for (const { fromColumn, reason } of unfilledReferences(stage.table, row)) {
+          const columnIndex = source.indexes.get(fromColumn) ?? -1;
+          row.problems.push({ row: row.row, column: source.header[columnIndex] ?? fromColumn, columnIndex, value: '', reason });
+        }
+      }
       for (const problem of row.problems) {
         issues.push({
           kind: 'row', sheetName: row.sourceSheet, targetTable: stage.targetTable, row: row.row,
@@ -360,5 +407,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       else summary.readyRows += 1;
     }
   }
-  return { stages, issues, summary, ready: issues.length === 0 && summary.readyRows > 0 };
+  return {
+    stages, foreignKeys: [...stageEdges.values()].flat(), issues, rejectedRows, summary, ready: issues.length === 0 && summary.readyRows > 0
+  };
 }

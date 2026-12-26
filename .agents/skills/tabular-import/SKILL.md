@@ -29,6 +29,8 @@ two lanes in [`constructive-api-access`](../constructive-api-access/SKILL.md).
 | Flat sheet to parent/child | `inferNormalization`, `planInferredNormalization` | No |
 | Dry run | `previewDuplicates` | No |
 | Write | `writeRows` | Yes |
+| Write with undo | `executeImportRun`, `executeWorkbookPlan` | Yes |
+| Undo | `rollbackImportRun` | Yes |
 | Report failures | `errorReportCsv` | No |
 
 Run the dry run and have the user (or caller) accept it before writing whenever
@@ -47,7 +49,10 @@ the duplicate mode or the inferred structure could change existing data.
 - Check `issues` and `ready` before writing anything, then write stages in the
   returned order.
 - Planning never creates tables, writes rows or substitutes generated parent
-  IDs. The host does those between stages.
+  IDs. `executeWorkbookPlan` writes the stages and resolves parent IDs; the
+  host creates any new tables first.
+- Keep the returned `ImportRunManifest` so `rollbackImportRun` can undo the run.
+  See the README for the `ImportRunTransport` contract.
 
 ## Duplicate modes
 

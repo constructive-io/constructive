@@ -114,6 +114,51 @@ row, keep the last, or report differing values as an error (the default).
 Review `issues` and `ready` before writing any stage. Planning does not
 create tables, write rows, or generate and substitute parent IDs.
 
+## Execute a workbook and roll it back
+
+`executeWorkbookPlan` writes the stages of a plan parents first. Give it one
+`ImportRunTransport` per table: `createOne` resolves to the new primary key,
+`bulkCreate` also returns the `ids` it inserted in request order,
+`findByMatchKey` looks rows up by any of the given columns, and `deleteOne`
+resolves when the row is already gone. `readRow` and `updateOne` are needed to
+update rows.
+
+```ts
+const run = await executeWorkbookPlan(plan, (table) => transports[table], {
+  tables: { customers: { duplicateMode: 'upsert', matchKey: { columns: ['code'] } } },
+  createMissingParents: ['customers'],
+  parentTables: [customerTable]
+});
+await save(run.manifest);
+// later
+const undo = await rollbackImportRun(run.manifest, (table) => transports[table]);
+```
+
+- A reference is matched to this run's parent rows, then to existing rows
+  through `findByMatchKey`. For a single-column key the parent's primary key
+  replaces the sheet value in that column; declare such a column as a `link`
+  field so the sheet can hold a natural key. A composite key keeps its values.
+  Set `idColumn` on the foreign-key edge to choose the column that receives the
+  primary key, which then needs no sheet column, or `null` to keep the values.
+  A numeric column that cannot hold the parent's id keeps its sheet value.
+- `createMissingParents` creates an absent parent from its key values. A parent
+  with other required fields, or whose own row failed, is not created.
+  `parentTables` describes parents that are not part of the plan.
+- Failed rows are reported per table with their source sheet, and the run goes
+  on. A fatal or unconfirmed write stops it. Nothing is rolled back by itself.
+  Plans with cycle, mapping or extraction-conflict issues, and `previewOnly`
+  plans, are refused.
+- The `ImportRunManifest` is plain JSON: the created ids and the rows as they
+  were before each update, per table. For one table, `executeImportRun` wraps
+  `writeRows` and returns the same manifest. Tracked upserts read and update row
+  by row, not through `bulkUpsert`.
+- `rollbackImportRun` works children first, restoring updated columns and
+  deleting created rows. If a table cannot be fully undone it leaves the parent
+  tables alone; retry with `remaining`. Restoring overwrites later edits to the
+  same columns. Writes counted as `unconfirmed` have no known id and must be
+  checked by hand, so `complete` stays false and their parents are kept. After
+  checking, set `unconfirmed` to 0 in `remaining` and retry.
+
 ## Preview duplicate handling
 
 Pass planned `rows` or `{ csv, table, choice, links? }` to
