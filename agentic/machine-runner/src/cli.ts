@@ -1,4 +1,4 @@
-// The runner's own command surface: `enroll`, `start`, `status`.
+// The runner's own command surface.
 //
 // It is deliberately its own binary rather than a subcommand of the
 // control-plane CLI: the runner is a daemon that needs a native `node-pty`
@@ -15,14 +15,16 @@ import os from 'os';
 import path from 'path';
 
 import { loadRunnerConfig, parseRunnerConfig, RunnerConfig } from './config';
+import { heartbeatPath } from './heartbeat';
 import { RunnerPolicy } from './policy';
+import { renderLaunchdPlist, renderSystemdUnit, runWatchdog } from './supervision';
 
 /** Env var carrying the enrollment token, for non-interactive installs. */
 export const TOKEN_ENV = 'MACHINE_ENROLLMENT_TOKEN';
 
 /** Where the runner keeps its config when nothing says otherwise. */
-export function defaultConfigPath(): string {
-  return process.env.MACHINE_RUNNER_CONFIG || path.join(os.homedir(), '.machine-runner/config.json');
+export function defaultConfigPath(env: NodeJS.ProcessEnv = process.env): string {
+  return env.MACHINE_RUNNER_CONFIG || path.join(os.homedir(), '.machine-runner/config.json');
 }
 
 export interface CliIo {
@@ -121,7 +123,8 @@ export function writeEnrollment(
   );
   const next = parseRunnerConfig({
     enrollments: [...others, enrollment],
-    policy: existing?.policy ?? policy
+    policy: existing?.policy ?? policy,
+    alert: existing?.alert
   });
   fs.mkdirSync(path.dirname(configPath), { recursive: true, mode: 0o700 });
   // 0600 on the file: it holds the enrollment token until the first exchange
@@ -168,6 +171,43 @@ function status(flags: Record<string, string | true>, io: CliIo): void {
   }
 }
 
+function flagOr(flags: Record<string, string | true>, name: string, fallback: string): string {
+  return name in flags ? requireFlag(flags, name) : fallback;
+}
+
+function supervise(flags: Record<string, string | true>, io: CliIo): void {
+  const platform = requireFlag(flags, 'platform');
+  if (platform !== 'launchd' && platform !== 'systemd') {
+    throw new Error('machine-runner: --platform must be launchd or systemd');
+  }
+  const configPath = path.resolve(flagOr(flags, 'config', defaultConfigPath(io.env)));
+  const label = flagOr(flags, 'label', 'io.constructive.machine-runner');
+  const options = {
+    programArguments: [
+      path.resolve(flagOr(flags, 'node', process.execPath)),
+      path.resolve(flagOr(flags, 'entry', path.join(__dirname, 'run.js'))),
+      'start', '--config', configPath
+    ] as const,
+    ...('log-dir' in flags ? {
+      stdoutPath: path.resolve(requireFlag(flags, 'log-dir'), 'machine-runner.out.log'),
+      stderrPath: path.resolve(requireFlag(flags, 'log-dir'), 'machine-runner.err.log')
+    } : {})
+  };
+  io.out(platform === 'launchd'
+    ? renderLaunchdPlist({ ...options, label }).trimEnd()
+    : renderSystemdUnit({ ...options, description: label }).trimEnd());
+}
+
+async function watchdog(flags: Record<string, string | true>, io: CliIo): Promise<void> {
+  const configPath = flagOr(flags, 'config', defaultConfigPath(io.env));
+  const maxAgeMs = 'max-age-ms' in flags ? Number(requireFlag(flags, 'max-age-ms')) : undefined;
+  const result = await runWatchdog({ heartbeatFile: heartbeatPath(configPath), maxAgeMs });
+  io.out(JSON.stringify(result));
+  if (result.status !== 'ok') {
+    throw new Error(`machine-runner: heartbeat ${result.status}: ${result.reason}`);
+  }
+}
+
 export const RUNNER_USAGE = `machine-runner <command>
 
   enroll --relay <wss://host> --machine <uuid> --database <uuid> [--config <path>]
@@ -175,7 +215,12 @@ export const RUNNER_USAGE = `machine-runner <command>
          reads the enrollment token from stdin or ${TOKEN_ENV} — never from argv
 
   start  [--config <path>]   dial the relay and serve sessions
-  status [--config <path>]   what this runner is enrolled in (never secrets)`;
+  status [--config <path>]   what this runner is enrolled in (never secrets)
+  supervise --platform launchd|systemd [--config <path>] [--label <name>]
+            [--node <path>] [--entry <path>] [--log-dir <dir>]
+            print a supervisor configuration
+  watchdog [--config <path>] [--max-age-ms <ms>]
+           check the heartbeat and exit non-zero if unhealthy`;
 
 /**
  * Run everything except `start`, which the entrypoint owns because it takes over
@@ -191,6 +236,12 @@ export async function runRunnerCli(argv: string[], io: CliIo): Promise<boolean> 
     return true;
   case 'status':
     status(flags, io);
+    return true;
+  case 'supervise':
+    supervise(flags, io);
+    return true;
+  case 'watchdog':
+    await watchdog(flags, io);
     return true;
   case 'help':
   case '--help':

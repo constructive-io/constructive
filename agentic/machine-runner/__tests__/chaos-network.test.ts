@@ -5,10 +5,11 @@
 import { encodeFrame } from '@constructive-db/machine-protocol';
 import { Logger } from '@pgpmjs/logger';
 import fs from 'fs';
+import { LookupFunction } from 'net';
 import os from 'os';
 import path from 'path';
 
-import { diagnoseNetwork, MachineRunner, NetworkProbes, RunnerAlert } from '../src';
+import { diagnoseNetwork, EnrollmentRunner, MachineRunner, NetworkProbes, RunnerAlert } from '../src';
 
 type Network = 'up' | 'down' | 'dns-broken';
 
@@ -19,9 +20,11 @@ jest.mock('ws', () => {
   class FakeSocket extends EventEmitter {
     static OPEN = 1;
     readyState = 0;
+    lookup?: LookupFunction;
 
-    constructor(_url: URL, options: { handshakeTimeout: number }) {
+    constructor(_url: URL, options: { handshakeTimeout: number; lookup?: LookupFunction }) {
       super();
+      this.lookup = options.lookup;
       mockRelay.dials.push(Date.now());
       mockRelay.sockets.push(this);
       if (mockRelay.network === 'up') {
@@ -108,6 +111,22 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+it.each(['wss:', 'https:', 'ws:'])('attaches the DNS fallback only to TLS relay dials (%s)', protocol => {
+  const lookup = jest.fn();
+  const runner = new EnrollmentRunner({
+    enrollment: { machineId: 'm', relayUrl: `${protocol}//relay.example.com`, token: 't', database: 'd' },
+    policy: { allowedCommands: [], cwd: process.cwd() },
+    logger: new Logger('runner-chaos'),
+    lookup
+  });
+  try {
+    runner.start();
+    expect(mockRelay.sockets[0].lookup).toBe(protocol === 'ws:' ? undefined : lookup);
+  } finally {
+    runner.stop();
+  }
+});
 
 it('notices a half-open socket, keeps dialing for 15 minutes, alerts once and reconnects', async () => {
   const { runner, alerts } = boot(probes({ reachIp: async () => false, lookup: notFound, resolveDirect: notFound as any }));

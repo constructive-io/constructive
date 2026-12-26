@@ -34,10 +34,12 @@ import {
   SignalName
 } from '@constructive-db/machine-protocol';
 import { Logger } from '@pgpmjs/logger';
+import { LookupFunction } from 'net';
 import { WebSocket } from 'ws';
 
 import { Enrollment } from './config';
-import { Diagnosis, diagnoseNetwork } from './diagnose';
+import { diagnoseNetwork, Diagnosis } from './diagnose';
+import { createResilientLookup, DnsFallbackCache } from './dns';
 import { listPath, PathAccessError, readPath } from './files';
 import { RunnerHealth, RunnerState, writeHeartbeat } from './heartbeat';
 import { PolicyViolationError, resolveSpawn, RunnerPolicy } from './policy';
@@ -106,6 +108,8 @@ export interface EnrollmentRunnerOptions {
   /** Called once per outage, and at once for a failure retrying cannot fix. */
   onAlert?: (alert: RunnerAlert) => void;
   diagnose?: (relayUrl: string, cause: string) => Promise<Diagnosis>;
+  lookup?: LookupFunction;
+  dnsCache?: DnsFallbackCache;
 }
 
 export interface RunnerAlert {
@@ -116,6 +120,21 @@ export interface RunnerAlert {
   /** The failing layer, when it has been diagnosed. */
   layer?: Diagnosis['layer'];
   detail: string;
+}
+
+function relayLookup(logger: Logger, cache?: DnsFallbackCache): LookupFunction {
+  return createResilientLookup({
+    cache,
+    onEvent: event => {
+      if (event.type === 'fallback') {
+        logger.warn(`machine-runner: DNS lookup for ${event.hostname} failed; dialing cached IP ${event.record.address}`);
+      } else {
+        const { flushed, adminRequired, detail } = event.result;
+        if (flushed) logger.info(`machine-runner: DNS cache flushed after lookup failed for ${event.hostname}; retrying`);
+        else logger.warn(`machine-runner: DNS cache flush failed${adminRequired ? ' (administrator privileges required)' : ''}: ${detail}`);
+      }
+    }
+  });
 }
 
 /** The connection for one enrollment: dial, serve sessions, redial on drop. */
@@ -142,6 +161,7 @@ export class EnrollmentRunner {
   private readonly alertAfterMs: number;
   private readonly onAlert?: (alert: RunnerAlert) => void;
   private readonly diagnose: (relayUrl: string, cause: string) => Promise<Diagnosis>;
+  private readonly lookup: LookupFunction;
   private attempts = 0;
   private enrollmentRejections = 0;
   private requestRejections = 0;
@@ -169,6 +189,7 @@ export class EnrollmentRunner {
     this.alertAfterMs = options.alertAfterMs ?? ALERT_AFTER_MS;
     this.onAlert = options.onAlert;
     this.diagnose = options.diagnose ?? diagnoseNetwork;
+    this.lookup = options.lookup ?? relayLookup(this.logger, options.dnsCache);
   }
 
   start(): void {
@@ -356,9 +377,12 @@ export class EnrollmentRunner {
   private connect(): void {
     const { relayUrl, machineId, database } = this.enrollment;
     const url = new URL(RUNNER_CONNECT_PATH, relayUrl);
+    const secure = url.protocol === 'wss:' || url.protocol === 'https:';
     const secret = this.secret();
     const ws = new WebSocket(url, {
       handshakeTimeout: this.handshakeTimeoutMs,
+      // Only TLS can authenticate the relay when dialing a cached address.
+      ...(secure ? { lookup: this.lookup } : {}),
       headers: {
         authorization: `Bearer ${secret}`,
         [HEADER_MACHINE_ID]: machineId,
@@ -728,8 +752,9 @@ export class MachineRunner {
     this.logger = options.logger;
     this.heartbeatFile = heartbeatFile;
     this.heartbeatIntervalMs = heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
+    const lookup = runnerOptions.lookup ?? relayLookup(this.logger, runnerOptions.dnsCache);
     this.runners = enrollments.map(
-      enrollment => new EnrollmentRunner({ ...runnerOptions, enrollment })
+      enrollment => new EnrollmentRunner({ ...runnerOptions, enrollment, lookup })
     );
   }
 
