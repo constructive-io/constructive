@@ -1,5 +1,5 @@
 import { linkKey, snakeName } from '../app-spec/names';
-import { loadAppSpecSchemaWithSource, type LoadAppSpecSchemaOptions } from '../app-spec/schema-loader';
+import { type LoadAppSpecSchemaOptions,loadAppSpecSchemaWithSource } from '../app-spec/schema-loader';
 import { scopeAccessErrors, scopeColumn, scopeOfAccess } from '../app-spec/scope-access';
 import { plannedScopeTree, scopeFeatureErrors, type ScopeInfo } from '../app-spec/scope-tree';
 import type { SpecModel } from '../app-spec/spec-model';
@@ -82,12 +82,12 @@ function fileRefScope(node: BlueprintNode): string | null {
   return typeof scope === 'string' ? scope : null;
 }
 
-function extraScopeStorageEntityTypes(
+function scopeStorageEntityTypes(
   spec: AppSpec,
   tables: readonly BlueprintTable[],
   scopes: readonly ScopeInfo[],
-  existingEntityTypes: readonly unknown[] = []
-): unknown[] {
+  existingEntityTypes: NonNullable<CuratedBlueprint['entity_types']> = []
+) {
   const needed = new Set<string>();
   for (const table of tables) {
     for (const node of table.nodes ?? []) {
@@ -96,29 +96,16 @@ function extraScopeStorageEntityTypes(
     }
   }
   for (const { panels } of Object.values(spec.ui?.resources ?? {})) {
-    if (
-      panels?.show.includes('files') &&
-      !scopes.find((info) => info.scope === panels.scope)?.files
-    ) {
-      needed.add(panels.scope);
-    }
+    if (panels?.show.includes('files')) needed.add(panels.scope);
   }
-  const existingPrefixes = new Set(
-    existingEntityTypes
-      .map((entry) =>
-        entry && typeof entry === 'object' && 'prefix' in entry
-          ? (entry as { prefix?: unknown }).prefix
-          : undefined
-      )
-      .filter((prefix): prefix is string => typeof prefix === 'string')
-  );
-  const extras: unknown[] = [];
+
+  const entityTypes = new Map(existingEntityTypes.map((entry) => [entry.prefix, entry] as const));
   for (const scope of needed) {
-    if (!existingPrefixes.has(scope)) {
-      extras.push(...scopeStorageBlueprint(scope).entity_types);
-    }
+    if (scopes.find((info) => info.scope === scope)?.files) continue;
+    const [entry] = scopeStorageBlueprint(scope).entity_types;
+    entityTypes.set(scope, { ...entityTypes.get(scope), ...entry });
   }
-  return extras;
+  return [...entityTypes.values()];
 }
 
 function buildEntitiesAndLinks(
@@ -168,13 +155,13 @@ function buildEntitiesAndLinks(
     const scoped =
       scopedSide && sideColumn && !('problem' in sideColumn)
         ? accessPlan(scopedSide.access, {
-            kind: 'inherited',
-            scope: sideColumn.scope,
-            field: sideColumn.field,
-            via: { field: linkKey(scopedSide.name), to: scopedSide.name, onDelete: 'cascade' },
-            parent: scopedSide.name,
-            ...(sideColumn.kind !== 'workspace' && { membershipType: sideColumn.membershipType })
-          })
+          kind: 'inherited',
+          scope: sideColumn.scope,
+          field: sideColumn.field,
+          via: { field: linkKey(scopedSide.name), to: scopedSide.name, onDelete: 'cascade' },
+          parent: scopedSide.name,
+          ...(sideColumn.kind !== 'workspace' && { membershipType: sideColumn.membershipType })
+        })
         : undefined;
     const built = linkTable(
       link,
@@ -244,28 +231,19 @@ export async function planAppSpec(
     const baseTables = [...curatedTables(bp).keys()];
     const extended = spec.backend.extend
       ? buildEntitiesAndLinks(
-          spec.backend.extend.entities ?? [],
-          spec.backend.extend.links,
-          checked.model,
-          scopes,
-          bp,
-          warnings
-        )
+        spec.backend.extend.entities ?? [],
+        spec.backend.extend.links,
+        checked.model,
+        scopes,
+        bp,
+        warnings
+      )
       : { tables: [], relations: [] };
 
     const allTables = [...(bp.tables ?? []), ...extended.tables];
     const allRelations = [...(bp.relations ?? []), ...extended.relations];
     const extraTableNames = (spec.backend.extend?.entities ?? []).map((e) => e.name);
-    const extraEntityTypes = extraScopeStorageEntityTypes(
-      spec,
-      extended.tables,
-      scopes,
-      bp.entity_types
-    );
-    const entityTypes =
-      bp.entity_types || extraEntityTypes.length > 0
-        ? [...(bp.entity_types ?? []), ...extraEntityTypes]
-        : undefined;
+    const entityTypes = scopeStorageEntityTypes(spec, extended.tables, scopes, bp.entity_types);
 
     return {
       ok: true,
@@ -279,7 +257,7 @@ export async function planAppSpec(
         tables: allTables,
         relations: allRelations,
         ...(bp.storage ? { storage: bp.storage } : {}),
-        ...(entityTypes ? { entity_types: entityTypes } : {})
+        ...(bp.entity_types || entityTypes.length > 0 ? { entity_types: entityTypes } : {})
       },
       summary: {
         name: spec.name,
@@ -315,7 +293,7 @@ export async function planAppSpec(
     undefined,
     warnings
   );
-  const extraEntityTypes = extraScopeStorageEntityTypes(spec, built.tables, scopes);
+  const entityTypes = scopeStorageEntityTypes(spec, built.tables, scopes);
   const slug = snakeName(spec.name) || 'app';
   return {
     ok: true,
@@ -328,7 +306,7 @@ export async function planAppSpec(
       ...(spec.tagline ? { description: spec.tagline } : {}),
       tables: built.tables,
       relations: built.relations,
-      ...(extraEntityTypes.length > 0 ? { entity_types: extraEntityTypes } : {})
+      ...(entityTypes.length > 0 ? { entity_types: entityTypes } : {})
     },
     summary: {
       name: spec.name,
