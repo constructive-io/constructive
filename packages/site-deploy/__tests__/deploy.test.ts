@@ -656,8 +656,9 @@ describe('platform scope', () => {
   it('deploys, previews and publishes through the platform-prefixed operations', async () => {
     const storage = createMockServer();
     const site = createMockServer();
+    const platformBase = { siteId: base.siteId };
     const result = await deploySite({
-      ...base,
+      ...platformBase,
       scope: 'platform',
       api: site.api,
       uploadApi: storage.uploadApi,
@@ -679,6 +680,12 @@ describe('platform scope', () => {
       'updatePlatformSite',
     ]);
     expect(site.activeCommitId).toBe(result.commitId);
+    expect(site.firstCall('createPlatformSiteRelease')).toMatchObject({
+      input: { platformSiteRelease: { siteId: base.siteId } },
+    });
+    expect(
+      (site.firstCall('createPlatformSiteRelease') as any).input.platformSiteRelease,
+    ).not.toHaveProperty('databaseId');
 
     await deploySite({
       ...base,

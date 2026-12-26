@@ -307,7 +307,8 @@ async function createRelease(
   databaseId: string | undefined,
   manifest: ReleaseManifest,
 ): Promise<WrittenRelease> {
-  if (!databaseId) {
+  // Only the tenant scope carries a scope key; a platform release has none.
+  if (scope === 'database' && !databaseId) {
     throw new DeployError(
       'MISSING_DATABASE_ID',
       `Site ${siteId} has no release yet, so databaseId is required to create one`,
