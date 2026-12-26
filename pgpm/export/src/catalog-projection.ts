@@ -24,7 +24,6 @@ export const projectCatalogApis = async (
     is_visible: r.is_published ?? false,
     database_id: r.database_id,
     name: r.name,
-    dbname: r.dbname,
     role_name: r.role_name,
     anon_role: r.anon_role,
     config: r.config ?? null
@@ -40,7 +39,6 @@ export const projectCatalogApis = async (
       is_visible: 'boolean',
       database_id: 'uuid',
       name: 'text',
-      dbname: 'text',
       role_name: 'text',
       anon_role: 'text',
       config: 'jsonb'
