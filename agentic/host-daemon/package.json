@@ -69,6 +69,7 @@
     "@agentic-kit/run-log-client": "workspace:^",
     "@constructive-db/machine-client": "workspace:^",
     "@constructive-db/machine-protocol": "workspace:^",
+    "@constructive-db/machine-runner": "workspace:^",
     "@constructive-io/sdk": "workspace:^",
     "@earendil-works/pi-coding-agent": "1.10.0",
     "ws": "^8.21.3"

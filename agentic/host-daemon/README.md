@@ -67,3 +67,36 @@ workspace file access, without any agent SDK, and
 `@constructive-db/host-daemon/drivers` is the external CLI drivers.
 `startHostHttpServer` serves callers from the relay only when it is given
 `authorizeRemoteClient`.
+
+## Terminals
+
+A shell on the machine, opened from elsewhere, is off until you switch it on here:
+
+```
+constructive-host terminal on
+constructive-host terminal add test "cd ~/app && npm test"
+constructive-host terminal remove test
+constructive-host terminal off
+```
+
+Restart the daemon after a change. A new enrollment starts with terminals off.
+
+`on` stores your login shell. A caller names a shell or a stored command and sends
+no program, argument, folder or environment of its own. `config.json` holds the
+rest: under `terminal`, `cwd` (default: your home folder), more `shells`, and `env`
+with `allow` (which of the daemon's variables a program sees) and `set`.
+
+- A session goes on when no window shows it. At most 8 run at once; the last 8 that
+  ended can be read for ten minutes. Each keeps its last 256 KiB of output.
+- A program waits when the window that types in it is behind, at most ten seconds
+  for a window that takes nothing.
+- When the machine is revoked or another host takes its place, its sessions are
+  ended and none is started until the relay accepts it again.
+- Ending a session is like closing an ssh connection. What ignores the hang-up goes
+  on, for example a program under `nohup` or `setsid`, also in the foreground of a
+  shell. Only the shell itself, or a stored command, is killed after two seconds.
+- When the daemon itself is killed, its shells end, but stored commands go on and no
+  list shows them any more. A service manager that ends the whole group, as systemd
+  does, ends them too.
+- Terminals need `node-pty`, an optional dependency. Without it the daemon says so
+  once and does everything else.

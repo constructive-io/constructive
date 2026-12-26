@@ -373,6 +373,9 @@ importers:
       '@constructive-db/machine-protocol':
         specifier: workspace:^
         version: link:../machine-protocol/dist
+      '@constructive-db/machine-runner':
+        specifier: workspace:^
+        version: link:../machine-runner/dist
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist

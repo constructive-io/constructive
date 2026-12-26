@@ -371,6 +371,10 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
         return;
       }
 
+      if (parts[0] === 'term' || url.searchParams.get('topic')?.startsWith('term.')) {
+        throw new HttpError(404, 'terminals are off on this machine', 'terminals_off');
+      }
+
       if (method === 'GET' && url.pathname === '/events/stream') {
         // Only Desktop serves this topic.
         if (url.searchParams.get('topic') === 'desktop') {

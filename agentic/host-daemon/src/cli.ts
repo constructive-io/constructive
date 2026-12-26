@@ -11,10 +11,13 @@
 //   constructive-host add-root /another/path
 //   constructive-host start [--harness pi|scripted|antigravity|codex|acp:<command>]
 //   constructive-host status
+//   constructive-host terminal on|off|add|remove
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+import type { TerminalPolicy } from '@constructive-db/machine-runner/terminal';
 
 import type { HarnessId } from './contracts.js';
 import type { PermissionMode } from './contracts.js';
@@ -40,6 +43,8 @@ import { startHostHttpServer } from './http-server.js';
 import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
 import { createPiHostHarness } from './pi-harness.js';
 import { createRunLogSyncMirror, type RunLogSyncMirror } from './sync-mirror.js';
+import { TERM_CAPABILITY, TerminalModule } from './term.js';
+import { changeTerminalPolicy, describeTerminalPolicy } from './term-policy.js';
 import { ConstructiveTunnelTransport } from './tunnel-transport.js';
 import { overlaps, prepareRoots } from './workspace-roots.js';
 
@@ -55,6 +60,8 @@ export interface HeadlessHostConfig {
   permissionMode?: PermissionMode;
   harness?: string;
   syncEndpoint?: string;
+  /** Present when the owner switched terminals on, here on this machine. */
+  terminal?: TerminalPolicy;
 }
 
 export interface ResolveCliHarnessOptions {
@@ -545,8 +552,27 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         permissionMode: modeRes.effective,
         ...(cfg.harness ? { harness: cfg.harness } : {}),
         ...(stopped ? { stopped } : {}),
+        terminal: describeTerminalPolicy(cfg.terminal),
       }),
     );
+    return 0;
+  }
+
+  if (cmd === 'terminal') {
+    const cfg = loadHeadlessConfig(dir);
+    if (!cfg) {
+      console.error(`No enrollment found at ${dir}. Run 'constructive-host enroll' first.`);
+      return 1;
+    }
+    try {
+      cfg.terminal = changeTerminalPolicy(cfg.terminal, words);
+    } catch (err) {
+      console.error((err as Error).message);
+      return 1;
+    }
+    saveHeadlessConfig(cfg, dir);
+    console.log(JSON.stringify({ terminal: describeTerminalPolicy(cfg.terminal) }));
+    console.log('Restart constructive-host to use it.');
     return 0;
   }
 
@@ -602,6 +628,12 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
       };
     }
 
+    const terminals =
+      cfg.terminal &&
+      (await TerminalModule.create(cfg.terminal).catch((err: Error): undefined => {
+        console.warn(`[constructive-host] terminals cannot run on this machine: ${err.message}`);
+      }));
+
     const syncEndpoint =
       flags['sync-endpoint']?.[0] ??
       flags['sync-url']?.[0] ??
@@ -640,6 +672,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
       onFactsChanged: (facts) => {
         transport?.updateFacts(facts);
       },
+      extraCapabilities: () => (terminals ? [TERM_CAPABILITY] : []),
       ...(mcpServer ? { mcpServer } : {}),
       ...(mirror ? { mirror } : {}),
       onTurnDegraded: (detail) => {
@@ -651,6 +684,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
       controller: engine,
       authorizeRemoteClient: (clientId) =>
         clientId !== undefined && clientId === cfg.ownerId && clientId === transport?.ownerId,
+      ...(terminals ? { extraRouteHandler: terminals.handler } : {}),
     });
     const tunnel = new ConstructiveTunnelTransport({
       relayUrl: cfg.relayUrl,
@@ -686,6 +720,12 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         engine.resumeWork();
       }
     });
+    if (terminals) {
+      tunnel.onStatus((status) => {
+        if (status === 'revoked' || status === 'replaced') void terminals.stopWork();
+        if (status === 'online') terminals.resumeWork();
+      });
+    }
     tunnel.start();
 
     await new Promise<void>((resolve) => {
@@ -695,6 +735,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         stopping = true;
         void tunnel
           .stop()
+          .then(() => terminals?.stopWork())
           .then(() => httpServer.close())
           .then(() => engine.dispose())
           .then(() => mirror?.flush().catch(() => {}))
@@ -709,7 +750,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
   }
 
   console.log(
-    'constructive-host <enroll|add-root|start|status>\n  start options: --harness pi|scripted|antigravity|codex|acp:<command> [--acp-arg <arg>] [--sync-url <url>]',
+    'constructive-host <enroll|add-root|start|status|terminal>\n  start options: --harness pi|scripted|antigravity|codex|acp:<command> [--acp-arg <arg>] [--sync-url <url>]',
   );
   return 0;
 }

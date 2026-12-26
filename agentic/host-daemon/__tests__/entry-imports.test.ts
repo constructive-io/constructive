@@ -24,6 +24,16 @@ test('core loads no agent SDK, no GraphQL and no run log', () => {
   expect(packagesOf('core.ts')).toEqual(['@constructive-db/machine-protocol', 'ws']);
 });
 
+test('the terminal module knows no chat, no engine and no agent', () => {
+  const imports = [...fs.readFileSync(path.join(SRC, 'term.ts'), 'utf8').matchAll(/^(?:import|\}) [^;]*?'([^']+)';/gm)];
+  expect(imports.map(([, spec]) => spec)).toEqual([
+    'node:crypto',
+    'node:http',
+    '@constructive-db/machine-runner/terminal',
+    './http-server.js',
+  ]);
+});
+
 test('the drivers load no package at all', () => {
   expect(packagesOf('drivers/index.ts')).toEqual([]);
   expect(packagesOf('drivers/fallback-models.ts')).toEqual([]);
