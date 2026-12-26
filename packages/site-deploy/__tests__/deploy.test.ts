@@ -78,6 +78,17 @@ describe('deploySite', () => {
     expect(server.countOf('createSiteRelease')).toBe(1);
   });
 
+  it('uses the supplied upload API for tickets and confirmation without sending release writes there', async () => {
+    const storage = createMockServer();
+    const site = createMockServer();
+    await deploySite({ ...base, api: site.api, uploadApi: storage.api, putObject: storage.putObject, source: build });
+
+    expect(storage.countOf('uploadSiteFiles')).toBeGreaterThan(1);
+    expect(storage.countOf('createSiteRelease')).toBe(0);
+    expect(site.countOf('uploadSiteFiles')).toBe(0);
+    expect(site.countOf('createSiteRelease')).toBe(1);
+  });
+
   it('patches the existing row on later deploys instead of creating a second one', async () => {
     const server = createMockServer({
       release: {

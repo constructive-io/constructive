@@ -190,14 +190,14 @@ describe('headless fast-app CLI commands', () => {
     expect(buildJson.outDir).toBe('dist');
   });
 
-  async function startFakeControlPlane(handler: (query: string, variables?: Record<string, unknown>) => unknown) {
+  async function startFakeControlPlane(handler: (query: string, variables?: Record<string, unknown>, requestPath?: string) => unknown) {
     const server = http.createServer((req, res) => {
       let body = '';
       req.on('data', (chunk) => (body += chunk));
       req.on('end', () => {
         const { query = '', variables = {} } = JSON.parse(body || '{}');
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify(handler(query, variables)));
+        res.end(JSON.stringify(handler(query, variables, req.url)));
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -217,11 +217,11 @@ describe('headless fast-app CLI commands', () => {
     };
   }
 
-  function bindDatabase(id: string, name: string, endpoint = 'https://records.example.test/query') {
+  function bindDatabase(id: string, name: string, endpoint = 'https://records.example.test/query', storageEndpoint?: string) {
     const endpoints = publishedApiRows(endpoint).map(({ name, serviceUrl }) => ({
       name: name === 'api' ? 'app' : name,
       kind: 'graphql',
-      url: serviceUrl
+      url: name === 'storage' && storageEndpoint ? storageEndpoint : serviceUrl
     }));
     writeBinding(project, { database: { id, name }, endpoints }, 'fake.test', stash);
   }
@@ -324,13 +324,14 @@ describe('headless fast-app CLI commands', () => {
     const appSite = { id: 'app-1', name: 'demoapp-ab12', isLocked: false, bucketId: 'bucket-1' };
     const provisioned: unknown[] = [];
     const uploadedTo: unknown[] = [];
-    const fake = await startFakeControlPlane((query, variables) => {
+    const sitePaths: Array<string | undefined> = [];
+    const fake = await startFakeControlPlane((query, variables, requestPath) => {
       const input = variables?.input as { siteId?: string; files?: unknown[] } | undefined;
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       if (query.includes('siteSurfaceModules')) return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
       if (query.includes('__type')) return { data: { __type: { fields: [] } } };
       if (query.includes('uploadSiteFiles')) {
-        uploadedTo.push(input?.siteId);
+        uploadedTo.push({ siteId: input?.siteId, requestPath });
         return { data: { uploadSiteFiles: { files: input?.files?.map(() => ({ uploadUrl: null as string | null, deduplicated: true, pending: false })) } } };
       }
       if (query.includes('sitesProvisionStaticSite')) {
@@ -344,12 +345,15 @@ describe('headless fast-app CLI commands', () => {
         };
       }
       if (query.includes('sitesSiteOrigin')) return { data: { sitesSiteOrigin: 'https://app.example.test' } };
-      if (/\bsites\b/.test(query)) return { data: { sites: { nodes: hasAppSite ? [accountSite, appSite] : [accountSite] } } };
+      if (/\bsites\b/.test(query)) {
+        sitePaths.push(requestPath);
+        return { data: { sites: { nodes: hasAppSite ? [accountSite, appSite] : [accountSite] } } };
+      }
       return { data: {} };
     });
     try {
       const dbId = 'd0000000-0000-4000-8000-000000000010';
-      bindDatabase(dbId, 'demoapp', fake.ep);
+      bindDatabase(dbId, 'demoapp', fake.ep, new URL('/storage/tickets', fake.ep).href);
       saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
       const outDir = path.join(project, 'site');
       fs.mkdirSync(outDir, { recursive: true });
@@ -358,7 +362,8 @@ describe('headless fast-app CLI commands', () => {
       const res = await run(['app', 'deploy', '--yes', '--skip-build', '--skip-live-check', '--out-dir', outDir]);
       expect(res.json).toMatchObject({ data: { site: { siteId: deployedSiteId, extraSites: [] } } });
       expect(res.code).toBe(0);
-      expect(uploadedTo).toEqual([deployedSiteId]);
+      expect(uploadedTo).toEqual([{ siteId: deployedSiteId, requestPath: '/storage/tickets' }]);
+      expect(new Set(sitePaths)).toEqual(new Set(['/graphql']));
       expect(provisioned).toHaveLength(hasAppSite ? 0 : 1);
       expect(readBuildRecord(project)).toMatchObject({ siteId: deployedSiteId });
     } finally {

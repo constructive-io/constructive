@@ -128,7 +128,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
 
   // 3. Register the bytes and learn which ones are missing.
   const uploadOptions = {
-    storage: api,
+    storage: options.uploadApi ?? api,
     mutation: names.bulkUploadMutation,
     siteId,
     batchSize,

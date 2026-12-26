@@ -1367,6 +1367,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
     }
 
+    appEndpoint(app.api, 'storage');
     const appDir = appDirOf(ctx.cwd);
     const detectedOut = detectAppOutDir(appDir);
     const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', detectedOut));
@@ -1404,6 +1405,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
     }
 
+    const storageEndpoint = appEndpoint(app.api, 'storage');
     const existingBuild = readBuildRecord(ctx.cwd);
     const deployRevision = planned.willBuild ? (existingBuild?.revision ?? 0) : undefined;
     if (planned.willBuild) {
@@ -1438,6 +1440,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       databaseId: app.database.id,
       databaseName: app.database.name,
       dataEndpoint: endpoints.appEndpoint,
+      storageEndpoint,
       ownerBearer: app.signIn.accessToken,
       projectName: existingBuild?.specName ?? app.database.name,
       boundSite: existingBuild?.siteId ? { siteId: existingBuild.siteId } : null,
