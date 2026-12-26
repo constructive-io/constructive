@@ -41,6 +41,15 @@ describe('endpointsFromApiRows', () => {
     expect(() => endpointsFromApiRows([...rows, rows[0]], 'myapp')).toThrow('multiple published api APIs');
   });
 
+  it('prefers api to app when both are published, regardless of row ordering', () => {
+    const app = { name: 'app', serviceUrl: 'https://app.example.test/data' };
+    const rows = publishedApiRows();
+    expect(endpointsFromApiRows([app, ...rows], 'myapp').app.endpoint).toBe(PUBLISHED_DATA_ENDPOINT);
+    expect(endpointsFromApiRows([...rows, app], 'myapp').app.endpoint).toBe(PUBLISHED_DATA_ENDPOINT);
+    expect(endpointsFromApiRows([app, ...rows.slice(1)], 'myapp').app.endpoint).toBe(app.serviceUrl);
+    expect(() => endpointsFromApiRows([...rows, app, app], 'myapp')).toThrow('multiple published app APIs');
+  });
+
   it('retains other named service URLs without requiring optional URLs that are not published yet', () => {
     const reports = 'https://billing.example.test/reports';
     const targets = endpointsFromApiRows([

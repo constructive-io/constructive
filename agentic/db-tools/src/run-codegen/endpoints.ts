@@ -71,14 +71,17 @@ export function endpointsFromApiRows(
     const apiName = row?.name;
     if (!apiName) continue;
     const target = apiName === 'api' ? 'app' : apiName;
-    if (targets.has(target)) throw new Error(`The database ${databaseName} has multiple published ${apiName} APIs.`);
+    if (targets.has(apiName)) throw new Error(`The database ${databaseName} has multiple published ${apiName} APIs.`);
     const endpoint = row.serviceUrl;
     if (endpoint && !safeEndpointUrl(endpoint)) {
       throw new Error(`The database ${databaseName} has an unsafe serviceUrl for its ${apiName} API.`);
     }
     const tags = Object.hasOwn(TARGET_TAGS, target) ? TARGET_TAGS[target] ?? [] : [];
-    targets.set(target, endpoint ? { endpoint, kind: 'graphql', tags: [...tags] } : undefined);
+    targets.set(apiName, endpoint ? { endpoint, kind: 'graphql', tags: [...tags] } : undefined);
   }
+  const api = targets.get('api');
+  if (api) targets.set('app', api);
+  targets.delete('api');
   const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets.get(target));
   if (missing.length) throw new Error(`The database ${databaseName} has no published ${missing.join(', ')} endpoint.`);
   const ordered = new Set([...ENDPOINT_TARGET_NAMES, ...Array.from(targets.keys()).sort()]);
