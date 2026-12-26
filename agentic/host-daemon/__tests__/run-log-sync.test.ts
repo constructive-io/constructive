@@ -549,9 +549,11 @@ it('is what the CLI does for a chat the owner makes', async () => {
   for (const level of ['log', 'warn'] as const) jest.spyOn(console, level).mockImplementation(() => {});
   const relay = await startRelay();
   const { id: machineId, secret } = platform.machine;
+  platform.machines = 'appMachines';
   saveHeadlessConfig(
     {
       apiUrl: platform.url,
+      machines: 'appMachines',
       relayUrl: relay.url,
       databaseId: 'db',
       machineId,
@@ -572,6 +574,9 @@ it('is what the CLI does for a chat the owner makes', async () => {
     await call('POST', `/chats/${id}/prompt`, { text: 'hello' });
     await until(async () => platform.runs[0]?.status === 'idle');
     expect(platform.entriesOf(id).map(gist)).toEqual(['session', 'user hello', 'assistant Echo[0]: hello']);
+    expect(new Set(platform.calls.map(({ verb }) => verb))).toEqual(
+      new Set(['appMachinesHostOpenTask', 'appMachinesHostAppend', 'appMachinesHostSetState']),
+    );
   } finally {
     process.emit('SIGTERM');
     await running;

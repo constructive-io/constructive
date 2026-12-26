@@ -104,6 +104,16 @@ test('waits for a platform that is away', async () => {
   expect(platform.calls).toHaveLength(3);
 });
 
+test('calls a machines table by the name it has in that database', async () => {
+  platform.answer = () => ({ body: { data: { appMachinesHostPair: { result: 'owner' } } } });
+  expect(await pair('--machines', 'appMachines')).toBe(0);
+  expect(platform.calls[0].query).toContain('($input: AppMachinesHostPairInput!) { appMachinesHostPair(');
+  expect(loadHeadlessConfig(dir)!.machines).toBe('appMachines');
+
+  expect(await pair('--machines', 'x(input:{}){a}')).toBe(1);
+  expect(platform.calls).toHaveLength(1);
+});
+
 test('may run twice at once', async () => {
   platform.answer = () => {
     // The other one is done first.

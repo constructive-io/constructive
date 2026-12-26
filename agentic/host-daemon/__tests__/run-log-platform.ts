@@ -136,6 +136,8 @@ export async function startRunLogPlatform() {
 
   const platform = {
     url: '',
+    /** What the names of its functions begin with. */
+    machines: 'machines',
     machine,
     threads,
     runs,
@@ -166,7 +168,7 @@ export async function startRunLogPlatform() {
       events
         .filter(({ runId }) => runs.find(({ id }) => id === runId)?.threadId === threadId)
         .map(({ entry }) => entry),
-    callsOf: (verb: string) => platform.calls.filter((call) => call.verb === `machinesHost${verb}`),
+    callsOf: (verb: string) => platform.calls.filter((call) => call.verb === `${platform.machines}Host${verb}`),
     close: () => {
       server.closeAllConnections();
       return new Promise((resolve) => server.close(resolve));
@@ -191,7 +193,7 @@ export async function startRunLogPlatform() {
     if (Buffer.byteLength(body) > MAX_BODY_BYTES) return answer(413, {});
     try {
       if (fault && fault !== 'lost') throw new Refusal(fault);
-      const result = verbs[verb](variables.input);
+      const result = verbs[verb.replace(platform.machines, 'machines')](variables.input);
       if (fault === 'lost') return void req.socket.destroy();
       answer(200, { data: { [verb]: { result } } });
     } catch (err) {

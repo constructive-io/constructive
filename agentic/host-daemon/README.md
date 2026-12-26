@@ -16,7 +16,8 @@ npm i --prefix ~/.constructive-host/app @constructive-db/host-daemon@<version> &
 
 This installs the program, trades the code for a secret of the machine's own, and
 starts it as a systemd service that comes back after a crash and on every boot, also
-when nobody logs in. When the command fails on the way, run it again.
+when nobody logs in. When the command fails on the way, run it again. The command has
+a `--machines <name>` when the database calls its table of machines something else.
 
 `constructive-host` below stands for that long path.
 

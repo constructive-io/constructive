@@ -14,6 +14,8 @@ interface Receipt {
 
 export interface TerminalReceiptsOptions {
   apiUrl: string;
+  /** What the platform's functions for machines begin with. */
+  machines?: string;
   machineId: string;
   /** The machine's own secret. */
   secret: string;
@@ -27,7 +29,7 @@ const MAX_WAITING = 1_000;
 
 /** What the platform did not take waits on disk. No terminal waits for any of this. */
 export function createTerminalReceipts(options: TerminalReceiptsOptions) {
-  const { apiUrl, machineId, secret, log = () => {} } = options;
+  const { apiUrl, machines = 'machines', machineId, secret, log = () => {} } = options;
   const file = path.join(options.stateDir, 'terminal-receipts.json');
   let waiting: Receipt[] = [];
   let isSending = false;
@@ -58,7 +60,7 @@ export function createTerminalReceipts(options: TerminalReceiptsOptions) {
       const { sessionId } = next;
       try {
         const input = { machineId, secret, ...next };
-        await callPlatform(apiUrl, 'machinesHostReportTerminal', input, { signal: closing.signal });
+        await callPlatform(apiUrl, `${machines}HostReportTerminal`, input, { signal: closing.signal });
         failures = 0;
       } catch (err) {
         // A machine that is refused waits until the relay takes it again.

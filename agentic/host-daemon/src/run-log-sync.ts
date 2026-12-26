@@ -88,6 +88,8 @@ interface Batch {
 
 export interface RunLogSyncOptions {
   apiUrl: string;
+  /** What the platform's functions for machines begin with. */
+  machines?: string;
   machineId: string;
   /** The machine's own secret. */
   secret: string;
@@ -160,7 +162,7 @@ const keyOf = (part: TranscriptEntry): string =>
     : String(part.id);
 
 export function createRunLogSync(options: RunLogSyncOptions): RunLogSync {
-  const { apiUrl, machineId, secret, interrupt, log = () => {} } = options;
+  const { apiUrl, machines = 'machines', machineId, secret, interrupt, log = () => {} } = options;
   const file = options.stateDir && path.join(options.stateDir, 'run-log.json');
   const chats = new Map<string, ChatLog>();
   const closing = new AbortController();
@@ -168,7 +170,7 @@ export function createRunLogSync(options: RunLogSyncOptions): RunLogSync {
   let blocked: 'machine' | 'database' | undefined;
 
   const call = <T>(verb: string, input: object, select?: string): Promise<T> =>
-    callPlatform<T>(apiUrl, `machinesHost${verb}`, { ...input }, { select, signal: closing.signal });
+    callPlatform<T>(apiUrl, `${machines}Host${verb}`, { ...input }, { select, signal: closing.signal });
 
   const addChat = (id: string, saved: SavedChat): ChatLog => {
     const { done, ...run } = saved;

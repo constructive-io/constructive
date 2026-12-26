@@ -14,6 +14,7 @@ let logged: string[];
 const start = () =>
   createTerminalReceipts({
     apiUrl: platform.url,
+    machines: 'orgMachines',
     machineId: platform.machine.id,
     secret: platform.machine.secret,
     stateDir: dir,
@@ -27,6 +28,7 @@ const waiting = () => fs.readFileSync(path.join(dir, 'terminal-receipts.json'), 
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-receipts-'));
   platform = await startRunLogPlatform();
+  platform.machines = 'orgMachines';
   logged = [];
 });
 

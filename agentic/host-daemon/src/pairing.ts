@@ -30,6 +30,8 @@ export interface PairingRequest {
   /** The host's own folder. */
   dir: string;
   apiUrl: string;
+  /** How the platform's functions for machines are called: `appMachines` when their table is `app_machines`. */
+  machines?: string;
   machineId: string;
   /** Works once. */
   code: string;
@@ -48,6 +50,7 @@ export const pairingFile = (dir: string) => path.join(dir, 'pairing.json');
 export async function pairMachine({
   dir,
   apiUrl,
+  machines = 'machines',
   machineId,
   code,
   secret: known,
@@ -66,7 +69,7 @@ export async function pairMachine({
   const input = { machineId, code, nextTokenHash: hashMachineToken(secret) };
   for (let attempt = 0; ; attempt++) {
     try {
-      const ownerId = await callPlatform<unknown>(apiUrl, 'machinesHostPair', input);
+      const ownerId = await callPlatform<unknown>(apiUrl, `${machines}HostPair`, input);
       if (typeof ownerId !== 'string' || !ownerId) throw new Error('The platform did not say whose machine this is.');
       return { ownerId, secret };
     } catch (err) {

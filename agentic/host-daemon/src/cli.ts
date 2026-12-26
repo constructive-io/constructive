@@ -64,6 +64,8 @@ import { overlaps, prepareRoots } from './workspace-roots.js';
 export interface HeadlessHostConfig {
   /** The platform's `remote` API, which the host calls with its own secret. */
   apiUrl: string;
+  /** What its functions for machines begin with, unless that is `machines`. */
+  machines?: string;
   relayUrl: string;
   databaseId: string;
   machineId: string;
@@ -239,7 +241,10 @@ const BOOLEAN_FLAGS = new Set(['yolo', 'scripted', 'foreground']);
 /** What each command takes besides `--dir`. */
 const COMMANDS: Record<string, { flags?: string[]; words?: true }> = {
   pair: {
-    flags: ['api', 'relay', 'database', 'machine', 'code', 'root', 'harness', 'yolo', 'permission-mode', 'foreground'],
+    flags: [
+      'api', 'machines', 'relay', 'database', 'machine', 'code',
+      'root', 'harness', 'yolo', 'permission-mode', 'foreground',
+    ],
   },
   install: {},
   uninstall: {},
@@ -505,7 +510,7 @@ const howToRestart = (dir: string) =>
 const NOT_PAIRED = 'This machine is not paired. Add it in the app and run the command that is shown there.';
 
 const PAIR_USAGE = `Usage: constructive-host pair --api <url> --relay <url> --database <id> --machine <id> --code <code>
-         [--root <dir>]... [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>] [--foreground]`;
+         [--machines <name>] [--root <dir>]... [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>] [--foreground]`;
 
 const USAGE = `Usage: constructive-host <command> [--dir <dir>]
   pair        connect this machine to your account; the app shows the whole command
@@ -543,6 +548,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     const [apiUrl, relayUrl, databaseId, machineId, code] = ['api', 'relay', 'database', 'machine', 'code'].map(
       (key) => flags[key]?.[0],
     );
+    const machines = flags.machines?.[0];
     if (!apiUrl || !relayUrl || !databaseId || !machineId || !code) {
       console.error(PAIR_USAGE);
       return 1;
@@ -553,6 +559,8 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       foreground.error ??
       refuseUrl('api', apiUrl, 'https') ??
       refuseUrl('relay', relayUrl, 'wss') ??
+      // It becomes part of the calls.
+      (machines === undefined || /^[a-z]\w*$/i.test(machines) ? undefined : `Invalid --machines "${machines}".`) ??
       (inService ? refuseService(dir, opts.program, opts.version) : undefined) ??
       (await alreadyRuns(dir, inService));
     if (problem) {
@@ -566,6 +574,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     const { ownerId, secret } = await pairMachine({
       dir,
       apiUrl,
+      machines,
       machineId,
       code,
       ...(again ? { secret: old.enrollmentToken } : {}),
@@ -575,6 +584,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
         // The new owner may be somebody else than the one who switched terminals on.
         ...(again ? { terminal: old.terminal } : {}),
         apiUrl,
+        machines,
         relayUrl,
         databaseId,
         machineId,
@@ -750,6 +760,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     const stateDir = path.join(dir, 'state');
     const platform = {
       apiUrl: cfg.apiUrl,
+      machines: cfg.machines,
       machineId: cfg.machineId,
       secret: cfg.enrollmentToken,
       stateDir,
