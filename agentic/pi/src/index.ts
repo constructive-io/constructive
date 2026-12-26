@@ -66,15 +66,6 @@ export {
   piProviderConfig,
 } from './extensions/metered-model';
 export {
-  createPermissionsExtension,
-  PERMISSION_GRANT_ENTRY,
-  PERMISSION_INTERNAL_ERROR,
-  PERMISSION_OUTPUT_WITHHELD,
-  type PermissionDecisionRecord,
-  type PermissionsExtension,
-  type PermissionsExtensionOptions,
-} from './extensions/permissions';
-export {
   createRunLogExtension,
   MIRROR_EVENTS,
   type MirrorEvent,
@@ -95,6 +86,15 @@ export {
 } from './extensions/usage-report';
 export { PI_HARNESS_ID, piHarness, type PiHarnessRun } from './harness';
 export { toPiTool, toPiTools } from './pi-tool';
+export {
+  createPermissionsExtension,
+  PERMISSION_GRANT_ENTRY,
+  PERMISSION_INTERNAL_ERROR,
+  PERMISSION_OUTPUT_WITHHELD,
+  type PermissionDecisionRecord,
+  type PermissionsExtension,
+  type PermissionsExtensionOptions,
+} from '@agentic-kit/permissions/pi';
 /**
  * The db tools' own surface, re-exported so a pi host keeps one import. The
  * package to depend on directly is `@agentic-kit/db-tools`.

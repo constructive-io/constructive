@@ -453,6 +453,10 @@ importers:
     publishDirectory: dist
 
   agentic/permissions:
+    devDependencies:
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.7.0
+        version: 1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)
     publishDirectory: dist
 
   agentic/pi:

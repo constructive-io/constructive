@@ -3,28 +3,15 @@
  * the neutral engine, ask through the run's approval channel when it must, and
  * keep secret values out of every tool result the model sees.
  *
- * Loaded by `composeRun` before the DB gate, so it decides on the input after
- * every file-based extension ran and before trusted host code. It abstains on
- * tools that are not pi built-ins: the DB gate and the host own those.
+ * Load it after every file-based extension and before trusted host code, so it
+ * decides on the input that will run. It abstains on tools that are not pi
+ * built-ins: the host and its other gates own those.
  *
  * Fails closed: an engine error blocks the call, and a redaction error
  * withholds the output (pi swallows a `tool_result` throw and would send the
  * raw output, so the catch here is the only guard).
  */
 
-import type { ApprovalChannel, ApprovalGrantScope } from '@agentic-kit/harness';
-import {
-  BUILTIN_TOOLS,
-  type Grant,
-  grantFrom,
-  type GrantStore,
-  parseGrantMatch,
-  type PermissionDecision,
-  type PermissionEngine,
-  type PermissionMode,
-  scrubEnv,
-  type Signal
-} from '@agentic-kit/permissions';
 import type {
   createBashToolDefinition,
   ExtensionAPI,
@@ -32,6 +19,19 @@ import type {
   ToolCallEvent,
   ToolResultEvent
 } from '@earendil-works/pi-coding-agent';
+
+import type { ApprovalChannel } from './approvals';
+import type { PermissionEngine } from './engine';
+import { scrubEnv } from './env';
+import { grantFrom, type GrantStore, parseGrantMatch } from './grants';
+import {
+  BUILTIN_TOOLS,
+  type Grant,
+  type GrantScope,
+  type PermissionDecision,
+  type PermissionMode,
+  type Signal
+} from './types';
 
 /** The session entry that carries one chat-scope grant. Not sent to the model. */
 export const PERMISSION_GRANT_ENTRY = 'agentic.permissions.grant';
@@ -65,7 +65,7 @@ export interface PermissionDecisionRecord {
   signals: Signal[];
   targets: { path: string; access: string; zone: string }[];
   /** On an approved ask: how far the answer reaches. */
-  scope?: 'once' | ApprovalGrantScope;
+  scope?: 'once' | GrantScope;
   actorId?: string;
   decidedAt: string;
 }
@@ -126,7 +126,7 @@ export function createPermissionsExtension(options: PermissionsExtensionOptions)
     });
   };
 
-  const remember = async (pi: ExtensionAPI, decision: AskDecision, scope: ApprovalGrantScope) => {
+  const remember = async (pi: ExtensionAPI, decision: AskDecision, scope: GrantScope) => {
     const option = decision.grantOptions.find((candidate) => candidate.scope === scope);
     if (!option) return;
     const grant = grantFrom(option);

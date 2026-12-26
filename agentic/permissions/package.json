@@ -6,6 +6,19 @@
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "module": "./esm/index.js",
+      "default": "./index.js"
+    },
+    "./pi": {
+      "types": "./pi.d.ts",
+      "module": "./esm/pi.js",
+      "default": "./pi.js"
+    },
+    "./package.json": "./package.json"
+  },
   "homepage": "https://github.com/constructive-io/constructive",
   "license": "SEE LICENSE IN LICENSE",
   "publishConfig": {
@@ -27,6 +40,17 @@
     "lint": "eslint . --fix",
     "test": "jest",
     "test:watch": "jest --watch"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=0.87.0"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.7.0"
   },
   "keywords": [
     "agentic-kit",

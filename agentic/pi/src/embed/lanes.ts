@@ -9,6 +9,11 @@
  */
 
 import type { MeteredIdentity } from '@agentic-kit/metering';
+import {
+  createPermissionsExtension,
+  type PermissionsExtension,
+  type PermissionsExtensionOptions
+} from '@agentic-kit/permissions/pi';
 import type { ExtensionFactory } from '@earendil-works/pi-coding-agent';
 
 import { createGateExtension, type GateExtension, type GateExtensionOptions } from '../extensions/gate';
@@ -17,11 +22,6 @@ import {
   type MeteredModelExtension,
   type MeteredModelExtensionOptions
 } from '../extensions/metered-model';
-import {
-  createPermissionsExtension,
-  type PermissionsExtension,
-  type PermissionsExtensionOptions
-} from '../extensions/permissions';
 import { createRunLogExtension, type RunLogExtension, type RunLogExtensionOptions } from '../extensions/run-log';
 import {
   createUsageReportExtension,

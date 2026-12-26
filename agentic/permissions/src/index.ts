@@ -3,12 +3,13 @@
  * tool-call classification, the workspace boundary, bash risk signals, modes,
  * grants, and secret redaction.
  *
- * No harness SDK is imported here. An adapter (the pi lane in `@agentic-kit/pi`)
- * calls `evaluate` on each tool call, shows `decision.prompt` through its
- * approval channel on `ask`, calls `restoreInput` before the tool runs and
- * `redactResult` after. Classification, the policy and the vault stay internal.
+ * No harness SDK is imported here. An adapter (for pi: `./pi`) calls
+ * `evaluate` on each tool call, shows `decision.prompt` through its approval
+ * channel on `ask`, calls `restoreInput` before the tool runs and `redactResult`
+ * after. Classification, the policy and the vault stay internal.
  */
 
+export type { ApprovalChannel, ApprovalOutcome, ApprovalRequest } from './approvals';
 export { commandPattern, type CommandPatternResult, parseCommandPattern } from './command-pattern';
 export { grantCaveat } from './command-prefix';
 export {

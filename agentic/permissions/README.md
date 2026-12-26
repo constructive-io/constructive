@@ -5,10 +5,11 @@ built-in tool call (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`),
 decides `allow`, `ask` or `deny` from the mode, the user's grants and a set of
 fixed lists, and keeps secret values out of everything the model sees.
 
-The package imports no harness SDK. An adapter (the pi lane in
-`@agentic-kit/pi`) does the glue: it calls `evaluate` on a tool call, shows
-`decision.prompt` through its approval channel on `ask`, calls `restoreInput`
-with the decision before the tool runs, and `redactResult` on every result.
+The package imports no harness SDK at run time. An adapter does the glue: it
+calls `evaluate` on a tool call, shows `decision.prompt` through its approval
+channel on `ask`, calls `restoreInput` with the decision before the tool runs,
+and `redactResult` on every result. The one for pi is
+`createPermissionsExtension` from `@agentic-kit/permissions/pi`.
 
 The engine keeps no state about one call between those steps. The decision is
 self-contained: an `ask` carries its card and its grant options, and the

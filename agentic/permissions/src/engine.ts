@@ -2,7 +2,7 @@
  * The permission engine: classify a tool call, decide it against the mode,
  * the grants and the fixed lists, and keep secrets out of what the model sees.
  *
- * Harness-neutral. A harness adapter (the pi lane in `@agentic-kit/pi`) owns the
+ * Harness-neutral. A harness adapter (for pi: `./pi`) owns the
  * glue: call `evaluate` on a tool call and show `decision.prompt` on an ask,
  * call `restoreInput` with the decision before the tool runs, and
  * `redactResult` on every result. The engine holds no state about one call

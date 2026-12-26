@@ -8,42 +8,20 @@
  * what lets a cloud run be approved from a browser.
  */
 
-import type { GrantScope, PermissionPrompt } from '@agentic-kit/permissions';
+import type {
+  ApprovalChannel,
+  ApprovalOutcome,
+  ApprovalRequest,
+  GrantScope,
+  PermissionPrompt
+} from '@agentic-kit/permissions';
 
-/**
- * The card for a permissions-layer request (a built-in tool such as `read` or
- * `bash`), as `@agentic-kit/permissions` builds it. A channel that sees it
- * renders this instead of its own prompt, and may offer the grant scopes.
- */
+export type { ApprovalChannel, ApprovalOutcome, ApprovalRequest };
+
+/** The card on an `ApprovalRequest` for a built-in tool such as `read` or `bash`. */
 export type ApprovalPermissionPrompt = PermissionPrompt;
 
 export type ApprovalGrantScope = GrantScope;
-
-export interface ApprovalRequest {
-  runId: string;
-  toolCallId: string;
-  toolName: string;
-  input: Record<string, unknown>;
-  /** The policy's reason for asking. */
-  reason?: string;
-  requestedAt: string;
-  /** Set by the permissions lane; absent for every other gate. */
-  permission?: ApprovalPermissionPrompt;
-}
-
-export interface ApprovalOutcome {
-  decision: 'allow' | 'deny';
-  reason?: string;
-  /** Who decided, when the channel knows. */
-  actorId?: string;
-  /** On `allow`: remember it beyond this call. Absent means once. */
-  grant?: { scope: ApprovalGrantScope };
-}
-
-export interface ApprovalChannel {
-  /** Resolves once a decision exists; may take as long as a human takes. */
-  request(request: ApprovalRequest): Promise<ApprovalOutcome>;
-}
 
 export interface PollingApprovalChannelOptions {
   /** Publish the request (insert the row, post to the API). */
