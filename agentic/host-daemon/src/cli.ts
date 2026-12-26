@@ -7,7 +7,8 @@
 // Usage:
 //   MACHINE_ENROLLMENT_TOKEN='enroll-...' constructive-host enroll \
 //     --relay <url> --machine <id> --database <dbId> --owner <userId> \
-//     --workspace /path/to/repo
+//     --root /path/to/projects
+//   constructive-host add-root /another/path
 //   constructive-host start [--harness pi|scripted|antigravity|codex|acp:<command>]
 //   constructive-host status
 
@@ -40,6 +41,7 @@ import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
 import { createPiHostHarness } from './pi-harness.js';
 import { createRunLogSyncMirror, type RunLogSyncMirror } from './sync-mirror.js';
 import { ConstructiveTunnelTransport } from './tunnel-transport.js';
+import { overlaps, prepareRoots } from './workspace-roots.js';
 
 export interface HeadlessHostConfig {
   relayUrl: string;
@@ -48,7 +50,8 @@ export interface HeadlessHostConfig {
   /** The user who set this machine up. Nobody else may control it from outside. */
   ownerId: string;
   enrollmentToken: string;
-  workspaces: string[];
+  /** The only folders workspaces may lie in. New projects go into the first. */
+  roots: string[];
   permissionMode?: PermissionMode;
   harness?: string;
   syncEndpoint?: string;
@@ -198,7 +201,9 @@ export function saveHeadlessConfig(
 ): void {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = configFilePath(dir);
-  fs.writeFileSync(file, JSON.stringify(config, null, 2), { mode: 0o600 });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(config, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, file);
 }
 
 export function loadHeadlessConfig(dir = defaultHeadlessConfigDir()): HeadlessHostConfig | null {
@@ -438,8 +443,17 @@ export function resolveStartHarnessKind(argv: string[]): {
   return { harnessKind: flags.harness?.[0] ?? (scriptedRes.value ? 'scripted' : 'pi') };
 }
 
+/** Says so and returns true when a root would open the host's own files, its secret among them. */
+function refuseRoots(roots: string[], dir: string): boolean {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const ownDir = fs.realpathSync.native(dir);
+  const bad = roots.find((root) => overlaps(root, ownDir));
+  if (bad) console.error(`${bad} cannot hold workspaces: constructive-host keeps its secret in ${ownDir}.`);
+  return bad !== undefined;
+}
+
 export async function runCli(argv: string[], opts: { version?: string } = {}): Promise<number> {
-  const { cmd, flags, flagOrder } = parseFlags(argv);
+  const { cmd, flags, flagOrder, words } = parseFlags(argv);
   const dir = flags.dir?.[0] ?? defaultHeadlessConfigDir();
 
   if (cmd === 'enroll') {
@@ -453,15 +467,16 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     const databaseId = flags.database?.[0];
     const ownerId = flags.owner?.[0];
     const enrollmentToken = process.env.MACHINE_ENROLLMENT_TOKEN?.trim();
-    const workspaces = (flags.workspace ?? [process.cwd()]).map((w) => path.resolve(w));
     const harness = flags.harness?.[0];
     const syncEndpoint = flags['sync-endpoint']?.[0] ?? flags['sync-url']?.[0];
     if (!relayUrl || !machineId || !databaseId || !ownerId || !enrollmentToken) {
       console.error(
-        'Usage: MACHINE_ENROLLMENT_TOKEN=... constructive-host enroll --relay <url> --machine <id> --database <dbId> --owner <userId> [--workspace <dir>] [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>]',
+        'Usage: MACHINE_ENROLLMENT_TOKEN=... constructive-host enroll --relay <url> --machine <id> --database <dbId> --owner <userId> [--root <dir>] [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>]',
       );
       return 1;
     }
+    const roots = prepareRoots(flags.root);
+    if (refuseRoots(roots, dir)) return 1;
     saveHeadlessConfig(
       {
         relayUrl,
@@ -469,7 +484,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         machineId,
         ownerId,
         enrollmentToken,
-        workspaces,
+        roots,
         ...(cliMode.mode ? { permissionMode: cliMode.mode } : {}),
         ...(harness ? { harness } : {}),
         ...(syncEndpoint ? { syncEndpoint } : {}),
@@ -477,6 +492,23 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
       dir,
     );
     console.log(`Enrolled constructive-host (${machineId}) at ${dir}`);
+    return 0;
+  }
+
+  if (cmd === 'add-root') {
+    const cfg = loadHeadlessConfig(dir);
+    if (!cfg?.roots) {
+      console.error(`No enrollment found at ${dir}. Run 'constructive-host enroll' first.`);
+      return 1;
+    }
+    if (words.length !== 1 || !fs.statSync(words[0], { throwIfNoEntry: false })?.isDirectory()) {
+      console.error('Usage: constructive-host add-root <existing folder>');
+      return 1;
+    }
+    const roots = prepareRoots(words);
+    if (refuseRoots(roots, dir)) return 1;
+    saveHeadlessConfig({ ...cfg, roots: [...new Set([...cfg.roots, ...roots])] }, dir);
+    console.log(`Workspaces may now lie in ${roots[0]}. Restart constructive-host to use it.`);
     return 0;
   }
 
@@ -506,7 +538,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         databaseId: cfg.databaseId,
         machineId: cfg.machineId,
         ownerId: cfg.ownerId,
-        workspaces: cfg.workspaces,
+        roots: cfg.roots,
         permissionMode: modeRes.effective,
         ...(cfg.harness ? { harness: cfg.harness } : {}),
         ...(stopped ? { stopped } : {}),
@@ -517,7 +549,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
 
   if (cmd === 'start') {
     const cfg = loadHeadlessConfig(dir);
-    if (!cfg) {
+    if (!cfg?.roots) {
       console.error(`No enrollment found at ${dir}. Run 'constructive-host enroll' first.`);
       return 1;
     }
@@ -598,7 +630,8 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
       ...(opts.version ? { version: opts.version } : {}),
       stateDir: path.join(dir, 'state'),
       harness: resolved.harness,
-      initialWorkspaces: cfg.workspaces.map((cwd) => ({ cwd })),
+      workspaceRoots: cfg.roots,
+      initialWorkspaces: [{ cwd: cfg.roots[0] }],
       ...(modeRes.override ? { defaultPermissionMode: modeRes.override } : {}),
       ...(modeRes.initial ? { initialDefaultPermissionMode: modeRes.initial } : {}),
       onFactsChanged: (facts) => {
@@ -673,7 +706,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
   }
 
   console.log(
-    'constructive-host <enroll|start|status>\n  start options: --harness pi|scripted|antigravity|codex|acp:<command> [--acp-arg <arg>] [--sync-url <url>]',
+    'constructive-host <enroll|add-root|start|status>\n  start options: --harness pi|scripted|antigravity|codex|acp:<command> [--acp-arg <arg>] [--sync-url <url>]',
   );
   return 0;
 }

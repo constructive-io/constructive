@@ -29,9 +29,9 @@ export class WorkspacePathError extends Error {
   }
 }
 
-function isInsideRoot(root: string, target: string): boolean {
+export function isInsideRoot(root: string, target: string): boolean {
   const rel = path.relative(root, target);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
 /** True for `.git` and everything in it, where a file can name a program that git runs. */
@@ -256,10 +256,13 @@ export async function gitWorks(): Promise<boolean> {
   }
 }
 
-export async function workspaceGitStatus(workspaceRoot: string): Promise<GitStatusResult> {
+export async function workspaceGitStatus(
+  workspaceRoot: string,
+  env?: Record<string, string>,
+): Promise<GitStatusResult> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   try {
-    const out = await runGit(rootReal, ['status', '--porcelain=v1', '-b', '-z']);
+    const out = await runGit(rootReal, ['status', '--porcelain=v1', '-b', '-z'], { env });
     const fields = out.split('\0').filter(Boolean).values();
     let branch = 'HEAD';
     let ahead = 0;
@@ -296,6 +299,7 @@ export async function workspaceGitDiff(
   workspaceRoot: string,
   relPath?: string,
   staged = false,
+  env?: Record<string, string>,
 ): Promise<{ diff: string }> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   const args = ['diff', '--no-ext-diff', '--no-textconv'];
@@ -304,13 +308,14 @@ export async function workspaceGitDiff(
     const safe = await resolveJailedPath(workspaceRoot, relPath, { allowMissingLeaf: true });
     args.push('--', safe.rel);
   }
-  const diff = await runGit(rootReal, args);
+  const diff = await runGit(rootReal, args, { env });
   return { diff };
 }
 
 export async function workspaceGitStage(
   workspaceRoot: string,
   paths: string[],
+  env?: Record<string, string>,
 ): Promise<{ ok: boolean }> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   const safePaths: string[] = [];
@@ -319,7 +324,7 @@ export async function workspaceGitStage(
     safePaths.push(safe.rel);
   }
   if (safePaths.length > 0) {
-    await runGit(rootReal, ['add', '--', ...safePaths]);
+    await runGit(rootReal, ['add', '--', ...safePaths], { env });
   }
   return { ok: true };
 }
@@ -327,6 +332,7 @@ export async function workspaceGitStage(
 export async function workspaceGitUnstage(
   workspaceRoot: string,
   paths: string[],
+  env?: Record<string, string>,
 ): Promise<{ ok: boolean }> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   const safePaths: string[] = [];
@@ -335,7 +341,7 @@ export async function workspaceGitUnstage(
     safePaths.push(safe.rel);
   }
   if (safePaths.length > 0) {
-    await runGit(rootReal, ['reset', 'HEAD', '--', ...safePaths]);
+    await runGit(rootReal, ['reset', 'HEAD', '--', ...safePaths], { env });
   }
   return { ok: true };
 }
@@ -343,27 +349,28 @@ export async function workspaceGitUnstage(
 export async function workspaceGitCommit(
   workspaceRoot: string,
   message: string,
+  env?: Record<string, string>,
 ): Promise<{ sha: string }> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   if (!message.trim()) throw new Error('commit message is required');
-  await runGit(rootReal, ['commit', '-m', message]);
-  const sha = (await runGit(rootReal, ['rev-parse', 'HEAD'])).trim();
+  await runGit(rootReal, ['commit', '-m', message], { env });
+  const sha = (await runGit(rootReal, ['rev-parse', 'HEAD'], { env })).trim();
   return { sha };
 }
 
 export async function workspaceGitLog(
   workspaceRoot: string,
   limit = 20,
+  env?: Record<string, string>,
 ): Promise<Array<{ sha: string; subject: string; author: string; date: string }>> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   const cap = Math.min(Math.max(1, limit), 100);
   try {
-    const out = await runGit(rootReal, [
-      'log',
-      `-n`,
-      String(cap),
-      '--pretty=format:%H%x1f%s%x1f%an%x1f%aI',
-    ]);
+    const out = await runGit(
+      rootReal,
+      ['log', '-n', String(cap), '--pretty=format:%H%x1f%s%x1f%an%x1f%aI'],
+      { env },
+    );
     return out
       .split('\n')
       .filter(Boolean)

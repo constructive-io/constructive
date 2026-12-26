@@ -23,6 +23,8 @@ export const MAX_SSE_BUFFER = 4 * 1024 * 1024;
 const MAX_HELD_EVENTS = 4096;
 const MAX_JSON_BODY = 16 * 1024 * 1024;
 const SSE_PING_INTERVAL_MS = 20_000;
+/** The relay gives up on a call after a minute without the start of an answer. */
+const SLOW_ANSWER_MS = 15_000;
 
 export interface HostExtraRouteContext {
   isRemote: boolean;
@@ -44,6 +46,8 @@ export interface HostHttpServerOptions {
   port?: number;
   /** Override SSE buffer limit in tests. */
   maxSseBufferBytes?: number;
+  /** Override in tests how long a slow call waits before its answer begins. */
+  slowAnswerMs?: number;
   /**
    * Whether a caller from the relay may use this host. Asked for every route and
    * stream; without it, only callers on this machine are served.
@@ -131,6 +135,13 @@ function drainOrClose(res: http.ServerResponse): Promise<void> {
   });
 }
 
+const POST_ROUTES = new Set([
+  '/workspaces',
+  '/workspaces/create',
+  '/workspaces/clone',
+  '/permissions/default',
+  '/chats',
+]);
 const CHAT_POST_ACTIONS = new Set([
   'prompt',
   'steer',
@@ -144,9 +155,7 @@ const FS_POST_OPS = new Set(['list', 'read', 'write', 'search']);
 const GIT_POST_OPS = new Set(['status', 'diff', 'stage', 'unstage', 'commit', 'log']);
 
 function isKnownPostRoute(pathname: string, parts: string[]): boolean {
-  if (pathname === '/workspaces' || pathname === '/permissions/default' || pathname === '/chats') {
-    return true;
-  }
+  if (POST_ROUTES.has(pathname)) return true;
   if (parts[0] === 'chats' && parts.length === 3 && CHAT_POST_ACTIONS.has(parts[2])) return true;
   if (parts[0] === 'approvals' && parts.length === 2) return true;
   if (parts[0] === 'fs' && parts.length === 2 && FS_POST_OPS.has(parts[1])) return true;
@@ -178,6 +187,33 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
       'content-length': Buffer.byteLength(raw),
     });
     res.end(raw);
+  };
+
+  /**
+   * Answers with what `work` gives. When it takes long, the answer begins as a
+   * 200 and is kept open with spaces, which JSON allows in front; a failure
+   * after that can only be told as `{ error }` in the body.
+   */
+  const sendSlowJson = async (res: http.ServerResponse, work: Promise<unknown>): Promise<void> => {
+    const keepOpen = setInterval(() => {
+      if (!res.headersSent) {
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+        });
+      }
+      res.write(' ');
+    }, options.slowAnswerMs ?? SLOW_ANSWER_MS);
+    try {
+      const body = await work;
+      if (res.headersSent) res.end(JSON.stringify(body));
+      else sendJson(res, 200, body);
+    } catch (err) {
+      if (!res.headersSent) throw err;
+      res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      clearInterval(keepOpen);
+    }
   };
 
   const handleSse = (
@@ -417,6 +453,23 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
           name: typeof body.name === 'string' ? body.name : undefined,
         });
         sendJson(res, 200, { workspace });
+        return;
+      }
+
+      if (url.pathname === '/workspaces/create' && controller.createWorkspace) {
+        if (typeof body.name !== 'string') throw new HttpError(400, 'name is required');
+        const workspace = await controller.createWorkspace({ name: body.name });
+        sendJson(res, 200, { workspace });
+        return;
+      }
+
+      if (url.pathname === '/workspaces/clone' && controller.cloneWorkspace) {
+        if (typeof body.url !== 'string') throw new HttpError(400, 'url is required');
+        const cloning = controller.cloneWorkspace({
+          url: body.url,
+          name: typeof body.name === 'string' ? body.name : undefined,
+        });
+        await sendSlowJson(res, cloning.then((workspace) => ({ workspace })));
         return;
       }
 

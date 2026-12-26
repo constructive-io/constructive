@@ -76,6 +76,10 @@ export interface HostController {
   getFacts(): Promise<HostFacts>;
   listWorkspaces(): Promise<HostWorkspace[]>;
   addWorkspace(input: { name?: string; cwd: string }): Promise<HostWorkspace>;
+  /** Makes an empty project folder in the machine's first workspace root. */
+  createWorkspace?(input: { name: string }): Promise<HostWorkspace>;
+  /** Clones a git repository there. */
+  cloneWorkspace?(input: { url: string; name?: string }): Promise<HostWorkspace>;
   removeWorkspace(id: string): Promise<boolean>;
 
   listChats(workspaceId?: string): Promise<HostChatSummary[]>;

@@ -6,9 +6,12 @@ import { runCli, saveHeadlessConfig } from '../src/cli';
 import { startRelay, until } from './test-helpers';
 
 let dir: string;
+let root: string;
 let printed: string[];
 beforeEach(() => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'owner-only-')));
+  root = path.join(dir, 'projects');
+  fs.mkdirSync(root);
   printed = [];
   for (const level of ['log', 'warn', 'error'] as const) {
     jest.spyOn(console, level).mockImplementation((...args) => void printed.push(args.join(' ')));
@@ -27,6 +30,7 @@ const start = async (
 ) => {
   const relay = await startRelay();
   relay.ownerId = relayOwner;
+  const state = path.join(dir, 'state');
   saveHeadlessConfig(
     {
       relayUrl: relay.url,
@@ -34,11 +38,11 @@ const start = async (
       machineId: 'm',
       ownerId: 'owner',
       enrollmentToken: 'enroll',
-      workspaces: [dir],
+      roots: [root],
     },
-    dir,
+    state,
   );
-  const running = runCli(['start', '--dir', dir, ...args], opts);
+  const running = runCli(['start', '--dir', state, ...args], opts);
   const facts = await until(async () => relay.facts);
   const stop = async () => {
     process.emit('SIGTERM');
@@ -54,7 +58,7 @@ it('serves the owner and nobody else', async () => {
   expect(await relay.call('owner', 'GET', '/events/stream', { kind: 'sse' })).toMatchObject({ status: 200 });
   for (const call of [
     relay.call('stranger', 'GET', '/overview'),
-    relay.call('stranger', 'POST', '/workspaces', { body: { cwd: dir } }),
+    relay.call('stranger', 'POST', '/workspaces', { body: { cwd: root } }),
     relay.call('stranger', 'GET', '/events/stream', { kind: 'sse' }),
   ]) {
     const { status, text } = await call;

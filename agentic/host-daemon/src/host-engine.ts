@@ -71,6 +71,7 @@ import type {
 } from './types.js';
 import {
   gitWorks,
+  runGit,
   workspaceGitCommit,
   workspaceGitDiff,
   workspaceGitLog,
@@ -78,10 +79,12 @@ import {
   workspaceGitStatus,
   workspaceGitUnstage,
   workspaceListDir,
+  WorkspacePathError,
   workspaceReadFile,
   workspaceSearchFiles,
   workspaceWriteFile,
 } from './workspace-ops.js';
+import { gitCeiling, resolveInRoots } from './workspace-roots.js';
 
 /**
  * Decoupled asynchronous mirror hook (e.g., background Postgres sync).
@@ -108,6 +111,8 @@ export interface HostEngineOptions {
   /** Optional dynamic harness resolver for live mid-thread switching. */
   resolveHarness?: (harness: HarnessId) => HostHarness | undefined;
   initialWorkspaces?: Array<{ id?: string; name?: string; cwd: string }>;
+  /** The only folders workspaces may lie in; new ones are made in the first. Without it, anywhere. */
+  workspaceRoots?: readonly string[];
   /** Explicit default permission mode override (e.g. CLI --yolo / --permission-mode or env). Overrides persisted state. */
   defaultPermissionMode?: PermissionMode;
   /** Fallback default permission mode when persisted state has none (e.g. config.json). Defaults to 'workspace'. */
@@ -137,6 +142,11 @@ export interface HostEngineOptions {
   /** Called with the cause while any turn is waiting to retry, and with `undefined` once none is. */
   onTurnDegraded?: (detail: string | undefined) => void;
 }
+
+const CLONE_TIMEOUT_MS = 30 * 60_000;
+const CLONE_URL = /^(?:(?:https|ssh):\/\/[^\s-]|\w[\w.-]*@[\w.-]+:)\S*$/;
+// eslint-disable-next-line no-control-regex
+const PROJECT_NAME = /^[^.\-/\\\x00-\x1f\x7f][^/\\\x00-\x1f\x7f]*$/;
 
 /** The first run and two resumes. */
 const MAX_TURN_RUNS = 3;
@@ -338,6 +348,8 @@ export class HostEngine implements HostController {
   private readonly onFactsChanged?: (facts: HostFacts) => void;
   private readonly onActiveTurnsChanged?: (activeTurns: number) => void;
 
+  private readonly workspaceRoots?: readonly string[];
+  private readonly gitEnv?: Record<string, string>;
   private readonly workspaces = new Map<string, HostWorkspace>();
   private readonly chats = new Map<string, ChatRecord>();
   private persistedDefaultPermissionMode?: PermissionMode;
@@ -360,6 +372,8 @@ export class HostEngine implements HostController {
 
   constructor(options: HostEngineOptions) {
     this.extraCapabilities = options.extraCapabilities;
+    this.workspaceRoots = options.workspaceRoots;
+    this.gitEnv = options.workspaceRoots && gitCeiling(options.workspaceRoots);
     this.hostId = options.hostId ?? `host-${crypto.randomUUID()}`;
     this.kind = options.kind ?? 'headless';
     this.version = options.version ?? 'unknown';
@@ -719,7 +733,30 @@ export class HostEngine implements HostController {
     if (!ws) {
       throw Object.assign(new Error(`workspace '${workspaceId}' not found`), { status: 404 });
     }
-    return ws;
+    // Checked at every use: a folder can become a link to somewhere else.
+    return this.workspaceRoots
+      ? { ...ws, cwd: resolveInRoots(this.workspaceRoots, ws.cwd) }
+      : ws;
+  }
+
+  /** Leaves out those outside the roots. They stay on disk with their chats, for when the root is back. */
+  private allowedWorkspaces(): HostWorkspace[] {
+    return [...this.workspaces.values()].filter(({ id }) => {
+      try {
+        this.requireWorkspace(id);
+        return true;
+      } catch (err) {
+        return !(err instanceof WorkspacePathError);
+      }
+    });
+  }
+
+  private requireNotStopped(): void {
+    if (!this.stopped) return;
+    throw Object.assign(
+      new Error(`this machine was ${this.stopped.reason} and takes no work until it is accepted again`),
+      { status: 409 },
+    );
   }
 
   private requireAgent(harness: HostHarness): void {
@@ -752,7 +789,7 @@ export class HostEngine implements HostController {
       arch: process.arch,
       version: this.version,
       kind: this.kind,
-      workspaces: [...this.workspaces.values()].map((w) => ({
+      workspaces: this.allowedWorkspaces().map((w) => ({
         id: w.id,
         name: w.name,
         cwd: w.cwd,
@@ -775,11 +812,13 @@ export class HostEngine implements HostController {
   }
 
   async listWorkspaces(): Promise<HostWorkspace[]> {
-    return [...this.workspaces.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return this.allowedWorkspaces().sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async addWorkspace(input: { name?: string; cwd: string }): Promise<HostWorkspace> {
-    const cwd = path.resolve(input.cwd);
+    const cwd = this.workspaceRoots
+      ? resolveInRoots(this.workspaceRoots, input.cwd)
+      : path.resolve(input.cwd);
     if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
       throw Object.assign(new Error(`directory does not exist: ${cwd}`), { status: 400 });
     }
@@ -798,6 +837,51 @@ export class HostEngine implements HostController {
     this.events.append({ kind: 'workspaces_changed' });
     this.notifyFacts();
     return ws;
+  }
+
+  async createWorkspace(input: { name: string }): Promise<HostWorkspace> {
+    const dir = this.newProjectDir(input.name);
+    fs.mkdirSync(dir);
+    return this.addWorkspace({ cwd: dir });
+  }
+
+  /** Resolves once the clone is complete. It ends early when the machine is stopped. */
+  async cloneWorkspace(input: { url: string; name?: string }): Promise<HostWorkspace> {
+    this.requireNotStopped();
+    const url = input.url.trim();
+    if (!CLONE_URL.test(url)) {
+      throw Object.assign(new Error('url must be https://, ssh:// or user@host:path'), { status: 400 });
+    }
+    const repo = url.replace(/\/+$/, '').split(/[/:]/).pop()!.replace(/\.git$/i, '');
+    const dir = this.newProjectDir(input.name ?? repo);
+    await runGit(path.dirname(dir), ['clone', '--quiet', '--', url, dir], {
+      env: {
+        GIT_ALLOW_PROTOCOL: 'https:ssh',
+        // Nobody is there to answer a question of ssh.
+        GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? 'ssh -oBatchMode=yes',
+      },
+      signal: this.work.signal,
+      timeout: CLONE_TIMEOUT_MS,
+    });
+    return this.addWorkspace({ cwd: dir });
+  }
+
+  private newProjectDir(name: string): string {
+    const root = this.workspaceRoots?.[0];
+    if (!root) throw Object.assign(new Error('this host has no workspace root'), { status: 404 });
+    const clean = name.trim();
+    if (!PROJECT_NAME.test(clean) || Buffer.byteLength(clean) > 255) {
+      throw Object.assign(
+        new Error('name must be one folder name of at most 255 bytes that does not start with . or -'),
+        { status: 400 },
+      );
+    }
+    fs.mkdirSync(root, { recursive: true });
+    const dir = path.join(root, clean);
+    if (fs.existsSync(dir)) {
+      throw Object.assign(new Error(`'${clean}' already exists`), { status: 409 });
+    }
+    return dir;
   }
 
   async removeWorkspace(id: string): Promise<boolean> {
@@ -931,14 +1015,9 @@ export class HostEngine implements HostController {
     input: PromptInput,
     resumed?: PendingTurn,
   ): Promise<{ turnId: string; steered: boolean }> {
-    if (this.stopped) {
-      throw Object.assign(
-        new Error(`this machine was ${this.stopped.reason} and takes no work until it is accepted again`),
-        { status: 409 },
-      );
-    }
+    this.requireNotStopped();
     const record = this.requireChat(chatId);
-    const ws = this.requireWorkspace(record.summary.workspaceId);
+    this.requireWorkspace(record.summary.workspaceId);
     this.requireAgent(this.resolveChatHarness(record).harness);
     const text = input.text ?? '';
     const clientMessageId = input.clientMessageId?.trim() || undefined;
@@ -1110,6 +1189,8 @@ export class HostEngine implements HostController {
         }
 
         if (!record.harnessState.live) {
+          // Again, for a turn that waited in the queue.
+          const { cwd } = this.requireWorkspace(record.summary.workspaceId);
           const previousHarness =
             record.harnessState.lastExecuted ??
             record.harnessState.externalSession?.harness ??
@@ -1160,7 +1241,7 @@ export class HostEngine implements HostController {
               isExternalHarness(targetHarnessId));
 
           if (shouldAttachMcp && this.mcpRegistry) {
-            const reg = await this.mcpRegistry.registerChat(chatId, ws.cwd);
+            const reg = await this.mcpRegistry.registerChat(chatId, cwd);
             mcpEndpoint = reg.endpoint;
             registeredMcp = true;
           }
@@ -1170,7 +1251,7 @@ export class HostEngine implements HostController {
               record.summary.permissionMode ?? this.defaultPermissionMode;
             const createdSession = await targetHarness.createSession({
               chatId,
-              cwd: ws.cwd,
+              cwd,
               ...(record.summary.model ? { model: record.summary.model } : {}),
               ...(record.summary.thinkingLevel
                 ? { thinkingLevel: record.summary.thinkingLevel }
@@ -1596,42 +1677,43 @@ export class HostEngine implements HostController {
 
   async gitStatus(workspaceId: string) {
     const ws = this.requireWorkspace(workspaceId);
-    return workspaceGitStatus(ws.cwd);
+    return workspaceGitStatus(ws.cwd, this.gitEnv);
   }
 
   async gitDiff(workspaceId: string, relPath?: string, staged?: boolean) {
     const ws = this.requireWorkspace(workspaceId);
-    return workspaceGitDiff(ws.cwd, relPath, staged);
+    return workspaceGitDiff(ws.cwd, relPath, staged, this.gitEnv);
   }
 
   async gitStage(workspaceId: string, paths: string[]) {
     const ws = this.requireWorkspace(workspaceId);
-    const res = await workspaceGitStage(ws.cwd, paths);
+    const res = await workspaceGitStage(ws.cwd, paths, this.gitEnv);
     this.events.append({ kind: 'git_changed', workspaceId, cwd: ws.cwd });
     return res;
   }
 
   async gitUnstage(workspaceId: string, paths: string[]) {
     const ws = this.requireWorkspace(workspaceId);
-    const res = await workspaceGitUnstage(ws.cwd, paths);
+    const res = await workspaceGitUnstage(ws.cwd, paths, this.gitEnv);
     this.events.append({ kind: 'git_changed', workspaceId, cwd: ws.cwd });
     return res;
   }
 
   async gitCommit(workspaceId: string, message: string) {
     const ws = this.requireWorkspace(workspaceId);
-    const res = await workspaceGitCommit(ws.cwd, message);
+    const res = await workspaceGitCommit(ws.cwd, message, this.gitEnv);
     this.events.append({ kind: 'git_changed', workspaceId, cwd: ws.cwd });
     return res;
   }
 
   async gitLog(workspaceId: string, limit?: number) {
     const ws = this.requireWorkspace(workspaceId);
-    return workspaceGitLog(ws.cwd, limit);
+    return workspaceGitLog(ws.cwd, limit, this.gitEnv);
   }
 
   async dispose(): Promise<void> {
     this.disposed = true;
+    this.work.abort();
     for (const [chatId, record] of this.chats) {
       record.abortController?.abort();
       this.approvals.denyForChat(chatId, 'shutdown');

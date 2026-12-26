@@ -377,6 +377,22 @@ export class RemoteHostBridge implements HostBridge {
     return res.workspace;
   }
 
+  async createWorkspace(input: { name: string }): Promise<HostWorkspace> {
+    const res = await this.rpc<{ workspace: HostWorkspace }>('POST', '/workspaces/create', input);
+    return res.workspace;
+  }
+
+  async cloneWorkspace(input: { url: string; name?: string }): Promise<HostWorkspace> {
+    const res = await this.rpc<{ workspace: HostWorkspace } | { error: string }>(
+      'POST',
+      '/workspaces/clone',
+      input
+    );
+    // A long clone has its answer under way before it can fail.
+    if ('error' in res) throw new RemoteBridgeError(500, res.error);
+    return res.workspace;
+  }
+
   async removeWorkspace(id: string): Promise<boolean> {
     const res = await this.rpc<{ removed: boolean }>(
       'DELETE',

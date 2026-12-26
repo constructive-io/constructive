@@ -16,12 +16,21 @@ The machine reports what works on it: `git` when git is installed, `agent` when
 the harness could be loaded. A harness that cannot load does not stop the
 daemon: files and git still work, and a new chat gets a 503 with the reason.
 
+Workspaces lie in the folders the owner allows. The first one,
+`~/constructive-workspaces` unless `enroll` got a `--root <dir>`, is made during
+setup and is the first workspace; projects created or cloned from outside go
+there. `constructive-host add-root <dir>` allows another folder. It only works on
+the machine itself, and refuses a folder that holds the daemon's own files. A
+workspace outside the allowed folders is hidden, with its chats kept, until its
+folder is allowed again. This limits the Control API, not the agent: in the
+`full` permission mode the agent can use the whole account.
+
 The git commands behind the Control API run no hook, so a commit made there skips
 your `pre-commit` hook. Of the other programs a repository's config can name they
 run two: filters, which Git LFS needs, and gpg for signed commits. A clone brings
-no such config along, but a project copied with its `.git` folder can. Git in the
-agent's own shell is not changed. Files inside `.git` cannot be written through
-the Control API.
+no such config along, but a project copied with its `.git` folder can. They do not
+look for a repository above the allowed folders. Git in the agent's own shell is
+not changed. Files inside `.git` cannot be written through the Control API.
 
 When the machine is revoked, or another host connects with its credential, the
 daemon ends every turn and refuses new ones. It keeps asking the relay every few

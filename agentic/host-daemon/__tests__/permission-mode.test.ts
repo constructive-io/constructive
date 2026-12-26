@@ -52,8 +52,8 @@ function enroll(dir: string, extraArgs: string[] = []) {
       'db-1',
       '--owner',
       'user-1',
-      '--workspace',
-      dir,
+      '--root',
+      `${dir}-projects`,
       ...extraArgs,
     ]),
   );
@@ -263,6 +263,7 @@ test('CLI enroll and status persist and report effective permissionMode and reje
     else process.env.CONSTRUCTIVE_HOST_YOLO = prevEnv.yolo;
     if (prevEnv.perm === undefined) delete process.env.CONSTRUCTIVE_HOST_PERMISSION_MODE;
     else process.env.CONSTRUCTIVE_HOST_PERMISSION_MODE = prevEnv.perm;
+    await fs.rm(`${dir}-projects`, { recursive: true, force: true });
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

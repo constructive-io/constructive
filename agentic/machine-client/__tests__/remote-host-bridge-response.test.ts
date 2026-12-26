@@ -77,3 +77,28 @@ test.each([
   await expect(bridge.fsRead('ws-1', 'x')).rejects.toMatchObject({ status: 403 });
   expect(bridge.connectionState.status).toBe('auth_error');
 });
+
+test('a clone reads the answer behind the spaces that kept it open', async () => {
+  const workspace = { id: 'ws-1', name: 'repo' };
+  const fetchFn = jest.fn(async () => new Response(`   ${JSON.stringify({ workspace })}`));
+  const url = 'https://example.com/repo.git';
+  await expect(bridgeFor(fetchFn).cloneWorkspace({ url })).resolves.toEqual(workspace);
+  expect(fetchFn).toHaveBeenCalledWith(
+    'http://localhost:7788/v2/databases/db-1/machines/m-1/rpc/workspaces/clone',
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ url }) })
+  );
+});
+
+test('a clone that fails after its answer began still fails', async () => {
+  const bridge = bridgeFor(async () => new Response('  {"error":"repository not found"}'));
+  await expect(bridge.cloneWorkspace({ url: 'https://example.com/repo.git' })).rejects.toMatchObject({
+    name: 'RemoteBridgeError',
+    message: 'repository not found'
+  });
+});
+
+test('createWorkspace gives the new workspace', async () => {
+  const workspace = { id: 'ws-1', name: 'new' };
+  const bridge = bridgeFor(async () => Response.json({ workspace }));
+  await expect(bridge.createWorkspace({ name: 'new' })).resolves.toEqual(workspace);
+});

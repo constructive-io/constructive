@@ -34,3 +34,8 @@ client.connect();
 unsubscribe();
 client.close();
 ```
+
+`createWorkspace({ name })` makes an empty project on the machine and
+`cloneWorkspace({ url })` clones a repository; both land in the folder the
+machine keeps its projects in. A clone resolves when it is complete. A path the
+machine does not allow is a `RemoteBridgeError` with `code: 'path_refused'`.
