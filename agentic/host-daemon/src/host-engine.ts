@@ -214,6 +214,8 @@ interface ChatRecord {
   messages: HostMessage[];
   tools: HostToolCall[];
   activeTurnId: string | null;
+  /** What the running turn has written so far. The pieces themselves are sent only once. */
+  answer: { id: string; text: string; thinking: string } | null;
   abortController: AbortController | null;
   contextUsage: { tokens: number; contextWindow: number; percent: number } | null;
   queue: Promise<void>;
@@ -656,6 +658,7 @@ export class HostEngine implements HostController {
           messages,
           tools,
           activeTurnId: null,
+          answer: null,
           abortController: null,
           contextUsage: null,
           queue: Promise.resolve(),
@@ -968,6 +971,7 @@ export class HostEngine implements HostController {
       messages: [],
       tools: [],
       activeTurnId: null,
+      answer: null,
       abortController: null,
       contextUsage: null,
       queue: Promise.resolve(),
@@ -1014,7 +1018,13 @@ export class HostEngine implements HostController {
 
   async getChatSnapshot(chatId: string): Promise<HostChatSnapshot | null> {
     const record = this.chats.get(chatId);
-    return record ? { ...this.buildSnapshot(record), now: Date.now() } : null;
+    if (!record) return null;
+    const { answer } = record;
+    return {
+      ...this.buildSnapshot(record),
+      now: Date.now(),
+      ...(answer?.text || answer?.thinking ? { streamingMessage: { ...answer } } : {}),
+    };
   }
 
   /** Switch the harness assigned to a chat mid-thread (triggers bounded handoff on next turn). */
@@ -1161,9 +1171,8 @@ export class HostEngine implements HostController {
       this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
       this.scheduleMirror(chatId);
 
-      const assistantMsgId = `msg-${crypto.randomUUID()}`;
-      let accumulatedText = '';
-      let accumulatedThinking = '';
+      const answer = { id: `msg-${crypto.randomUUID()}`, text: '', thinking: '' };
+      record.answer = answer;
       let ok = true;
       let errorMsg: string | undefined;
       let stopReason: string | undefined;
@@ -1345,24 +1354,24 @@ export class HostEngine implements HostController {
             onThinkingDelta: (delta) => {
               if (abort.signal.aborted) return;
               this.setTurnRetrying(record, undefined);
-              accumulatedThinking += delta;
+              answer.thinking += delta;
               this.events.emitLive({
                 kind: 'thinking_delta',
                 chatId,
                 turnId,
-                messageId: assistantMsgId,
+                messageId: answer.id,
                 delta,
               });
             },
             onTextDelta: (delta) => {
               if (abort.signal.aborted) return;
               markStarted();
-              accumulatedText += delta;
+              answer.text += delta;
               this.events.emitLive({
                 kind: 'text_delta',
                 chatId,
                 turnId,
-                messageId: assistantMsgId,
+                messageId: answer.id,
                 delta,
               });
             },
@@ -1471,11 +1480,11 @@ export class HostEngine implements HostController {
         }
 
         stopReason = result.stopReason ?? (abort.signal.aborted ? 'aborted' : 'stop');
-        const finalText = result.finalText || accumulatedText;
-        const finalThinking = result.finalThinking ?? (accumulatedThinking || undefined);
+        const finalText = result.finalText || answer.text;
+        const finalThinking = result.finalThinking ?? (answer.thinking || undefined);
         if (finalText || finalThinking) {
           const assistantMsg: HostMessage = {
-            id: assistantMsgId,
+            id: answer.id,
             role: 'assistant',
             text: finalText,
             ...(finalThinking ? { thinking: finalThinking } : {}),
@@ -1496,12 +1505,12 @@ export class HostEngine implements HostController {
         if (!abort.signal.aborted) {
           ok = false;
           errorMsg = err instanceof Error ? err.message : String(err);
-        } else if (accumulatedText) {
+        } else if (answer.text) {
           const partialMsg: HostMessage = {
-            id: assistantMsgId,
+            id: answer.id,
             role: 'assistant',
-            text: accumulatedText,
-            ...(accumulatedThinking ? { thinking: accumulatedThinking } : {}),
+            text: answer.text,
+            ...(answer.thinking ? { thinking: answer.thinking } : {}),
             interrupted: true,
             at: Date.now(),
           };
@@ -1530,6 +1539,7 @@ export class HostEngine implements HostController {
           tool.endedAt = endedAt;
         }
         record.activeTurnId = null;
+        record.answer = null;
         record.abortController = null;
         record.summary.status = ok ? 'idle' : 'error';
         record.summary.updatedAt = endedAt;
