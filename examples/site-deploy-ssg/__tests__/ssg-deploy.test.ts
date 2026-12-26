@@ -37,6 +37,7 @@ async function copyContent(from: string, to: string): Promise<void> {
 
 const deployOptions = (server: ReturnType<typeof createMockServer>) => ({
   api: server.api,
+  uploadApi: server.api,
   putObject: server.putObject,
   siteId: 'site-1',
   databaseId: 'db-1',

@@ -58,6 +58,7 @@ interface ExistingRelease {
 export async function deploySite(options: DeploySiteOptions): Promise<DeploySiteResult> {
   const {
     api,
+    uploadApi,
     siteId,
     databaseId,
     scope = 'database',
@@ -73,6 +74,9 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
     onProgress,
   } = options;
 
+  if (typeof uploadApi !== 'function') {
+    throw new TypeError('deploySite requires uploadApi for the published storage endpoint.');
+  }
   const names: SiteDeployNames = { ...deployNames(scope), ...options.names };
   if (preview !== undefined && !PREVIEW_NAME_PATTERN.test(preview)) {
     throw new DeployError(
@@ -128,7 +132,7 @@ export async function deploySite(options: DeploySiteOptions): Promise<DeploySite
 
   // 3. Register the bytes and learn which ones are missing.
   const uploadOptions = {
-    storage: options.uploadApi ?? api,
+    storage: uploadApi,
     mutation: names.bulkUploadMutation,
     siteId,
     batchSize,

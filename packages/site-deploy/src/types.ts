@@ -116,8 +116,8 @@ export type PutObject = (
 export interface DeploySiteOptions {
   /** Executor for site releases and previews. */
   api: GraphQLExecutor;
-  /** Executor for upload tickets and confirmation, if exposed on a separate API. */
-  uploadApi?: GraphQLExecutor;
+  /** Executor for upload tickets and confirmation on the published storage API. */
+  uploadApi: GraphQLExecutor;
   /** The site to deploy to. */
   siteId: string;
   /**

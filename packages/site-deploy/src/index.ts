@@ -5,6 +5,7 @@
  * ```ts
  * const result = await deploySite({
  *   api,
+ *   uploadApi,
  *   siteId,
  *   databaseId,
  *   source: './dist',

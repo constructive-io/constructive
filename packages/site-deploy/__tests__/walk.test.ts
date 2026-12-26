@@ -45,6 +45,7 @@ describe('deploySite from a directory', () => {
     const server = createMockServer();
     const result = await deploySite({
       api: server.api,
+      uploadApi: server.api,
       putObject: server.putObject,
       siteId: 'site-1',
       databaseId: 'db-1',

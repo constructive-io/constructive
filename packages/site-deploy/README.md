@@ -25,14 +25,15 @@ write itself: walk, hash, upload only what is missing, and commit one manifest.
 
 ## Usage
 
-Use the site API endpoint that exposes both the site upload and release
-mutations. A storage-only GraphQL endpoint does not expose those site mutations.
+Use the published tenant API for releases and previews, and the published
+storage API for upload tickets and confirmation. Pass both executors explicitly.
 
 ```typescript
 import { deploySite } from '@constructive-io/site-deploy';
 
 const result = await deploySite({
   api,                     // GraphQL executor for the tenant API
+  uploadApi,               // GraphQL executor for the storage API
   siteId,
   databaseId,              // required on a site's first deploy
   source: './dist',        // a directory, or the files themselves
@@ -47,6 +48,7 @@ Deploy a branch preview instead of going live:
 ```typescript
 const { previewUrl } = await deploySite({
   api,
+  uploadApi,
   siteId,
   source: './dist',
   preview: 'pr-42',              // → preview/pr-42
