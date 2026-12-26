@@ -4,9 +4,48 @@ Run coding sessions on a headless machine and connect to them through the
 Constructive v2 machine relay. The daemon exposes its Control API on loopback
 and connects outbound to the configured relay.
 
-Use the pairing command from your Constructive client to enroll the machine,
-then use `constructive-host start` to connect and `constructive-host status`
-to inspect the local enrollment. Node.js 22.19 or newer is required.
+## Set up a machine
+
+Add a machine in your Constructive client and paste the command it shows. It works
+once, for 15 minutes, and needs Node.js 22.19 or newer:
+
+```
+npm i --prefix ~/.constructive-host/app @constructive-db/host-daemon@<version> && \
+  ~/.constructive-host/app/node_modules/.bin/constructive-host pair --api <url> --relay <url> --database <id> --machine <id> --code <code>
+```
+
+This installs the program, trades the code for a secret of the machine's own, and
+starts it as a systemd service that comes back after a crash and on every boot, also
+when nobody logs in. When the command fails on the way, run it again.
+
+`constructive-host` below stands for that long path.
+
+| Command | |
+|---|---|
+| `status` | one line of JSON: what the machine is, how it is connected, whether the service runs and starts on boot |
+| `install` | write the service again and restart it; run it after a change, a new version of the daemon or of Node.js |
+| `uninstall` | stop the service and remove it; the chats and the secret stay |
+| `start` | run in this terminal instead of as a service |
+
+- One host runs per folder: `start` ends at once while the service runs, and `install`
+  while another one does. A second machine on the same computer needs a folder of its
+  own (`--dir`), and only one of them can be the service.
+- To upgrade, run the `npm i` part with the new version, then `install`. Turns that
+  are running end.
+- The service gets your `PATH` from the shell that ran `install` and nothing else of
+  its environment. `journalctl --user -u constructive-host` shows its log.
+- On some servers only root may let services run without a login. `install` then
+  shows the `sudo` line to run.
+- Without systemd, as on macOS and in most containers, `pair` keeps running in the
+  terminal and the machine is online as long as it does. `--foreground` does the same
+  where systemd is there. In a container, keep `~/.constructive-host` in a volume; the
+  same command can then start it every time.
+- To move a machine to another account, pair it again. It keeps its folders, its
+  permission mode and its chats.
+- To remove a machine, run `uninstall`, delete `~/.constructive-host` and revoke the
+  machine in the client.
+
+## What it does
 
 Only the owner can use the machine from outside. The relay names the owner on
 every connection and the daemon compares that with the user who set the machine
@@ -17,7 +56,7 @@ the harness could be loaded. A harness that cannot load does not stop the
 daemon: files and git still work, and a new chat gets a 503 with the reason.
 
 Workspaces lie in the folders the owner allows. The first one,
-`~/constructive-workspaces` unless `enroll` got a `--root <dir>`, is made during
+`~/constructive-workspaces` unless `pair` got a `--root <dir>`, is made during
 setup and is the first workspace; projects created or cloned from outside go
 there. `constructive-host add-root <dir>` allows another folder. It only works on
 the machine itself, and refuses a folder that holds the daemon's own files. A
@@ -27,8 +66,8 @@ folder is allowed again. This limits the Control API, not the agent: in the
 
 The permission mode says when the agent asks: `ask` before every command and file
 change, `workspace` only for a risky one or one that leaves the workspace, `full`
-never. The default is `full`; `--permission-mode` sets another for the machine,
-and a client can change it, also for one chat. The answer "always" can cover more
+never. The default is `full`; `pair --permission-mode` sets another for the machine,
+and a client can change it later, also for one chat. The answer "always" can cover more
 than the call it is given for; an approval says in `always` what that is. In every
 mode the agent is kept away from credential stores such as `~/.ssh` and from the
 daemon's own files, as far as that can be seen in a command.
@@ -79,7 +118,8 @@ constructive-host terminal remove test
 constructive-host terminal off
 ```
 
-Restart the daemon after a change. A new enrollment starts with terminals off.
+Run `constructive-host install` after a change. A machine that is paired as another one
+starts with terminals off.
 
 `on` stores your login shell. A caller names a shell or a stored command and sends
 no program, argument, folder or environment of its own. `config.json` holds the

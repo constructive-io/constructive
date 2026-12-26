@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { runCli, saveHeadlessConfig } from '../src/cli';
 import { becomeHost } from '../src/running-host';
+import { pairCommand } from './stand-in-platform';
 import { until } from './test-helpers';
 
 const me = os.userInfo().username;
@@ -106,6 +107,7 @@ fs.writeFileSync(${JSON.stringify(path.join(tmp, 'linger'))}, '');`);
   serviceGets({ status: 'online' });
   saveHeadlessConfig(
     {
+      apiUrl: 'https://remote.example.com/graphql',
       relayUrl: 'wss://machines.example.com',
       databaseId: 'db',
       machineId: 'm',
@@ -286,7 +288,7 @@ test('the service of another folder is left alone', async () => {
   fs.cpSync(path.join(dir, 'config.json'), path.join(other, 'config.json'));
   const free = [typed, 'uninstall', '--dir', dir];
 
-  for (const command of [['install'], ['uninstall']]) {
+  for (const command of [['install'], ['uninstall'], pairCommand('http://127.0.0.1:1', other)]) {
     expect(await runCli([...command, '--dir', other], { program })).toBe(1);
     expect(printed.at(-1)).toContain(`runs the host in ${dir}.`);
     expect(asTyped(printed.at(-1)!.split('\n')[1])).toEqual(free);
@@ -298,7 +300,7 @@ test('the service of another folder is left alone', async () => {
 
 test('nothing runs next to the service', async () => {
   await cli('install');
-  for (const command of [['start', '--dir', dir]]) {
+  for (const command of [['start', '--dir', dir], pairCommand('http://127.0.0.1:1', dir, '--foreground')]) {
     expect(await runCli(command, { program })).toBe(1);
     const [why, restart, , stop] = printed.at(-1)!.split('\n');
     expect(why).toContain('already runs here, as a service');
@@ -312,7 +314,7 @@ test('nothing runs next to the service', async () => {
 
 test('the service does not start next to a host in a terminal', async () => {
   const stop = await becomeHost(dir);
-  for (const command of [['install', '--dir', dir]]) {
+  for (const command of [['install', '--dir', dir], pairCommand('http://127.0.0.1:1', dir)]) {
     expect(await runCli(command, { program })).toBe(1);
     expect(printed.at(-1)).toContain(`already runs here, as process ${process.pid}. Stop it`);
   }

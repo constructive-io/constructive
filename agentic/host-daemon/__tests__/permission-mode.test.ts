@@ -15,7 +15,16 @@ import { createScriptedHarness } from '../src/harness';
 import { HostEngine } from '../src/host-engine';
 import { startHostHttpServer } from '../src/http-server';
 import type { HostEvent } from '../src/types';
+import { pairCommand, startPlatform } from './stand-in-platform';
 import { until } from './test-helpers';
+
+// A real service would be installed on the machine that runs the tests.
+jest.mock('../src/service', () => ({
+  ...jest.requireActual('../src/service'),
+  hasSystemd: () => true,
+  refuseService: (): undefined => undefined,
+  installService: async () => 0,
+}));
 
 async function captureConsole<T>(
   fn: () => Promise<T>,
@@ -36,27 +45,6 @@ async function captureConsole<T>(
     console.log = origLog;
     console.error = origErr;
   }
-}
-
-function enroll(dir: string, extraArgs: string[] = []) {
-  return captureConsole(() =>
-    runCli([
-      'enroll',
-      '--dir',
-      dir,
-      '--relay',
-      'wss://relay.example.com',
-      '--machine',
-      'm-1',
-      '--database',
-      'db-1',
-      '--owner',
-      'user-1',
-      '--root',
-      `${dir}-projects`,
-      ...extraArgs,
-    ]),
-  );
 }
 
 async function openSseReader(url: string, token: string) {
@@ -204,28 +192,32 @@ test('resolveHeadlessPermissionMode enforces precedence, boolean overrides, and 
   assert.match(resolveStartHarnessKind(['--scripted=bogus']).error ?? '', /Invalid --scripted/);
 });
 
-test('CLI enroll and status persist and report effective permissionMode and reject invalid flags', async () => {
+test('CLI pair and status persist and report effective permissionMode and reject invalid flags', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-cli-perm-'));
   const prevEnv = {
-    token: process.env.MACHINE_ENROLLMENT_TOKEN,
     yolo: process.env.CONSTRUCTIVE_HOST_YOLO,
     perm: process.env.CONSTRUCTIVE_HOST_PERMISSION_MODE,
   };
-  process.env.MACHINE_ENROLLMENT_TOKEN = 'enroll-secret-token';
   delete process.env.CONSTRUCTIVE_HOST_YOLO;
   delete process.env.CONSTRUCTIVE_HOST_PERMISSION_MODE;
 
+  const platform = await startPlatform();
+  const pair = (...flags: string[]) =>
+    captureConsole(() =>
+      runCli(pairCommand(platform.url, dir, '--root', `${dir}-projects`, ...flags), { program: '/opt/host-daemon/run.js' }),
+    );
+
   try {
-    const badEnroll = await enroll(dir, ['--permission-mode', 'bogus']);
-    assert.equal(badEnroll.result, 1);
-    assert.match(badEnroll.stderr.join('\n'), /Invalid --permission-mode/);
+    const badPair = await pair('--permission-mode', 'bogus');
+    assert.equal(badPair.result, 1);
+    assert.match(badPair.stderr.join('\n'), /Invalid --permission-mode/);
     assert.equal(loadHeadlessConfig(dir), null);
 
-    const conflictEnroll = await enroll(dir, ['--yolo', '--permission-mode', 'ask']);
-    assert.equal(conflictEnroll.result, 1);
-    assert.match(conflictEnroll.stderr.join('\n'), /Conflicting flags/);
+    const conflictPair = await pair('--yolo', '--permission-mode', 'ask');
+    assert.equal(conflictPair.result, 1);
+    assert.match(conflictPair.stderr.join('\n'), /Conflicting flags/);
 
-    assert.equal((await enroll(dir, ['--yolo'])).result, 0);
+    assert.equal((await pair('--yolo')).result, 0);
     assert.equal(loadHeadlessConfig(dir)?.permissionMode, 'full');
 
     const statusYolo = await captureConsole(() => runCli(['status', '--dir', dir]));
@@ -234,7 +226,7 @@ test('CLI enroll and status persist and report effective permissionMode and reje
     assert.equal(parsed.permissionMode, 'full');
     assert.equal('enrollmentToken' in parsed, false);
 
-    assert.equal((await enroll(dir, ['--permission-mode', 'ask'])).result, 0);
+    assert.equal((await pair('--permission-mode', 'ask')).result, 0);
     process.env.CONSTRUCTIVE_HOST_YOLO = '1';
     const statusEnv = await captureConsole(() => runCli(['status', '--dir', dir]));
     assert.equal(
@@ -257,8 +249,7 @@ test('CLI enroll and status persist and report effective permissionMode and reje
     assert.equal(badScripted.result, 1);
     assert.match(badScripted.stderr.join('\n'), /Invalid --scripted/);
   } finally {
-    if (prevEnv.token === undefined) delete process.env.MACHINE_ENROLLMENT_TOKEN;
-    else process.env.MACHINE_ENROLLMENT_TOKEN = prevEnv.token;
+    await platform.close();
     if (prevEnv.yolo === undefined) delete process.env.CONSTRUCTIVE_HOST_YOLO;
     else process.env.CONSTRUCTIVE_HOST_YOLO = prevEnv.yolo;
     if (prevEnv.perm === undefined) delete process.env.CONSTRUCTIVE_HOST_PERMISSION_MODE;

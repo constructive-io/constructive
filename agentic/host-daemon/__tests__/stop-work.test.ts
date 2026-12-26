@@ -196,6 +196,7 @@ it('the CLI stops work when the relay turns the machine away and resumes when it
   const relay = await startRelay();
   saveHeadlessConfig(
     {
+      apiUrl: 'http://127.0.0.1:1',
       relayUrl: relay.url,
       databaseId: 'db',
       machineId: 'm',

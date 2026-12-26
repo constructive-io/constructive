@@ -22,6 +22,7 @@ beforeEach(async () => {
   }
   saveHeadlessConfig(
     {
+      apiUrl: 'https://remote.example.com/graphql',
       relayUrl: relay.url,
       databaseId: 'db',
       machineId: 'm',

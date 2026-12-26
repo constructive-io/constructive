@@ -33,6 +33,7 @@ const start = async (
   const state = path.join(dir, 'state');
   saveHeadlessConfig(
     {
+      apiUrl: 'http://127.0.0.1:1',
       relayUrl: relay.url,
       databaseId: 'db',
       machineId: 'm',

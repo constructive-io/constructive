@@ -117,6 +117,8 @@ export interface HostEngineOptions {
   defaultPermissionMode?: PermissionMode;
   /** Fallback default permission mode when persisted state has none (e.g. config.json). Defaults to 'full'. */
   initialDefaultPermissionMode?: PermissionMode;
+  /** Forgets the default permission mode in the persisted state. */
+  dropSavedPermissionMode?: boolean;
   mirror?: BackgroundSyncMirror;
   /** Optional pre-created LoopbackMcpServer shared across external harness chats. */
   mcpServer?: LoopbackMcpServer;
@@ -427,13 +429,14 @@ export class HostEngine implements HostController {
     if (this.stateDir) {
       this.loadState();
     }
+    if (options.dropSavedPermissionMode) this.persistedDefaultPermissionMode = undefined;
     this.defaultPermissionMode =
       options.defaultPermissionMode ??
       this.persistedDefaultPermissionMode ??
       options.initialDefaultPermissionMode ??
       DEFAULT_PERMISSION_MODE;
 
-    let stateDirty = false;
+    let stateDirty = options.dropSavedPermissionMode ?? false;
     if (options.initialWorkspaces) {
       for (const ws of options.initialWorkspaces) {
         const resolvedCwd = path.resolve(ws.cwd);

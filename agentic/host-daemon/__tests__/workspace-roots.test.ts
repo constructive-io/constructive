@@ -7,13 +7,21 @@ import { loadHeadlessConfig, runCli } from '../src/cli';
 import { createScriptedHarness } from '../src/harness';
 import { HostEngine, type HostEngineOptions } from '../src/host-engine';
 import { startHostHttpServer } from '../src/http-server';
+import { pairCommand, startPlatform } from './stand-in-platform';
 import { startRelay, until } from './test-helpers';
+
+// A real service would be installed on the machine that runs the tests.
+jest.mock('../src/service', () => ({
+  ...jest.requireActual('../src/service'),
+  hasSystemd: () => true,
+  refuseService: (): undefined => undefined,
+  installService: async () => 0,
+}));
 
 let tmp: string;
 let root: string;
 let outside: string;
 let printed: string[];
-const changed = ['MACHINE_ENROLLMENT_TOKEN', 'GIT_SSH_COMMAND'];
 
 beforeEach(() => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'workspace-roots-')));
@@ -28,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   jest.restoreAllMocks();
-  for (const name of changed) delete process.env[name];
+  delete process.env.GIT_SSH_COMMAND;
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -39,17 +47,19 @@ const refused = { name: 'WorkspacePathError', status: 403 };
 
 describe('the CLI', () => {
   const dir = () => path.join(tmp, 'config');
-  const enroll = (relayUrl: string, ...args: string[]) => {
-    process.env.MACHINE_ENROLLMENT_TOKEN = 'enroll';
-    const known = ['--relay', relayUrl, '--machine', 'm', '--database', 'd', '--owner', 'owner'];
-    return runCli(['enroll', '--dir', dir(), ...known, ...args]);
+  const pair = async (relayUrl: string, ...flags: string[]) => {
+    const platform = await startPlatform();
+    const relay = ['--relay', relayUrl.replace('http:', 'ws:')];
+    const code = await runCli(pairCommand(platform.url, dir(), ...relay, ...flags), { program: '/opt/host-daemon/run.js' });
+    await platform.close();
+    return code;
   };
 
   it('keeps workspaces in a folder of its own, also for calls from outside', async () => {
     jest.spyOn(os, 'homedir').mockReturnValue(path.join(tmp, 'home'));
     const projects = path.join(tmp, 'home/constructive-workspaces');
     const relay = await startRelay();
-    expect(await enroll(relay.url)).toBe(0);
+    expect(await pair(relay.url)).toBe(0);
 
     const running = runCli(['start', '--dir', dir(), '--scripted']);
     const facts = await until(async () => relay.facts);
@@ -74,7 +84,7 @@ describe('the CLI', () => {
   it('does not take a repository above a root for that of a folder in it', async () => {
     execFileSync('git', ['init', '-q'], { cwd: tmp });
     const relay = await startRelay();
-    await enroll(relay.url, '--root', root);
+    await pair(relay.url, '--root', root);
     const running = runCli(['start', '--dir', dir(), '--scripted']);
     const facts = await until(async () => relay.facts);
     const { text } = await relay.call('owner', 'POST', '/git/status', {
@@ -89,7 +99,7 @@ describe('the CLI', () => {
   });
 
   it('adds a root only on the machine, and never one that opens its own files', async () => {
-    await enroll('http://127.0.0.1:1', '--root', root);
+    await pair('http://127.0.0.1:1', '--root', root);
     expect(await runCli(['add-root', '--dir', dir(), outside])).toBe(0);
     expect(loadHeadlessConfig(dir())!.roots).toEqual([root, outside]);
     expect(await runCli(['add-root', '--dir', dir(), outside])).toBe(0);
@@ -101,7 +111,7 @@ describe('the CLI', () => {
     }
     expect(await runCli(['add-root', '--dir', dir()])).toBe(1);
     expect(loadHeadlessConfig(dir())!.roots).toEqual([root, outside]);
-    expect(await enroll('http://127.0.0.1:1', '--root', tmp)).toBe(1);
+    expect(await pair('http://127.0.0.1:1', '--root', tmp)).toBe(1);
   });
 
   it('knows its own folder in another letter case', async () => {
@@ -112,7 +122,7 @@ describe('the CLI', () => {
       .mockImplementation(((p: string) => native(p).replace(/CONFIG$/, 'config')) as typeof native);
     const typed = path.join(tmp, 'CONFIG');
     fs.mkdirSync(typed);
-    await enroll('http://127.0.0.1:1', '--root', root);
+    await pair('http://127.0.0.1:1', '--root', root);
     expect(await runCli(['add-root', '--dir', dir(), typed])).toBe(1);
 
     const engine = open({ workspaceRoots: [typed] });

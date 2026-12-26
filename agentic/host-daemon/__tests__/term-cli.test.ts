@@ -22,6 +22,7 @@ beforeEach(async () => {
   relay = await startRelay();
   saveHeadlessConfig(
     {
+      apiUrl: 'http://127.0.0.1:1',
       relayUrl: relay.url,
       databaseId: 'db',
       machineId: 'm',
@@ -83,15 +84,6 @@ test('terminal on, add, remove, off', async () => {
   expect(await terminal('off')).toBe(0);
   expect(stored()).toBeUndefined();
   expect(await terminal('nonsense')).toBe(1);
-});
-
-test('a machine that is enrolled again starts with terminals off', async () => {
-  await terminal('on');
-  process.env.MACHINE_ENROLLMENT_TOKEN = 't2';
-  const enroll = ['enroll', '--relay', relay.url, '--machine', 'm', '--database', 'db', '--owner', 'owner'];
-  expect(await runCli([...enroll, '--root', root, '--dir', dir])).toBe(0);
-  delete process.env.MACHINE_ENROLLMENT_TOKEN;
-  expect(loadHeadlessConfig(dir)!.terminal).toBeUndefined();
 });
 
 test('nobody but the owner gets near a terminal', async () => {

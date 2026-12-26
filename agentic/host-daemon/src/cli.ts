@@ -5,9 +5,8 @@
 // Electron required, zero open inbound ports.
 //
 // Usage:
-//   MACHINE_ENROLLMENT_TOKEN='enroll-...' constructive-host enroll \
-//     --relay <url> --machine <id> --database <dbId> --owner <userId> \
-//     --root /path/to/projects
+//   constructive-host pair --api <url> --relay <url> --database <id> \
+//     --machine <id> --code <code> [--root /path/to/projects]
 //   constructive-host install | uninstall
 //   constructive-host add-root /another/path
 //   constructive-host start [--harness pi|scripted|antigravity|codex|acp:<command>]
@@ -42,6 +41,7 @@ import {
 import { HostEngine } from './host-engine.js';
 import { startHostHttpServer } from './http-server.js';
 import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
+import { pairingFile, pairMachine, refuseUrl } from './pairing.js';
 import { createPiHostHarness } from './pi-harness.js';
 import { writePrivateJson } from './private-file.js';
 import { becomeHost, readConnection, writeConnection } from './running-host.js';
@@ -61,6 +61,8 @@ import { ConstructiveTunnelTransport } from './tunnel-transport.js';
 import { overlaps, prepareRoots } from './workspace-roots.js';
 
 export interface HeadlessHostConfig {
+  /** The platform's `remote` API, which the host calls with its own secret. */
+  apiUrl: string;
   relayUrl: string;
   databaseId: string;
   machineId: string;
@@ -70,6 +72,8 @@ export interface HeadlessHostConfig {
   /** The only folders workspaces may lie in. New projects go into the first. */
   roots: string[];
   permissionMode?: PermissionMode;
+  /** Set by `pair`: a mode that a client chose before no longer counts. `start` forgets it. */
+  dropClientMode?: true;
   harness?: string;
   syncEndpoint?: string;
   /** Present when the owner switched terminals on, here on this machine. */
@@ -142,7 +146,7 @@ export async function resolveCliHarness(
       agentDir: path.join(opts.dir, 'agent'),
       sessionsDir: path.join(opts.dir, 'sessions'),
       denyPaths: opts.extraDenyPaths,
-      ...(token ? { secrets: { MACHINE_ENROLLMENT_TOKEN: token } } : {}),
+      ...(token ? { secrets: { MACHINE_SECRET: token } } : {}),
     });
     return {
       harness,
@@ -230,12 +234,12 @@ export function loadHeadlessConfig(dir = defaultHeadlessConfigDir()): HeadlessHo
   return JSON.parse(fs.readFileSync(file, 'utf8')) as HeadlessHostConfig;
 }
 
-const BOOLEAN_FLAGS = new Set(['yolo', 'scripted']);
+const BOOLEAN_FLAGS = new Set(['yolo', 'scripted', 'foreground']);
 
 /** What each command takes besides `--dir`. */
 const COMMANDS: Record<string, { flags?: string[]; words?: true }> = {
-  enroll: {
-    flags: ['relay', 'database', 'machine', 'owner', 'root', 'harness', 'yolo', 'permission-mode', 'sync-url', 'sync-endpoint'],
+  pair: {
+    flags: ['api', 'relay', 'database', 'machine', 'code', 'root', 'harness', 'yolo', 'permission-mode', 'foreground'],
   },
   install: {},
   uninstall: {},
@@ -500,8 +504,11 @@ const howToRestart = (dir: string) =>
 
 const NOT_PAIRED = 'This machine is not paired. Add it in the app and run the command that is shown there.';
 
+const PAIR_USAGE = `Usage: constructive-host pair --api <url> --relay <url> --database <id> --machine <id> --code <code>
+         [--root <dir>]... [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>] [--foreground]`;
+
 const USAGE = `Usage: constructive-host <command> [--dir <dir>]
-  enroll      connect this machine to your account; the app shows the whole command
+  pair        connect this machine to your account; the app shows the whole command
   install     run on boot, or restart with a new version
   uninstall   stop running on boot
   status      one line of JSON
@@ -525,48 +532,70 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
   }
   const wrong = refuseArgs(parsed);
   if (wrong) {
-    console.error(`${wrong}\n${USAGE}`);
+    console.error(`${wrong}\n${cmd === 'pair' ? PAIR_USAGE : USAGE}`);
     return 1;
   }
   const dir = path.resolve(flags.dir?.[0] ?? defaultHeadlessConfigDir());
 
-  if (cmd === 'enroll') {
+  if (cmd === 'pair') {
     const cliMode = parseCliFlagPermissionMode(flagOrder);
-    if (cliMode.error) {
-      console.error(cliMode.error);
+    const foreground = parseBooleanFlagList('foreground', flags.foreground);
+    const [apiUrl, relayUrl, databaseId, machineId, code] = ['api', 'relay', 'database', 'machine', 'code'].map(
+      (key) => flags[key]?.[0],
+    );
+    if (!apiUrl || !relayUrl || !databaseId || !machineId || !code) {
+      console.error(PAIR_USAGE);
       return 1;
     }
-    const relayUrl = flags.relay?.[0];
-    const machineId = flags.machine?.[0];
-    const databaseId = flags.database?.[0];
-    const ownerId = flags.owner?.[0];
-    const enrollmentToken = process.env.MACHINE_ENROLLMENT_TOKEN?.trim();
-    const harness = flags.harness?.[0];
-    const syncEndpoint = flags['sync-endpoint']?.[0] ?? flags['sync-url']?.[0];
-    if (!relayUrl || !machineId || !databaseId || !ownerId || !enrollmentToken) {
-      console.error(
-        'Usage: MACHINE_ENROLLMENT_TOKEN=... constructive-host enroll --relay <url> --machine <id> --database <dbId> --owner <userId> [--root <dir>] [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>]',
-      );
+    const inService = !foreground.value && hasSystemd();
+    const problem =
+      cliMode.error ??
+      foreground.error ??
+      refuseUrl('api', apiUrl, 'https') ??
+      refuseUrl('relay', relayUrl, 'wss') ??
+      (inService ? refuseService(dir, opts.program, opts.version) : undefined) ??
+      (await alreadyRuns(dir, inService));
+    if (problem) {
+      console.error(problem);
       return 1;
     }
-    const roots = prepareRoots(flags.root);
+    const old = loadHeadlessConfig(dir);
+    const roots = (!flags.root && old?.roots) || prepareRoots(flags.root);
     if (refuseRoots(roots, dir)) return 1;
+    const again = old?.machineId === machineId;
+    const { ownerId, secret } = await pairMachine({
+      dir,
+      apiUrl,
+      machineId,
+      code,
+      ...(again ? { secret: old.enrollmentToken } : {}),
+    });
     saveHeadlessConfig(
       {
+        // The new owner may be somebody else than the one who switched terminals on.
+        ...(again ? { terminal: old.terminal } : {}),
+        apiUrl,
         relayUrl,
         databaseId,
         machineId,
         ownerId,
-        enrollmentToken,
+        enrollmentToken: secret,
         roots,
-        ...(cliMode.mode ? { permissionMode: cliMode.mode } : {}),
-        ...(harness ? { harness } : {}),
-        ...(syncEndpoint ? { syncEndpoint } : {}),
+        permissionMode: cliMode.mode ?? old?.permissionMode,
+        ...(cliMode.mode || !again || old.dropClientMode ? { dropClientMode: true } : {}),
+        harness: flags.harness?.[0] ?? old?.harness,
       },
       dir,
     );
-    console.log(`Enrolled constructive-host (${machineId}) at ${dir}`);
-    return 0;
+    // The same command, run twice at once, may have removed it.
+    fs.rmSync(pairingFile(dir), { force: true });
+    console.log(`Paired as machine ${machineId}.`);
+    if (old && !again) {
+      console.log(`It was machine ${old.machineId} before. Revoke that one in the app if you no longer use it.`);
+    }
+    if (inService) return installService(opts.program, dir);
+    if (!foreground.value) console.log('No systemd here: this machine is online only while this program runs.');
+    return runCli(['start', '--dir', dir], opts);
   }
 
   if (cmd === 'install') {
@@ -613,7 +642,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       flagOrder,
       env: process.env,
       configMode: cfg.permissionMode,
-      persistedMode,
+      persistedMode: cfg.dropClientMode ? undefined : persistedMode,
     });
     if (modeRes.error) {
       console.error(modeRes.error);
@@ -625,6 +654,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
         enrolled: true,
         version: opts.version,
         dir,
+        apiUrl: cfg.apiUrl,
         relayUrl: cfg.relayUrl,
         databaseId: cfg.databaseId,
         machineId: cfg.machineId,
@@ -758,6 +788,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       initialWorkspaces: [{ cwd: cfg.roots[0] }],
       ...(modeRes.override ? { defaultPermissionMode: modeRes.override } : {}),
       ...(modeRes.initial ? { initialDefaultPermissionMode: modeRes.initial } : {}),
+      dropSavedPermissionMode: cfg.dropClientMode,
       onFactsChanged: (facts) => {
         transport?.updateFacts(facts);
       },
@@ -769,6 +800,9 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
         else console.log('[constructive-host] no turn is waiting to try again');
       },
     });
+    if (cfg.dropClientMode) {
+      saveHeadlessConfig({ ...loadHeadlessConfig(dir)!, dropClientMode: undefined }, dir);
+    }
     const httpServer = await startHostHttpServer({
       controller: engine,
       authorizeRemoteClient: (clientId) =>
