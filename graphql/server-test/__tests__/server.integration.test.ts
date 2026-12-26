@@ -2,7 +2,7 @@
  * Server Integration Tests using graphql-server-test
  *
  * All host routing resolves through the scoped routing plane
- * (routing_private.resolve_route); there is no legacy fallback.
+ * (routing_private.resolve_route); there is no fallback.
  * The single-tenant scenario runs against the dev server
  * (server.useRouting: false), which exposes the configured schemas
  * directly with no route resolution.
@@ -325,7 +325,7 @@ describe('scoped private via X-Meta-Schema', () => {
  *
  * Exercise the api middleware error conditions under scoped routing:
  * - Invalid X-Schemata (ApiError with errorHtml → 404)
- * - Host that resolves to no route (→ 404, no legacy fallback)
+ * - Host that resolves to no route (→ 404, no fallback)
  * - NO_VALID_SCHEMAS (configured metaSchemas absent → 404)
  */
 describe('Error paths', () => {

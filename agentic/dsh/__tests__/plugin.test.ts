@@ -74,10 +74,12 @@ const gate = {
   resolveTemplatePreview: async (): Promise<undefined> => undefined
 };
 
+const host = { account: (): null => null, backendConfig: (): null => null };
+
 describe('createConstructivePlugin', () => {
   it('registers every Constructive db tool into dsh’s registry', () => {
     const ctx = new FakeContext();
-    const plugin = createConstructivePlugin({ gate: false });
+    const plugin = createConstructivePlugin({ host, gate: false });
     expect(plugin.name).toBe(DSH_PLUGIN_NAME);
     expect(plugin.inject).toEqual(['tools']);
 
@@ -92,7 +94,7 @@ describe('createConstructivePlugin', () => {
 
   it('lets an ungated call through the pre-execute waterfall', async () => {
     const ctx = new FakeContext();
-    createConstructivePlugin({ tools: [mutating], gate }).apply(ctx);
+    createConstructivePlugin({ host, tools: [mutating], gate }).apply(ctx);
 
     const decision = await ctx.decide({ callId: 'c1', name: 'describe_schema', arguments: {} });
     expect(decision).toEqual({ kind: 'allow' });
@@ -101,7 +103,7 @@ describe('createConstructivePlugin', () => {
 
   it('asks dsh’s approval service for a gated call, and allows what it approves', async () => {
     const ctx = new FakeContext();
-    createConstructivePlugin({ tools: [mutating], gate }).apply(ctx);
+    createConstructivePlugin({ host, tools: [mutating], gate }).apply(ctx);
 
     const decision = await ctx.decide({
       callId: 'c1',
@@ -117,7 +119,7 @@ describe('createConstructivePlugin', () => {
   it('denies what the approval service rejects, with a reason the model reads', async () => {
     const ctx = new FakeContext();
     ctx.outcome = 'rejected';
-    createConstructivePlugin({ tools: [mutating], gate }).apply(ctx);
+    createConstructivePlugin({ host, tools: [mutating], gate }).apply(ctx);
 
     const decision = await ctx.decide({
       callId: 'c1',
@@ -131,7 +133,7 @@ describe('createConstructivePlugin', () => {
 
   it('fails closed on a host with no approval service composed', async () => {
     const ctx = new FakeContext(false);
-    createConstructivePlugin({ tools: [mutating], gate }).apply(ctx);
+    createConstructivePlugin({ host, tools: [mutating], gate }).apply(ctx);
 
     const decision = await ctx.decide({
       callId: 'c1',

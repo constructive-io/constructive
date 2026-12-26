@@ -1,7 +1,5 @@
 import {
-  configureHost,
-  constructiveDbTools,
-  constructiveGateDeps,
+  createDbTools,
   type ToolsHost
 } from '@agentic-kit/db-tools';
 import type { AnyHarnessTool, ConfirmGateOptions, GateHost } from '@agentic-kit/harness';
@@ -16,7 +14,7 @@ import type {
 } from './dsh-types';
 
 export interface ConstructivePluginOptions {
-  /** Tools to register. Defaults to the whole `constructiveDbTools` set. */
+  /** Tools to register. Defaults to the whole db tool set, bound to `host`. */
   tools?: readonly AnyHarnessTool[];
   /**
    * The directory the run is rooted at — the project a tool resolves its
@@ -29,8 +27,8 @@ export interface ConstructivePluginOptions {
    * `tools/pre-execute` listener, a hook, an approval preset).
    */
   gate?: ConfirmGateOptions | false;
-  /** The db tools' host contract, when it is not configured already. */
-  host?: ToolsHost;
+  /** The db tools' host contract. */
+  host: ToolsHost;
 }
 
 export const DSH_PLUGIN_NAME = 'constructive-tools';
@@ -38,7 +36,7 @@ export const DSH_PLUGIN_NAME = 'constructive-tools';
 /**
  * Constructive's tools as a dsh plugin.
  *
- * The sibling of `@agentic-kit/pi`'s `dbTools` extension: the same neutral
+ * The sibling of `@agentic-kit/pi`'s `createDbTools` extension: the same neutral
  * tools, registered through dsh's own registry, with the same host-neutral
  * confirm gate wired to dsh's `tools/pre-execute` waterfall instead of pi's
  * `tool_call` event. Nothing Constructive-specific is duplicated — the tools,
@@ -50,11 +48,10 @@ export const DSH_PLUGIN_NAME = 'constructive-tools';
  * so a headless dsh run refuses a gated call rather than performing it
  * unasked.
  */
-export function createConstructivePlugin(options: ConstructivePluginOptions = {}): DshPlugin {
+export function createConstructivePlugin(options: ConstructivePluginOptions): DshPlugin {
   const cwd = options.cwd ?? (() => process.cwd());
-  const tools = options.tools ?? constructiveDbTools;
-
-  if (options.host) configureHost(options.host);
+  const db = createDbTools({ host: options.host });
+  const tools = options.tools ?? db.tools;
 
   return {
     name: DSH_PLUGIN_NAME,
@@ -66,7 +63,7 @@ export function createConstructivePlugin(options: ConstructivePluginOptions = {}
 
       if (options.gate === false) return;
 
-      const gate = createConfirmGate(options.gate ?? constructiveGateDeps());
+      const gate = createConfirmGate(options.gate || db.constructiveGateDeps());
 
       ctx.on('tools/pre-execute', async (exec, next): Promise<DshPreToolDecision> => {
         const result = await gate.onToolCall(

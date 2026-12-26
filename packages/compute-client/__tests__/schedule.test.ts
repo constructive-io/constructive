@@ -440,7 +440,7 @@ test('listFires nulls the ids on a pre-thread-output fire and a running fire', a
             status: 'completed',
             startedAt: '2026-09-20T00:00:00Z',
             completedAt: '2026-09-20T00:01:00Z',
-            inputPayload: { prompt: 'legacy' },
+            inputPayload: { prompt: 'earlier' },
             outputPayload: { summary: 'done before the graph exported thread ids' },
           },
           {

@@ -45,7 +45,7 @@ export interface Score {
   /** 0-100. */
   value: number;
   grade: Grade;
-  /** Scoring model identifier ('density' or 'weighted'). */
+  /** Scoring model identifier ('density'). */
   model: string;
   /**
    * Every rule that produced a scorable finding, largest deduction first,
@@ -94,7 +94,6 @@ export const DEFAULT_GRADE_BANDS: Record<Exclude<Grade, 'F'>, number> = {
   D: 50
 };
 
-const DEFAULT_MAX_DEDUCTION_PER_RULE = 40;
 const DEFAULT_MAX_RULE_DENSITY = 0.5;
 const DEFAULT_DENSITY_K = 0.17;
 const DEFAULT_UNKNOWN_EXPOSURE_CAP = 80;
@@ -110,10 +109,7 @@ export function computeScore(
   config: ScoringConfig = {},
   context: ScoreContext = {}
 ): Score {
-  const model = config.model ?? 'density';
-  return model === 'weighted'
-    ? computeWeightedScore(findings, config, context)
-    : computeDensityScore(findings, config, context);
+  return computeDensityScore(findings, config, context);
 }
 
 /**
@@ -254,74 +250,6 @@ function repairUnit(finding: Finding): string | undefined {
     value = (value as Record<string, unknown>)[key];
   }
   return typeof value === 'string' ? value : undefined;
-}
-
-/**
- * Legacy weighted-deduction scoring (Lighthouse-style): each finding deducts
- * points by severity (or per-rule override), capped per rule so one noisy
- * rule can't zero the score alone. Any critical finding floors the grade
- * (default 'C'). Saturates on large schemas — prefer the density model.
- */
-function computeWeightedScore(
-  findings: Finding[],
-  config: ScoringConfig,
-  context: ScoreContext
-): Score {
-  const weights = { ...DEFAULT_WEIGHTS, ...(config.weights ?? {}) };
-  const perRule = config.perRuleWeights ?? {};
-  const cap = config.maxDeductionPerRule ?? DEFAULT_MAX_DEDUCTION_PER_RULE;
-  const bands = { ...DEFAULT_GRADE_BANDS, ...(config.gradeBands ?? {}) };
-  const floor = config.floorOnCritical === undefined ? 'C' : config.floorOnCritical;
-
-  const scorable = context.prefiltered
-    ? findings
-    : findings.filter((f) => f.exposed !== false && !f.acknowledged && f.category !== 'meta');
-
-  const byRule = new Map<string, { count: number; points: number }>();
-  for (const f of scorable) {
-    const weight = perRule[f.code] ?? weights[f.severity] ?? 0;
-    const entry = byRule.get(f.code) ?? { count: 0, points: 0 };
-    entry.count += 1;
-    entry.points += weight;
-    byRule.set(f.code, entry);
-  }
-
-  const byRuleCapped = [...byRule.entries()].map(
-    ([code, { count, points }]) => [code, { count, points: Math.min(points, cap) }] as const
-  );
-
-  const total = byRuleCapped.reduce((sum, [, r]) => sum + r.points, 0);
-  let value = Math.max(0, round1(100 - total));
-
-  const remainder = (points: number) => Math.max(0, round1(100 - (total - points)));
-  const deductions: ScoreDeduction[] = byRuleCapped
-    .map(([code, { count, points }]) => ({
-      code,
-      count,
-      points,
-      score: Math.max(0, round1(100 - points)),
-      grade: gradeFor(Math.max(0, round1(100 - points)), bands),
-      potential: round1(remainder(points) - value),
-      ...(points === 0 ? { unscored: true } : {})
-    }))
-    .sort(byPayoff);
-
-  const unknownCap = config.unknownExposureCap ?? DEFAULT_UNKNOWN_EXPOSURE_CAP;
-  const capped = context.exposureKnown === false && unknownCap !== false && value > unknownCap;
-  if (capped) value = unknownCap;
-
-  let grade = gradeFor(value, bands);
-  if (floor && scorable.some((f) => meetsThreshold(f.severity, 'critical'))) {
-    grade = worseOf(grade, floor);
-  }
-
-  return {
-    value,
-    grade,
-    model: 'weighted',
-    deductions,
-    ...(capped ? { cappedByUnknownExposure: true } : {})
-  };
 }
 
 function round1(n: number): number {

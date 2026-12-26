@@ -46,7 +46,6 @@ class RealtimeManager {
                     operation: payload.event ?? 'UPDATE',
                     data: payload[meta.dataFieldName] ?? null,
                     previousValues: payload.previousValues,
-                    timestamp: payload.timestamp ?? new Date().toISOString(),
                 };
                 options.onEvent(event);
             },

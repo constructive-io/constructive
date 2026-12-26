@@ -67,8 +67,7 @@ type SignInOptionsRecord = {
   nativeSignUpHandoff?: boolean | null;
 };
 
-const SIGN_IN_OPTIONS_BASE_SELECT = { allowPasswordSignIn: true, allowIdentitySignIn: true, identityProviders: true } as const;
-const SIGN_IN_OPTIONS_SELECT = { ...SIGN_IN_OPTIONS_BASE_SELECT, nativeSignUpHandoff: true } as const;
+const SIGN_IN_OPTIONS_SELECT = { allowPasswordSignIn: true, allowIdentitySignIn: true, identityProviders: true, nativeSignUpHandoff: true } as const;
 
 type AuthAdapter = NonNullable<Parameters<typeof auth.createClient>[0]['adapter']>;
 type AuthErrors = Extract<Awaited<ReturnType<AuthAdapter['execute']>>, { ok: false }>['errors'];
@@ -179,46 +178,19 @@ function parseSignInOptions(record: SignInOptionsRecord): SignInOptions {
   };
 }
 
-class UnknownGraphQLFieldError extends Error {
-  constructor(
-    readonly field: 'signInOptions' | 'nativeSignUpHandoff',
-    message: string
-  ) {
-    super(message);
-    this.name = 'UnknownGraphQLFieldError';
-  }
-}
-
-function isUnknownField(err: unknown, field: string): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return (message.includes(`"${field}"`) || message.includes(`'${field}'`)) && /Cannot query field|Unknown field|not defined/i.test(message);
-}
-
-async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean): Promise<SignInOptions> {
+/** Reads the auth plane's enabled sign-in providers and native handoff flag. */
+export async function fetchSignInOptions(authEndpoint: Endpoint): Promise<SignInOptions> {
   const { client, status } = realmClient(authEndpoint);
   let result;
   try {
     result = await client.query
-      .signInOptions({ select: withHandoff ? SIGN_IN_OPTIONS_SELECT : SIGN_IN_OPTIONS_BASE_SELECT })
+      .signInOptions({ select: SIGN_IN_OPTIONS_SELECT })
       .execute();
   } catch (err) {
     throw browserSignInFailure(err, authEndpoint, status(), 'sign-in options check');
   }
 
   if (!result.ok) {
-    const messages = result.errors.map((error) => error?.message ?? '');
-    for (const message of messages) {
-      if (isUnknownField(message, 'signInOptions')) {
-        throw new UnknownGraphQLFieldError('signInOptions', message);
-      }
-    }
-    if (withHandoff) {
-      for (const message of messages) {
-        if (isUnknownField(message, 'nativeSignUpHandoff')) {
-          throw new UnknownGraphQLFieldError('nativeSignUpHandoff', message);
-        }
-      }
-    }
     throw browserSignInFailure({ errors: result.errors }, authEndpoint, status(), 'sign-in options check');
   }
 
@@ -227,27 +199,6 @@ async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean):
   }
 
   return parseSignInOptions(result.data.signInOptions ?? {});
-}
-
-/**
- * Reads the auth plane's enabled sign-in providers and native handoff flag.
- * Returns null if the server predates `signInOptions`.
- */
-export async function fetchSignInOptions(authEndpoint: Endpoint): Promise<SignInOptions | null> {
-  try {
-    return await querySignInOptions(authEndpoint, true);
-  } catch (err) {
-    if (err instanceof UnknownGraphQLFieldError && err.field === 'nativeSignUpHandoff') {
-      try {
-        return await querySignInOptions(authEndpoint, false);
-      } catch (legacyErr) {
-        if (legacyErr instanceof UnknownGraphQLFieldError && legacyErr.field === 'signInOptions') return null;
-        throw legacyErr;
-      }
-    }
-    if (err instanceof UnknownGraphQLFieldError && err.field === 'signInOptions') return null;
-    throw err;
-  }
 }
 
 /** Exchanges the one-time handoff code and PKCE verifier for a temporary bearer or refresh token. */
@@ -549,10 +500,6 @@ async function resolveProvider(
     );
   }
   const options = await fetchSignInOptions(authEndpoint);
-  if (!options) {
-    const slug = requested?.trim() || 'google';
-    return { slug, displayName: slug === 'google' ? 'Google' : slug };
-  }
   if (!options.identity || options.providers.length === 0) {
     throw browserSignInError(
       'refused',

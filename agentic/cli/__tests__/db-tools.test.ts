@@ -58,10 +58,15 @@ describe('materializeDbTools', () => {
     const config = loadConfig(home);
     const file = materializeDbTools(config, () => {});
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    require(file!);
+    const session = require('@agentic-kit/session');
+    const sessionToolsHost = jest.spyOn(session, 'sessionToolsHost');
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { getHost } = require('@agentic-kit/pi');
-    return getHost();
+    require(file!);
+    const host = sessionToolsHost.mock.results[0].value as ReturnType<typeof session.sessionToolsHost>;
+    sessionToolsHost.mockRestore();
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    require('@agentic-kit/pi').configureHost(host);
+    return host;
   }
 
   it('reads the session stored under CONSTRUCTIVE_STASH_DIR per call', () => {

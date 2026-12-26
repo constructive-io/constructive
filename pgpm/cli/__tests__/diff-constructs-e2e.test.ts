@@ -59,7 +59,7 @@ interface Case {
   revert?: string;
   /** Cluster-level roles the case references; created by the test before deploying. */
   roles?: string[];
-  /** Row check after the forward migration: query and expected rows. */
+  /** Row check after the migration: query and expected rows. */
   check?: { sql: string; rows: Record<string, unknown>[] };
   deployed?: RegExp[];
   notDeployed?: RegExp[];

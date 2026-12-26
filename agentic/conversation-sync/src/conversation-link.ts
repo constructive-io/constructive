@@ -55,13 +55,6 @@ export function createSyncOrder(): SyncOrder {
   return { next: () => ++step };
 }
 
-const defaultSyncOrder = createSyncOrder();
-
-/** Legacy process-local ordering shared with hosts that do not supply a counter. */
-export function nextSyncStep(): number {
-  return defaultSyncOrder.next();
-}
-
 const flagsOf = (link: ConversationLink): LinkFlags => ({
   dirty: link.dirty,
   titlePending: link.titlePending,

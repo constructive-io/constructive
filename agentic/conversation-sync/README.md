@@ -7,7 +7,7 @@ Portable conversation sync and restore algorithms built on `@agentic-kit/run-log
 - **Sync lane & scheduling**: `SyncLane`, `SyncPoll`, `trackWindowVisibility`, `SyncRetry`, `coalesceRuns`, `KeyedQueue`
 - **Status & error classification**: `SyncStatusEvent`, `SYNC_IDLE`, `moreActionable`, `classifySyncError`, `describeSyncError`
 - **Link & hold state machine**: `conversationLink`, `withLink`, `pushLands`, `afterSync`, `afterRename`, `afterMove`, `afterUnlink`, `afterHold`, `afterHoldCleared`, `afterKeep`, `takesListedTitle`, `withRun`, `afterRestore`, `isHeld`, `canKeepHeld`, `isThreadGone`
-- **Thread tags & restore target validation**: `projectTags`, `machineTags`, `parseThreadTags`, `threadMeta`, `readThreadIdentity`, `restoreTarget`
+- **Thread tags & restore target validation**: `projectTags`, `parseThreadTags`, `threadMeta`, `readThreadIdentity`, `restoreTarget`
 - **Tombstones & deletion draining**: `ThreadDeletions`, `MemoryThreadDeletionStore`, `isOwnThread`
 - **Push & reconcile**: `ConversationSyncService` (single-flight thread creation, UUID reuse, duplicate-key fallback, abandon-on-race, hold/revive/keep, batch reconcile)
 - **Incremental pull & restore**: `ConversationRestoreService` (scoped checkpoints, `CHANGE_OVERLAP_MS`, bounded per-thread retries, tombstone/scope guards, live-session preservation, `shouldKeepLocalSession`, `projectRestoredSession`)
@@ -32,10 +32,9 @@ when cancel ran does not rearm automatic retry. Later work can schedule retries 
 
 ## Link ordering
 
-By default, pull, Keep/revive, and host calls to `nextSyncStep()` share the legacy
-process-local counter. A host can instead create a counter with `createSyncOrder()`,
-pass it as `order` to `createConversationSync` (or to both standalone push/restore
-services), and use `order.next()` when recording a hold in its store. Use one counter
+A host creates a counter with `createSyncOrder()`,
+passes it as `order` to `createConversationSync` (or to both standalone push/restore
+services), and uses `order.next()` when recording a hold in its store. Use one counter
 per shared in-memory hold-order domain, not one per thread or per operation. Reuse
 it across handle replacements if the store retains its hold stamps. Do not persist
 stamps: a hold loaded without a stamp predates every new listing.

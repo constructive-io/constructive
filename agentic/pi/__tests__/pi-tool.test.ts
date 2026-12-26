@@ -3,7 +3,7 @@ import { defineHarnessTool } from '@agentic-kit/harness';
 import type { ExtensionAPI, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { z } from 'zod';
 
-import { createDbTools, dbTools, toPiTool } from '../src';
+import { createDbTools, toPiTool } from '../src';
 
 const echoTool = defineHarnessTool({
   name: 'echo',
@@ -79,13 +79,20 @@ describe('toPiTool', () => {
   });
 });
 
-describe('dbTools', () => {
-  it('registers every Constructive tool with pi, in order', () => {
+describe('createDbTools', () => {
+  const host = { account: (): null => null, backendConfig: (): null => null };
+
+  function register(options?: { excludeTools: string[] }): ToolDefinition<any, any>[] {
     const registered: ToolDefinition<any, any>[] = [];
-    dbTools({
+    createDbTools(host, options)({
       registerTool: (tool: ToolDefinition<any, any>) => registered.push(tool),
       on: (): undefined => undefined,
     } as unknown as ExtensionAPI);
+    return registered;
+  }
+
+  it('registers every Constructive tool with pi, in order', () => {
+    const registered = register();
 
     expect(registered.map((tool) => tool.name)).toEqual(
       constructiveDbTools.map((tool) => tool.name),
@@ -97,9 +104,10 @@ describe('dbTools', () => {
     }
   });
 
-  it('createDbTools configures the host and returns the extension', () => {
-    const host = { account: (): null => null, backendConfig: (): null => null };
+  it('leaves out the excluded tools', () => {
+    const names = register({ excludeTools: ['delete_table'] }).map((tool) => tool.name);
 
-    expect(createDbTools(host)).toBe(dbTools);
+    expect(names).not.toContain('delete_table');
+    expect(names).toHaveLength(29);
   });
 });

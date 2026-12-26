@@ -44,7 +44,7 @@ export const addRecordsTool: HarnessTool<typeof AddRecordsZod, RecordsDetails> =
     const singularName = toTableFieldName(table.name, table);
 
     // Constructive app tables scope rows by entityId (the owning user's id). The
-    // create input requires it, but callers won't know it — backfill it with the
+    // create input requires it, but callers won't know it — fill it with the
     // signed-in user's id from the Preview session when the table has the column
     // and the record omits it.
     const hasEntityId = table.fields.some((f) => f.name === 'entityId');

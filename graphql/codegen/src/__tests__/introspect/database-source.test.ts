@@ -1,6 +1,6 @@
 /**
  * Regression: DatabaseSchemaSource must return GraphQL introspection and
- * tablesMeta from the same correlated build result, never from the legacy
+ * tablesMeta from the same correlated build result, never from the
  * process-global `_cachedTablesMeta` channel — which another build in the
  * same process can overwrite between builds.
  */
@@ -31,7 +31,7 @@ type BetaWidget {
 const tableMetaA = { name: 'AlphaItem', tableName: 'alpha_items' };
 const tableMetaB = { name: 'BetaWidget', tableName: 'beta_widgets' };
 
-// Simulates the legacy process-global: the *last* build in the process wins.
+// Simulates the process-global: the *last* build in the process wins.
 let lastBuildGlobal: unknown[] = [];
 
 jest.mock('graphile-schema', () => ({

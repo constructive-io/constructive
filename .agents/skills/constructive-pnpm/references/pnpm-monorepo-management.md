@@ -125,7 +125,7 @@ pnpm --filter my-app... run build
 pnpm --filter ...my-utils run build
 
 # Exclude packages
-pnpm --filter "!my-legacy" run build
+pnpm --filter "!my-sandbox" run build
 ```
 
 ### Dependency-Aware Builds

@@ -58,12 +58,12 @@ const SETUP_SQL = `
     embedding_model text,
     summary vector(3),
     summary_model text,
-    legacy vector(3)
+    unstamped vector(3)
   );
   COMMENT ON COLUMN llm_vector_model.notes.embedding IS E'@embeddingModel model-a';
   COMMENT ON COLUMN llm_vector_model.notes.embedding_model IS E'@embeddingModelOf embedding';
   COMMENT ON COLUMN llm_vector_model.notes.summary_model IS E'@embeddingModelOf summary';
-  INSERT INTO llm_vector_model.notes (name, embedding, embedding_model, summary, summary_model, legacy) VALUES
+  INSERT INTO llm_vector_model.notes (name, embedding, embedding_model, summary, summary_model, unstamped) VALUES
     ('current', '[1,0,0]', 'model-a', '[1,0,0]', '${REQUEST_MODEL}', '[1,0,0]'),
     ('older',   '[1,0,0]', 'model-b', '[1,0,0]', 'model-b',          '[1,0,0]'),
     ('pending', NULL,      NULL,      NULL,      NULL,               NULL);
@@ -134,7 +134,7 @@ describe('searching a vector column that records its model', () => {
   });
 
   it('compares every row of a column that records no model', async () => {
-    expect(await names('{ vectorLegacy: { text: "q" } }')).toEqual(['current', 'older']);
+    expect(await names('{ vectorUnstamped: { text: "q" } }')).toEqual(['current', 'older']);
   });
 
   it('filters a client-sent vector by the model the client says produced it', async () => {
@@ -162,14 +162,14 @@ describe('searching a vector column that records its model', () => {
   it('embeds unifiedSearch once per model and scores each column with its own', async () => {
     const res = await query<{ allNotes: { nodes: Array<Record<string, unknown>> } }>(`{
       allNotes(where: { unifiedSearch: "note" }) {
-        nodes { name embeddingVectorDistance summaryVectorDistance legacyVectorDistance }
+        nodes { name embeddingVectorDistance summaryVectorDistance unstampedVectorDistance }
       }
     }`);
     expect(res.errors).toBeUndefined();
     const byName = Object.fromEntries(res.data!.allNotes.nodes.map((n) => [n.name, n]));
     expect(calls.map((c) => c.model).sort()).toEqual(['model-a', undefined]);
-    expect(byName.current).toMatchObject({ embeddingVectorDistance: 0, summaryVectorDistance: 0, legacyVectorDistance: 0 });
+    expect(byName.current).toMatchObject({ embeddingVectorDistance: 0, summaryVectorDistance: 0, unstampedVectorDistance: 0 });
     // Another model produced these two vectors: no distance, not a wrong one.
-    expect(byName.older).toMatchObject({ embeddingVectorDistance: null, summaryVectorDistance: null, legacyVectorDistance: 0 });
+    expect(byName.older).toMatchObject({ embeddingVectorDistance: null, summaryVectorDistance: null, unstampedVectorDistance: 0 });
   });
 });

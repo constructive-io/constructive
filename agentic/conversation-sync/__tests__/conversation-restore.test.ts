@@ -1,6 +1,7 @@
 import { type RunEventRecord, wrapEntry } from '@agentic-kit/run-log';
 
 import {
+  createSyncOrder,
   CHANGE_OVERLAP_MS,
   ConversationRestoreService,
   type ConversationRecord,
@@ -205,6 +206,7 @@ describe('ConversationRestoreService', () => {
 
     const restoredEvents: string[][] = [];
     const restore = new ConversationRestoreService({
+      order: createSyncOrder(),
       conversations: h.conversations,
       projects: h.projectStore,
       deletions,
@@ -287,6 +289,7 @@ describe('ConversationRestoreService', () => {
     };
 
     const restore = new ConversationRestoreService({
+      order: createSyncOrder(),
       conversations: h.conversations,
       projects: h.projectStore,
       deletions,
@@ -359,6 +362,7 @@ describe('ConversationRestoreService', () => {
       return [{ id: `run-${threadId}`, threadId, status: 'idle', updatedAt: changedAt }];
     });
     const makeRestore = () => new ConversationRestoreService({
+      order: createSyncOrder(),
       conversations: h.conversations,
       projects: h.projectStore,
       localSessions: h.localSessions,
@@ -510,6 +514,7 @@ describe('ConversationRestoreService', () => {
     };
 
     const restore = new ConversationRestoreService({
+      order: createSyncOrder(),
       conversations: h.conversations,
       projects: h.projectStore,
       deletions,

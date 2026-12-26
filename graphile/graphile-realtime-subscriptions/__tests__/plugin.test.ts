@@ -139,7 +139,7 @@ describe('parseNotifyPayload', () => {
     });
   });
 
-  it('rejects the legacy id-less INVALIDATE marker', () => {
+  it('rejects the id-less INVALIDATE marker', () => {
     expect(() => parseNotifyPayload('INVALIDATE')).toThrow(MalformedNotifyPayloadError);
   });
 
@@ -588,7 +588,7 @@ describe('createRealtimeSubscriptionsPlugin', () => {
       ]);
     });
 
-    it('rejects id-less legacy notifications even for a sparse set', async () => {
+    it('rejects id-less notifications even for a sparse set', async () => {
       const gated = createGatedSubscriber(subscriberEmitting('INVALIDATE'), { ids: ['id-a'] });
       await expect(collect(gated)).rejects.toThrow(MalformedNotifyPayloadError);
     });

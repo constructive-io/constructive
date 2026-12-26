@@ -23,8 +23,8 @@ import {
   resolveProjectContext,
 } from '../src/context';
 import { awaitDataPlane, probeDatabase } from '../src/db-probe';
-import { configureHost, getHost, type PreviewToken, type ToolsHost } from '../src/host';
-import { createConstructiveDbTools, createDbTools, describeSchemaTool } from '../src';
+import { configureHost, type PreviewToken, type ToolsHost } from '../src/host';
+import { createDbTools, describeSchemaTool } from '../src';
 import { memoryProjectStore, storedApi, testEndpointHost, writeBinding } from './fake-backend';
 
 
@@ -553,7 +553,7 @@ describe('the app sign-in a record tool acts as', () => {
 });
 
 describe('per-instance tools', () => {
-  it('uses the captured host for tools, gate checks, and context without changing the legacy host', async () => {
+  it('uses the captured host for tools, gate checks, and context leaving the process host unchanged', async () => {
     let finishAccount!: () => void;
     const account = new Promise<null>((resolve) => { finishAccount = () => resolve(null); });
     const first = createDbTools({ host: host({ account: () => account, signInHint: 'First sign-in' }) });
@@ -561,9 +561,7 @@ describe('per-instance tools', () => {
     const firstTool = first.tools.find((tool) => tool.name === 'describe_schema')!;
     const firstCall = firstTool.execute({}, { cwd: dir });
 
-    const legacyHost = host({ account: () => null, signInHint: 'Legacy sign-in' });
-    expect(createConstructiveDbTools(legacyHost)).toContain(describeSchemaTool);
-    expect(getHost()).toBe(legacyHost);
+    configureHost(host({ account: () => null, signInHint: 'Process sign-in' }));
     const results = await Promise.all([
       second.constructiveGateDeps().precondition('describe_schema', {}, dir),
       second.resolveProjectContext(dir),
@@ -573,7 +571,7 @@ describe('per-instance tools', () => {
 
     expect(results[0]).toMatchObject({ kind: 'blocked', failure: { hint: 'Second sign-in' } });
     expect(results[1].failure?.hint).toBe('Second sign-in');
-    expect(results[2].failure?.hint).toBe('Legacy sign-in');
+    expect(results[2].failure?.hint).toBe('Process sign-in');
     expect((await firstCall).failure?.hint).toBe('First sign-in');
   });
 

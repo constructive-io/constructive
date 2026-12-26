@@ -1,6 +1,6 @@
 import { isTerminalStatus } from '@agentic-kit/run-log-client';
 
-import { isHeld, nextSyncStep, type SyncOrder } from './conversation-link';
+import { isHeld, type SyncOrder } from './conversation-link';
 import {
   projectRestoredSession,
   readRestoreLogs,
@@ -102,7 +102,7 @@ export interface LocalSessionStore {
 }
 
 export interface ConversationRestoreDeps {
-  order?: SyncOrder;
+  order: SyncOrder;
   conversations: RestoreConversationStorePort;
   projects: RestoreProjectStorePort;
   deletions: Pick<ThreadDeletions, 'covers'>;
@@ -203,7 +203,7 @@ export class ConversationRestoreService {
     }
 
     const since = mode === 'incremental' ? this.listingCursor : null;
-    const listedAt = this.deps.order?.next() ?? nextSyncStep();
+    const listedAt = this.deps.order.next();
     const listingStartedAt = this.clock.now();
 
     let threads: RemoteThread[];

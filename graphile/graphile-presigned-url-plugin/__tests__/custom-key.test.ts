@@ -70,7 +70,7 @@ describe('validateCustomKey', () => {
     expect(validateCustomKey(key)).toMatch(/^INVALID_KEY:/);
   });
 
-  // The legacy `.versions/` suffix remains reserved in logical-key syntax;
+  // The `.versions/` suffix remains reserved in logical-key syntax;
   // physical storage isolation no longer depends on this validation.
   it.each(['photo.png.versions/secret.webp', 'a/b.versions/c/d.txt'])('rejects %s: the versions prefix is reserved', (key) => {
     expect(validateCustomKey(key)).toMatch(/reserved/);

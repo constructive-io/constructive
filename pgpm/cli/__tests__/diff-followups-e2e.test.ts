@@ -50,7 +50,7 @@ interface Case {
   notDeployed?: RegExp[];
   /** Catalog differences that remain after the revert (Postgres cannot remove enum values). */
   revertResidual?: RegExp[];
-  /** Catalog differences that remain after the forward migration (documented, reported as incomplete). */
+  /** Catalog differences that remain after the migration (documented, reported as incomplete). */
   forwardResidual?: RegExp[];
 }
 

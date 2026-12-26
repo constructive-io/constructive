@@ -15,8 +15,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
+import { getEnvOptions, getEnvVars } from '@constructive-io/llm-env';
 
-import { getEnvVars, getLlmEnvOptions } from './env';
 import type { EmbedderConfig, EmbedderFunction } from './types';
 
 // ─── Per-request scope ──────────────────────────────────────────────────────
@@ -153,7 +153,7 @@ export function createGatewayEmbedder(
  * rather than discovered later as a missing record.
  */
 export function requireGatewayUrl(what: string): string {
-  const { gateway } = getLlmEnvOptions();
+  const { gateway } = getEnvOptions();
   if (!gateway.url) {
     throw new Error(
       `graphile-llm: ${what} is configured but AGENTIC_SERVER_URL is not set. ` +
@@ -170,7 +170,7 @@ export function requireGatewayUrl(what: string): string {
  */
 export function buildEmbedder(config: EmbedderConfig): EmbedderFunction {
   const gatewayUrl = requireGatewayUrl(`an embedder (${config.provider})`);
-  return createGatewayEmbedder(gatewayUrl, config.model ?? getLlmEnvOptions().embedding.model, config.provider);
+  return createGatewayEmbedder(gatewayUrl, config.model ?? getEnvOptions().embedding.model, config.provider);
 }
 
 /**
@@ -185,7 +185,7 @@ export function buildEmbedder(config: EmbedderConfig): EmbedderFunction {
  * leaves text fields disabled.
  */
 export function buildEmbedderFromEnv(): EmbedderFunction | null {
-  const { embedding, gateway } = getLlmEnvOptions();
+  const { embedding, gateway } = getEnvOptions();
   if (gateway.url) {
     return createGatewayEmbedder(gateway.url, embedding.model, embedding.provider);
   }

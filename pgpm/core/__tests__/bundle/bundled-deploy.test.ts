@@ -127,7 +127,7 @@ describe('fast (bundle-backed) deployment', () => {
     }
   });
 
-  it('ledgers under the legacy `fast` flag, with and without an artifact', async () => {
+  it('ledgers under the `fast` flag, with and without an artifact', async () => {
     // `fast` used to execute one-shot and record nothing; it must now produce
     // the same ledger as every other path.
     await fixture.deployModule('my-third', db.name, ['sqitch', 'simple-w-tags'], false, {

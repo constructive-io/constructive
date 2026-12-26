@@ -105,7 +105,7 @@ it('does not disable a new trigger whose final mode was set by ENABLE TRIGGER US
   expect(deploy).not.toMatch(/DISABLE TRIGGER/);
 });
 
-it('enables an existing trigger after its table backfill', () => {
+it('enables an existing trigger after its table row update', () => {
   const from = schema + trigger('t', 'INSERT') + 'ALTER TABLE app.t DISABLE TRIGGER change;';
   const to = from + 'INSERT INTO app.t VALUES (2); ALTER TABLE app.t ENABLE TRIGGER change;';
   const deploy = diffSchemas(from, to, { allowIncomplete: true }).changes.map(change => change.deploy).join('\n');

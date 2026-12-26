@@ -72,7 +72,7 @@ export interface CreateConversationSyncOptions {
   /** Optional durable checkpoint store; defaults to in-memory `MemoryCheckpointStore`. */
   checkpoints?: CheckpointStore;
   /** Shared with the host store that records in-memory hold order. */
-  order?: SyncOrder;
+  order: SyncOrder;
   /** True while a conversation has a live session that must not be overwritten. */
   isSessionLive?: (conversationId: string) => boolean;
   /** Optional host-level project visibility check for run-log authorization. */

@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 
 /**
  * Verify an npm SRI `integrity` string (`sha512-<base64>`, `sha256-…`) or a
- * legacy hex `shasum` (sha1) against tarball bytes. Throws on mismatch.
+ * hex `shasum` (sha1) against tarball bytes. Throws on mismatch.
  */
 export function verifyIntegrity(
   data: Buffer,

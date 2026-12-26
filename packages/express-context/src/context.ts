@@ -23,7 +23,7 @@ import type { BillingClient } from './billing-client';
 import { createBillingClient } from './billing-client';
 import type { LoaderRegistry } from './loaders/registry';
 import type { LoaderContext } from './loaders/types';
-import { withPgClient as withPgClientFn } from './pg-client';
+import { withPgClient as withPgClientFn } from 'pg-query-context';
 import { buildPgSettings, withoutReadOnly } from './pg-settings';
 import type { BillingConfig, BuiltinModuleMap, ConstructiveContext, InferenceLogConfig, LlmConfig } from './types';
 

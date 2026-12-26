@@ -4,7 +4,7 @@
  * The typed db tools were extracted from Constructive Desktop, where they read
  * an Electron-side `runtime` singleton (account store, backend config, data-auth
  * broker, preview token). Hosts inject that surface per instance with
- * `createDbTools`, or once at startup with the legacy `configureHost`.
+ * `createDbTools`, or once at startup with `configureHost`.
  *
  * Nothing here is harness-specific: the host is the *application* a tool acts
  * on behalf of, so the same contract serves whichever adapter runs the tools.

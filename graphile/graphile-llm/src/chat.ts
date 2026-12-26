@@ -11,9 +11,9 @@
  */
 
 import { normalizeGatewayUrl } from '@agentic-kit/metering';
+import { getEnvOptions, getEnvVars } from '@constructive-io/llm-env';
 
 import { gatewayHeaders, llmConfigStore, requireGatewayUrl } from './embedder';
-import { getEnvVars, getLlmEnvOptions } from './env';
 import type { ChatConfig, ChatFunction, ChatMessage, ChatOptions, ChatResult } from './types';
 
 // ─── Gateway client ─────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ export function createGatewayChatCompleter(
  */
 export function buildChatCompleter(config: ChatConfig): ChatFunction {
   const gatewayUrl = requireGatewayUrl(`a chat completer (${config.provider})`);
-  return createGatewayChatCompleter(gatewayUrl, config.model ?? getLlmEnvOptions().chat.model, config.provider);
+  return createGatewayChatCompleter(gatewayUrl, config.model ?? getEnvOptions().chat.model, config.provider);
 }
 
 /**
@@ -89,7 +89,7 @@ export function buildChatCompleter(config: ChatConfig): ChatFunction {
  * leaves RAG disabled.
  */
 export function buildChatCompleterFromEnv(): ChatFunction | null {
-  const { chat, gateway } = getLlmEnvOptions();
+  const { chat, gateway } = getEnvOptions();
   if (gateway.url) {
     return createGatewayChatCompleter(gateway.url, chat.model, chat.provider);
   }

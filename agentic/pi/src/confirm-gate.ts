@@ -49,9 +49,12 @@ export type ConfirmGate = {
   ) => Promise<ToolCallEventResult | undefined>;
 };
 
-export function createConfirmGate(options: ConfirmGateOptions): ConfirmGate {
+export function createConfirmGate(
+  options: ConfirmGateOptions,
+  gateDeps: typeof constructiveGateDeps = constructiveGateDeps,
+): ConfirmGate {
   const gate: HarnessConfirmGate = createHarnessConfirmGate(
-    'policy' in options ? options : constructiveGateDeps(options),
+    'policy' in options ? options : gateDeps(options),
   );
 
   return {
