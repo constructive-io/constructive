@@ -3,6 +3,7 @@ const mockCacheGraphileInstance = jest.fn();
 const mockCreateGraphileInstance = jest.fn();
 const mockMakeIntrospectionWiring = jest.fn();
 const mockCreateGrafastCacheLimitsPreset = jest.fn();
+const mockRoutingQuery = jest.fn();
 
 jest.mock('graphile-cache', () => ({
   cacheGraphileInstance: mockCacheGraphileInstance,
@@ -28,6 +29,11 @@ jest.mock('../graphile-introspection', () => ({
   makeIntrospectionWiring: mockMakeIntrospectionWiring
 }));
 
+jest.mock('../routing', () => ({
+  ...jest.requireActual('../routing'),
+  activeRoutingPool: () => ({ query: mockRoutingQuery })
+}));
+
 const mockGetApiConfig = jest.fn();
 jest.mock('../api', () => ({
   getApiConfig: mockGetApiConfig,
@@ -38,6 +44,8 @@ jest.mock('../api', () => ({
 import { errors } from '@constructive-io/errors';
 import { Logger } from '@pgpmjs/logger';
 import type { Request, Response } from 'express';
+import { grafast } from 'grafast';
+import { buildSchema, defaultPreset } from 'graphile-build';
 
 import { clearGenerations, evictAllServiceKeys, evictServiceKey, generationOf } from '../cache-generation';
 import {
@@ -130,6 +138,31 @@ describe('graphile single-flight handler creation', () => {
       pgIdentifiers: 'unqualified',
       pgMultipassIntrospection: true
     });
+  });
+
+  it.each([false, true])('wires _meta.apis to the routed database (platform=%s)', async (platform) => {
+    mockMakeIntrospectionWiring.mockReturnValue({ pgService: {}, plugins: [] });
+    const req = makeRequest();
+    Object.assign(req, {
+      databaseId: 'not-the-routed-database',
+      constructive: { useModule: async () => ({ platform }) }
+    });
+    await graphile({})(req, { headersSent: false } as Response, jest.fn());
+    const preset = mockCreateGraphileInstance.mock.calls[0][0].preset;
+    const { MetaSchemaPreset } = jest.requireActual('graphile-settings');
+    const schema = buildSchema({ extends: [defaultPreset, MetaSchemaPreset] }, {
+      pgRegistry: { pgCodecs: {}, pgResources: {}, pgRelations: {} },
+    } as GraphileBuild.BuildInput);
+    const auth = { name: 'auth', url: 'https://auth.example.com/graphql', kind: 'graphql', tags: ['module:users'] };
+    const storage = { name: 'storage', url: 'https://storage.example.com/graphql', kind: 'graphql', tags: ['module:storage'] };
+    mockRoutingQuery.mockReset().mockResolvedValue({ rows: [auth, storage] });
+    const source = '{ _meta { apis { name url kind tags } } }';
+    const contextValue = await preset.grafast.context({ expressv4: { req } });
+    expect(mockRoutingQuery).not.toHaveBeenCalled();
+    expect(await grafast({ schema, source, contextValue })).toEqual({
+      data: { _meta: { apis: [auth, storage] } }
+    });
+    expect(mockRoutingQuery).toHaveBeenCalledWith(expect.stringContaining('function_resolution.database_endpoints($1)'), ['database-id']);
   });
 
   it('never hands coalesced waiters a handler the cache rejected', async () => {

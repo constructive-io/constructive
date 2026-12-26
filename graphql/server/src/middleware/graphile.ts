@@ -49,11 +49,13 @@ import { recordRefusal } from '../refusals/recorder';
 import type { ApiOptions, DatabaseSettings } from '../types';
 import { getApiConfig, isApiError } from './api';
 import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
+import { readDatabaseEndpoints } from './database-endpoints';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
 import { IdleReleasingPgSubscriber } from './pg-subscriber';
 import { isCurrentPlacement } from './placement';
+import { activeRoutingPool } from './routing';
 import type { ClosableWebSocket } from './websocket';
 import {
   authenticatedWebSocketRequest,
@@ -363,6 +365,10 @@ const buildPreset = (
           }
         }
         const langCodes = requestLanguages(req?.headers?.['accept-language']);
+        const routedDatabaseId = req?.api?.databaseId;
+        const readMetaApis = routedDatabaseId
+          ? () => readDatabaseEndpoints(activeRoutingPool(serverOptions), routedDatabaseId)
+          : undefined;
         const context: Record<string, string> = {};
 
         // Timeouts travel with the transaction as GUCs, so they bound the work
@@ -436,7 +442,7 @@ const buildPreset = (
               pgSettings['request.id'] = req.requestId;
             }
 
-            return { pgSettings, langCodes, constructive: req.constructive };
+            return { pgSettings, langCodes, constructive: req.constructive, readMetaApis };
           }
 
           // Private (in-cluster) surface: there is no token — identity
@@ -473,7 +479,7 @@ const buildPreset = (
             if (req.requestId) {
               pgSettings['request.id'] = req.requestId;
             }
-            return { pgSettings, langCodes, constructive: req.constructive };
+            return { pgSettings, langCodes, constructive: req.constructive, readMetaApis };
           }
         }
 
@@ -498,7 +504,8 @@ const buildPreset = (
         return {
           pgSettings: anonSettings,
           langCodes,
-          constructive: req?.constructive
+          constructive: req?.constructive,
+          readMetaApis
         };
       }
     }

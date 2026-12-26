@@ -14,6 +14,7 @@ function storageConfig(
     recorderQualifiedName: 'example_storage.record_file',
     bucketPhysicalNameQualifiedName: 'example_storage.read_bucket_name',
     scope: 'app',
+    key: 'default',
     entityTableId: null,
     entityQualifiedName: null,
     endpoint: null,

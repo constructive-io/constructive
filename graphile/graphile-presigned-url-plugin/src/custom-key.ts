@@ -8,6 +8,7 @@
 
 const MAX_CUSTOM_KEY_LENGTH = 1024;
 const WELL_KNOWN_PREFIX = '.well-known/';
+const GATEWAY_CONFIG_KEY = '.well-known/constructive/config.json';
 
 /**
  * The key alphabet. A leading underscore is legal — a static export puts its
@@ -39,6 +40,9 @@ export function validateCustomKey(key: string, { siteRoute = false } = {}): stri
   }
   if (key.includes('\0')) {
     return 'INVALID_KEY: null bytes not allowed';
+  }
+  if (key.replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase() === GATEWAY_CONFIG_KEY) {
+    return 'INVALID_KEY: gateway config path is reserved';
   }
   // Preserve the existing logical-key syntax restriction on the `.versions/` suffix.
   if (key.includes('.versions/')) {
