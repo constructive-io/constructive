@@ -1,4 +1,4 @@
-import { constructiveDbTools } from '@agentic-kit/db-tools';
+import { constructiveDbTools, describeSchemaTool } from '@agentic-kit/db-tools';
 import { defineHarnessTool, type GateReadiness } from '@agentic-kit/harness';
 import { z } from 'zod';
 
@@ -90,6 +90,16 @@ describe('createConstructivePlugin', () => {
       constructiveDbTools.map((tool) => tool.name)
     );
     expect(ctx.listeners).toHaveLength(0);
+  });
+
+  it('runs an explicit db tool against the supplied host', async () => {
+    const ctx = new FakeContext();
+    const account = jest.fn((): null => null);
+    createConstructivePlugin({ host: { ...host, account }, tools: [describeSchemaTool], gate: false }).apply(ctx);
+
+    await ctx.registered[0].execute({}, { callId: 'c1', name: 'describe_schema', signal: new AbortController().signal });
+
+    expect(account).toHaveBeenCalled();
   });
 
   it('lets an ungated call through the pre-execute waterfall', async () => {

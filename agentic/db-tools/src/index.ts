@@ -165,6 +165,7 @@ export {
   type SecretDelivery,
   type StepUpRequest,
   type ToolsHost,
+  withToolsHost,
 } from './host';
 export {
   projectBindingFromFile,

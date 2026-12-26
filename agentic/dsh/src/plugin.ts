@@ -1,6 +1,7 @@
 import {
   createDbTools,
-  type ToolsHost
+  type ToolsHost,
+  withToolsHost
 } from '@agentic-kit/db-tools';
 import type { AnyHarnessTool, ConfirmGateOptions, GateHost } from '@agentic-kit/harness';
 import { createConfirmGate, renderPlan } from '@agentic-kit/harness';
@@ -14,7 +15,7 @@ import type {
 } from './dsh-types';
 
 export interface ConstructivePluginOptions {
-  /** Tools to register. Defaults to the whole db tool set, bound to `host`. */
+  /** Tools to register, run within `host`. Defaults to the whole db tool set. */
   tools?: readonly AnyHarnessTool[];
   /**
    * The directory the run is rooted at — the project a tool resolves its
@@ -51,7 +52,11 @@ export const DSH_PLUGIN_NAME = 'constructive-tools';
 export function createConstructivePlugin(options: ConstructivePluginOptions): DshPlugin {
   const cwd = options.cwd ?? (() => process.cwd());
   const db = createDbTools({ host: options.host });
-  const tools = options.tools ?? db.tools;
+  const tools: readonly AnyHarnessTool[] =
+    options.tools?.map((tool) => ({
+      ...tool,
+      execute: (params, ctx) => withToolsHost(options.host, () => tool.execute(params, ctx))
+    })) ?? db.tools;
 
   return {
     name: DSH_PLUGIN_NAME,
