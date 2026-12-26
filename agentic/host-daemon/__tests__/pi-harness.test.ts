@@ -116,6 +116,24 @@ it('fails the turn when the provider refuses it', async () => {
   await provider.close();
 });
 
+it('says where a model key goes when there is none', async () => {
+  const provider = await startProvider(() => 401);
+  fs.rmSync(path.join(provider.hostDir, 'agent/models.json'));
+  const keys = Object.entries(process.env).filter(([name]) => /_(API_KEY|TOKEN)$/.test(name));
+  for (const [name] of keys) delete process.env[name];
+  const harness = await provider.harness();
+  const [{ provider: anthropic, id }] = (await harness.listModels()).filter((m) => m.provider === 'anthropic');
+  for (const chosen of [undefined, { provider: anthropic, id }]) {
+    const session = await harness.createSession({ chatId: 'c', cwd: provider.cwd, model: chosen });
+    const turn = session.runTurn({ turnId: 't', prompt: 'go', signal, callbacks });
+    await expect(turn).rejects.toThrow(`${provider.hostDir}/agent/auth.json`);
+    await expect(turn).rejects.not.toThrow('/login');
+    await session.dispose();
+  }
+  Object.assign(process.env, Object.fromEntries(keys));
+  await provider.close();
+});
+
 it('a restarted host reopens the chat it had', async () => {
   const seen: string[] = [];
   const provider = await startProvider((messages) => {

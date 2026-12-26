@@ -45,6 +45,19 @@ when nobody logs in. When the command fails on the way, run it again.
 - To remove a machine, run `uninstall`, delete `~/.constructive-host` and revoke the
   machine in the client.
 
+### Model keys
+
+The machine needs a sign-in for the agent, or a chat ends with "No model selected".
+Pi reads its keys from `~/.constructive-host/agent/auth.json`, not from `~/.pi`, and
+the service sees no key that is set in your shell:
+
+```
+{ "anthropic": { "type": "api_key", "key": "..." } }
+```
+
+Make the file readable for you alone (`chmod 600`) and run `install`. Codex and other
+external agents use their own sign-in on the machine.
+
 ## What it does
 
 Only the owner can use the machine from outside. The relay names the owner on

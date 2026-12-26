@@ -116,6 +116,16 @@ function describeAlways(
   return `"Always" allows commands that start with ${text} in this chat${later}.`;
 }
 
+/** Pi's own text names commands of its terminal program, which nobody can type here. */
+function explainMissingKey(err: Error, agentDir: string): Error {
+  const [missing] = /^No (?:model selected|API key found for .+)\./.exec(err.message) ?? [];
+  if (!missing) return err;
+  const example = JSON.stringify({ anthropic: { type: 'api_key', key: '...' } });
+  return new Error(
+    `${missing} Put a key for a model on the machine, in ${path.join(agentDir, 'auth.json')}, for example ${example}, and restart constructive-host.`,
+  );
+}
+
 /**
  * Dynamically creates a `HostHarness` backed by `@earendil-works/pi-coding-agent`.
  * Throws a clear message if the SDK package is not installed in the runtime.
@@ -298,7 +308,9 @@ export async function createPiHostHarness(opts: PiHarnessOptions): Promise<HostH
           };
           signal.addEventListener('abort', onAbort, { once: true });
           try {
-            await session.prompt(prompt);
+            await session.prompt(prompt).catch((err) => {
+              throw explainMissingKey(err, opts.agentDir);
+            });
             if (turnError && !signal.aborted) throw new Error(turnError);
             return {
               finalText: accText,
