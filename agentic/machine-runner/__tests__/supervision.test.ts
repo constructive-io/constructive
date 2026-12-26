@@ -98,3 +98,23 @@ it('prints supervisor configs and fails the watchdog command on an unhealthy hea
   expect(out).toHaveBeenLastCalledWith(expect.stringContaining('"status":"ok"'));
   await expect(runRunnerCli(['watchdog', '--max-age-ms', 'NaN'], io)).rejects.toThrow(/max age/);
 });
+
+it('pins the supervisor cwd without moving a relative policy root', async () => {
+  const out = jest.fn();
+  const io: CliIo = { out, readStdin: async () => '', env: { MACHINE_RUNNER_CONFIG: config } };
+  const writeConfig = (cwd: string) => fs.writeFileSync(config, JSON.stringify({
+    enrollments: [{ machineId: 'm-1', relayUrl: 'wss://relay.test', token: 'test', database: 'db-1' }],
+    policy: { allowedCommands: [], cwd }
+  }));
+
+  writeConfig(dir);
+  await runRunnerCli(['supervise', '--platform', 'launchd'], io);
+  expect(out).toHaveBeenLastCalledWith(expect.stringContaining(`<key>WorkingDirectory</key><string>${dir}</string>`));
+
+  writeConfig('relative-workspace');
+  await runRunnerCli(['supervise', '--platform', 'systemd'], io);
+  expect(out).toHaveBeenLastCalledWith(expect.stringContaining(`\nWorkingDirectory=${process.cwd()}\n`));
+
+  await runRunnerCli(['supervise', '--platform', 'systemd', '--cwd', './base'], io);
+  expect(out).toHaveBeenLastCalledWith(expect.stringContaining(`\nWorkingDirectory=${path.resolve('base')}\n`));
+});

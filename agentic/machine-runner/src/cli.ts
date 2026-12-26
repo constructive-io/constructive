@@ -182,12 +182,17 @@ function supervise(flags: Record<string, string | true>, io: CliIo): void {
   }
   const configPath = path.resolve(flagOr(flags, 'config', defaultConfigPath(io.env)));
   const label = flagOr(flags, 'label', 'io.constructive.machine-runner');
+  const config = readExistingConfig(configPath);
+  // A relative policy root is already resolved against the daemon's cwd.
+  const policyCwd = config?.policy.cwd;
+  const base = policyCwd && path.isAbsolute(policyCwd) ? policyCwd : process.cwd();
   const options = {
     programArguments: [
       path.resolve(flagOr(flags, 'node', process.execPath)),
       path.resolve(flagOr(flags, 'entry', path.join(__dirname, 'run.js'))),
       'start', '--config', configPath
     ] as const,
+    workingDirectory: path.resolve(flagOr(flags, 'cwd', base)),
     ...('log-dir' in flags ? {
       stdoutPath: path.resolve(requireFlag(flags, 'log-dir'), 'machine-runner.out.log'),
       stderrPath: path.resolve(requireFlag(flags, 'log-dir'), 'machine-runner.err.log')
@@ -217,7 +222,7 @@ export const RUNNER_USAGE = `machine-runner <command>
   start  [--config <path>]   dial the relay and serve sessions
   status [--config <path>]   what this runner is enrolled in (never secrets)
   supervise --platform launchd|systemd [--config <path>] [--label <name>]
-            [--node <path>] [--entry <path>] [--log-dir <dir>]
+            [--node <path>] [--entry <path>] [--cwd <dir>] [--log-dir <dir>]
             print a supervisor configuration
   watchdog [--config <path>] [--max-age-ms <ms>]
            check the heartbeat and exit non-zero if unhealthy`;
