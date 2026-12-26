@@ -193,6 +193,7 @@ function supervise(flags: Record<string, string | true>, io: CliIo): void {
       'start', '--config', configPath
     ] as const,
     workingDirectory: path.resolve(flagOr(flags, 'cwd', base)),
+    ...(io.env.PATH ? { environment: { PATH: io.env.PATH } } : {}),
     ...('log-dir' in flags ? {
       stdoutPath: path.resolve(requireFlag(flags, 'log-dir'), 'machine-runner.out.log'),
       stderrPath: path.resolve(requireFlag(flags, 'log-dir'), 'machine-runner.err.log')

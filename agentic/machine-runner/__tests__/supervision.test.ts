@@ -118,3 +118,20 @@ it('pins the supervisor cwd without moving a relative policy root', async () => 
   await runRunnerCli(['supervise', '--platform', 'systemd', '--cwd', './base'], io);
   expect(out).toHaveBeenLastCalledWith(expect.stringContaining(`\nWorkingDirectory=${path.resolve('base')}\n`));
 });
+
+it.each([
+  ['launchd', '<key>PATH</key><string>/opt/node/bin:/usr/bin</string>'],
+  ['systemd', 'Environment="PATH=/opt/node/bin:/usr/bin"']
+])('preserves the generator PATH in %s when present', async (platform, setting) => {
+  const out = jest.fn();
+  const io: CliIo = {
+    out, readStdin: async () => '',
+    env: { MACHINE_RUNNER_CONFIG: config, PATH: '/opt/node/bin:/usr/bin' }
+  };
+  await runRunnerCli(['supervise', '--platform', platform], io);
+  expect(out).toHaveBeenLastCalledWith(expect.stringContaining(setting));
+
+  io.env.PATH = '';
+  await runRunnerCli(['supervise', '--platform', platform], io);
+  expect(out).toHaveBeenLastCalledWith(expect.not.stringContaining(setting));
+});
