@@ -12,7 +12,7 @@ import {
 } from '@constructive-db/machine-protocol';
 
 import type { BridgeConnectionState, HostEvent, HostMachineStatus } from './host-types';
-import { SseStreamParser } from './sse-parser';
+import { type SseEvent, SseStreamParser } from './sse-parser';
 
 export interface StreamSocketLike {
   readonly readyState: number;
@@ -25,6 +25,9 @@ export interface StreamSocketLike {
     listener: (ev: { code?: number; reason?: string }) => void
   ): void;
 }
+
+/** A host says something every 20 seconds. The link is dead after this, whatever the socket says. */
+const SILENCE_MS = 45_000;
 
 export type WebSocketFactory = (url: string, protocols: string[]) => StreamSocketLike;
 
@@ -45,17 +48,18 @@ export interface TunnelStreamClientOptions {
   reconnectMaxMs: number;
 }
 
-export class TunnelStreamClient {
+export class TunnelStreamClient<E extends SseEvent = HostEvent> {
   private readonly opts: TunnelStreamClientOptions;
-  private readonly eventListeners = new Set<(event: HostEvent) => void>();
+  private readonly eventListeners = new Set<(event: E) => void>();
   private readonly gapListeners = new Set<() => void>();
   private readonly connListeners = new Set<(state: BridgeConnectionState) => void>();
-  private readonly parser: SseStreamParser;
+  private readonly parser: SseStreamParser<E>;
 
   private _state: BridgeConnectionState = { status: 'offline' };
   private _lastSeq = 0;
   private socket: StreamSocketLike | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private silenceTimer: ReturnType<typeof setTimeout> | undefined;
   private attempt = 0;
   private hidden = false;
   private disposed = false;
@@ -66,9 +70,9 @@ export class TunnelStreamClient {
 
   constructor(options: TunnelStreamClientOptions) {
     this.opts = options;
-    this.parser = new SseStreamParser({
+    this.parser = new SseStreamParser<E>({
       onEvent: (event, id) => {
-        this.advanceSeq(id ?? event.seq);
+        this.advanceSeq(id ?? event.seq ?? 0);
         for (const listener of [...this.eventListeners]) {
           try {
             listener(event);
@@ -122,7 +126,7 @@ export class TunnelStreamClient {
     }
   }
 
-  onEvent(listener: (event: HostEvent) => void): () => void {
+  onEvent(listener: (event: E) => void): () => void {
     this.eventListeners.add(listener);
     return () => {
       this.eventListeners.delete(listener);
@@ -213,9 +217,18 @@ export class TunnelStreamClient {
     void this.openStream();
   }
 
+  /** Gives up the connection and dials a new one. */
+  redial(reason: string): void {
+    const ws = this.socket;
+    if (!ws) return;
+    this.lost(reason);
+    ws.close(1000, 'replaced');
+  }
+
   dispose(): void {
     this.disposed = true;
     this.started = false;
+    clearTimeout(this.silenceTimer);
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -232,6 +245,31 @@ export class TunnelStreamClient {
     const caps = status.facts?.capabilities ?? [];
     this.negotiatedCapabilities = [...caps];
     this.opts.onCapabilitiesNegotiated?.(this.negotiatedCapabilities);
+  }
+
+  private stopIfRefused(err: unknown): boolean {
+    if (!this.opts.isAuthError(err)) return false;
+    if (this._state.status !== 'auth_error') {
+      this.setState({ status: 'auth_error', message: (err as Error).message });
+    }
+    return true;
+  }
+
+  private expectSound(): void {
+    clearTimeout(this.silenceTimer);
+    this.silenceTimer = setTimeout(() => this.redial(`${this.opts.label} went silent`), SILENCE_MS);
+  }
+
+  private lost(reason: string): void {
+    this.socket = null;
+    clearTimeout(this.silenceTimer);
+    if (this.disposed || !this.started) return;
+    this.setState({
+      status: 'offline',
+      reason,
+      readOnlyHistoryAvailable: this.opts.hasOfflineReader
+    });
+    this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {
@@ -253,7 +291,8 @@ export class TunnelStreamClient {
       let bearer: string;
       try {
         bearer = await this.opts.getBearer();
-      } catch {
+      } catch (err) {
+        this.stopIfRefused(err);
         return;
       }
 
@@ -263,7 +302,8 @@ export class TunnelStreamClient {
       if (!this.opts.local || needsCapabilityCheck) {
         try {
           const status = await this.opts.getStatus();
-          if (!status.online) {
+          // Right after it connects, a machine has not said yet what it can do.
+          if (!status.online || (needsCapabilityCheck && !this.opts.local && !status.facts)) {
             this.setState({
               status: 'offline',
               reason: `${this.opts.label} is offline`,
@@ -285,7 +325,7 @@ export class TunnelStreamClient {
             }
           }
         } catch (err) {
-          if (this.opts.isAuthError(err)) return;
+          if (this.stopIfRefused(err)) return;
           this.setState({
             status: 'offline',
             reason: err instanceof Error ? err.message : 'Unable to reach machine relay',
@@ -310,6 +350,7 @@ export class TunnelStreamClient {
         tunnelSubprotocols(bearer)
       );
       this.socket = ws;
+      this.expectSound();
 
       ws.addEventListener('open', () => {
         if (this.socket !== ws) return;
@@ -325,6 +366,7 @@ export class TunnelStreamClient {
 
       ws.addEventListener('message', ev => {
         if (this.socket !== ws) return;
+        this.expectSound();
         const text =
           typeof ev.data === 'string'
             ? ev.data
@@ -340,20 +382,15 @@ export class TunnelStreamClient {
 
       ws.addEventListener('close', ev => {
         if (this.socket !== ws) return;
-        this.socket = null;
-        if (this.disposed || !this.started) return;
         if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED || ev.code === TUNNEL_CLOSE_FORBIDDEN) {
+          this.socket = null;
+          clearTimeout(this.silenceTimer);
           const msg = ev.reason || 'Machine access refused';
           this.setState({ status: 'auth_error', message: msg });
           if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED) this.opts.onAuthRefused?.(msg);
           return;
         }
-        this.setState({
-          status: 'offline',
-          reason: ev.reason || `${this.opts.label} disconnected`,
-          readOnlyHistoryAvailable: this.opts.hasOfflineReader
-        });
-        this.scheduleReconnect();
+        this.lost(ev.reason || `${this.opts.label} disconnected`);
       });
     } finally {
       this.opening = false;

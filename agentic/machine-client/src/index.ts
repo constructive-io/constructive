@@ -46,5 +46,13 @@ export {
   UnsupportedCapabilityError,
   type WebSocketFactory
 } from './remote-host-bridge';
-export { type SseCallbacks, SseStreamParser } from './sse-parser';
+export { type SseCallbacks, type SseEvent, SseStreamParser } from './sse-parser';
 export { TunnelStreamClient, type TunnelStreamClientOptions } from './stream-client';
+export type {
+  OpenTerminalOptions,
+  Terminal,
+  TerminalHandlers,
+  TerminalList,
+  TerminalSession,
+  TerminalSize
+} from './terminal';

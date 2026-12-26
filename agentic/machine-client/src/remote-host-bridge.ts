@@ -37,11 +37,22 @@ import type {
   HostWorkspace,
   PermissionMode
 } from './host-types';
+import type { SseEvent } from './sse-parser';
 import {
   type StreamSocketLike,
   TunnelStreamClient,
   type WebSocketFactory
 } from './stream-client';
+import {
+  attachTerminal,
+  openTerminal,
+  type OpenTerminalOptions,
+  type Terminal,
+  type TerminalHandlers,
+  type TerminalLink,
+  type TerminalList,
+  type TerminalSize
+} from './terminal';
 
 export type { StreamSocketLike, WebSocketFactory };
 
@@ -101,6 +112,12 @@ export class UnsupportedCapabilityError extends Error {
   }
 }
 
+/** The other end may be gone without a word. */
+const ANSWER_MS = 15_000;
+
+const isAuthError = (err: unknown): boolean =>
+  err instanceof RemoteBridgeError && (err.status === 401 || err.status === 403);
+
 function toOrigin(urlStr: string, kind: 'http' | 'ws'): string {
   const u = new URL(urlStr);
   if (kind === 'http') {
@@ -134,29 +151,41 @@ export class RemoteHostBridge implements HostBridge {
     this.wsOrigin = toOrigin(options.relayUrl, 'ws');
     this.fetchFn = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
 
-    this.stream = new TunnelStreamClient({
+    this.stream = this.createStream<HostEvent>(
+      options.topic,
+      options.requiredCapabilities,
+      options.onUnsupportedCapability
+    );
+  }
+
+  private createStream<E extends SseEvent>(
+    topic: string | undefined,
+    requiredCapabilities: readonly string[] | undefined,
+    onUnsupportedCapability?: RemoteHostBridgeOptions['onUnsupportedCapability']
+  ): TunnelStreamClient<E> {
+    const options = this.opts;
+    return new TunnelStreamClient<E>({
       label: options.label,
       local: this.capabilities.local,
       hasOfflineReader: Boolean(options.offlineReader),
       streamWsUrl: lastSeq => {
         const path = tunnelStreamPath(this.opts.databaseId, this.machineId, {
           after: lastSeq > 0 ? lastSeq : undefined,
-          topic: this.opts.topic
+          topic
         });
         return `${this.wsOrigin}${path}`;
       },
       getBearer: () => this.bearerOrThrow(),
       getStatus: () => this.getStatus(),
-      isAuthError: err =>
-        err instanceof RemoteBridgeError && (err.status === 401 || err.status === 403),
+      isAuthError,
       onAuthRefused: options.onAuthRefused,
-      requiredCapabilities: options.requiredCapabilities,
+      requiredCapabilities,
       onCapabilitiesNegotiated: caps => {
         if (caps.length === 0) {
           this.latestFacts = null;
         }
       },
-      onUnsupportedCapability: options.onUnsupportedCapability,
+      onUnsupportedCapability,
       createWs:
         options.createWebSocket ??
         ((url, protocols) => new globalThis.WebSocket(url, protocols) as unknown as StreamSocketLike),
@@ -229,6 +258,25 @@ export class RemoteHostBridge implements HostBridge {
     this.dispose();
   }
 
+  listTerminals(): Promise<TerminalList> {
+    return this.rpc('GET', '/term');
+  }
+
+  openTerminal(options: OpenTerminalOptions, handlers: TerminalHandlers): Promise<Terminal> {
+    return openTerminal(this.terminalLink, options, handlers);
+  }
+
+  attachTerminal(id: string, size: TerminalSize, handlers: TerminalHandlers): Promise<Terminal> {
+    return attachTerminal(this.terminalLink, id, size, handlers);
+  }
+
+  private readonly terminalLink: TerminalLink = {
+    call: (method, path, body) => this.rpc(method, path, body, AbortSignal.timeout(ANSWER_MS)),
+    stream: topic => this.createStream(topic, ['term']),
+    isRefusal: err => err instanceof RemoteBridgeError && err.code !== undefined,
+    isAuthError
+  };
+
   private rpcUrl(routePath: string): string {
     const clean = routePath.startsWith('/') ? routePath : `/${routePath}`;
     if (!isSafeTunnelRoutePath(clean)) {
@@ -255,7 +303,12 @@ export class RemoteHostBridge implements HostBridge {
     return token;
   }
 
-  private async request(url: () => string, method: string, body?: unknown): Promise<Response> {
+  private async request(
+    url: () => string,
+    method: string,
+    body?: unknown,
+    signal?: AbortSignal
+  ): Promise<Response> {
     const bearer = await this.bearerOrThrow();
     const res = await this.fetchFn(url(), {
       method,
@@ -263,7 +316,8 @@ export class RemoteHostBridge implements HostBridge {
         authorization: `Bearer ${bearer}`,
         ...(body !== undefined ? { 'content-type': 'application/json' } : {})
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal
     });
 
     if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
@@ -274,8 +328,13 @@ export class RemoteHostBridge implements HostBridge {
     return this.failAuth('You do not have permission to access this machine.', 403);
   }
 
-  private async rpc<T>(method: string, routePath: string, body?: unknown): Promise<T> {
-    const res = await this.request(() => this.rpcUrl(routePath), method, body);
+  private async rpc<T>(
+    method: string,
+    routePath: string,
+    body?: unknown,
+    signal?: AbortSignal
+  ): Promise<T> {
+    const res = await this.request(() => this.rpcUrl(routePath), method, body, signal);
     const text = await res.text();
     let parsed: unknown;
     if (text) {
@@ -305,7 +364,8 @@ export class RemoteHostBridge implements HostBridge {
   }
 
   async getStatus(): Promise<HostMachineStatus> {
-    const res = await this.request(() => this.statusUrl(), 'GET');
+    const signal = AbortSignal.timeout(ANSWER_MS);
+    const res = await this.request(() => this.statusUrl(), 'GET', undefined, signal);
     if (res.status === 403) this.failForbidden();
     if (!res.ok) {
       throw new RemoteBridgeError(res.status, `Machine status failed (HTTP ${res.status})`);

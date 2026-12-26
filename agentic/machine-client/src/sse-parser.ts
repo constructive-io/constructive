@@ -4,19 +4,25 @@
 
 import type { HostEvent } from './host-types';
 
-export interface SseCallbacks {
-  onEvent(event: HostEvent, id?: number): void;
+/** What the parser needs of an event: anything with a payload. */
+export interface SseEvent {
+  payload: unknown;
+  seq?: number;
+}
+
+export interface SseCallbacks<E extends SseEvent = HostEvent> {
+  onEvent(event: E, id?: number): void;
   onGap(): void;
   onPing?(): void;
 }
 
-export class SseStreamParser {
+export class SseStreamParser<E extends SseEvent = HostEvent> {
   private buffer = '';
   private eventId: number | undefined;
   private dataLines: string[] = [];
-  private readonly cb: SseCallbacks;
+  private readonly cb: SseCallbacks<E>;
 
-  constructor(callbacks: SseCallbacks) {
+  constructor(callbacks: SseCallbacks<E>) {
     this.cb = callbacks;
   }
 
@@ -80,7 +86,7 @@ export class SseStreamParser {
     this.dataLines = [];
     this.eventId = undefined;
     try {
-      const parsed = JSON.parse(raw) as HostEvent;
+      const parsed = JSON.parse(raw) as E;
       if (parsed && typeof parsed === 'object' && parsed.payload) {
         this.cb.onEvent(parsed, id ?? (parsed.seq > 0 ? parsed.seq : undefined));
       }

@@ -7,6 +7,13 @@ import {
   RemoteHostBridge,
   type WebSocketFactory
 } from './remote-host-bridge';
+import type {
+  OpenTerminalOptions,
+  Terminal,
+  TerminalHandlers,
+  TerminalList,
+  TerminalSize
+} from './terminal';
 
 export interface MachineClientTransport {
   /** Base HTTP(S) or WS(S) URL of the machine-relay (or loopback daemon when `local: true`). */
@@ -59,6 +66,12 @@ export interface MachineClient extends HostBridge {
   assertCapabilities(required: readonly string[]): void;
   /** Subscribe to events, gaps, and/or connection state changes with one unsubscribe handle. */
   subscribe(handlers: MachineClientSubscriptionHandlers): () => void;
+  /** The shells and commands this machine offers, and its terminal sessions. */
+  listTerminals(): Promise<TerminalList>;
+  /** Starts a shell or a stored command. */
+  openTerminal(options: OpenTerminalOptions, handlers: TerminalHandlers): Promise<Terminal>;
+  /** Shows a session that already runs, and takes over the typing. */
+  attachTerminal(id: string, size: TerminalSize, handlers: TerminalHandlers): Promise<Terminal>;
   /** Alias for `dispose()` — cleanly disconnects stream and timers. */
   close(): void;
 }
