@@ -15,6 +15,7 @@ export type {
   HostBridgeCapabilities,
   HostChatSnapshot,
   HostChatSummary,
+  HostCreateChatInput,
   HostEvent,
   HostEventPayload,
   HostFacts,

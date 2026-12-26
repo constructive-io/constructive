@@ -55,6 +55,18 @@ export interface HostChatSummary {
   permissionMode?: PermissionMode;
   /** Thread the chat is synced to on the platform. */
   remoteId?: string;
+  /** `false` when what is said and done in this chat stays on the machine. */
+  contentSync?: false;
+}
+
+export interface HostCreateChatInput {
+  workspaceId: string;
+  /** A uuid the client made up. Sending it again gives the chat it already made. */
+  id?: string;
+  title?: string;
+  permissionMode?: PermissionMode;
+  /** `false` keeps what is said and done in this chat on the machine. A host that cannot do that answers 501. */
+  contentSync?: boolean;
 }
 
 export interface HostMessage {
@@ -283,11 +295,7 @@ export interface HostBridge {
   removeWorkspace(id: string): Promise<boolean>;
 
   listChats(workspaceId?: string): Promise<HostChatSummary[]>;
-  createChat(input: {
-    workspaceId: string;
-    title?: string;
-    permissionMode?: PermissionMode;
-  }): Promise<HostChatSummary>;
+  createChat(input: HostCreateChatInput): Promise<HostChatSummary>;
   renameChat(chatId: string, title: string): Promise<HostChatSummary | null>;
   deleteChat(chatId: string): Promise<boolean>;
   getChatSnapshot(chatId: string): Promise<HostChatSnapshot | null>;
@@ -314,6 +322,11 @@ export interface HostBridge {
     chatId: string,
     mode: PermissionMode
   ): Promise<{ permissionMode: PermissionMode }>;
+  /**
+   * Off keeps what is said and done from now on in this chat on the machine, for good. It
+   * works at any time; on is refused with a 409 while a turn runs or waits.
+   */
+  setChatContentSync(chatId: string, enabled: boolean): Promise<HostChatSummary>;
 
   fsList(workspaceId: string, relPath?: string): Promise<FsDirEntry[]>;
   fsRead(workspaceId: string, relPath: string, maxBytes?: number): Promise<FsReadResult>;

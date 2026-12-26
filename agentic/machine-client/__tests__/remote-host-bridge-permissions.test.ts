@@ -7,6 +7,31 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+test('a chat takes the id the client gives it, and its content sync can be switched', async () => {
+  const calls: unknown[] = [];
+  const bridge = new RemoteHostBridge({
+    relayUrl: 'https://relay.example.com',
+    databaseId: 'db-1',
+    machineId: 'm-1',
+    label: 'Linux Box',
+    getBearer: () => 'tok-123',
+    fetchFn: async (input, init) => {
+      calls.push([new URL(String(input)).pathname.split('/rpc')[1], JSON.parse(String(init?.body))]);
+      return jsonResponse({ chat: { id: 'c-1' } });
+    }
+  });
+  try {
+    await bridge.createChat({ workspaceId: 'ws-1', id: 'c-1', contentSync: false });
+    expect(await bridge.setChatContentSync('c-1', true)).toEqual({ id: 'c-1' });
+    expect(calls).toEqual([
+      ['/chats', { workspaceId: 'ws-1', id: 'c-1', contentSync: false }],
+      ['/chats/c-1/content-sync', { enabled: true }]
+    ]);
+  } finally {
+    bridge.dispose();
+  }
+});
+
 describe('RemoteHostBridge permissions', () => {
   test('calls permission endpoints and forwards createChat permissionMode', async () => {
     const calls: Array<{ method: string; path: string; body?: unknown }> = [];

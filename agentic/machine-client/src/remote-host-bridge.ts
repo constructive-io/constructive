@@ -28,6 +28,7 @@ import type {
   HostBridge,
   HostChatSnapshot,
   HostChatSummary,
+  HostCreateChatInput,
   HostEvent,
   HostFacts,
   HostMachineStatus,
@@ -478,11 +479,7 @@ export class RemoteHostBridge implements HostBridge {
     }
   }
 
-  async createChat(input: {
-    workspaceId: string;
-    title?: string;
-    permissionMode?: PermissionMode;
-  }): Promise<HostChatSummary> {
+  async createChat(input: HostCreateChatInput): Promise<HostChatSummary> {
     const res = await this.rpc<{ chat: HostChatSummary }>('POST', '/chats', input);
     return res.chat;
   }
@@ -611,6 +608,15 @@ export class RemoteHostBridge implements HostBridge {
     return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/permission-mode`, {
       permissionMode: mode
     });
+  }
+
+  async setChatContentSync(chatId: string, enabled: boolean): Promise<HostChatSummary> {
+    const res = await this.rpc<{ chat: HostChatSummary }>(
+      'POST',
+      `/chats/${encodeURIComponent(chatId)}/content-sync`,
+      { enabled }
+    );
+    return res.chat;
   }
 
   async fsList(workspaceId: string, relPath = ''): Promise<FsDirEntry[]> {
