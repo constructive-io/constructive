@@ -20,13 +20,13 @@
  *   2. Falls back to error if not configured
  */
 
+import { getEnvOptions } from '@constructive-io/llm-env';
 import { context as grafastContext, lambda, object } from 'grafast';
 import type { GraphileConfig } from 'graphile-config';
 import { extendSchema, gql } from 'graphile-utils';
 import { GraphQLError } from 'graphql';
 
 import { llmConfigStore, type LlmRequestScope, resolveRequestScope } from '../embedder';
-import { getLlmEnvOptions } from '../env';
 import type { ChatFunction, ChunkTableInfo, EmbedderFunction, RagDefaults } from '../types';
 
 // ─── TypeScript Augmentation ────────────────────────────────────────────────
@@ -215,8 +215,8 @@ async function assertInferenceAuthorized(
     const billing = await ctx.useBilling(entityId);
     if (billing && typeof billing.checkQuota === 'function') {
       const meter = kind === 'chat'
-        ? (scope.chatModel ?? getLlmEnvOptions().chat.model)
-        : (scope.embeddingModel ?? getLlmEnvOptions().embedding.model);
+        ? (scope.chatModel ?? getEnvOptions().chat.model)
+        : (scope.embeddingModel ?? getEnvOptions().embedding.model);
       const allowed = await billing.checkQuota(meter);
       if (!allowed) {
         throw new GraphQLError(`Token quota exceeded for ${meter}`, {

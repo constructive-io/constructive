@@ -120,7 +120,7 @@ describe('storage file downloadUrl', () => {
       );
     }
 
-    // Keep Alice's storage table on the legacy schema. Only Bob has the worker's side column.
+    // Keep Alice's storage table on the original schema. Only Bob has the worker's side column.
     await pg.query(`ALTER TABLE "${bobSchema}".app_files ADD COLUMN image_versions jsonb`);
     await pg.query('UPDATE metaschema_modules_public.storage_module SET public_url_prefix = $1 WHERE database_id = $2', [
       cdn, bobDatabaseId

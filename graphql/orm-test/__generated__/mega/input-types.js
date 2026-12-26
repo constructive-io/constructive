@@ -6,11 +6,27 @@ exports.connectionFieldsMap = {
     "Location": {
         "amenities": "Amenity",
         "tags": "Tag",
-        "locationAmenities": "LocationAmenity"
+        "locationAmenities": "LocationAmenity",
+        "category": {
+            one: "Category"
+        }
     },
     "Amenity": {
         "locations": "Location",
         "locationAmenities": "LocationAmenity"
+    },
+    "LocationAmenity": {
+        "amenity": {
+            one: "Amenity"
+        },
+        "location": {
+            one: "Location"
+        }
+    },
+    "Tag": {
+        "location": {
+            one: "Location"
+        }
     },
     "Category": {
         "locations": "Location"

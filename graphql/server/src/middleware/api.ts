@@ -394,7 +394,7 @@ const resolveMetaSchemaHeader = async (ctx: ResolveContext): Promise<ApiStructur
  * belongs to Traefik/Ingress — the server only maps host → tenant/api/db/role.
  * This is the sole host resolver. Returns null (→ 404) when disabled,
  * unmatched, the resolver is not installed, or the target is not an api
- * surface. There is no legacy fallback.
+ * surface. There is no fallback.
  */
 const resolveScopedRoute = async (ctx: ResolveContext): Promise<ApiStructure | null> => {
   const { opts, routingPool, host } = ctx;

@@ -69,7 +69,7 @@ describe('config shape', () => {
         excludeRoles: ['postgres'],
         rules: { 'A*': 'info', A3: ['high', { rolesFrom: 'anon' }] },
         overrides: [{ tables: ['app_public.audit_*'], rules: { A2: 'off' } }],
-        scoring: { model: 'density', unknownExposureCap: false, floorOnCritical: 'C' },
+        scoring: { unknownExposureCap: false, floorOnCritical: 'C' },
         failOn: { grade: 'B', planes: { 'direct:app': { grade: 'D' } } },
         source: { pgpm: 'application/app' },
         outputs: { dir: 'safegres-reports' },

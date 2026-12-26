@@ -52,7 +52,7 @@ export {
   getTablesMetaForSchema,
   MetaSchemaPlugin,
   MetaSchemaPreset,
-} from './meta-schema';
+} from 'graphile-meta';
 export type {
   BelongsToRelation,
   ConstraintsMeta,
@@ -80,9 +80,6 @@ export {
 // Public key signature plugin for crypto authentication
 export type { PublicKeyChallengeConfig } from './PublicKeySignature';
 export { PublicKeySignature } from './PublicKeySignature';
-
-// Internal exports for testing
-export { _buildFieldMeta,_pgTypeToGqlType } from './meta-schema';
 
 // Required input plugin - makes @requiredInput tagged fields non-nullable in mutation inputs
 export {

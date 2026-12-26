@@ -44,7 +44,7 @@ test('the context size comes from the last good reply and resets at a compaction
   assert.equal(transcriptStats(HISTORY).lastContextTokens, null);
 });
 
-test('legacy entries project without rewriting the raw history', () => {
+test('history entries project without rewriting the raw history', () => {
   const records = toPiTranscriptRecords(HISTORY);
   expect(records.map((record) => record.seq)).toEqual(HISTORY.map((_, i) => i + 1));
   expect(statsFromRecords(records)).toEqual(transcriptStats(HISTORY));

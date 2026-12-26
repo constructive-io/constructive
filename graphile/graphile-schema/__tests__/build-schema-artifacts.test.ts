@@ -57,9 +57,9 @@ describe('buildSchemaArtifacts', () => {
   });
 
   it('keeps results correlated under a forced A write -> B write -> A read schedule', async () => {
-    // Deterministically reproduce the unsafe ordering from the legacy split
-    // contract: caller A finishes collecting metadata (legacy global written),
-    // caller B builds fully (legacy global overwritten), then caller A resumes
+    // Deterministically reproduce the unsafe ordering from the split
+    // contract: caller A finishes collecting metadata (global written),
+    // caller B builds fully (global overwritten), then caller A resumes
     // and returns. The correlated artifact API must still return A's metadata.
     let releaseA!: () => void;
     const gateA = new Promise<void>((resolve) => {

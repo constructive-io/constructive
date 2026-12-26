@@ -305,7 +305,7 @@ pgpm test-packages --full-cycle
 pgpm test-packages --continue-on-fail
 
 # Exclude specific modules
-pgpm test-packages --exclude legacy-module
+pgpm test-packages --exclude sandbox-module
 
 # Combine options
 pgpm test-packages --full-cycle --continue-on-fail --exclude broken-module

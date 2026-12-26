@@ -153,7 +153,7 @@ describe('lint: suppression scopes', () => {
   it('disable-file silences a rule for the whole definition', async () => {
     const def = `CREATE FUNCTION app.f() RETURNS int LANGUAGE sql
 AS $$
-  -- safegres-disable-file require-qualified-refs -- legacy, tracked in #123
+  -- safegres-disable-file require-qualified-refs -- known, tracked in #123
   SELECT count(*) FROM users
 $$;`;
     const { problems, suppressed } = await lintDefinition(def, 'sql');

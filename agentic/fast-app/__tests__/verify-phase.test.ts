@@ -37,7 +37,7 @@ it('restarts a borrowed server once for 404s and preserves all other route resul
   }
 });
 
-it('invalidates legacy verify and deploy markers on generation, then records the revision verified', async () => {
+it('invalidates existing verify and deploy markers on generation, then records the revision verified', async () => {
   const project = mkdtempSync(path.join(os.tmpdir(), 'app-verify-'));
   try {
     const dir = path.join(project, 'packages', 'app');

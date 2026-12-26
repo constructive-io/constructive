@@ -3,18 +3,12 @@ import type { AnyHarnessTool, ConstructiveGateDeps } from '@agentic-kit/harness'
 import { prewarmAppWorkspaceForHost, type RunCommand } from './app-workspace';
 import { resolveDataToken, resolveProjectContext } from './context';
 import { constructiveGateDeps } from './gate';
-import { configureHost, type ToolsHost, withToolsHost } from './host';
+import { type ToolsHost, withToolsHost } from './host';
 import { constructiveDbTools, servedTools } from './tools';
 
 export { constructiveDbTools };
 
-/** Configure the host and get the tools in one call. */
-export function createConstructiveDbTools(host: ToolsHost): readonly AnyHarnessTool[] {
-  configureHost(host);
-  return constructiveDbTools;
-}
-
-/** Bind a host for this set of tools and its context, without changing the legacy host. */
+/** Bind a host for this set of tools and its context, leaving the process host unchanged. */
 export function createDbTools({ host }: { host: ToolsHost }): DbToolsInstance {
   const bind = <Args extends unknown[], Result>(work: (...args: Args) => Result) =>
     (...args: Args): Result => withToolsHost(host, () => work(...args));
@@ -171,6 +165,7 @@ export {
   type SecretDelivery,
   type StepUpRequest,
   type ToolsHost,
+  withToolsHost,
 } from './host';
 export {
   projectBindingFromFile,

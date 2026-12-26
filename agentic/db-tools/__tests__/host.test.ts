@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import constructiveDbTools, {
   configureHost,
-  createConstructiveDbTools,
   getHost,
   toolSchema
 } from '../src';
@@ -22,15 +21,6 @@ describe('host configuration', () => {
     configureHost(host);
     expect(getHost()).toBe(host);
     expect((await getHost().account())?.userId).toBe('u1');
-  });
-
-  it('createConstructiveDbTools configures the host and returns the tools', () => {
-    const host = {
-      account: (): null => null,
-      backendConfig: (): null => null,
-    };
-    expect(createConstructiveDbTools(host)).toBe(constructiveDbTools);
-    expect(getHost()).toBe(host);
   });
 });
 

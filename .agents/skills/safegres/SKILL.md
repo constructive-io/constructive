@@ -313,7 +313,7 @@ Default **density** model (doesn't saturate on large schemas):
 score = 100 · exp(−k · riskPoints / exposedTables)
 ```
 
-`riskPoints` = severity-weighted sum (critical 25, high 10, medium 4, low 1, info 0) of *exposed, fail-open, non-acknowledged* findings; `k` defaults 0.17. Non-exposed → 0; fail-closed → 0 (raise `scoring.failClosedWeight`); acknowledged public reads → 0; unknown exposure caps at `unknownExposureCap`. Any exposed critical floors the grade at C (`floorOnCritical`). Legacy flat model: `scoring.model: "weighted"`. Gate CI with `--fail-on-score`/`--fail-on-grade` or `failOn`.
+`riskPoints` = severity-weighted sum (critical 25, high 10, medium 4, low 1, info 0) of *exposed, fail-open, non-acknowledged* findings; `k` defaults 0.17. Non-exposed → 0; fail-closed → 0 (raise `scoring.failClosedWeight`); acknowledged public reads → 0; unknown exposure caps at `unknownExposureCap`. Any exposed critical floors the grade at C (`floorOnCritical`). Gate CI with `--fail-on-score`/`--fail-on-grade` or `failOn`.
 
 ## Commands
 

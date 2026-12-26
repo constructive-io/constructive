@@ -40,7 +40,7 @@ export function validateCustomKey(key: string, { siteRoute = false } = {}): stri
   if (key.includes('\0')) {
     return 'INVALID_KEY: null bytes not allowed';
   }
-  // Preserve the existing logical-key syntax restriction on the legacy suffix.
+  // Preserve the existing logical-key syntax restriction on the `.versions/` suffix.
   if (key.includes('.versions/')) {
     return 'INVALID_KEY: ".versions/" is reserved for a file\'s rendered versions';
   }

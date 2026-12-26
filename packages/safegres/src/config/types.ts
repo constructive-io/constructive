@@ -129,21 +129,12 @@ export interface PublicConfig {
 }
 
 export interface ScoringConfig {
-  /**
-   * Scoring model:
-   * - `density` (default): severity-weighted findings per exposed table with
-   *   exponential falloff — does not saturate on large schemas.
-   * - `weighted`: legacy flat deductions with a per-rule cap.
-   */
-  model?: 'density' | 'weighted';
   /** Points deducted per finding of each severity. */
   weights?: Partial<Record<Severity, number>>;
   /** Per-rule weight override — beats the severity weight. */
   perRuleWeights?: Record<string, number>;
-  /** Cap on total deduction any single rule can contribute (weighted model). */
-  maxDeductionPerRule?: number;
   /**
-   * Cap on any single rule's contribution (density model), as a fraction of
+   * Cap on any single rule's contribution, as a fraction of
    * the points that would take the score to F on their own. Default 0.5 — one
    * rule at its cap costs two grade bands, and an F still takes breadth.
    *
@@ -154,11 +145,11 @@ export interface ScoringConfig {
    */
   maxRuleDensity?: number | false;
   /**
-   * Multiplier applied to fail-closed findings' weights (density model).
+   * Multiplier applied to fail-closed findings' weights.
    * Default 0 — denied-at-runtime hygiene findings don't reduce the score.
    */
   failClosedWeight?: number;
-  /** Density falloff constant (density model). Default 0.17. */
+  /** Density falloff constant. Default 0.17. */
   densityK?: number;
   /**
    * Maximum score when no exposure surface is configured/resolvable.

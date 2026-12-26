@@ -13,7 +13,7 @@ it('signals an unread idle completion until it is seen', () => {
   expect(threadSignal(thread, new Date(statusChangedAt))).toBe('idle');
 });
 
-it('does not signal stopped, untouched, or legacy threads as done', () => {
+it('does not signal stopped, untouched, or status-less threads as done', () => {
   expect(threadSignal({ status: 'idle', statusReason: 'stopped', statusChangedAt })).toBe('idle');
   expect(threadSignal({ status: 'idle' })).toBe('idle');
   expect(threadSignal({ status: 'active', statusChangedAt })).toBe('idle');

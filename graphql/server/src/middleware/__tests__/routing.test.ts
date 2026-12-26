@@ -374,7 +374,7 @@ describe('getApiConfig with scoped routing enabled', () => {
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane] };
       if (sql.includes('resolve_route')) return { rows: [noMatchRoute()] };
-      throw new Error(`unexpected query (no legacy fallback): ${sql}`);
+      throw new Error(`unexpected query (no fallback): ${sql}`);
     });
     mockGetPgPool.mockReturnValue(createPool(query) as never);
 

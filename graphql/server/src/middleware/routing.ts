@@ -80,7 +80,7 @@ export const isValidSchemaName = (name: string): boolean =>
  * path/method routing belongs to Traefik/Ingress, not the server).
  * Returns null when there is no match (route_binding_id IS NULL) or when the
  * resolver is not installed in the target database — in both cases the caller
- * treats it as a hard no-match (→ 404); there is no legacy fallback.
+ * treats it as a hard no-match (→ 404); there is no fallback.
  */
 export const resolveRoute = async (
   pool: Pool,

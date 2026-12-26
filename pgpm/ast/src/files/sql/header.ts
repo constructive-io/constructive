@@ -32,7 +32,7 @@ export interface PgpmHeader {
    * script's path identity: `deploy/<change>.sql`.
    */
   change: string | null;
-  /** Whether the header line carried the legacy ` to pg` suffix. */
+  /** Whether the header line carried the sqitch ` to pg` suffix. */
   toPg: boolean;
   /** Parsed `-- requires:` dependencies, in file order. */
   requires: PgpmHeaderRequire[];
@@ -58,7 +58,7 @@ const TO_PG_SUFFIX = /\s+to\s+pg\s*$/;
  * Parse the header block of a pgpm SQL script into a structured model.
  *
  * Recognizes both header formats:
- *   `-- Deploy <project>:<change> to pg` (legacy sqitch-compatible)
+ *   `-- Deploy <project>:<change> to pg` (sqitch-compatible)
  *   `-- Deploy <change>` / `-- Deploy: <change>` (new)
  * along with `-- requires: <ref>` lines where `<ref>` may be a plain change
  * name, `{package}:{change}`, `@tag`, or `{package}:@tag`.
@@ -221,7 +221,7 @@ export interface ScanDeployScriptOptions {
  * against the script's path identity and project name.
  *
  * Kept strictly line-regex-compatible with the original resolver behavior
- * (requires lines are honored anywhere in the file, and the legacy
+ * (requires lines are honored anywhere in the file, and the sqitch
  * `-- Deploy: <change>` colon form is not identity-validated).
  *
  * @throws when the Deploy line's project or change identity mismatches.

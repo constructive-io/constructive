@@ -682,42 +682,19 @@ describe('browser-auth', () => {
     }
   });
 
-  it('falls back cleanly on HTTP 400 unknown signInOptions and unknown nativeSignUpHandoff errors', async () => {
+  it.each([
+    ['signInOptions', 'Query'],
+    ['nativeSignUpHandoff', 'SignInOptionsRecord']
+  ])('fails after one request when the schema lacks %s', async (field, type) => {
     fake.replies.signInOptions = () => ({
       _status: 400,
-      errors: [{ message: 'Cannot query field "signInOptions" on type "Query".' }]
+      errors: [{ message: `Cannot query field "${field}" on type "${type}".` }]
     });
-    expect(await fetchSignInOptions(fake.endpoint as Endpoint)).toBeNull();
-
-    fake.calls = [];
-    fake.replies.signInOptions = (call) => {
-      if (call.query.includes('nativeSignUpHandoff')) {
-        return {
-          _status: 400,
-          errors: [{ message: 'Cannot query field "nativeSignUpHandoff" on type "SignInOptionsRecord".' }]
-        };
-      }
-      return {
-        data: {
-          signInOptions: {
-            allowPasswordSignIn: true,
-            allowIdentitySignIn: true,
-            identityProviders: [{ slug: 'google', kind: 'oidc', display_name: 'Google' }]
-          }
-        }
-      };
-    };
-    const legacy = await fetchSignInOptions(fake.endpoint as Endpoint);
-    expect(legacy).toEqual({
-      password: true,
-      identity: true,
-      providers: [{ slug: 'google', kind: 'oidc', displayName: 'Google' }],
-      nativeSignUpHandoff: false
-    });
-    expect(fake.calls.filter((c) => c.op === 'signInOptions')).toHaveLength(2);
+    await expect(fetchSignInOptions(fake.endpoint as Endpoint)).rejects.toThrow('HTTP 400');
+    expect(fake.calls.filter((c) => c.op === 'signInOptions')).toHaveLength(1);
   });
 
-  it('treats signInOptions: null as empty providers rather than legacy fallback, trims provider slugs, and rejects empty requested provider', async () => {
+  it('treats signInOptions: null as empty providers, trims provider slugs, and rejects empty requested provider', async () => {
     fake.replies.signInOptions = () => ({ data: { signInOptions: null } });
     const opts = await fetchSignInOptions(fake.endpoint as Endpoint);
     expect(opts).toEqual({ password: false, identity: false, providers: [], nativeSignUpHandoff: false });

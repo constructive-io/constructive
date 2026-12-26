@@ -521,7 +521,7 @@ describe('BucketProvisioner.claimBucket — ownership', () => {
 
     const provisioner = new BucketProvisioner(defaultOptions);
     await expect(
-      provisioner.claimBucket('legacy', 'logical-bucket-1'),
+      provisioner.claimBucket('taken', 'logical-bucket-1'),
     ).rejects.toMatchObject({ code: 'BUCKET_OWNED_ELSEWHERE' });
     expect(sentCommands()).not.toContain('PutBucketTaggingCommand');
   });

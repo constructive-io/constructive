@@ -235,7 +235,7 @@ A target with an unexpanded glob (`*`, `?`, `[…]`, `**`) is matched component 
 
 **Placeholder.** `«secret:NAME#h4»`, where `NAME` is the key (non-word chars become `_`) and `h4` is the first 4 hex chars of HMAC-SHA256(key, value), longer only on a collision. A token shape with no name of its own uses `NAME=TOKEN`. The longest value is replaced first, and a shorter value inside it is not replaced again.
 
-**Restore.** In write and edit input to a secret file (`content`, `edits[].oldText`/`newText`, and legacy `oldText`/`newText`), so an edit's `oldText` matches the file. The secret file is the one the write really lands in: a plainly named link to `.env` gets the values back, and a link named `.env` that points at a plain file does not. In bash only after the user approved the command. Anywhere else a placeholder stays literal text. A write or edit that puts a real secret value or a placeholder into a file that is not a secret file raises `secret-into-plain-file`.
+**Restore.** In write and edit input to a secret file (`content`, `edits[].oldText`/`newText`), so an edit's `oldText` matches the file. The secret file is the one the write really lands in: a plainly named link to `.env` gets the values back, and a link named `.env` that points at a plain file does not. In bash only after the user approved the command. Anywhere else a placeholder stays literal text. A write or edit that puts a real secret value or a placeholder into a file that is not a secret file raises `secret-into-plain-file`.
 
 ## Failure behavior
 
