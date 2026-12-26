@@ -3,7 +3,8 @@ import type { ForeignKeyEdge, NormalizedImportPlan, NormalizedRow, TableImportSt
 import type { PlannedRow } from './plan';
 import { delay, sendWithRetry } from './retry';
 import { type ImportRunManifest, type ImportRunTable, type ImportRunTransport, newRunId, runJournal } from './run';
-import type { FailedRow, ImportTable } from './types';
+import type { FailedRow, FieldKind, ImportTable } from './types';
+import { parseValue } from './values';
 import { defaultClassifyError, type WriteOptions, type WriteProgress, writeRows } from './writer';
 
 type Values = Record<string, unknown>;
@@ -74,6 +75,8 @@ type ParentKeys = {
 };
 
 type Reference = { edge: ForeignKeyEdge; from: string[]; to: string[]; column: string | null };
+
+const NUMERIC_KINDS = new Set<FieldKind>(['integer', 'bigint', 'decimal']);
 
 const primaryColumns = (table: ImportTable | undefined) => new Set([
   ...table?.fields.filter((field) => field.primaryKey).map((field) => field.name) ?? [],
@@ -248,8 +251,19 @@ export async function executeWorkbookPlan(
       if (!parent) return null;
       if ('reason' in parent) return reject(from[0], parent.reason);
       if (column === null || parent.id === null) continue;
+      const field = stage.table.fields.find((item) => item.name === column);
+      let id: unknown = parent.id;
+      if (field && NUMERIC_KINDS.has(field.kind)) {
+        const parsed = parseValue(field, parent.id, 'mdy');
+        if (parsed.ok === false) {
+          // The sheet's own number is the only value that the column can hold.
+          if (column === from[0]) continue;
+          return reject(from[0], `${field.label} cannot hold the id of ${edge.toTable} “${cells.join(', ')}”.`);
+        }
+        id = parsed.value;
+      }
       from.forEach((name) => delete values[name]);
-      values[column] = parent.id;
+      values[column] = id;
     }
     return { ...row, values, problems: [] };
   }

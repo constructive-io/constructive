@@ -139,6 +139,7 @@ const undo = await rollbackImportRun(run.manifest, (table) => transports[table])
   replaces the sheet value in that column; declare such a column as a `link`
   field so the sheet can hold a natural key. A composite key keeps its values.
   Use `foreignKeyTargets` to choose the column that receives the primary key.
+  A numeric column that cannot hold the parent's id keeps its sheet value.
 - `createMissingParents` creates an absent parent from its key values. A parent
   with other required fields, or whose own row failed, is not created.
   `parentTables` describes parents that are not part of the plan.

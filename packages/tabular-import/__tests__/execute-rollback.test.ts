@@ -156,8 +156,8 @@ test('runs an inferred workbook plan through three levels', async () => {
   const db = database();
   const result = await executeWorkbookPlan(workbook, db.transport);
   expect(result.tables.map(({ table }) => table)).toEqual(['customers', 'orders', 'line_items']);
-  expect(db.all('orders').map((row) => row.customer_id)).toEqual(['customers-1', 'customers-1']);
-  expect(db.all('line_items').map((row) => row.order_id)).toEqual(['orders-2', 'orders-3']);
+  expect(db.all('orders').map((row) => row.customer_id)).toEqual([7, 7]);
+  expect(db.all('line_items').map((row) => row.order_id)).toEqual([100, 101]);
 });
 
 test('refuses a plan that cannot run', async () => {
