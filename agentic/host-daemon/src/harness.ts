@@ -81,9 +81,23 @@ export interface HarnessCreateSessionOptions {
 export interface HostHarness {
   readonly name: string;
   readonly harnessId?: HarnessId;
+  /** Why the agent cannot run at all. Absent when it can. */
+  readonly unavailable?: string;
   listModels(): Promise<HostModelInfo[]>;
   createSession(opts: HarnessCreateSessionOptions): Promise<HarnessSession>;
   dispose?(): Promise<void>;
+}
+
+/** Stands in for a harness that did not load, so the machine still serves files and git. */
+export function createUnavailableHarness(name: string, reason: string): HostHarness {
+  return {
+    name,
+    unavailable: reason,
+    listModels: async () => [],
+    createSession: async () => {
+      throw new Error(reason);
+    },
+  };
 }
 
 export type ScriptedTurnHandler = (ctx: {

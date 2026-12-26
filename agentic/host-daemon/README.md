@@ -8,6 +8,14 @@ Use the pairing command from your Constructive client to enroll the machine,
 then use `constructive-host start` to connect and `constructive-host status`
 to inspect the local enrollment. Node.js 22.19 or newer is required.
 
+Only the owner can use the machine from outside. The relay names the owner on
+every connection and the daemon compares that with the user who set the machine
+up. When the two differ, or the relay names nobody, every call gets a 403.
+
+The machine reports what works on it: `git` when git is installed, `agent` when
+the harness could be loaded. A harness that cannot load does not stop the
+daemon: files and git still work, and a new chat gets a 503 with the reason.
+
 When the machine is revoked, or another host connects with its credential, the
 daemon ends every turn and refuses new ones. It keeps asking the relay every few
 minutes and works again once it is accepted; `status` shows `stopped` meanwhile.
@@ -26,3 +34,5 @@ An application that brings its own agent can import only the part it needs:
 `@constructive-db/host-daemon/core` is the tunnel, the Control API and the
 workspace file access, without any agent SDK, and
 `@constructive-db/host-daemon/drivers` is the external CLI drivers.
+`startHostHttpServer` serves callers from the relay only when it is given
+`authorizeRemoteClient`.

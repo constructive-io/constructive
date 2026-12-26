@@ -202,6 +202,16 @@ async function runGit(cwd: string, args: string[]): Promise<string> {
   return stdout;
 }
 
+/** Whether this machine has a git that runs. */
+export async function gitWorks(): Promise<boolean> {
+  try {
+    await runGit(process.cwd(), ['--version']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function workspaceGitStatus(workspaceRoot: string): Promise<GitStatusResult> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   try {

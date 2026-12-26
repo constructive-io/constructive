@@ -151,7 +151,7 @@ test('HTTP /approvals/:id maps status strictly by refusal code (not reason subst
     gitLog: (wsId, limit) => engine.gitLog(wsId, limit),
   };
 
-  const server = await startHostHttpServer({ controller });
+  const server = await startHostHttpServer({ controller, authorizeRemoteClient: () => true });
   try {
     // 1. Reason contains the word "desktop", but code is `already_resolved` -> MUST be 409, NOT 403!
     const res1 = await fetch(`${server.baseUrl}/approvals/apr-1`, {

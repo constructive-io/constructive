@@ -427,7 +427,10 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
     mirror,
   });
 
-  const httpServer = await startHostHttpServer({ controller: engine });
+  const httpServer = await startHostHttpServer({
+    controller: engine,
+    authorizeRemoteClient: (clientId) => clientId === 'user-1',
+  });
   const relay = startLocalV2Relay({
     validHostToken: 'enroll-secret-xyz',
     validClientToken: 'api-key-long-lived',

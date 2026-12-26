@@ -103,6 +103,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
   /** The relay turned this host away; only `enrolled` clears it. */
   private standing: 'revoked' | 'replaced' | null = null;
   private stopped = true;
+  private _ownerId: string | null = null;
 
   constructor(config: ConstructiveTunnelConfig) {
     this.cfg = config;
@@ -115,6 +116,11 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
   get status(): HostTransportStatus {
     return this._status;
+  }
+
+  /** The machine's owner as the relay named it on this connection; null when it did not. */
+  get ownerId(): string | null {
+    return this._ownerId;
   }
 
   onStatus(listener: (status: HostTransportStatus, detail?: string) => void): () => void {
@@ -325,6 +331,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
   private connect(): void {
     if (this.stopped) return;
+    this._ownerId = null;
     if (!this.standing) this.setStatus('connecting');
 
     let url: URL;
@@ -407,6 +414,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
       if (!refused) this.enrollmentRejections = 0;
       this.clearWatchdogs();
       this.ws = null;
+      this._ownerId = null;
       this.abortAllStreams();
       if (this.stopped) return;
 
@@ -430,6 +438,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
       this.failures = 0;
       this.enrollmentRejections = 0;
       this.standing = null;
+      this._ownerId = frame.ownerId ?? null;
       this.setStatus('online');
       if (this.ws) {
         this.publishFreshFacts(this.ws);

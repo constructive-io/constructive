@@ -50,6 +50,8 @@ function enroll(dir: string, extraArgs: string[] = []) {
       'm-1',
       '--database',
       'db-1',
+      '--owner',
+      'user-1',
       '--workspace',
       dir,
       ...extraArgs,

@@ -70,6 +70,7 @@ import type {
   PromptInput,
 } from './types.js';
 import {
+  gitWorks,
   workspaceGitCommit,
   workspaceGitDiff,
   workspaceGitLog,
@@ -355,12 +356,13 @@ export class HostEngine implements HostController {
   private readonly backingOff = new Set<string>();
 
   private readonly extraCapabilities?: () => string[];
+  private hasGit?: Promise<boolean>;
 
   constructor(options: HostEngineOptions) {
     this.extraCapabilities = options.extraCapabilities;
     this.hostId = options.hostId ?? `host-${crypto.randomUUID()}`;
     this.kind = options.kind ?? 'headless';
-    this.version = options.version ?? '0.2.0';
+    this.version = options.version ?? 'unknown';
     this.hostname = options.hostname ?? os.hostname();
     this.stateDir = options.stateDir;
     this.harness = options.harness;
@@ -720,6 +722,12 @@ export class HostEngine implements HostController {
     return ws;
   }
 
+  private requireAgent(harness: HostHarness): void {
+    if (harness.unavailable) {
+      throw Object.assign(new Error(harness.unavailable), { status: 503 });
+    }
+  }
+
   private requireChat(chatId: string): ChatRecord {
     const chat = this.chats.get(chatId);
     if (!chat) {
@@ -729,6 +737,15 @@ export class HostEngine implements HostController {
   }
 
   async getFacts(): Promise<HostFacts> {
+    this.hasGit ??= gitWorks();
+    const agent = [this.harness, ...this.extraHarnesses.values()].some((h) => !h.unavailable);
+    const capabilities = [
+      'fs',
+      'replay',
+      ...((await this.hasGit) ? ['git'] : []),
+      ...(agent ? ['agent', 'approvals', 'steer', 'interrupt'] : []),
+      ...(this.extraCapabilities?.() ?? []),
+    ];
     return {
       hostname: this.hostname,
       platform: process.platform,
@@ -740,10 +757,7 @@ export class HostEngine implements HostController {
         name: w.name,
         cwd: w.cwd,
       })),
-      capabilities: [
-        ...['agent', 'fs', 'git', 'approvals', 'steer', 'interrupt', 'replay'],
-        ...(this.extraCapabilities?.() ?? []),
-      ],
+      capabilities,
     };
   }
 
@@ -814,6 +828,7 @@ export class HostEngine implements HostController {
     }
     const now = Date.now();
     const initialHarness = input.harness ?? resolveHarnessId(this.harness);
+    this.requireAgent(this.resolveHarnessById(initialHarness) ?? this.harness);
     const explicitTitle = input.title?.trim();
     const titleSource: ChatTitleSource = explicitTitle ? 'user' : 'default';
     const summary: LocalChatSummary = {
@@ -924,6 +939,7 @@ export class HostEngine implements HostController {
     }
     const record = this.requireChat(chatId);
     const ws = this.requireWorkspace(record.summary.workspaceId);
+    this.requireAgent(this.resolveChatHarness(record).harness);
     const text = input.text ?? '';
     const clientMessageId = input.clientMessageId?.trim() || undefined;
     if (!text.trim() && !(input.images && input.images.length > 0)) {

@@ -1,7 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { encodeTunnelFrame } from '@constructive-db/machine-protocol';
+import {
+  decodeTunnelFrame,
+  encodeTunnelFrame,
+  type TunnelFrame,
+  type TunnelHostFacts,
+} from '@constructive-db/machine-protocol';
 import { type WebSocket, WebSocketServer } from 'ws';
 
 export async function until<T>(read: () => Promise<T | undefined | false>): Promise<T> {
@@ -19,10 +25,52 @@ export async function startRelay(answer?: (dial: number) => number) {
   const sockets = new WebSocketServer({ noServer: true });
   const relay = {
     status: 101,
+    /** Named to the host as the machine's owner; undefined names nobody. */
+    ownerId: 'owner' as string | undefined,
+    facts: undefined as TunnelHostFacts | undefined,
     /** The secret of every dial, in order. */
     dials: [] as string[],
     socket: null as WebSocket | null,
     url: '',
+    /** Passes a call of `clientId` to the host. A stream is cancelled once it is open. */
+    call: async (
+      clientId: string,
+      method: string,
+      path: string,
+      { body, kind = 'rpc' }: { body?: object; kind?: 'rpc' | 'sse' } = {},
+    ): Promise<{ status: number; text: string }> => {
+      const { socket } = relay;
+      const streamId = randomUUID();
+      const answer = { status: 0, text: '' };
+      return new Promise((resolve, reject) => {
+        const read = (raw: Buffer) => {
+          const frame = decodeTunnelFrame(raw.toString());
+          if (!('streamId' in frame) || frame.streamId !== streamId) return;
+          if (frame.type === 'res_head') answer.status = frame.status;
+          if (frame.type === 'stream_data') answer.text += frame.data;
+          if (frame.type === 'stream_reset') reject(new Error(frame.message));
+          if (kind === 'sse' && answer.status === 200) {
+            socket!.send(encodeTunnelFrame({ type: 'stream_cancel', streamId }));
+          } else if (frame.type !== 'stream_end') {
+            return;
+          }
+          socket!.off('message', read);
+          resolve(answer);
+        };
+        socket!.on('message', read);
+        socket!.send(
+          encodeTunnelFrame({
+            type: 'stream_open',
+            streamId,
+            clientId,
+            kind,
+            method,
+            path,
+            ...(body ? { body: JSON.stringify(body), encoding: 'utf8' } : {}),
+          }),
+        );
+      });
+    },
     close: async () => {
       relay.socket?.terminate();
       await new Promise((resolve) => server.close(resolve));
@@ -39,11 +87,16 @@ export async function startRelay(answer?: (dial: number) => number) {
     }
     sockets.handleUpgrade(req, socket, head, (ws) => {
       relay.socket = ws;
+      ws.on('message', (raw) => {
+        const frame: TunnelFrame = decodeTunnelFrame(raw.toString());
+        if (frame.type === 'host_facts') relay.facts = frame.facts;
+      });
       ws.send(
         encodeTunnelFrame({
           type: 'enrolled',
           machineId: 'm',
           principalId: 'p',
+          ...(relay.ownerId ? { ownerId: relay.ownerId } : {}),
           credential: 'lane',
           expiresAt: Math.floor(Date.now() / 1000) + 900,
         }),

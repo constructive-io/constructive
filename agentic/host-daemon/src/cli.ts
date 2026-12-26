@@ -6,7 +6,7 @@
 //
 // Usage:
 //   MACHINE_ENROLLMENT_TOKEN='enroll-...' constructive-host enroll \
-//     --relay <url> --machine <id> --database <dbId> \
+//     --relay <url> --machine <id> --database <dbId> --owner <userId> \
 //     --workspace /path/to/repo
 //   constructive-host start [--harness pi|scripted|antigravity|codex|acp:<command>]
 //   constructive-host status
@@ -28,7 +28,12 @@ import {
   evaluatePreToolUse,
   LoopbackMcpServer,
 } from './drivers/index.js';
-import { createDriverHostHarness, createScriptedHarness, type HostHarness } from './harness.js';
+import {
+  createDriverHostHarness,
+  createScriptedHarness,
+  createUnavailableHarness,
+  type HostHarness,
+} from './harness.js';
 import { HostEngine } from './host-engine.js';
 import { startHostHttpServer } from './http-server.js';
 import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
@@ -40,6 +45,8 @@ export interface HeadlessHostConfig {
   relayUrl: string;
   databaseId: string;
   machineId: string;
+  /** The user who set this machine up. Nobody else may control it from outside. */
+  ownerId: string;
   enrollmentToken: string;
   workspaces: string[];
   permissionMode?: PermissionMode;
@@ -431,7 +438,7 @@ export function resolveStartHarnessKind(argv: string[]): {
   return { harnessKind: flags.harness?.[0] ?? (scriptedRes.value ? 'scripted' : 'pi') };
 }
 
-export async function runCli(argv: string[]): Promise<number> {
+export async function runCli(argv: string[], opts: { version?: string } = {}): Promise<number> {
   const { cmd, flags, flagOrder } = parseFlags(argv);
   const dir = flags.dir?.[0] ?? defaultHeadlessConfigDir();
 
@@ -444,13 +451,14 @@ export async function runCli(argv: string[]): Promise<number> {
     const relayUrl = flags.relay?.[0];
     const machineId = flags.machine?.[0];
     const databaseId = flags.database?.[0];
+    const ownerId = flags.owner?.[0];
     const enrollmentToken = process.env.MACHINE_ENROLLMENT_TOKEN?.trim();
     const workspaces = (flags.workspace ?? [process.cwd()]).map((w) => path.resolve(w));
     const harness = flags.harness?.[0];
     const syncEndpoint = flags['sync-endpoint']?.[0] ?? flags['sync-url']?.[0];
-    if (!relayUrl || !machineId || !databaseId || !enrollmentToken) {
+    if (!relayUrl || !machineId || !databaseId || !ownerId || !enrollmentToken) {
       console.error(
-        'Usage: MACHINE_ENROLLMENT_TOKEN=... constructive-host enroll --relay <url> --machine <id> --database <dbId> [--workspace <dir>] [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>]',
+        'Usage: MACHINE_ENROLLMENT_TOKEN=... constructive-host enroll --relay <url> --machine <id> --database <dbId> --owner <userId> [--workspace <dir>] [--harness <kind>] [--yolo | --permission-mode <ask|workspace|full>]',
       );
       return 1;
     }
@@ -459,6 +467,7 @@ export async function runCli(argv: string[]): Promise<number> {
         relayUrl,
         databaseId,
         machineId,
+        ownerId,
         enrollmentToken,
         workspaces,
         ...(cliMode.mode ? { permissionMode: cliMode.mode } : {}),
@@ -496,6 +505,7 @@ export async function runCli(argv: string[]): Promise<number> {
         relayUrl: cfg.relayUrl,
         databaseId: cfg.databaseId,
         machineId: cfg.machineId,
+        ownerId: cfg.ownerId,
         workspaces: cfg.workspaces,
         permissionMode: modeRes.effective,
         ...(cfg.harness ? { harness: cfg.harness } : {}),
@@ -548,11 +558,13 @@ export async function runCli(argv: string[]): Promise<number> {
         acpArgs: flags['acp-arg'],
       });
     } catch (err) {
-      await mcpServer?.close().catch(() => {});
-      console.warn(
-        `[constructive-host] harness "${harnessKind}" unavailable (${err instanceof Error ? err.message : String(err)}); pass --harness scripted to run scripted harness`,
-      );
-      return 1;
+      const reason = `The agent "${harnessKind}" cannot run on this machine: ${err instanceof Error ? err.message : String(err)}`;
+      console.error(`[constructive-host] ${reason}`);
+      resolved = {
+        harness: createUnavailableHarness(harnessKind, reason),
+        isExternal: false,
+        async dispose() {},
+      };
     }
 
     const syncEndpoint =
@@ -583,6 +595,7 @@ export async function runCli(argv: string[]): Promise<number> {
     const engine = new HostEngine({
       hostId: cfg.machineId,
       kind: 'headless',
+      ...(opts.version ? { version: opts.version } : {}),
       stateDir: path.join(dir, 'state'),
       harness: resolved.harness,
       initialWorkspaces: cfg.workspaces.map((cwd) => ({ cwd })),
@@ -598,7 +611,11 @@ export async function runCli(argv: string[]): Promise<number> {
         else console.log('[constructive-host] no turn is waiting to try again');
       },
     });
-    const httpServer = await startHostHttpServer({ controller: engine });
+    const httpServer = await startHostHttpServer({
+      controller: engine,
+      authorizeRemoteClient: (clientId) =>
+        clientId !== undefined && clientId === cfg.ownerId && clientId === transport?.ownerId,
+    });
     const tunnel = new ConstructiveTunnelTransport({
       relayUrl: cfg.relayUrl,
       databaseId: cfg.databaseId,
@@ -624,7 +641,14 @@ export async function runCli(argv: string[]): Promise<number> {
           console.error('[constructive-host] stopping work failed:', err);
         });
       }
-      if (status === 'online') engine.resumeWork();
+      if (status === 'online') {
+        if (!tunnel.ownerId || tunnel.ownerId !== cfg.ownerId) {
+          console.warn(
+            `[constructive-host] the relay ${tunnel.ownerId ? 'names another owner for this machine' : 'does not say who owns this machine'}; calls from outside are refused`,
+          );
+        }
+        engine.resumeWork();
+      }
     });
     tunnel.start();
 

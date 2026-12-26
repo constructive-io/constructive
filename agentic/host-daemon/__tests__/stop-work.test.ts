@@ -199,6 +199,7 @@ it('the CLI stops work when the relay turns the machine away and resumes when it
       relayUrl: relay.url,
       databaseId: 'db',
       machineId: 'm',
+      ownerId: 'owner',
       enrollmentToken: 'enroll',
       workspaces: [dir],
     },

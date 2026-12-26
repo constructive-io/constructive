@@ -45,8 +45,8 @@ export interface HostHttpServerOptions {
   /** Override SSE buffer limit in tests. */
   maxSseBufferBytes?: number;
   /**
-   * Optional host-side remote caller gate (used by Electron Desktop to fail
-   * closed unless `x-constructive-client-id` matches the signed-in owner).
+   * Whether a caller from the relay may use this host. Asked for every route and
+   * stream; without it, only callers on this machine are served.
    */
   authorizeRemoteClient?: (clientId: string | undefined) => boolean;
   /** Optional authenticated extension route handler (e.g. Electron Desktop RPC bridge). */
@@ -319,11 +319,11 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
           ? req.headers['x-constructive-client-id']
           : undefined;
 
-      if (isRemote && options.authorizeRemoteClient && !options.authorizeRemoteClient(clientId)) {
+      if (isRemote && !options.authorizeRemoteClient?.(clientId)) {
         sendJson(res, 403, {
           ok: false,
           code: 'owner_only',
-          error: 'Only the signed-in Desktop owner may control this host.',
+          error: 'Only the owner of this machine may control it.',
         });
         return;
       }
@@ -336,6 +336,10 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
       }
 
       if (method === 'GET' && url.pathname === '/events/stream') {
+        // Only Desktop serves this topic.
+        if (url.searchParams.get('topic') === 'desktop') {
+          throw new HttpError(400, "topic 'desktop' is not served by this host");
+        }
         handleSse(req, res, url.searchParams);
         return;
       }
