@@ -10,19 +10,24 @@ import agentCmd from './commands/agent';
 import agentEventCmd from './commands/agent-event';
 import agentMessageCmd from './commands/agent-message';
 import agentPersonaCmd from './commands/agent-persona';
+import agentPersonaResourceCmd from './commands/agent-persona-resource';
 import agentPlanCmd from './commands/agent-plan';
 import agentPromptCmd from './commands/agent-prompt';
 import agentResourceChunkCmd from './commands/agent-resource-chunk';
 import agentResourceCmd from './commands/agent-resource';
+import agentResourceFileCmd from './commands/agent-resource-file';
+import agentResourceRepositoryCmd from './commands/agent-resource-repository';
 import agentRunCmd from './commands/agent-run';
 import agentRunWorkspaceCmd from './commands/agent-run-workspace';
 import agentTaskCmd from './commands/agent-task';
 import agentThreadCmd from './commands/agent-thread';
 import agentThreadParticipantCmd from './commands/agent-thread-participant';
+import agentThreadReadCmd from './commands/agent-thread-read';
 import orgAgentCmd from './commands/org-agent';
 import orgAgentEventCmd from './commands/org-agent-event';
 import orgAgentMessageCmd from './commands/org-agent-message';
 import orgAgentPersonaCmd from './commands/org-agent-persona';
+import orgAgentPersonaResourceCmd from './commands/org-agent-persona-resource';
 import orgAgentPlanCmd from './commands/org-agent-plan';
 import orgAgentPromptCmd from './commands/org-agent-prompt';
 import orgAgentResourceChunkCmd from './commands/org-agent-resource-chunk';
@@ -31,23 +36,31 @@ import orgAgentRunCmd from './commands/org-agent-run';
 import orgAgentRunWorkspaceCmd from './commands/org-agent-run-workspace';
 import orgAgentTaskCmd from './commands/org-agent-task';
 import orgAgentThreadCmd from './commands/org-agent-thread';
+import orgAgentThreadReadCmd from './commands/org-agent-thread-read';
 import platformAgentCmd from './commands/platform-agent';
 import platformAgentEventCmd from './commands/platform-agent-event';
 import platformAgentMessageCmd from './commands/platform-agent-message';
 import platformAgentPersonaCmd from './commands/platform-agent-persona';
+import platformAgentPersonaResourceCmd from './commands/platform-agent-persona-resource';
 import platformAgentPlanCmd from './commands/platform-agent-plan';
 import platformAgentPromptCmd from './commands/platform-agent-prompt';
 import platformAgentResourceChunkCmd from './commands/platform-agent-resource-chunk';
 import platformAgentResourceCmd from './commands/platform-agent-resource';
+import platformAgentResourceFileCmd from './commands/platform-agent-resource-file';
+import platformAgentResourceRepositoryCmd from './commands/platform-agent-resource-repository';
 import platformAgentRunCmd from './commands/platform-agent-run';
 import platformAgentRunWorkspaceCmd from './commands/platform-agent-run-workspace';
 import platformAgentTaskCmd from './commands/platform-agent-task';
 import platformAgentThreadCmd from './commands/platform-agent-thread';
+import platformAgentThreadReadCmd from './commands/platform-agent-thread-read';
 import embedTextCmd from './commands/embed-text';
 import ragQueryCmd from './commands/rag-query';
 import agentEventAppendCmd from './commands/agent-event-append';
+import agentThreadMarkReadCmd from './commands/agent-thread-mark-read';
 import orgAgentEventAppendCmd from './commands/org-agent-event-append';
+import orgAgentThreadMarkReadCmd from './commands/org-agent-thread-mark-read';
 import platformAgentEventAppendCmd from './commands/platform-agent-event-append';
+import platformAgentThreadMarkReadCmd from './commands/platform-agent-thread-mark-read';
 import provisionBucketCmd from './commands/provision-bucket';
 const createCommandMap: () => Record<
   string,
@@ -63,19 +76,24 @@ const createCommandMap: () => Record<
   'agent-event': agentEventCmd,
   'agent-message': agentMessageCmd,
   'agent-persona': agentPersonaCmd,
+  'agent-persona-resource': agentPersonaResourceCmd,
   'agent-plan': agentPlanCmd,
   'agent-prompt': agentPromptCmd,
   'agent-resource-chunk': agentResourceChunkCmd,
   'agent-resource': agentResourceCmd,
+  'agent-resource-file': agentResourceFileCmd,
+  'agent-resource-repository': agentResourceRepositoryCmd,
   'agent-run': agentRunCmd,
   'agent-run-workspace': agentRunWorkspaceCmd,
   'agent-task': agentTaskCmd,
   'agent-thread': agentThreadCmd,
   'agent-thread-participant': agentThreadParticipantCmd,
+  'agent-thread-read': agentThreadReadCmd,
   'org-agent': orgAgentCmd,
   'org-agent-event': orgAgentEventCmd,
   'org-agent-message': orgAgentMessageCmd,
   'org-agent-persona': orgAgentPersonaCmd,
+  'org-agent-persona-resource': orgAgentPersonaResourceCmd,
   'org-agent-plan': orgAgentPlanCmd,
   'org-agent-prompt': orgAgentPromptCmd,
   'org-agent-resource-chunk': orgAgentResourceChunkCmd,
@@ -84,27 +102,35 @@ const createCommandMap: () => Record<
   'org-agent-run-workspace': orgAgentRunWorkspaceCmd,
   'org-agent-task': orgAgentTaskCmd,
   'org-agent-thread': orgAgentThreadCmd,
+  'org-agent-thread-read': orgAgentThreadReadCmd,
   'platform-agent': platformAgentCmd,
   'platform-agent-event': platformAgentEventCmd,
   'platform-agent-message': platformAgentMessageCmd,
   'platform-agent-persona': platformAgentPersonaCmd,
+  'platform-agent-persona-resource': platformAgentPersonaResourceCmd,
   'platform-agent-plan': platformAgentPlanCmd,
   'platform-agent-prompt': platformAgentPromptCmd,
   'platform-agent-resource-chunk': platformAgentResourceChunkCmd,
   'platform-agent-resource': platformAgentResourceCmd,
+  'platform-agent-resource-file': platformAgentResourceFileCmd,
+  'platform-agent-resource-repository': platformAgentResourceRepositoryCmd,
   'platform-agent-run': platformAgentRunCmd,
   'platform-agent-run-workspace': platformAgentRunWorkspaceCmd,
   'platform-agent-task': platformAgentTaskCmd,
   'platform-agent-thread': platformAgentThreadCmd,
+  'platform-agent-thread-read': platformAgentThreadReadCmd,
   'embed-text': embedTextCmd,
   'rag-query': ragQueryCmd,
   'agent-event-append': agentEventAppendCmd,
+  'agent-thread-mark-read': agentThreadMarkReadCmd,
   'org-agent-event-append': orgAgentEventAppendCmd,
+  'org-agent-thread-mark-read': orgAgentThreadMarkReadCmd,
   'platform-agent-event-append': platformAgentEventAppendCmd,
+  'platform-agent-thread-mark-read': platformAgentThreadMarkReadCmd,
   'provision-bucket': provisionBucketCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  agent                agent CRUD operations\n  agent-event          agentEvent CRUD operations\n  agent-message        agentMessage CRUD operations\n  agent-persona        agentPersona CRUD operations\n  agent-plan           agentPlan CRUD operations\n  agent-prompt         agentPrompt CRUD operations\n  agent-resource-chunk agentResourceChunk CRUD operations\n  agent-resource       agentResource CRUD operations\n  agent-run            agentRun CRUD operations\n  agent-run-workspace  agentRunWorkspace CRUD operations\n  agent-task           agentTask CRUD operations\n  agent-thread         agentThread CRUD operations\n  agent-thread-participant agentThreadParticipant CRUD operations\n  org-agent            orgAgent CRUD operations\n  org-agent-event      orgAgentEvent CRUD operations\n  org-agent-message    orgAgentMessage CRUD operations\n  org-agent-persona    orgAgentPersona CRUD operations\n  org-agent-plan       orgAgentPlan CRUD operations\n  org-agent-prompt     orgAgentPrompt CRUD operations\n  org-agent-resource-chunk orgAgentResourceChunk CRUD operations\n  org-agent-resource   orgAgentResource CRUD operations\n  org-agent-run        orgAgentRun CRUD operations\n  org-agent-run-workspace orgAgentRunWorkspace CRUD operations\n  org-agent-task       orgAgentTask CRUD operations\n  org-agent-thread     orgAgentThread CRUD operations\n  platform-agent       platformAgent CRUD operations\n  platform-agent-event platformAgentEvent CRUD operations\n  platform-agent-message platformAgentMessage CRUD operations\n  platform-agent-persona platformAgentPersona CRUD operations\n  platform-agent-plan  platformAgentPlan CRUD operations\n  platform-agent-prompt platformAgentPrompt CRUD operations\n  platform-agent-resource-chunk platformAgentResourceChunk CRUD operations\n  platform-agent-resource platformAgentResource CRUD operations\n  platform-agent-run   platformAgentRun CRUD operations\n  platform-agent-run-workspace platformAgentRunWorkspace CRUD operations\n  platform-agent-task  platformAgentTask CRUD operations\n  platform-agent-thread platformAgentThread CRUD operations\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  agent-event-append   agentEventAppend\n  org-agent-event-append orgAgentEventAppend\n  platform-agent-event-append platformAgentEventAppend\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  agent                agent CRUD operations\n  agent-event          agentEvent CRUD operations\n  agent-message        agentMessage CRUD operations\n  agent-persona        agentPersona CRUD operations\n  agent-persona-resource agentPersonaResource CRUD operations\n  agent-plan           agentPlan CRUD operations\n  agent-prompt         agentPrompt CRUD operations\n  agent-resource-chunk agentResourceChunk CRUD operations\n  agent-resource       agentResource CRUD operations\n  agent-resource-file  agentResourceFile CRUD operations\n  agent-resource-repository agentResourceRepository CRUD operations\n  agent-run            agentRun CRUD operations\n  agent-run-workspace  agentRunWorkspace CRUD operations\n  agent-task           agentTask CRUD operations\n  agent-thread         agentThread CRUD operations\n  agent-thread-participant agentThreadParticipant CRUD operations\n  agent-thread-read    agentThreadRead CRUD operations\n  org-agent            orgAgent CRUD operations\n  org-agent-event      orgAgentEvent CRUD operations\n  org-agent-message    orgAgentMessage CRUD operations\n  org-agent-persona    orgAgentPersona CRUD operations\n  org-agent-persona-resource orgAgentPersonaResource CRUD operations\n  org-agent-plan       orgAgentPlan CRUD operations\n  org-agent-prompt     orgAgentPrompt CRUD operations\n  org-agent-resource-chunk orgAgentResourceChunk CRUD operations\n  org-agent-resource   orgAgentResource CRUD operations\n  org-agent-run        orgAgentRun CRUD operations\n  org-agent-run-workspace orgAgentRunWorkspace CRUD operations\n  org-agent-task       orgAgentTask CRUD operations\n  org-agent-thread     orgAgentThread CRUD operations\n  org-agent-thread-read orgAgentThreadRead CRUD operations\n  platform-agent       platformAgent CRUD operations\n  platform-agent-event platformAgentEvent CRUD operations\n  platform-agent-message platformAgentMessage CRUD operations\n  platform-agent-persona platformAgentPersona CRUD operations\n  platform-agent-persona-resource platformAgentPersonaResource CRUD operations\n  platform-agent-plan  platformAgentPlan CRUD operations\n  platform-agent-prompt platformAgentPrompt CRUD operations\n  platform-agent-resource-chunk platformAgentResourceChunk CRUD operations\n  platform-agent-resource platformAgentResource CRUD operations\n  platform-agent-resource-file platformAgentResourceFile CRUD operations\n  platform-agent-resource-repository platformAgentResourceRepository CRUD operations\n  platform-agent-run   platformAgentRun CRUD operations\n  platform-agent-run-workspace platformAgentRunWorkspace CRUD operations\n  platform-agent-task  platformAgentTask CRUD operations\n  platform-agent-thread platformAgentThread CRUD operations\n  platform-agent-thread-read platformAgentThreadRead CRUD operations\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  agent-event-append   agentEventAppend\n  agent-thread-mark-read agentThreadMarkRead\n  org-agent-event-append orgAgentEventAppend\n  org-agent-thread-mark-read orgAgentThreadMarkRead\n  platform-agent-event-append platformAgentEventAppend\n  platform-agent-thread-mark-read platformAgentThreadMarkRead\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

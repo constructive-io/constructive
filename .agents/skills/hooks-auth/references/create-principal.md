@@ -7,7 +7,7 @@ React Query mutation hook for createPrincipal
 ## Usage
 
 ```typescript
-const { mutate } = useCreatePrincipalMutation(); mutate({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } });
+const { mutate } = useCreatePrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreatePrincipalMutation(); mutate({ input: { bypassStepUp:
 ### Use useCreatePrincipalMutation
 
 ```typescript
-const { mutate, isLoading } = useCreatePrincipalMutation();
+const { mutate, isPending } = useCreatePrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { bypassStepUp: '<Boolean>', entityIds: '<UUID>', isReadOnly: '<Boolean>', name: '<String>', useAdminOwner: '<Boolean>' } });
 ```

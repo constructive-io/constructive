@@ -62,6 +62,9 @@ export const machineSessionKeys = {
 
 export const customQueryKeys = {
   /** Query key for currentDatabaseId */ currentDatabaseId: () => ['currentDatabaseId'] as const,
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
 } as const;
 /**
 

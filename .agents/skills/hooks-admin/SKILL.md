@@ -1,13 +1,13 @@
 ---
 name: hooks-admin
-description: React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 19 custom operations
+description: React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 21 custom operations
 ---
 
 # hooks-admin
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 19 custom operations
+React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 21 custom operations
 
 ## Usage
 
@@ -74,12 +74,14 @@ See the `references/` directory for detailed per-entity API documentation:
 - [app-capabilities-get-mask](references/app-capabilities-get-mask.md)
 - [app-capabilities-get-mask-by-names](references/app-capabilities-get-mask-by-names.md)
 - [app-capabilities-get-padded-mask](references/app-capabilities-get-padded-mask.md)
+- [embed-text](references/embed-text.md)
 - [get-organization-id](references/get-organization-id.md)
 - [org-capabilities-get-by-mask](references/org-capabilities-get-by-mask.md)
 - [org-capabilities-get-mask](references/org-capabilities-get-mask.md)
 - [org-capabilities-get-mask-by-names](references/org-capabilities-get-mask-by-names.md)
 - [org-capabilities-get-padded-mask](references/org-capabilities-get-padded-mask.md)
 - [org-is-manager-of](references/org-is-manager-of.md)
+- [rag-query](references/rag-query.md)
 - [accept-app-invite](references/accept-app-invite.md)
 - [accept-org-invite](references/accept-org-invite.md)
 - [provision-app-user](references/provision-app-user.md)

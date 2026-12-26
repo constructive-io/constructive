@@ -8,13 +8,24 @@ import contextCmd from './commands/context';
 import authCmd from './commands/auth';
 import bucketCmd from './commands/bucket';
 import fileCmd from './commands/file';
+import filesArtifactCmd from './commands/files-artifact';
+import filesChunkCmd from './commands/files-chunk';
+import orgBucketCmd from './commands/org-bucket';
+import orgFileCmd from './commands/org-file';
 import platformBucketCmd from './commands/platform-bucket';
 import platformFileCmd from './commands/platform-file';
+import platformFilesArtifactCmd from './commands/platform-files-artifact';
+import platformFilesChunkCmd from './commands/platform-files-chunk';
+import embedTextCmd from './commands/embed-text';
+import ragQueryCmd from './commands/rag-query';
 import filesRenameCmd from './commands/files-rename';
+import orgFilesRenameCmd from './commands/org-files-rename';
 import platformFilesRenameCmd from './commands/platform-files-rename';
 import provisionBucketCmd from './commands/provision-bucket';
 import uploadFileCmd from './commands/upload-file';
 import uploadFilesCmd from './commands/upload-files';
+import uploadOrgFileCmd from './commands/upload-org-file';
+import uploadOrgFilesCmd from './commands/upload-org-files';
 import uploadPlatformFileCmd from './commands/upload-platform-file';
 import uploadPlatformFilesCmd from './commands/upload-platform-files';
 const createCommandMap: () => Record<
@@ -29,18 +40,29 @@ const createCommandMap: () => Record<
   auth: authCmd,
   bucket: bucketCmd,
   file: fileCmd,
+  'files-artifact': filesArtifactCmd,
+  'files-chunk': filesChunkCmd,
+  'org-bucket': orgBucketCmd,
+  'org-file': orgFileCmd,
   'platform-bucket': platformBucketCmd,
   'platform-file': platformFileCmd,
+  'platform-files-artifact': platformFilesArtifactCmd,
+  'platform-files-chunk': platformFilesChunkCmd,
+  'embed-text': embedTextCmd,
+  'rag-query': ragQueryCmd,
   'files-rename': filesRenameCmd,
+  'org-files-rename': orgFilesRenameCmd,
   'platform-files-rename': platformFilesRenameCmd,
   'provision-bucket': provisionBucketCmd,
   'upload-file': uploadFileCmd,
   'upload-files': uploadFilesCmd,
+  'upload-org-file': uploadOrgFileCmd,
+  'upload-org-files': uploadOrgFilesCmd,
   'upload-platform-file': uploadPlatformFileCmd,
   'upload-platform-files': uploadPlatformFilesCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  bucket               bucket CRUD operations\n  file                 file CRUD operations\n  platform-bucket      platformBucket CRUD operations\n  platform-file        platformFile CRUD operations\n  files-rename         filesRename\n  platform-files-rename platformFilesRename\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  upload-file          Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-files         Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n  upload-platform-file Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-platform-files Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  bucket               bucket CRUD operations\n  file                 file CRUD operations\n  files-artifact       filesArtifact CRUD operations\n  files-chunk          filesChunk CRUD operations\n  org-bucket           orgBucket CRUD operations\n  org-file             orgFile CRUD operations\n  platform-bucket      platformBucket CRUD operations\n  platform-file        platformFile CRUD operations\n  platform-files-artifact platformFilesArtifact CRUD operations\n  platform-files-chunk platformFilesChunk CRUD operations\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  files-rename         filesRename\n  org-files-rename     orgFilesRename\n  platform-files-rename platformFilesRename\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  upload-file          Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-files         Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n  upload-org-file      Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-org-files     Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n  upload-platform-file Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.\n  upload-platform-files Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

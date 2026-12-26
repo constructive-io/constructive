@@ -7,7 +7,7 @@ React Query mutation hook for revokeOrgApiKey
 ## Usage
 
 ```typescript
-const { mutate } = useRevokeOrgApiKeyMutation(); mutate({ input: { keyId: '<UUID>', orgId: '<UUID>' } });
+const { mutate } = useRevokeOrgApiKeyMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { keyId: '<UUID>', orgId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRevokeOrgApiKeyMutation(); mutate({ input: { keyId: '<UUID
 ### Use useRevokeOrgApiKeyMutation
 
 ```typescript
-const { mutate, isLoading } = useRevokeOrgApiKeyMutation();
+const { mutate, isPending } = useRevokeOrgApiKeyMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { keyId: '<UUID>', orgId: '<UUID>' } });
 ```

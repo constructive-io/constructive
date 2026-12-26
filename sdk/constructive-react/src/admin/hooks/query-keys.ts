@@ -329,6 +329,8 @@ export const customQueryKeys = {
   /** Query key for appCapabilitiesGetPaddedMask */ appCapabilitiesGetPaddedMask: (
     variables?: object
   ) => ['appCapabilitiesGetPaddedMask', variables] as const,
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
   /** Query key for getOrganizationId */ getOrganizationId: (variables?: object) =>
     ['getOrganizationId', variables] as const,
   /** Query key for orgCapabilitiesGetByMask */ orgCapabilitiesGetByMask: (variables?: object) =>
@@ -343,6 +345,7 @@ export const customQueryKeys = {
   ) => ['orgCapabilitiesGetPaddedMask', variables] as const,
   /** Query key for orgIsManagerOf */ orgIsManagerOf: (variables?: object) =>
     ['orgIsManagerOf', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
 } as const;
 /**
 

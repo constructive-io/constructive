@@ -1,13 +1,13 @@
 ---
 name: cli-compute
-description: CLI tool (csdk) for the compute API — provides CRUD commands for 125 tables and 65 custom operations
+description: CLI tool (csdk) for the compute API — provides CRUD commands for 125 tables and 67 custom operations
 ---
 
 # cli-compute
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the compute API — provides CRUD commands for 125 tables and 65 custom operations
+CLI tool (csdk) for the compute API — provides CRUD commands for 125 tables and 67 custom operations
 
 ## Usage
 
@@ -183,6 +183,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [webhook-endpoint](references/webhook-endpoint.md)
 - [webhook-event](references/webhook-event.md)
 - [database-read-function-graph](references/database-read-function-graph.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [read-function-graph](references/read-function-graph.md)
 - [add-edge](references/add-edge.md)
 - [add-edge-and-save](references/add-edge-and-save.md)

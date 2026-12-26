@@ -7,7 +7,7 @@ CRUD operations for OrgAgentResource records via csdk CLI
 **pgvector embedding fields:** `embedding`
 High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
-**Unified Search API fields:** `bodyTrgmSimilarity`, `descriptionTrgmSimilarity`, `embeddingModelTrgmSimilarity`, `kindTrgmSimilarity`, `search`, `searchScore`, `searchTsvRank`, `titleTrgmSimilarity`
+**Unified Search API fields:** `allowedToolsTrgmSimilarity`, `argumentHintTrgmSimilarity`, `bodyTrgmSimilarity`, `compatibilityTrgmSimilarity`, `descriptionTrgmSimilarity`, `embeddingModelTrgmSimilarity`, `kindTrgmSimilarity`, `licenseTrgmSimilarity`, `search`, `searchScore`, `searchTsvRank`, `titleTrgmSimilarity`
 Fields provided by the Unified Search plugin. Includes full-text search (tsvector/BM25), trigram similarity scores, and the combined searchScore. Computed fields are read-only and cannot be set in create/update operations.
 
 ## Usage
@@ -19,8 +19,8 @@ csdk org-agent-resource list --limit 10 --after <cursor>
 csdk org-agent-resource find-first --where.<field>.<op> <value>
 csdk org-agent-resource search <query>
 csdk org-agent-resource get --id <UUID>
-csdk org-agent-resource create --body <String> --entityId <UUID> --slug <String> --title <String> [--archivedAt <Datetime>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--embedding <Vector>] [--isActive <Boolean>] [--isArchived <Boolean>] [--keywords <String>] [--kind <String>] [--metadata <JSON>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
-csdk org-agent-resource update --id <UUID> [--archivedAt <Datetime>] [--body <String>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--embedding <Vector>] [--entityId <UUID>] [--isActive <Boolean>] [--isArchived <Boolean>] [--keywords <String>] [--kind <String>] [--metadata <JSON>] [--slug <String>] [--title <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
+csdk org-agent-resource create --body <String> --entityId <UUID> --slug <String> --title <String> [--allowedTools <String>] [--alwaysOn <Boolean>] [--archivedAt <Datetime>] [--argumentHint <String>] [--compatibility <String>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--disableModelInvocation <Boolean>] [--embedding <Vector>] [--isActive <Boolean>] [--isArchived <Boolean>] [--keywords <String>] [--kind <String>] [--license <String>] [--metadata <JSON>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
+csdk org-agent-resource update --id <UUID> [--allowedTools <String>] [--alwaysOn <Boolean>] [--archivedAt <Datetime>] [--argumentHint <String>] [--body <String>] [--compatibility <String>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--disableModelInvocation <Boolean>] [--embedding <Vector>] [--entityId <UUID>] [--isActive <Boolean>] [--isArchived <Boolean>] [--keywords <String>] [--kind <String>] [--license <String>] [--metadata <JSON>] [--slug <String>] [--title <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
 csdk org-agent-resource delete --id <UUID>
 ```
 
@@ -85,10 +85,28 @@ EMBEDDER_PROVIDER=ollama csdk org-agent-resource create --embedding "text to emb
 EMBEDDER_PROVIDER=ollama csdk org-agent-resource update --embedding "new text to embed" --auto-embed
 ```
 
+### Fuzzy search via trigram similarity (`trgmAllowedTools`)
+
+```bash
+csdk org-agent-resource list --where.trgmAllowedTools.value "approximate query" --where.trgmAllowedTools.threshold 0.3 --select title,allowedToolsTrgmSimilarity
+```
+
+### Fuzzy search via trigram similarity (`trgmArgumentHint`)
+
+```bash
+csdk org-agent-resource list --where.trgmArgumentHint.value "approximate query" --where.trgmArgumentHint.threshold 0.3 --select title,argumentHintTrgmSimilarity
+```
+
 ### Fuzzy search via trigram similarity (`trgmBody`)
 
 ```bash
 csdk org-agent-resource list --where.trgmBody.value "approximate query" --where.trgmBody.threshold 0.3 --select title,bodyTrgmSimilarity
+```
+
+### Fuzzy search via trigram similarity (`trgmCompatibility`)
+
+```bash
+csdk org-agent-resource list --where.trgmCompatibility.value "approximate query" --where.trgmCompatibility.threshold 0.3 --select title,compatibilityTrgmSimilarity
 ```
 
 ### Fuzzy search via trigram similarity (`trgmDescription`)
@@ -109,6 +127,12 @@ csdk org-agent-resource list --where.trgmEmbeddingModel.value "approximate query
 csdk org-agent-resource list --where.trgmKind.value "approximate query" --where.trgmKind.threshold 0.3 --select title,kindTrgmSimilarity
 ```
 
+### Fuzzy search via trigram similarity (`trgmLicense`)
+
+```bash
+csdk org-agent-resource list --where.trgmLicense.value "approximate query" --where.trgmLicense.threshold 0.3 --select title,licenseTrgmSimilarity
+```
+
 ### Full-text search via tsvector (`search`)
 
 ```bash
@@ -124,7 +148,7 @@ csdk org-agent-resource list --where.trgmTitle.value "approximate query" --where
 ### Composite search (unifiedSearch dispatches to all text adapters)
 
 ```bash
-csdk org-agent-resource list --where.unifiedSearch "search query" --select title,bodyTrgmSimilarity,descriptionTrgmSimilarity,embeddingModelTrgmSimilarity,kindTrgmSimilarity,searchTsvRank,searchScore,titleTrgmSimilarity
+csdk org-agent-resource list --where.unifiedSearch "search query" --select title,allowedToolsTrgmSimilarity,argumentHintTrgmSimilarity,bodyTrgmSimilarity,compatibilityTrgmSimilarity,descriptionTrgmSimilarity,embeddingModelTrgmSimilarity,kindTrgmSimilarity,licenseTrgmSimilarity,searchTsvRank,searchScore,titleTrgmSimilarity
 ```
 
 ### Search with pagination and field projection
@@ -137,7 +161,7 @@ csdk org-agent-resource search "query" --limit 10 --select id,title,searchScore
 ### Create a orgAgentResource
 
 ```bash
-csdk org-agent-resource create --body <String> --entityId <UUID> --slug <String> --title <String> [--archivedAt <Datetime>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--embedding <Vector>] [--isActive <Boolean>] [--isArchived <Boolean>] [--keywords <String>] [--kind <String>] [--metadata <JSON>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
+csdk org-agent-resource create --body <String> --entityId <UUID> --slug <String> --title <String> [--allowedTools <String>] [--alwaysOn <Boolean>] [--archivedAt <Datetime>] [--argumentHint <String>] [--compatibility <String>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--disableModelInvocation <Boolean>] [--embedding <Vector>] [--isActive <Boolean>] [--isArchived <Boolean>] [--keywords <String>] [--kind <String>] [--license <String>] [--metadata <JSON>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
 ```
 
 ### Get a orgAgentResource by id

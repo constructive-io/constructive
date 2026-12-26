@@ -7,7 +7,7 @@ React Query mutation hook for databaseAddEdge
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseAddEdgeMutation(); mutate({ input: '<DatabaseAddEdgeInput>' });
+const { mutate } = useDatabaseAddEdgeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DatabaseAddEdgeInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseAddEdgeMutation(); mutate({ input: '<DatabaseAddEd
 ### Use useDatabaseAddEdgeMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseAddEdgeMutation();
+const { mutate, isPending } = useDatabaseAddEdgeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DatabaseAddEdgeInput>' });
 ```

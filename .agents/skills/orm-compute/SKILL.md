@@ -1,13 +1,13 @@
 ---
 name: orm-compute
-description: ORM client for the compute API — provides typed CRUD operations for 125 tables and 65 custom operations
+description: ORM client for the compute API — provides typed CRUD operations for 125 tables and 67 custom operations
 ---
 
 # orm-compute
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the compute API — provides typed CRUD operations for 125 tables and 65 custom operations
+ORM client for the compute API — provides typed CRUD operations for 125 tables and 67 custom operations
 
 ## Usage
 
@@ -163,6 +163,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [webhook-endpoint](references/webhook-endpoint.md)
 - [webhook-event](references/webhook-event.md)
 - [database-read-function-graph](references/database-read-function-graph.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [read-function-graph](references/read-function-graph.md)
 - [add-edge](references/add-edge.md)
 - [add-edge-and-save](references/add-edge-and-save.md)

@@ -32,6 +32,7 @@ import type {
   EnsureAuthCsrfInput,
   ExchangeNativeHandoffInput,
   ExtendTokenExpiresInput,
+  ForgetTrustedDeviceInput,
   ForgotPasswordInput,
   GenerateBackupCodesInput,
   LinkIdentityInput,
@@ -63,12 +64,14 @@ import type {
   SignUpInput,
   SignUpMagicLinkInput,
   SignUpSmsInput,
+  TrustDeviceInput,
   UpdatePrincipalInput,
   VerifyEmailInput,
   VerifyEmailHandoffInput,
   VerifyPasswordInput,
   VerifyPhoneInput,
   VerifyStepUpCodeInput,
+  VerifyStepUpProofInput,
   VerifyTotpInput,
   ApproveDevicePayload,
   CancelSignUpHandoffPayload,
@@ -95,6 +98,7 @@ import type {
   EnsureAuthCsrfPayload,
   ExchangeNativeHandoffPayload,
   ExtendTokenExpiresPayload,
+  ForgetTrustedDevicePayload,
   ForgotPasswordPayload,
   GenerateBackupCodesPayload,
   LinkIdentityPayload,
@@ -126,12 +130,14 @@ import type {
   SignUpPayload,
   SignUpMagicLinkPayload,
   SignUpSmsPayload,
+  TrustDevicePayload,
   UpdatePrincipalPayload,
   VerifyEmailPayload,
   VerifyEmailHandoffPayload,
   VerifyPasswordPayload,
   VerifyPhonePayload,
   VerifyStepUpCodePayload,
+  VerifyStepUpProofPayload,
   VerifyTotpPayload,
   ApproveDevicePayloadSelect,
   CancelSignUpHandoffPayloadSelect,
@@ -158,6 +164,7 @@ import type {
   EnsureAuthCsrfPayloadSelect,
   ExchangeNativeHandoffPayloadSelect,
   ExtendTokenExpiresPayloadSelect,
+  ForgetTrustedDevicePayloadSelect,
   ForgotPasswordPayloadSelect,
   GenerateBackupCodesPayloadSelect,
   LinkIdentityPayloadSelect,
@@ -189,12 +196,14 @@ import type {
   SignUpPayloadSelect,
   SignUpMagicLinkPayloadSelect,
   SignUpSmsPayloadSelect,
+  TrustDevicePayloadSelect,
   UpdatePrincipalPayloadSelect,
   VerifyEmailPayloadSelect,
   VerifyEmailHandoffPayloadSelect,
   VerifyPasswordPayloadSelect,
   VerifyPhonePayloadSelect,
   VerifyStepUpCodePayloadSelect,
+  VerifyStepUpProofPayloadSelect,
   VerifyTotpPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
@@ -276,6 +285,9 @@ export interface ExchangeNativeHandoffVariables {
 }
 export interface ExtendTokenExpiresVariables {
   input: ExtendTokenExpiresInput;
+}
+export interface ForgetTrustedDeviceVariables {
+  input: ForgetTrustedDeviceInput;
 }
 export interface ForgotPasswordVariables {
   input: ForgotPasswordInput;
@@ -384,6 +396,9 @@ export interface SignUpMagicLinkVariables {
 export interface SignUpSmsVariables {
   input: SignUpSmsInput;
 }
+export interface TrustDeviceVariables {
+  input: TrustDeviceInput;
+}
 export interface UpdatePrincipalVariables {
   input: UpdatePrincipalInput;
 }
@@ -401,6 +416,14 @@ export interface VerifyPhoneVariables {
 }
 export interface VerifyStepUpCodeVariables {
   input: VerifyStepUpCodeInput;
+}
+/**
+ * Variables for verifyStepUpProof
+ * Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried.
+ */
+export interface VerifyStepUpProofVariables {
+  input: VerifyStepUpProofInput;
 }
 export interface VerifyTotpVariables {
   input: VerifyTotpInput;
@@ -1130,6 +1153,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'ExtendTokenExpiresPayload'
+        ),
+      }),
+    forgetTrustedDevice: <S extends ForgetTrustedDevicePayloadSelect>(
+      args: ForgetTrustedDeviceVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, ForgetTrustedDevicePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        forgetTrustedDevice: InferSelectResult<ForgetTrustedDevicePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'ForgetTrustedDevice',
+        fieldName: 'forgetTrustedDevice',
+        ...buildCustomDocument(
+          'mutation',
+          'ForgetTrustedDevice',
+          'forgetTrustedDevice',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'ForgetTrustedDeviceInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'ForgetTrustedDevicePayload'
         ),
       }),
     forgotPassword: <S extends ForgotPasswordPayloadSelect>(
@@ -2031,6 +2083,35 @@ export function createMutationOperations(client: OrmClient) {
           'SignUpSmsPayload'
         ),
       }),
+    trustDevice: <S extends TrustDevicePayloadSelect>(
+      args: TrustDeviceVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, TrustDevicePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        trustDevice: InferSelectResult<TrustDevicePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'TrustDevice',
+        fieldName: 'trustDevice',
+        ...buildCustomDocument(
+          'mutation',
+          'TrustDevice',
+          'trustDevice',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'TrustDeviceInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'TrustDevicePayload'
+        ),
+      }),
     updatePrincipal: <S extends UpdatePrincipalPayloadSelect>(
       args: UpdatePrincipalVariables,
       options: {
@@ -2203,6 +2284,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'VerifyStepUpCodePayload'
+        ),
+      }),
+    verifyStepUpProof: <S extends VerifyStepUpProofPayloadSelect>(
+      args: VerifyStepUpProofVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, VerifyStepUpProofPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        verifyStepUpProof: InferSelectResult<VerifyStepUpProofPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'VerifyStepUpProof',
+        fieldName: 'verifyStepUpProof',
+        ...buildCustomDocument(
+          'mutation',
+          'VerifyStepUpProof',
+          'verifyStepUpProof',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'VerifyStepUpProofInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'VerifyStepUpProofPayload'
         ),
       }),
     verifyTotp: <S extends VerifyTotpPayloadSelect>(

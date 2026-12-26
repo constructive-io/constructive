@@ -7,8 +7,8 @@ Invitation records sent to prospective members via email, with token-based redem
 ## Usage
 
 ```typescript
-useAppInvitesQuery({ selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } } })
-useAppInviteQuery({ id: '<UUID>', selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } } })
+useAppInvitesQuery({ selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } } })
+useAppInviteQuery({ id: '<UUID>', selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } } })
 useCreateAppInviteMutation({ selection: { fields: { id: true } } })
 useUpdateAppInviteMutation({ selection: { fields: { id: true } } })
 useDeleteAppInviteMutation({})
@@ -20,7 +20,7 @@ useDeleteAppInviteMutation({})
 
 ```typescript
 const { data, isLoading } = useAppInvitesQuery({
-  selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } },
+  selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = useAppInvitesQuery({
 const { mutate } = useCreateAppInviteMutation({
   selection: { fields: { id: true } },
 });
-mutate({ channel: '<String>', data: '<JSON>', email: '<Email>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteToken: '<String>', inviteValid: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', senderId: '<UUID>' });
+mutate({ channel: '<String>', data: '<JSON>', email: '<Email>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteValid: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', senderId: '<UUID>' });
 ```

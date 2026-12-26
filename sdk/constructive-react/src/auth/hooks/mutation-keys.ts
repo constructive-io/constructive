@@ -53,6 +53,18 @@ export const identityProviderMutationKeys = {
   /** Delete identityProvider mutation key */ delete: (id: string | number) =>
     ['mutation', 'identityprovider', 'delete', id] as const,
 } as const;
+export const listTrustedDevicesRecordMutationKeys = {
+  /** All listTrustedDevicesRecord mutation keys */ all: [
+    'mutation',
+    'listtrusteddevicesrecord',
+  ] as const,
+  /** Create listTrustedDevicesRecord mutation key */ create: () =>
+    ['mutation', 'listtrusteddevicesrecord', 'create'] as const,
+  /** Update listTrustedDevicesRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'listtrusteddevicesrecord', 'update', id] as const,
+  /** Delete listTrustedDevicesRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'listtrusteddevicesrecord', 'delete', id] as const,
+} as const;
 export const orgApiKeyListMutationKeys = {
   /** All orgApiKeyList mutation keys */ all: ['mutation', 'orgapikeylist'] as const,
   /** Create orgApiKeyList mutation key */ create: () =>
@@ -107,6 +119,15 @@ export const roleTypeMutationKeys = {
     ['mutation', 'roletype', 'update', id] as const,
   /** Delete roleType mutation key */ delete: (id: string | number) =>
     ['mutation', 'roletype', 'delete', id] as const,
+} as const;
+export const stepUpOptionsRecordMutationKeys = {
+  /** All stepUpOptionsRecord mutation keys */ all: ['mutation', 'stepupoptionsrecord'] as const,
+  /** Create stepUpOptionsRecord mutation key */ create: () =>
+    ['mutation', 'stepupoptionsrecord', 'create'] as const,
+  /** Update stepUpOptionsRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'stepupoptionsrecord', 'update', id] as const,
+  /** Delete stepUpOptionsRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'stepupoptionsrecord', 'delete', id] as const,
 } as const;
 export const userConnectedAccountMutationKeys = {
   /** All userConnectedAccount mutation keys */ all: ['mutation', 'userconnectedaccount'] as const,
@@ -260,6 +281,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'extendTokenExpires', identifier] as const)
       : (['mutation', 'extendTokenExpires'] as const),
+  /** Mutation key for forgetTrustedDevice */ forgetTrustedDevice: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'forgetTrustedDevice', identifier] as const)
+      : (['mutation', 'forgetTrustedDevice'] as const),
   /** Mutation key for forgotPassword */ forgotPassword: (identifier?: string) =>
     identifier
       ? (['mutation', 'forgotPassword', identifier] as const)
@@ -384,6 +409,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'signUpSms', identifier] as const)
       : (['mutation', 'signUpSms'] as const),
+  /** Mutation key for trustDevice */ trustDevice: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'trustDevice', identifier] as const)
+      : (['mutation', 'trustDevice'] as const),
   /** Mutation key for updatePrincipal */ updatePrincipal: (identifier?: string) =>
     identifier
       ? (['mutation', 'updatePrincipal', identifier] as const)
@@ -408,6 +437,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'verifyStepUpCode', identifier] as const)
       : (['mutation', 'verifyStepUpCode'] as const),
+  /** Mutation key for verifyStepUpProof */ verifyStepUpProof: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'verifyStepUpProof', identifier] as const)
+      : (['mutation', 'verifyStepUpProof'] as const),
   /** Mutation key for verifyTotp */ verifyTotp: (identifier?: string) =>
     identifier
       ? (['mutation', 'verifyTotp', identifier] as const)
@@ -440,12 +473,14 @@ export const mutationKeys = {
   cryptoAddress: cryptoAddressMutationKeys,
   email: emailMutationKeys,
   identityProvider: identityProviderMutationKeys,
+  listTrustedDevicesRecord: listTrustedDevicesRecordMutationKeys,
   orgApiKeyList: orgApiKeyListMutationKeys,
   phoneNumber: phoneNumberMutationKeys,
   principal: principalMutationKeys,
   principalEntity: principalEntityMutationKeys,
   principalScopeOverride: principalScopeOverrideMutationKeys,
   roleType: roleTypeMutationKeys,
+  stepUpOptionsRecord: stepUpOptionsRecordMutationKeys,
   userConnectedAccount: userConnectedAccountMutationKeys,
   user: userMutationKeys,
   userSetting: userSettingMutationKeys,

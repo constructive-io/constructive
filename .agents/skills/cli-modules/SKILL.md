@@ -1,13 +1,13 @@
 ---
 name: cli-modules
-description: CLI tool (csdk) for the modules API — provides CRUD commands for 89 tables and 3 custom operations
+description: CLI tool (csdk) for the modules API — provides CRUD commands for 90 tables and 6 custom operations
 ---
 
 # cli-modules
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the modules API — provides CRUD commands for 89 tables and 3 custom operations
+CLI tool (csdk) for the modules API — provides CRUD commands for 90 tables and 6 custom operations
 
 ## Usage
 
@@ -135,6 +135,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [site-surface-module](references/site-surface-module.md)
 - [storage-log-module](references/storage-log-module.md)
 - [storage-module](references/storage-module.md)
+- [table-node-provision](references/table-node-provision.md)
 - [transfer-log-module](references/transfer-log-module.md)
 - [user-auth-module](references/user-auth-module.md)
 - [user-credentials-module](references/user-credentials-module.md)
@@ -145,6 +146,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [webauthn-auth-module](references/webauthn-auth-module.md)
 - [webauthn-credentials-module](references/webauthn-credentials-module.md)
 - [webhook-module](references/webhook-module.md)
+- [embed-text](references/embed-text.md)
+- [export-blueprint](references/export-blueprint.md)
+- [rag-query](references/rag-query.md)
 - [construct-blueprint](references/construct-blueprint.md)
 - [copy-template-to-blueprint](references/copy-template-to-blueprint.md)
 - [provision-bucket](references/provision-bucket.md)

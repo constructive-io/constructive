@@ -7,7 +7,7 @@ Replaces a `Function`'s definition from its source text; its database, schema an
 ## Usage
 
 ```typescript
-const { mutate } = useUpdateFunctionFromSourceMutation(); mutate({ input: { id: '<UUID>', source: '<String>' } });
+const { mutate } = useUpdateFunctionFromSourceMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { id: '<UUID>', source: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useUpdateFunctionFromSourceMutation(); mutate({ input: { id: 
 ### Use useUpdateFunctionFromSourceMutation
 
 ```typescript
-const { mutate, isLoading } = useUpdateFunctionFromSourceMutation();
+const { mutate, isPending } = useUpdateFunctionFromSourceMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { id: '<UUID>', source: '<String>' } });
 ```

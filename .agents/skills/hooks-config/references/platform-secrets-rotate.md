@@ -7,7 +7,7 @@ React Query mutation hook for platformSecretsRotate
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSecretsRotateMutation(); mutate({ input: { algo: '<String>', namespaceId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } });
+const { mutate } = usePlatformSecretsRotateMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { algo: '<String>', namespaceId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSecretsRotateMutation(); mutate({ input: { algo: '
 ### Use usePlatformSecretsRotateMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSecretsRotateMutation();
+const { mutate, isPending } = usePlatformSecretsRotateMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { algo: '<String>', namespaceId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } });
 ```

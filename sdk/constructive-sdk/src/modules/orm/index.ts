@@ -84,6 +84,7 @@ import { SessionsModuleModel } from './models/sessionsModule';
 import { SiteSurfaceModuleModel } from './models/siteSurfaceModule';
 import { StorageLogModuleModel } from './models/storageLogModule';
 import { StorageModuleModel } from './models/storageModule';
+import { TableNodeProvisionModel } from './models/tableNodeProvision';
 import { TransferLogModuleModel } from './models/transferLogModule';
 import { UserAuthModuleModel } from './models/userAuthModule';
 import { UserCredentialsModuleModel } from './models/userCredentialsModule';
@@ -94,12 +95,15 @@ import { UsersModuleModel } from './models/usersModule';
 import { WebauthnAuthModuleModel } from './models/webauthnAuthModule';
 import { WebauthnCredentialsModuleModel } from './models/webauthnCredentialsModule';
 import { WebhookModuleModel } from './models/webhookModule';
+import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
+export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
 /**
  * Create an ORM client instance
@@ -206,6 +210,7 @@ export function createClient(config: OrmClientConfig) {
     siteSurfaceModule: new SiteSurfaceModuleModel(client),
     storageLogModule: new StorageLogModuleModel(client),
     storageModule: new StorageModuleModel(client),
+    tableNodeProvision: new TableNodeProvisionModel(client),
     transferLogModule: new TransferLogModuleModel(client),
     userAuthModule: new UserAuthModuleModel(client),
     userCredentialsModule: new UserCredentialsModuleModel(client),
@@ -216,6 +221,7 @@ export function createClient(config: OrmClientConfig) {
     webauthnAuthModule: new WebauthnAuthModuleModel(client),
     webauthnCredentialsModule: new WebauthnCredentialsModuleModel(client),
     webhookModule: new WebhookModuleModel(client),
+    query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };
 }

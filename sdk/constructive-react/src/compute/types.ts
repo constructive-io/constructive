@@ -1097,6 +1097,7 @@ export interface PlatformProposalsChunk {
   embedding: number[] | null;
   embeddingVectorDistance: number | null;
   id: string | null;
+  langCode: string | null;
   metadata: unknown | null;
   platformProposalsId: string | null;
   searchScore: number | null;
@@ -1643,6 +1644,7 @@ export interface ProposalsChunk {
   embedding: number[] | null;
   embeddingVectorDistance: number | null;
   id: string | null;
+  langCode: string | null;
   metadata: unknown | null;
   proposalsId: string | null;
   searchScore: number | null;

@@ -43,6 +43,7 @@ export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from 
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
 export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';

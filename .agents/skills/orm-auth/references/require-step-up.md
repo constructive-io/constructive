@@ -7,7 +7,7 @@ Execute the requireStepUp query
 ## Usage
 
 ```typescript
-db.query.requireStepUp({ stepUpType: '<String>' }).execute()
+db.query.requireStepUp({ acceptsShortcuts: '<Boolean>', maxAge: '<IntervalInput>', methods: '<String>', stepUpType: '<String>' }).execute()
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ db.query.requireStepUp({ stepUpType: '<String>' }).execute()
 ### Run requireStepUp
 
 ```typescript
-const result = await db.query.requireStepUp({ stepUpType: '<String>' }).execute();
+const result = await db.query.requireStepUp({ acceptsShortcuts: '<Boolean>', maxAge: '<IntervalInput>', methods: '<String>', stepUpType: '<String>' }).execute();
 ```

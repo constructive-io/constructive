@@ -55,6 +55,15 @@ export const agentPersonaKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...agentPersonaKeys.details(), id] as const,
 } as const;
+export const agentPersonaResourceKeys = {
+  /** All agentPersonaResource queries */ all: ['agentpersonaresource'] as const,
+  /** List query keys */ lists: () => [...agentPersonaResourceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...agentPersonaResourceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...agentPersonaResourceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...agentPersonaResourceKeys.details(), id] as const,
+} as const;
 export const agentPlanKeys = {
   /** All agentPlan queries */ all: ['agentplan'] as const,
   /** List query keys */ lists: () => [...agentPlanKeys.all, 'list'] as const,
@@ -90,6 +99,24 @@ export const agentResourceKeys = {
   /** Detail query keys */ details: () => [...agentResourceKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...agentResourceKeys.details(), id] as const,
+} as const;
+export const agentResourceFileKeys = {
+  /** All agentResourceFile queries */ all: ['agentresourcefile'] as const,
+  /** List query keys */ lists: () => [...agentResourceFileKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...agentResourceFileKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...agentResourceFileKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...agentResourceFileKeys.details(), id] as const,
+} as const;
+export const agentResourceRepositoryKeys = {
+  /** All agentResourceRepository queries */ all: ['agentresourcerepository'] as const,
+  /** List query keys */ lists: () => [...agentResourceRepositoryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...agentResourceRepositoryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...agentResourceRepositoryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...agentResourceRepositoryKeys.details(), id] as const,
 } as const;
 export const agentRunKeys = {
   /** All agentRun queries */ all: ['agentrun'] as const,
@@ -136,6 +163,15 @@ export const agentThreadParticipantKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...agentThreadParticipantKeys.details(), id] as const,
 } as const;
+export const agentThreadReadKeys = {
+  /** All agentThreadRead queries */ all: ['agentthreadread'] as const,
+  /** List query keys */ lists: () => [...agentThreadReadKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...agentThreadReadKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...agentThreadReadKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...agentThreadReadKeys.details(), id] as const,
+} as const;
 export const orgAgentKeys = {
   /** All orgAgent queries */ all: ['orgagent'] as const,
   /** List query keys */ lists: () => [...orgAgentKeys.all, 'list'] as const,
@@ -171,6 +207,15 @@ export const orgAgentPersonaKeys = {
   /** Detail query keys */ details: () => [...orgAgentPersonaKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...orgAgentPersonaKeys.details(), id] as const,
+} as const;
+export const orgAgentPersonaResourceKeys = {
+  /** All orgAgentPersonaResource queries */ all: ['orgagentpersonaresource'] as const,
+  /** List query keys */ lists: () => [...orgAgentPersonaResourceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentPersonaResourceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentPersonaResourceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentPersonaResourceKeys.details(), id] as const,
 } as const;
 export const orgAgentPlanKeys = {
   /** All orgAgentPlan queries */ all: ['orgagentplan'] as const,
@@ -244,6 +289,15 @@ export const orgAgentThreadKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...orgAgentThreadKeys.details(), id] as const,
 } as const;
+export const orgAgentThreadReadKeys = {
+  /** All orgAgentThreadRead queries */ all: ['orgagentthreadread'] as const,
+  /** List query keys */ lists: () => [...orgAgentThreadReadKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgAgentThreadReadKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgAgentThreadReadKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgAgentThreadReadKeys.details(), id] as const,
+} as const;
 export const platformAgentKeys = {
   /** All platformAgent queries */ all: ['platformagent'] as const,
   /** List query keys */ lists: () => [...platformAgentKeys.all, 'list'] as const,
@@ -279,6 +333,16 @@ export const platformAgentPersonaKeys = {
   /** Detail query keys */ details: () => [...platformAgentPersonaKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformAgentPersonaKeys.details(), id] as const,
+} as const;
+export const platformAgentPersonaResourceKeys = {
+  /** All platformAgentPersonaResource queries */ all: ['platformagentpersonaresource'] as const,
+  /** List query keys */ lists: () => [...platformAgentPersonaResourceKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformAgentPersonaResourceKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformAgentPersonaResourceKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformAgentPersonaResourceKeys.details(), id] as const,
 } as const;
 export const platformAgentPlanKeys = {
   /** All platformAgentPlan queries */ all: ['platformagentplan'] as const,
@@ -317,6 +381,27 @@ export const platformAgentResourceKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformAgentResourceKeys.details(), id] as const,
 } as const;
+export const platformAgentResourceFileKeys = {
+  /** All platformAgentResourceFile queries */ all: ['platformagentresourcefile'] as const,
+  /** List query keys */ lists: () => [...platformAgentResourceFileKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformAgentResourceFileKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformAgentResourceFileKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformAgentResourceFileKeys.details(), id] as const,
+} as const;
+export const platformAgentResourceRepositoryKeys = {
+  /** All platformAgentResourceRepository queries */ all: [
+    'platformagentresourcerepository',
+  ] as const,
+  /** List query keys */ lists: () => [...platformAgentResourceRepositoryKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformAgentResourceRepositoryKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...platformAgentResourceRepositoryKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformAgentResourceRepositoryKeys.details(), id] as const,
+} as const;
 export const platformAgentRunKeys = {
   /** All platformAgentRun queries */ all: ['platformagentrun'] as const,
   /** List query keys */ lists: () => [...platformAgentRunKeys.all, 'list'] as const,
@@ -352,6 +437,15 @@ export const platformAgentThreadKeys = {
   /** Detail query keys */ details: () => [...platformAgentThreadKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformAgentThreadKeys.details(), id] as const,
+} as const;
+export const platformAgentThreadReadKeys = {
+  /** All platformAgentThreadRead queries */ all: ['platformagentthreadread'] as const,
+  /** List query keys */ lists: () => [...platformAgentThreadReadKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformAgentThreadReadKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformAgentThreadReadKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformAgentThreadReadKeys.details(), id] as const,
 } as const;
 
 // ============================================================================
@@ -390,19 +484,24 @@ export const queryKeys = {
   agentEvent: agentEventKeys,
   agentMessage: agentMessageKeys,
   agentPersona: agentPersonaKeys,
+  agentPersonaResource: agentPersonaResourceKeys,
   agentPlan: agentPlanKeys,
   agentPrompt: agentPromptKeys,
   agentResourceChunk: agentResourceChunkKeys,
   agentResource: agentResourceKeys,
+  agentResourceFile: agentResourceFileKeys,
+  agentResourceRepository: agentResourceRepositoryKeys,
   agentRun: agentRunKeys,
   agentRunWorkspace: agentRunWorkspaceKeys,
   agentTask: agentTaskKeys,
   agentThread: agentThreadKeys,
   agentThreadParticipant: agentThreadParticipantKeys,
+  agentThreadRead: agentThreadReadKeys,
   orgAgent: orgAgentKeys,
   orgAgentEvent: orgAgentEventKeys,
   orgAgentMessage: orgAgentMessageKeys,
   orgAgentPersona: orgAgentPersonaKeys,
+  orgAgentPersonaResource: orgAgentPersonaResourceKeys,
   orgAgentPlan: orgAgentPlanKeys,
   orgAgentPrompt: orgAgentPromptKeys,
   orgAgentResourceChunk: orgAgentResourceChunkKeys,
@@ -411,18 +510,23 @@ export const queryKeys = {
   orgAgentRunWorkspace: orgAgentRunWorkspaceKeys,
   orgAgentTask: orgAgentTaskKeys,
   orgAgentThread: orgAgentThreadKeys,
+  orgAgentThreadRead: orgAgentThreadReadKeys,
   platformAgent: platformAgentKeys,
   platformAgentEvent: platformAgentEventKeys,
   platformAgentMessage: platformAgentMessageKeys,
   platformAgentPersona: platformAgentPersonaKeys,
+  platformAgentPersonaResource: platformAgentPersonaResourceKeys,
   platformAgentPlan: platformAgentPlanKeys,
   platformAgentPrompt: platformAgentPromptKeys,
   platformAgentResourceChunk: platformAgentResourceChunkKeys,
   platformAgentResource: platformAgentResourceKeys,
+  platformAgentResourceFile: platformAgentResourceFileKeys,
+  platformAgentResourceRepository: platformAgentResourceRepositoryKeys,
   platformAgentRun: platformAgentRunKeys,
   platformAgentRunWorkspace: platformAgentRunWorkspaceKeys,
   platformAgentTask: platformAgentTaskKeys,
   platformAgentThread: platformAgentThreadKeys,
+  platformAgentThreadRead: platformAgentThreadReadKeys,
   custom: customQueryKeys,
 } as const;
 /** Type representing all available query key scopes */

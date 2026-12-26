@@ -1,13 +1,13 @@
 ---
 name: cli-infra
-description: CLI tool (csdk) for the infra API — provides CRUD commands for 11 tables and 7 custom operations
+description: CLI tool (csdk) for the infra API — provides CRUD commands for 11 tables and 9 custom operations
 ---
 
 # cli-infra
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the infra API — provides CRUD commands for 11 tables and 7 custom operations
+CLI tool (csdk) for the infra API — provides CRUD commands for 11 tables and 9 custom operations
 
 ## Usage
 
@@ -67,6 +67,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-infra-store](references/platform-infra-store.md)
 - [platform-namespace](references/platform-namespace.md)
 - [platform-namespace-event](references/platform-namespace-event.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [platform-infra-init-empty-repo](references/platform-infra-init-empty-repo.md)
 - [platform-infra-insert-node-at-path](references/platform-infra-insert-node-at-path.md)
 - [platform-infra-insert-nodes-at-paths](references/platform-infra-insert-nodes-at-paths.md)

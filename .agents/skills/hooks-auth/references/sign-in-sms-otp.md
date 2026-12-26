@@ -7,7 +7,7 @@ React Query mutation hook for signInSmsOtp
 ## Usage
 
 ```typescript
-const { mutate } = useSignInSmsOtpMutation(); mutate({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } });
+const { mutate } = useSignInSmsOtpMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSignInSmsOtpMutation(); mutate({ input: { code: '<String>'
 ### Use useSignInSmsOtpMutation
 
 ```typescript
-const { mutate, isLoading } = useSignInSmsOtpMutation();
+const { mutate, isPending } = useSignInSmsOtpMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { code: '<String>', credentialKind: '<String>', deviceToken: '<String>', phone: '<String>', rememberMe: '<Boolean>' } });
 ```

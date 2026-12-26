@@ -7,7 +7,7 @@ React Query mutation hook for confirmDeleteAccount
 ## Usage
 
 ```typescript
-const { mutate } = useConfirmDeleteAccountMutation(); mutate({ input: { token: '<String>', userId: '<UUID>' } });
+const { mutate } = useConfirmDeleteAccountMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { token: '<String>', userId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useConfirmDeleteAccountMutation(); mutate({ input: { token: '
 ### Use useConfirmDeleteAccountMutation
 
 ```typescript
-const { mutate, isLoading } = useConfirmDeleteAccountMutation();
+const { mutate, isPending } = useConfirmDeleteAccountMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { token: '<String>', userId: '<UUID>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for appInternalSecretsSet
 ## Usage
 
 ```typescript
-const { mutate } = useAppInternalSecretsSetMutation(); mutate({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } });
+const { mutate } = useAppInternalSecretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAppInternalSecretsSetMutation(); mutate({ input: { algo: '
 ### Use useAppInternalSecretsSetMutation
 
 ```typescript
-const { mutate, isLoading } = useAppInternalSecretsSetMutation();
+const { mutate, isPending } = useAppInternalSecretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { algo: '<String>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } });
 ```

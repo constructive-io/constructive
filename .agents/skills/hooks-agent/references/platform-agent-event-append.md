@@ -7,7 +7,7 @@ React Query mutation hook for platformAgentEventAppend
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformAgentEventAppendMutation(); mutate({ input: { events: '<JSON>', targetRunId: '<UUID>' } });
+const { mutate } = usePlatformAgentEventAppendMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { events: '<JSON>', targetRunId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformAgentEventAppendMutation(); mutate({ input: { even
 ### Use usePlatformAgentEventAppendMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformAgentEventAppendMutation();
+const { mutate, isPending } = usePlatformAgentEventAppendMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { events: '<JSON>', targetRunId: '<UUID>' } });
 ```

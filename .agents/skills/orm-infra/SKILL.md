@@ -1,13 +1,13 @@
 ---
 name: orm-infra
-description: ORM client for the infra API — provides typed CRUD operations for 11 tables and 7 custom operations
+description: ORM client for the infra API — provides typed CRUD operations for 11 tables and 9 custom operations
 ---
 
 # orm-infra
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the infra API — provides typed CRUD operations for 11 tables and 7 custom operations
+ORM client for the infra API — provides typed CRUD operations for 11 tables and 9 custom operations
 
 ## Usage
 
@@ -48,6 +48,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-infra-store](references/platform-infra-store.md)
 - [platform-namespace](references/platform-namespace.md)
 - [platform-namespace-event](references/platform-namespace-event.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [platform-infra-init-empty-repo](references/platform-infra-init-empty-repo.md)
 - [platform-infra-insert-node-at-path](references/platform-infra-insert-node-at-path.md)
 - [platform-infra-insert-nodes-at-paths](references/platform-infra-insert-nodes-at-paths.md)

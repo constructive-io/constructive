@@ -37,6 +37,42 @@ export const fileKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...fileKeys.details(), id] as const,
 } as const;
+export const filesArtifactKeys = {
+  /** All filesArtifact queries */ all: ['filesartifact'] as const,
+  /** List query keys */ lists: () => [...filesArtifactKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...filesArtifactKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...filesArtifactKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...filesArtifactKeys.details(), id] as const,
+} as const;
+export const filesChunkKeys = {
+  /** All filesChunk queries */ all: ['fileschunk'] as const,
+  /** List query keys */ lists: () => [...filesChunkKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...filesChunkKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...filesChunkKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...filesChunkKeys.details(), id] as const,
+} as const;
+export const orgBucketKeys = {
+  /** All orgBucket queries */ all: ['orgbucket'] as const,
+  /** List query keys */ lists: () => [...orgBucketKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgBucketKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgBucketKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgBucketKeys.details(), id] as const,
+} as const;
+export const orgFileKeys = {
+  /** All orgFile queries */ all: ['orgfile'] as const,
+  /** List query keys */ lists: () => [...orgFileKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...orgFileKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...orgFileKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...orgFileKeys.details(), id] as const,
+} as const;
 export const platformBucketKeys = {
   /** All platformBucket queries */ all: ['platformbucket'] as const,
   /** List query keys */ lists: () => [...platformBucketKeys.all, 'list'] as const,
@@ -54,6 +90,34 @@ export const platformFileKeys = {
   /** Detail query keys */ details: () => [...platformFileKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...platformFileKeys.details(), id] as const,
+} as const;
+export const platformFilesArtifactKeys = {
+  /** All platformFilesArtifact queries */ all: ['platformfilesartifact'] as const,
+  /** List query keys */ lists: () => [...platformFilesArtifactKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformFilesArtifactKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformFilesArtifactKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformFilesArtifactKeys.details(), id] as const,
+} as const;
+export const platformFilesChunkKeys = {
+  /** All platformFilesChunk queries */ all: ['platformfileschunk'] as const,
+  /** List query keys */ lists: () => [...platformFilesChunkKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...platformFilesChunkKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...platformFilesChunkKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...platformFilesChunkKeys.details(), id] as const,
+} as const;
+
+// ============================================================================
+// Custom Query Keys
+// ============================================================================
+
+export const customQueryKeys = {
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
 } as const;
 /**
 
@@ -80,8 +144,15 @@ export const platformFileKeys = {
 export const queryKeys = {
   bucket: bucketKeys,
   file: fileKeys,
+  filesArtifact: filesArtifactKeys,
+  filesChunk: filesChunkKeys,
+  orgBucket: orgBucketKeys,
+  orgFile: orgFileKeys,
   platformBucket: platformBucketKeys,
   platformFile: platformFileKeys,
+  platformFilesArtifact: platformFilesArtifactKeys,
+  platformFilesChunk: platformFilesChunkKeys,
+  custom: customQueryKeys,
 } as const;
 /** Type representing all available query key scopes */
 export type QueryKeyScope = keyof typeof queryKeys;

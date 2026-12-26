@@ -7,7 +7,7 @@ React Query query hook for orgIsManagerOf
 ## Usage
 
 ```typescript
-useOrgIsManagerOfQuery({ managerId: '<UUID>', maxDepth: '<Int>', targetEntityId: '<UUID>', userId: '<UUID>' })
+useOrgIsManagerOfQuery({ variables: { managerId: '<UUID>', maxDepth: '<Int>', targetEntityId: '<UUID>', userId: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useOrgIsManagerOfQuery({ managerId: '<UUID>', maxDepth: '<Int>', targetEntityId:
 ### Use useOrgIsManagerOfQuery
 
 ```typescript
-const { data, isLoading } = useOrgIsManagerOfQuery({ managerId: '<UUID>', maxDepth: '<Int>', targetEntityId: '<UUID>', userId: '<UUID>' });
+const { data, isLoading } = useOrgIsManagerOfQuery({ variables: { managerId: '<UUID>', maxDepth: '<Int>', targetEntityId: '<UUID>', userId: '<UUID>' } });
 ```

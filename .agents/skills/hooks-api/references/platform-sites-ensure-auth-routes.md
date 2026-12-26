@@ -7,7 +7,7 @@ React Query mutation hook for platformSitesEnsureAuthRoutes
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSitesEnsureAuthRoutesMutation(); mutate({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } });
+const { mutate } = usePlatformSitesEnsureAuthRoutesMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSitesEnsureAuthRoutesMutation(); mutate({ input: {
 ### Use usePlatformSitesEnsureAuthRoutesMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSitesEnsureAuthRoutesMutation();
+const { mutate, isPending } = usePlatformSitesEnsureAuthRoutesMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } });
 ```

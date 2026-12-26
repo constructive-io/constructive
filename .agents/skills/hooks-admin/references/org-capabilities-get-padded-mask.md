@@ -7,7 +7,7 @@ React Query query hook for orgCapabilitiesGetPaddedMask
 ## Usage
 
 ```typescript
-useOrgCapabilitiesGetPaddedMaskQuery({ mask: '<BitString>' })
+useOrgCapabilitiesGetPaddedMaskQuery({ variables: { mask: '<BitString>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useOrgCapabilitiesGetPaddedMaskQuery({ mask: '<BitString>' })
 ### Use useOrgCapabilitiesGetPaddedMaskQuery
 
 ```typescript
-const { data, isLoading } = useOrgCapabilitiesGetPaddedMaskQuery({ mask: '<BitString>' });
+const { data, isLoading } = useOrgCapabilitiesGetPaddedMaskQuery({ variables: { mask: '<BitString>' } });
 ```

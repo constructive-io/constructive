@@ -7,7 +7,7 @@ React Query mutation hook for platformSitesInstallContentPreset
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSitesInstallContentPresetMutation(); mutate({ input: { entityId: '<UUID>', presetKind: '<String>', presetSlug: '<String>', siteId: '<UUID>' } });
+const { mutate } = usePlatformSitesInstallContentPresetMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { entityId: '<UUID>', presetKind: '<String>', presetSlug: '<String>', siteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSitesInstallContentPresetMutation(); mutate({ inpu
 ### Use usePlatformSitesInstallContentPresetMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSitesInstallContentPresetMutation();
+const { mutate, isPending } = usePlatformSitesInstallContentPresetMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { entityId: '<UUID>', presetKind: '<String>', presetSlug: '<String>', siteId: '<UUID>' } });
 ```

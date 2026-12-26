@@ -7,8 +7,8 @@ React Query hooks for BillingBalance data operations
 ## Usage
 
 ```typescript
-useBillingBalancesQuery({ selection: { fields: { currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true } } })
-useBillingBalanceQuery({ id: '<UUID>', selection: { fields: { currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true } } })
+useBillingBalancesQuery({ selection: { fields: { allowOverflow: true, currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, monthlySpendLimit: true, monthlySpendUsed: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true, spendPeriodStart: true } } })
+useBillingBalanceQuery({ id: '<UUID>', selection: { fields: { allowOverflow: true, currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, monthlySpendLimit: true, monthlySpendUsed: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true, spendPeriodStart: true } } })
 useUpdateBillingBalanceMutation({ selection: { fields: { id: true } } })
 useDeleteBillingBalanceMutation({})
 ```
@@ -19,6 +19,6 @@ useDeleteBillingBalanceMutation({})
 
 ```typescript
 const { data, isLoading } = useBillingBalancesQuery({
-  selection: { fields: { currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true } },
+  selection: { fields: { allowOverflow: true, currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, monthlySpendLimit: true, monthlySpendUsed: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true, spendPeriodStart: true } },
 });
 ```

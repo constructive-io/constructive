@@ -7,7 +7,7 @@ React Query mutation hook for infraInsertNodeAtPath
 ## Usage
 
 ```typescript
-const { mutate } = useInfraInsertNodeAtPathMutation(); mutate({ input: '<InfraInsertNodeAtPathInput>' });
+const { mutate } = useInfraInsertNodeAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<InfraInsertNodeAtPathInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useInfraInsertNodeAtPathMutation(); mutate({ input: '<InfraIn
 ### Use useInfraInsertNodeAtPathMutation
 
 ```typescript
-const { mutate, isLoading } = useInfraInsertNodeAtPathMutation();
+const { mutate, isPending } = useInfraInsertNodeAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<InfraInsertNodeAtPathInput>' });
 ```

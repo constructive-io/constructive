@@ -7,7 +7,7 @@ React Query mutation hook for acceptAppInvite
 ## Usage
 
 ```typescript
-const { mutate } = useAcceptAppInviteMutation(); mutate({ input: { inviteId: '<UUID>' } });
+const { mutate } = useAcceptAppInviteMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { inviteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAcceptAppInviteMutation(); mutate({ input: { inviteId: '<U
 ### Use useAcceptAppInviteMutation
 
 ```typescript
-const { mutate, isLoading } = useAcceptAppInviteMutation();
+const { mutate, isPending } = useAcceptAppInviteMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { inviteId: '<UUID>' } });
 ```

@@ -7,8 +7,14 @@
 import type {
   Bucket,
   File,
+  FilesArtifact,
+  FilesChunk,
+  OrgBucket,
+  OrgFile,
   PlatformBucket,
   PlatformFile,
+  PlatformFilesArtifact,
+  PlatformFilesChunk,
   BigFloatFilter,
   BigIntFilter,
   BitStringFilter,
@@ -28,6 +34,7 @@ import type {
   VectorFilter,
 } from './types';
 export type ConstructiveInternalTypeUpload = unknown;
+export type ArtifactStatus = 'FAILED' | 'PENDING' | 'READY';
 /** Methods to use when ordering `Bucket`. */
 export type BucketOrderBy =
   | 'ACTOR_ID_ASC'
@@ -76,6 +83,12 @@ export type FileOrderBy =
   | 'ACTOR_ID_DESC'
   | 'BUCKET_ID_ASC'
   | 'BUCKET_ID_DESC'
+  | 'CHUNKS_COUNT_ASC'
+  | 'CHUNKS_COUNT_DESC'
+  | 'CHUNKS_ERROR_ASC'
+  | 'CHUNKS_ERROR_DESC'
+  | 'CHUNKS_STATUS_ASC'
+  | 'CHUNKS_STATUS_DESC'
   | 'CONTENT_HASH_ASC'
   | 'CONTENT_HASH_DESC'
   | 'CREATED_AT_ASC'
@@ -84,6 +97,14 @@ export type FileOrderBy =
   | 'DATABASE_ID_DESC'
   | 'DESCRIPTION_ASC'
   | 'DESCRIPTION_DESC'
+  | 'EMBEDDING_ASC'
+  | 'EMBEDDING_DESC'
+  | 'EMBEDDING_MODEL_ASC'
+  | 'EMBEDDING_MODEL_DESC'
+  | 'EMBEDDING_UPDATED_AT_ASC'
+  | 'EMBEDDING_UPDATED_AT_DESC'
+  | 'EMBEDDING_VECTOR_DISTANCE_ASC'
+  | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'EXPIRY_ENQUEUED_AT_ASC'
   | 'EXPIRY_ENQUEUED_AT_DESC'
   | 'FILENAME_ASC'
@@ -107,6 +128,8 @@ export type FileOrderBy =
   | 'PROMOTED_AT_DESC'
   | 'REJECTION_REASON_ASC'
   | 'REJECTION_REASON_DESC'
+  | 'SEARCH_SCORE_ASC'
+  | 'SEARCH_SCORE_DESC'
   | 'SIZE_ASC'
   | 'SIZE_DESC'
   | 'STATUS_ASC'
@@ -118,6 +141,174 @@ export type FileOrderBy =
   | 'UPLOAD_ASC'
   | 'UPLOAD_DESC';
 export type FileStatus = 'PROCESSED' | 'REJECTED' | 'REQUESTED' | 'SUPERSEDED' | 'UPLOADED';
+/** Methods to use when ordering `FilesArtifact`. */
+export type FilesArtifactOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'CONTENT_ASC'
+  | 'CONTENT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATA_ASC'
+  | 'DATA_DESC'
+  | 'ERROR_ASC'
+  | 'ERROR_DESC'
+  | 'FILES_ID_ASC'
+  | 'FILES_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KIND_ASC'
+  | 'KIND_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'PARAMS_HASH_ASC'
+  | 'PARAMS_HASH_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRODUCER_VERSION_ASC'
+  | 'PRODUCER_VERSION_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'SOURCE_CONTENT_HASH_ASC'
+  | 'SOURCE_CONTENT_HASH_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TASK_IDENTIFIER_ASC'
+  | 'TASK_IDENTIFIER_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `FilesChunk`. */
+export type FilesChunkOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ARTIFACT_ID_ASC'
+  | 'ARTIFACT_ID_DESC'
+  | 'CHUNK_INDEX_ASC'
+  | 'CHUNK_INDEX_DESC'
+  | 'CONTENT_ASC'
+  | 'CONTENT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'EMBEDDING_ASC'
+  | 'EMBEDDING_DESC'
+  | 'EMBEDDING_VECTOR_DISTANCE_ASC'
+  | 'EMBEDDING_VECTOR_DISTANCE_DESC'
+  | 'FILES_ID_ASC'
+  | 'FILES_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SEARCH_SCORE_ASC'
+  | 'SEARCH_SCORE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `OrgBucket`. */
+export type OrgBucketOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ALLOWED_MIME_TYPES_ASC'
+  | 'ALLOWED_MIME_TYPES_DESC'
+  | 'ALLOWED_ORIGINS_ASC'
+  | 'ALLOWED_ORIGINS_DESC'
+  | 'ALLOW_CUSTOM_KEYS_ASC'
+  | 'ALLOW_CUSTOM_KEYS_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'DESTINATION_BUCKET_ID_ASC'
+  | 'DESTINATION_BUCKET_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KEY_ASC'
+  | 'KEY_DESC'
+  | 'MAX_FILE_SIZE_ASC'
+  | 'MAX_FILE_SIZE_DESC'
+  | 'NATURAL'
+  | 'OWNER_ID_ASC'
+  | 'OWNER_ID_DESC'
+  | 'PHYSICAL_NAME_ASC'
+  | 'PHYSICAL_NAME_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROVISION_REQUESTED_AT_ASC'
+  | 'PROVISION_REQUESTED_AT_DESC'
+  | 'STAGING_TTL_ASC'
+  | 'STAGING_TTL_DESC'
+  | 'TAGS_ASC'
+  | 'TAGS_DESC'
+  | 'TYPE_ASC'
+  | 'TYPE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `OrgFile`. */
+export type OrgFileOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'BUCKET_ID_ASC'
+  | 'BUCKET_ID_DESC'
+  | 'CONTENT_HASH_ASC'
+  | 'CONTENT_HASH_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'EXPIRY_ENQUEUED_AT_ASC'
+  | 'EXPIRY_ENQUEUED_AT_DESC'
+  | 'FILENAME_ASC'
+  | 'FILENAME_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KEY_ASC'
+  | 'KEY_DESC'
+  | 'LOGICAL_KEY_ASC'
+  | 'LOGICAL_KEY_DESC'
+  | 'MIME_TYPE_ASC'
+  | 'MIME_TYPE_DESC'
+  | 'NATURAL'
+  | 'OWNER_ID_ASC'
+  | 'OWNER_ID_DESC'
+  | 'PREVIOUS_VERSION_ID_ASC'
+  | 'PREVIOUS_VERSION_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROMOTED_AT_ASC'
+  | 'PROMOTED_AT_DESC'
+  | 'REJECTION_REASON_ASC'
+  | 'REJECTION_REASON_DESC'
+  | 'SIZE_ASC'
+  | 'SIZE_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TAGS_ASC'
+  | 'TAGS_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPLOAD_ASC'
+  | 'UPLOAD_DESC';
 /** Methods to use when ordering `PlatformBucket`. */
 export type PlatformBucketOrderBy =
   | 'ACTOR_ID_ASC'
@@ -163,12 +354,26 @@ export type PlatformFileOrderBy =
   | 'ACTOR_ID_DESC'
   | 'BUCKET_ID_ASC'
   | 'BUCKET_ID_DESC'
+  | 'CHUNKS_COUNT_ASC'
+  | 'CHUNKS_COUNT_DESC'
+  | 'CHUNKS_ERROR_ASC'
+  | 'CHUNKS_ERROR_DESC'
+  | 'CHUNKS_STATUS_ASC'
+  | 'CHUNKS_STATUS_DESC'
   | 'CONTENT_HASH_ASC'
   | 'CONTENT_HASH_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'DESCRIPTION_ASC'
   | 'DESCRIPTION_DESC'
+  | 'EMBEDDING_ASC'
+  | 'EMBEDDING_DESC'
+  | 'EMBEDDING_MODEL_ASC'
+  | 'EMBEDDING_MODEL_DESC'
+  | 'EMBEDDING_UPDATED_AT_ASC'
+  | 'EMBEDDING_UPDATED_AT_DESC'
+  | 'EMBEDDING_VECTOR_DISTANCE_ASC'
+  | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'EXPIRY_ENQUEUED_AT_ASC'
   | 'EXPIRY_ENQUEUED_AT_DESC'
   | 'FILENAME_ASC'
@@ -192,6 +397,8 @@ export type PlatformFileOrderBy =
   | 'PROMOTED_AT_DESC'
   | 'REJECTION_REASON_ASC'
   | 'REJECTION_REASON_DESC'
+  | 'SEARCH_SCORE_ASC'
+  | 'SEARCH_SCORE_DESC'
   | 'SIZE_ASC'
   | 'SIZE_DESC'
   | 'STATUS_ASC'
@@ -202,6 +409,109 @@ export type PlatformFileOrderBy =
   | 'UPDATED_AT_DESC'
   | 'UPLOAD_ASC'
   | 'UPLOAD_DESC';
+/** Methods to use when ordering `PlatformFilesArtifact`. */
+export type PlatformFilesArtifactOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'CONTENT_ASC'
+  | 'CONTENT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATA_ASC'
+  | 'DATA_DESC'
+  | 'ERROR_ASC'
+  | 'ERROR_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'KIND_ASC'
+  | 'KIND_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
+  | 'MODEL_ASC'
+  | 'MODEL_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'PARAMS_HASH_ASC'
+  | 'PARAMS_HASH_DESC'
+  | 'PLATFORM_FILES_ID_ASC'
+  | 'PLATFORM_FILES_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRODUCER_VERSION_ASC'
+  | 'PRODUCER_VERSION_DESC'
+  | 'PROVIDER_ASC'
+  | 'PROVIDER_DESC'
+  | 'SOURCE_CONTENT_HASH_ASC'
+  | 'SOURCE_CONTENT_HASH_DESC'
+  | 'STATUS_ASC'
+  | 'STATUS_DESC'
+  | 'TASK_IDENTIFIER_ASC'
+  | 'TASK_IDENTIFIER_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `PlatformFilesChunk`. */
+export type PlatformFilesChunkOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ARTIFACT_ID_ASC'
+  | 'ARTIFACT_ID_DESC'
+  | 'CHUNK_INDEX_ASC'
+  | 'CHUNK_INDEX_DESC'
+  | 'CONTENT_ASC'
+  | 'CONTENT_DESC'
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'EMBEDDING_ASC'
+  | 'EMBEDDING_DESC'
+  | 'EMBEDDING_VECTOR_DISTANCE_ASC'
+  | 'EMBEDDING_VECTOR_DISTANCE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'IS_PUBLIC_ASC'
+  | 'IS_PUBLIC_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
+  | 'METADATA_ASC'
+  | 'METADATA_DESC'
+  | 'NATURAL'
+  | 'PLATFORM_FILES_ID_ASC'
+  | 'PLATFORM_FILES_ID_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SEARCH_SCORE_ASC'
+  | 'SEARCH_SCORE_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC';
+/** Similarity metric for vector search */
+export type VectorMetric = 'COSINE' | 'IP' | 'L2';
+/** A filter to be used against ArtifactStatus fields. All fields are combined with a logical ‘and.’ */
+export interface ArtifactStatusFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: ArtifactStatus;
+  /** Equal to the specified value. */
+  equalTo?: ArtifactStatus;
+  /** Greater than the specified value. */
+  greaterThan?: ArtifactStatus;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: ArtifactStatus;
+  /** Included in the specified list. */
+  in?: ArtifactStatus[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: ArtifactStatus;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: ArtifactStatus;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: ArtifactStatus;
+  /** Not equal to the specified value. */
+  notEqualTo?: ArtifactStatus;
+  /** Not included in the specified list. */
+  notIn?: ArtifactStatus[];
+}
 /** A filter to be used against `Bucket` object types. All fields are combined with a logical ‘and.’ */
 export interface BucketFilter {
   /** Filter by the object’s `actorId` field. */
@@ -414,6 +724,11 @@ export interface CreateBucketInput {
   bucket: BucketInput;
   clientMutationId?: string;
 }
+export interface CreateOrgBucketInput {
+  clientMutationId?: string;
+  /** The `OrgBucket` to be created by this mutation. */
+  orgBucket: OrgBucketInput;
+}
 export interface CreatePlatformBucketInput {
   clientMutationId?: string;
   /** The `PlatformBucket` to be created by this mutation. */
@@ -424,6 +739,14 @@ export interface DeleteBucketInput {
   id: string;
 }
 export interface DeleteFileInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteOrgBucketInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteOrgFileInput {
   clientMutationId?: string;
   id: string;
 }
@@ -445,6 +768,12 @@ export interface FileFilter {
   bucket?: BucketFilter;
   /** Filter by the object’s `bucketId` field. */
   bucketId?: UUIDFilter;
+  /** Filter by the object’s `chunksCount` field. */
+  chunksCount?: IntFilter;
+  /** Filter by the object’s `chunksError` field. */
+  chunksError?: StringFilter;
+  /** Filter by the object’s `chunksStatus` field. */
+  chunksStatus?: StringFilter;
   /** Filter by the object’s `contentHash` field. */
   contentHash?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -453,10 +782,24 @@ export interface FileFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringFilter;
+  /** Filter by the object’s `embedding` field. */
+  embedding?: VectorFilter;
+  /** Filter by the object’s `embeddingModel` field. */
+  embeddingModel?: StringFilter;
+  /** Filter by the object’s `embeddingUpdatedAt` field. */
+  embeddingUpdatedAt?: DatetimeFilter;
   /** Filter by the object’s `expiryEnqueuedAt` field. */
   expiryEnqueuedAt?: DatetimeFilter;
   /** Filter by the object’s `filename` field. */
   filename?: StringFilter;
+  /** Filter by the object’s `filesArtifactsByFilesId` relation. */
+  filesArtifactsByFilesId?: FileToManyFilesArtifactFilter;
+  /** `filesArtifactsByFilesId` exist. */
+  filesArtifactsByFilesIdExist?: boolean;
+  /** Filter by the object’s `filesChunksByFilesId` relation. */
+  filesChunksByFilesId?: FileToManyFilesChunkFilter;
+  /** `filesChunksByFilesId` exist. */
+  filesChunksByFilesIdExist?: boolean;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `isPublic` field. */
@@ -487,6 +830,8 @@ export interface FileFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `upload` field. */
   upload?: ConstructiveInternalTypeUploadFilter;
+  /** VECTOR search on the `embedding` column. */
+  vectorEmbedding?: VectorNearbyInput;
 }
 /** Represents an update to a `File`. Fields that are set will be updated. */
 export interface FilePatch {
@@ -501,6 +846,9 @@ export interface FilePatch {
   databaseId?: string;
   /** Human-readable description or alt text for the file (mutable) */
   description?: string;
+  embedding?: number[];
+  /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
+  embeddingText?: string;
   /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
   expiryEnqueuedAt?: string;
   /** Original filename provided by the uploader. Used for display and Content-Disposition header on download. */
@@ -555,6 +903,131 @@ export interface FileStatusFilter {
   /** Not included in the specified list. */
   notIn?: FileStatus[];
 }
+/** A filter to be used against many `FilesArtifact` object types. All fields are combined with a logical ‘and.’ */
+export interface FileToManyFilesArtifactFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FilesArtifactFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FilesArtifactFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FilesArtifactFilter;
+}
+/** A filter to be used against many `FilesChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface FileToManyFilesChunkFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FilesChunkFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FilesChunkFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FilesChunkFilter;
+}
+/** A filter to be used against `FilesArtifact` object types. All fields are combined with a logical ‘and.’ */
+export interface FilesArtifactFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: FilesArtifactFilter[];
+  /** Filter by the object’s `content` field. */
+  content?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `data` field. */
+  data?: JSONFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `error` field. */
+  error?: StringFilter;
+  /** Filter by the object’s `files` relation. */
+  files?: FileFilter;
+  /** Filter by the object’s `filesChunksByArtifactId` relation. */
+  filesChunksByArtifactId?: FilesArtifactToManyFilesChunkFilter;
+  /** `filesChunksByArtifactId` exist. */
+  filesChunksByArtifactIdExist?: boolean;
+  /** Filter by the object’s `filesId` field. */
+  filesId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `kind` field. */
+  kind?: StringFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: FilesArtifactFilter;
+  /** Checks for any expressions in this list. */
+  or?: FilesArtifactFilter[];
+  /** Filter by the object’s `paramsHash` field. */
+  paramsHash?: StringFilter;
+  /** Filter by the object’s `producerVersion` field. */
+  producerVersion?: StringFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `sourceContentHash` field. */
+  sourceContentHash?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: ArtifactStatusFilter;
+  /** Filter by the object’s `taskIdentifier` field. */
+  taskIdentifier?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against many `FilesChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface FilesArtifactToManyFilesChunkFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: FilesChunkFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: FilesChunkFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: FilesChunkFilter;
+}
+/** A filter to be used against `FilesChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface FilesChunkFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: FilesChunkFilter[];
+  /** Filter by the object’s `artifact` relation. */
+  artifact?: FilesArtifactFilter;
+  /** A related `artifact` exists. */
+  artifactExists?: boolean;
+  /** Filter by the object’s `artifactId` field. */
+  artifactId?: UUIDFilter;
+  /** Filter by the object’s `chunkIndex` field. */
+  chunkIndex?: IntFilter;
+  /** Filter by the object’s `content` field. */
+  content?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `embedding` field. */
+  embedding?: VectorFilter;
+  /** Filter by the object’s `files` relation. */
+  files?: FileFilter;
+  /** Filter by the object’s `filesId` field. */
+  filesId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: FilesChunkFilter;
+  /** Checks for any expressions in this list. */
+  or?: FilesChunkFilter[];
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** VECTOR search on the `embedding` column. */
+  vectorEmbedding?: VectorNearbyInput;
+}
 export interface FilesRenameInput {
   clientMutationId?: string;
   fileId?: string;
@@ -603,6 +1076,253 @@ export interface IntervalInput {
   seconds?: number;
   /** A quantity of years. */
   years?: number;
+}
+/** A filter to be used against `OrgBucket` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgBucketFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Filter by the object’s `allowCustomKeys` field. */
+  allowCustomKeys?: BooleanFilter;
+  /** Filter by the object’s `allowedMimeTypes` field. */
+  allowedMimeTypes?: StringListFilter;
+  /** Filter by the object’s `allowedOrigins` field. */
+  allowedOrigins?: StringListFilter;
+  /** Checks for all expressions in this list. */
+  and?: OrgBucketFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `destinationBucket` relation. */
+  destinationBucket?: OrgBucketFilter;
+  /** A related `destinationBucket` exists. */
+  destinationBucketExists?: boolean;
+  /** Filter by the object’s `destinationBucketId` field. */
+  destinationBucketId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `maxFileSize` field. */
+  maxFileSize?: BigIntFilter;
+  /** Negates the expression. */
+  not?: OrgBucketFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgBucketFilter[];
+  /** Filter by the object’s `orgBucketsByDestinationBucketId` relation. */
+  orgBucketsByDestinationBucketId?: OrgBucketToManyOrgBucketFilter;
+  /** `orgBucketsByDestinationBucketId` exist. */
+  orgBucketsByDestinationBucketIdExist?: boolean;
+  /** Filter by the object’s `orgFilesByBucketId` relation. */
+  orgFilesByBucketId?: OrgBucketToManyOrgFileFilter;
+  /** `orgFilesByBucketId` exist. */
+  orgFilesByBucketIdExist?: boolean;
+  /** Filter by the object’s `ownerId` field. */
+  ownerId?: UUIDFilter;
+  /** Filter by the object’s `physicalName` field. */
+  physicalName?: StringFilter;
+  /** Filter by the object’s `provisionRequestedAt` field. */
+  provisionRequestedAt?: DatetimeFilter;
+  /** Filter by the object’s `stagingTtl` field. */
+  stagingTtl?: IntervalFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `type` field. */
+  type?: BucketTypeFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** An input for mutations affecting `OrgBucket` */
+export interface OrgBucketInput {
+  /** User who created this bucket. Forced to current_user_id() on INSERT. */
+  actorId: string;
+  /** When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity. */
+  allowCustomKeys?: boolean;
+  /** Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred) */
+  allowedMimeTypes?: string[];
+  /** Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode. */
+  allowedOrigins?: string[];
+  createdAt?: string;
+  /** Human-readable description of the bucket purpose */
+  description?: string;
+  /** For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets. */
+  destinationBucketId?: string;
+  id?: string;
+  /** Whether bucket contents are publicly readable. Set to true when type is public. */
+  isPublic?: boolean;
+  /** Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp) */
+  key: string;
+  /** Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred) */
+  maxFileSize?: string;
+  /** Entity that owns this bucket. Determines RLS visibility via entity membership. */
+  ownerId: string;
+  /** Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists) */
+  physicalName?: string;
+  /** When re-provisioning was last requested (provisionBucket); NULL until requested */
+  provisionRequestedAt?: string;
+  /** For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets. */
+  stagingTtl?: IntervalInput;
+  /** Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type. */
+  tags?: string[];
+  /** Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads) */
+  type?: BucketType;
+  updatedAt?: string;
+}
+/** Represents an update to a `OrgBucket`. Fields that are set will be updated. */
+export interface OrgBucketPatch {
+  /** User who created this bucket. Forced to current_user_id() on INSERT. */
+  actorId?: string;
+  /** When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity. */
+  allowCustomKeys?: boolean;
+  /** Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred) */
+  allowedMimeTypes?: string[];
+  /** Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode. */
+  allowedOrigins?: string[];
+  createdAt?: string;
+  /** Human-readable description of the bucket purpose */
+  description?: string;
+  /** For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets. */
+  destinationBucketId?: string;
+  id?: string;
+  /** Whether bucket contents are publicly readable. Set to true when type is public. */
+  isPublic?: boolean;
+  /** Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp) */
+  key?: string;
+  /** Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred) */
+  maxFileSize?: string;
+  /** Entity that owns this bucket. Determines RLS visibility via entity membership. */
+  ownerId?: string;
+  /** Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists) */
+  physicalName?: string;
+  /** When re-provisioning was last requested (provisionBucket); NULL until requested */
+  provisionRequestedAt?: string;
+  /** For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets. */
+  stagingTtl?: IntervalInput;
+  /** Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type. */
+  tags?: string[];
+  /** Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads) */
+  type?: BucketType;
+  updatedAt?: string;
+}
+/** A filter to be used against many `OrgBucket` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgBucketToManyOrgBucketFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgBucketFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgBucketFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgBucketFilter;
+}
+/** A filter to be used against many `OrgFile` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgBucketToManyOrgFileFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgFileFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgFileFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgFileFilter;
+}
+/** A filter to be used against `OrgFile` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgFileFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: OrgFileFilter[];
+  /** Filter by the object’s `bucket` relation. */
+  bucket?: OrgBucketFilter;
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `contentHash` field. */
+  contentHash?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `expiryEnqueuedAt` field. */
+  expiryEnqueuedAt?: DatetimeFilter;
+  /** Filter by the object’s `filename` field. */
+  filename?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `key` field. */
+  key?: StringFilter;
+  /** Filter by the object’s `logicalKey` field. */
+  logicalKey?: StringFilter;
+  /** Filter by the object’s `mimeType` field. */
+  mimeType?: StringFilter;
+  /** Negates the expression. */
+  not?: OrgFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgFileFilter[];
+  /** Filter by the object’s `ownerId` field. */
+  ownerId?: UUIDFilter;
+  /** Filter by the object’s `previousVersionId` field. */
+  previousVersionId?: UUIDFilter;
+  /** Filter by the object’s `promotedAt` field. */
+  promotedAt?: DatetimeFilter;
+  /** Filter by the object’s `rejectionReason` field. */
+  rejectionReason?: StringFilter;
+  /** Filter by the object’s `size` field. */
+  size?: BigIntFilter;
+  /** Filter by the object’s `status` field. */
+  status?: FileStatusFilter;
+  /** Filter by the object’s `tags` field. */
+  tags?: StringListFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `upload` field. */
+  upload?: ConstructiveInternalTypeUploadFilter;
+}
+/** Represents an update to a `OrgFile`. Fields that are set will be updated. */
+export interface OrgFilePatch {
+  /** User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization. */
+  actorId?: string;
+  /** Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger. */
+  bucketId?: string;
+  /** SHA-256 content hash for integrity verification and dedup. Independent of the physical object key. */
+  contentHash?: string;
+  createdAt?: string;
+  /** Human-readable description or alt text for the file (mutable) */
+  description?: string;
+  /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
+  expiryEnqueuedAt?: string;
+  /** Original filename provided by the uploader. Used for display and Content-Disposition header on download. */
+  filename?: string;
+  id?: string;
+  /** Whether this file is publicly readable. Inherited from bucket on INSERT. */
+  isPublic?: boolean;
+  /** Server-allocated physical object key. Independent of the user logical key. */
+  key?: string;
+  /** User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects. */
+  logicalKey?: string;
+  /** MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT. */
+  mimeType?: string;
+  /** Entity that owns this file. Inherited from bucket on INSERT, immutable after. */
+  ownerId?: string;
+  /** Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time. */
+  previousVersionId?: string;
+  /** When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged. */
+  promotedAt?: string;
+  /** Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected. */
+  rejectionReason?: string;
+  /** File size in bytes. Immutable after INSERT. */
+  size?: string;
+  /** File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop. */
+  status?: FileStatus;
+  /** User-defined tags for categorization and search (mutable) */
+  tags?: string[];
+  updatedAt?: string;
+  /** Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file. */
+  upload?: ConstructiveInternalTypeUpload;
+}
+export interface OrgFilesRenameInput {
+  clientMutationId?: string;
+  fileId?: string;
+  newFilename?: string;
 }
 /** A filter to be used against `PlatformBucket` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformBucketFilter {
@@ -755,12 +1475,24 @@ export interface PlatformFileFilter {
   bucket?: PlatformBucketFilter;
   /** Filter by the object’s `bucketId` field. */
   bucketId?: UUIDFilter;
+  /** Filter by the object’s `chunksCount` field. */
+  chunksCount?: IntFilter;
+  /** Filter by the object’s `chunksError` field. */
+  chunksError?: StringFilter;
+  /** Filter by the object’s `chunksStatus` field. */
+  chunksStatus?: StringFilter;
   /** Filter by the object’s `contentHash` field. */
   contentHash?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `description` field. */
   description?: StringFilter;
+  /** Filter by the object’s `embedding` field. */
+  embedding?: VectorFilter;
+  /** Filter by the object’s `embeddingModel` field. */
+  embeddingModel?: StringFilter;
+  /** Filter by the object’s `embeddingUpdatedAt` field. */
+  embeddingUpdatedAt?: DatetimeFilter;
   /** Filter by the object’s `expiryEnqueuedAt` field. */
   expiryEnqueuedAt?: DatetimeFilter;
   /** Filter by the object’s `filename` field. */
@@ -779,6 +1511,14 @@ export interface PlatformFileFilter {
   not?: PlatformFileFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformFileFilter[];
+  /** Filter by the object’s `platformFilesArtifactsByPlatformFilesId` relation. */
+  platformFilesArtifactsByPlatformFilesId?: PlatformFileToManyPlatformFilesArtifactFilter;
+  /** `platformFilesArtifactsByPlatformFilesId` exist. */
+  platformFilesArtifactsByPlatformFilesIdExist?: boolean;
+  /** Filter by the object’s `platformFilesChunksByPlatformFilesId` relation. */
+  platformFilesChunksByPlatformFilesId?: PlatformFileToManyPlatformFilesChunkFilter;
+  /** `platformFilesChunksByPlatformFilesId` exist. */
+  platformFilesChunksByPlatformFilesIdExist?: boolean;
   /** Filter by the object’s `previousVersionId` field. */
   previousVersionId?: UUIDFilter;
   /** Filter by the object’s `promotedAt` field. */
@@ -795,6 +1535,8 @@ export interface PlatformFileFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `upload` field. */
   upload?: ConstructiveInternalTypeUploadFilter;
+  /** VECTOR search on the `embedding` column. */
+  vectorEmbedding?: VectorNearbyInput;
 }
 /** Represents an update to a `PlatformFile`. Fields that are set will be updated. */
 export interface PlatformFilePatch {
@@ -807,6 +1549,9 @@ export interface PlatformFilePatch {
   createdAt?: string;
   /** Human-readable description or alt text for the file (mutable) */
   description?: string;
+  embedding?: number[];
+  /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
+  embeddingText?: string;
   /** When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once. */
   expiryEnqueuedAt?: string;
   /** Original filename provided by the uploader. Used for display and Content-Disposition header on download. */
@@ -836,6 +1581,127 @@ export interface PlatformFilePatch {
   /** Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file. */
   upload?: ConstructiveInternalTypeUpload;
 }
+/** A filter to be used against many `PlatformFilesArtifact` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformFileToManyPlatformFilesArtifactFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformFilesArtifactFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformFilesArtifactFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformFilesArtifactFilter;
+}
+/** A filter to be used against many `PlatformFilesChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformFileToManyPlatformFilesChunkFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformFilesChunkFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformFilesChunkFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformFilesChunkFilter;
+}
+/** A filter to be used against `PlatformFilesArtifact` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformFilesArtifactFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformFilesArtifactFilter[];
+  /** Filter by the object’s `content` field. */
+  content?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `data` field. */
+  data?: JSONFilter;
+  /** Filter by the object’s `error` field. */
+  error?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `kind` field. */
+  kind?: StringFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
+  /** Filter by the object’s `model` field. */
+  model?: StringFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: PlatformFilesArtifactFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformFilesArtifactFilter[];
+  /** Filter by the object’s `paramsHash` field. */
+  paramsHash?: StringFilter;
+  /** Filter by the object’s `platformFiles` relation. */
+  platformFiles?: PlatformFileFilter;
+  /** Filter by the object’s `platformFilesChunksByArtifactId` relation. */
+  platformFilesChunksByArtifactId?: PlatformFilesArtifactToManyPlatformFilesChunkFilter;
+  /** `platformFilesChunksByArtifactId` exist. */
+  platformFilesChunksByArtifactIdExist?: boolean;
+  /** Filter by the object’s `platformFilesId` field. */
+  platformFilesId?: UUIDFilter;
+  /** Filter by the object’s `producerVersion` field. */
+  producerVersion?: StringFilter;
+  /** Filter by the object’s `provider` field. */
+  provider?: StringFilter;
+  /** Filter by the object’s `sourceContentHash` field. */
+  sourceContentHash?: StringFilter;
+  /** Filter by the object’s `status` field. */
+  status?: ArtifactStatusFilter;
+  /** Filter by the object’s `taskIdentifier` field. */
+  taskIdentifier?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against many `PlatformFilesChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformFilesArtifactToManyPlatformFilesChunkFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformFilesChunkFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformFilesChunkFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformFilesChunkFilter;
+}
+/** A filter to be used against `PlatformFilesChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformFilesChunkFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformFilesChunkFilter[];
+  /** Filter by the object’s `artifact` relation. */
+  artifact?: PlatformFilesArtifactFilter;
+  /** A related `artifact` exists. */
+  artifactExists?: boolean;
+  /** Filter by the object’s `artifactId` field. */
+  artifactId?: UUIDFilter;
+  /** Filter by the object’s `chunkIndex` field. */
+  chunkIndex?: IntFilter;
+  /** Filter by the object’s `content` field. */
+  content?: StringFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `embedding` field. */
+  embedding?: VectorFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublic` field. */
+  isPublic?: BooleanFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
+  /** Filter by the object’s `metadata` field. */
+  metadata?: JSONFilter;
+  /** Negates the expression. */
+  not?: PlatformFilesChunkFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformFilesChunkFilter[];
+  /** Filter by the object’s `platformFiles` relation. */
+  platformFiles?: PlatformFileFilter;
+  /** Filter by the object’s `platformFilesId` field. */
+  platformFilesId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** VECTOR search on the `embedding` column. */
+  vectorEmbedding?: VectorNearbyInput;
+}
 export interface PlatformFilesRenameInput {
   clientMutationId?: string;
   fileId?: string;
@@ -861,6 +1727,18 @@ export interface UpdateFileInput {
   /** An object where the defined keys will be set on the `File` being updated. */
   filePatch: FilePatch;
   id: string;
+}
+export interface UpdateOrgBucketInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `OrgBucket` being updated. */
+  orgBucketPatch: OrgBucketPatch;
+}
+export interface UpdateOrgFileInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `OrgFile` being updated. */
+  orgFilePatch: OrgFilePatch;
 }
 export interface UpdatePlatformBucketInput {
   clientMutationId?: string;
@@ -914,6 +1792,46 @@ export interface UploadFileInput {
   /** File size in bytes */
   size: number;
 }
+export interface UploadOrgFileBulkFileInput {
+  /** SHA-256 content hash (hex-encoded, 64 chars) */
+  contentHash: string;
+  /** MIME type of the file */
+  contentType: string;
+  /** Original filename (optional) */
+  filename?: string;
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
+  key?: string;
+  /** File size in bytes */
+  size: number;
+}
+export interface UploadOrgFileBulkInput {
+  /** Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access. */
+  bucketKey?: string;
+  /** Array of files to upload */
+  files: UploadOrgFileBulkFileInput[];
+  /** Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given. */
+  isPublic?: boolean;
+  /** Owner entity ID (required for entity-scoped buckets) */
+  ownerId: string;
+}
+export interface UploadOrgFileInput {
+  /** Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access. */
+  bucketKey?: string;
+  /** SHA-256 content hash (hex-encoded, 64 chars) */
+  contentHash: string;
+  /** MIME type of the file */
+  contentType: string;
+  /** Original filename (optional) */
+  filename?: string;
+  /** Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given. */
+  isPublic?: boolean;
+  /** Custom logical key (only when bucket has allow_custom_keys=true) */
+  key?: string;
+  /** Owner entity ID (required for entity-scoped buckets) */
+  ownerId: string;
+  /** File size in bytes */
+  size: number;
+}
 export interface UploadPlatformFileBulkFileInput {
   /** SHA-256 content hash (hex-encoded, 64 chars) */
   contentHash: string;
@@ -950,6 +1868,21 @@ export interface UploadPlatformFileInput {
   /** File size in bytes */
   size: number;
 }
+/** Input for vector similarity search. Provide a query vector, optional metric, and optional max distance threshold. */
+export interface VectorNearbyInput {
+  /** Maximum distance threshold. Only rows within this distance are returned. */
+  distance?: number;
+  /** When true (default for tables with @hasChunks), transparently queries the chunks table and returns the minimum distance across parent + all chunks. Set to false to only search the parent embedding. */
+  includeChunks?: boolean;
+  /** Similarity metric to use (default: COSINE). */
+  metric?: VectorMetric;
+  /** The model that produced `vector`. On a column that records the model of each row's vector, only rows embedded with this model are compared; vectors of two models are not comparable. Filled in server-side when `text` is embedded. */
+  model?: string;
+  /** Natural language text to embed server-side for similarity search. Provide exactly one of `text` or `vector`; sending both or neither is an error. Blank text on its own counts as not given. Requires the LLM plugin to be configured with an embedding provider. */
+  text?: string;
+  /** Query vector for similarity search. */
+  vector?: number[];
+}
 /** Root meta schema type */
 export interface MetaSchema {
   tables: MetaTable[];
@@ -961,10 +1894,45 @@ export interface BucketConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `File` values. */
 export interface FileConnection {
   edges: FileEdge[];
   nodes: File[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `FilesArtifact` values. */
+export interface FilesArtifactConnection {
+  edges: FilesArtifactEdge[];
+  nodes: FilesArtifact[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `FilesChunk` values. */
+export interface FilesChunkConnection {
+  edges: FilesChunkEdge[];
+  nodes: FilesChunk[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `OrgBucket` values. */
+export interface OrgBucketConnection {
+  edges: OrgBucketEdge[];
+  nodes: OrgBucket[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `OrgFile` values. */
+export interface OrgFileConnection {
+  edges: OrgFileEdge[];
+  nodes: OrgFile[];
   pageInfo: PageInfo;
   totalCount: number;
 }
@@ -982,11 +1950,40 @@ export interface PlatformFileConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** A connection to a list of `PlatformFilesArtifact` values. */
+export interface PlatformFilesArtifactConnection {
+  edges: PlatformFilesArtifactEdge[];
+  nodes: PlatformFilesArtifact[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `PlatformFilesChunk` values. */
+export interface PlatformFilesChunkConnection {
+  edges: PlatformFilesChunkEdge[];
+  nodes: PlatformFilesChunk[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
 export interface CreateBucketPayload {
   /** The `Bucket` that was created by this mutation. */
   bucket?: Bucket | null;
   bucketEdge?: BucketEdge | null;
   clientMutationId?: string | null;
+}
+export interface CreateOrgBucketPayload {
+  clientMutationId?: string | null;
+  /** The `OrgBucket` that was created by this mutation. */
+  orgBucket?: OrgBucket | null;
+  orgBucketEdge?: OrgBucketEdge | null;
 }
 export interface CreatePlatformBucketPayload {
   clientMutationId?: string | null;
@@ -1006,6 +2003,18 @@ export interface DeleteFilePayload {
   file?: File | null;
   fileEdge?: FileEdge | null;
 }
+export interface DeleteOrgBucketPayload {
+  clientMutationId?: string | null;
+  /** The `OrgBucket` that was deleted by this mutation. */
+  orgBucket?: OrgBucket | null;
+  orgBucketEdge?: OrgBucketEdge | null;
+}
+export interface DeleteOrgFilePayload {
+  clientMutationId?: string | null;
+  /** The `OrgFile` that was deleted by this mutation. */
+  orgFile?: OrgFile | null;
+  orgFileEdge?: OrgFileEdge | null;
+}
 export interface DeletePlatformBucketPayload {
   clientMutationId?: string | null;
   /** The `PlatformBucket` that was deleted by this mutation. */
@@ -1022,6 +2031,11 @@ export interface FilesRenamePayload {
   clientMutationId?: string | null;
   fileEdge?: FileEdge | null;
   result?: File | null;
+}
+export interface OrgFilesRenamePayload {
+  clientMutationId?: string | null;
+  orgFileEdge?: OrgFileEdge | null;
+  result?: OrgFile | null;
 }
 export interface PlatformFilesRenamePayload {
   clientMutationId?: string | null;
@@ -1048,6 +2062,18 @@ export interface UpdateFilePayload {
   /** The `File` that was updated by this mutation. */
   file?: File | null;
   fileEdge?: FileEdge | null;
+}
+export interface UpdateOrgBucketPayload {
+  clientMutationId?: string | null;
+  /** The `OrgBucket` that was updated by this mutation. */
+  orgBucket?: OrgBucket | null;
+  orgBucketEdge?: OrgBucketEdge | null;
+}
+export interface UpdateOrgFilePayload {
+  clientMutationId?: string | null;
+  /** The `OrgFile` that was updated by this mutation. */
+  orgFile?: OrgFile | null;
+  orgFileEdge?: OrgFileEdge | null;
 }
 export interface UpdatePlatformBucketPayload {
   clientMutationId?: string | null;
@@ -1079,6 +2105,25 @@ export interface UploadFilePayload {
 }
 export interface UploadFileBulkPayload {
   files: UploadFileBulkFilePayload[];
+}
+export interface UploadOrgFilePayload {
+  /** Whether this file was deduplicated (content already exists) */
+  deduplicated: boolean;
+  /** Presigned URL expiry time (null if deduplicated) */
+  expiresAt?: string | null;
+  /** The projection document for the created file: {id, key, bucket_id, mime, size, filename?}. Store this verbatim in an image/upload column — its `id` is what keeps the object from being garbage collected while the column still references it. After the upload is confirmed, use `file.id` to query the file row's `downloadUrl`. */
+  file?: unknown | null;
+  /** The file ID (UUID) */
+  fileId: string;
+  /** The S3 object key */
+  key: string;
+  /** The exact headers the PUT to uploadUrl must send (Content-Type and every header the URL is signed over, e.g. x-amz-checksum-sha256 and x-amz-meta-upload-id). Forward them as-is. Null if deduplicated. */
+  uploadHeaders?: unknown | null;
+  /** Presigned PUT URL (null if deduplicated) */
+  uploadUrl?: string | null;
+}
+export interface UploadOrgFileBulkPayload {
+  files: UploadOrgFileBulkFilePayload[];
 }
 export interface UploadPlatformFilePayload {
   /** Whether this file was deduplicated (content already exists) */
@@ -1159,6 +2204,30 @@ export interface FileEdge {
   /** The `File` at the end of the edge. */
   node?: File | null;
 }
+/** A `FilesArtifact` edge in the connection. */
+export interface FilesArtifactEdge {
+  cursor?: string | null;
+  /** The `FilesArtifact` at the end of the edge. */
+  node?: FilesArtifact | null;
+}
+/** A `FilesChunk` edge in the connection. */
+export interface FilesChunkEdge {
+  cursor?: string | null;
+  /** The `FilesChunk` at the end of the edge. */
+  node?: FilesChunk | null;
+}
+/** A `OrgBucket` edge in the connection. */
+export interface OrgBucketEdge {
+  cursor?: string | null;
+  /** The `OrgBucket` at the end of the edge. */
+  node?: OrgBucket | null;
+}
+/** A `OrgFile` edge in the connection. */
+export interface OrgFileEdge {
+  cursor?: string | null;
+  /** The `OrgFile` at the end of the edge. */
+  node?: OrgFile | null;
+}
 /** A `PlatformBucket` edge in the connection. */
 export interface PlatformBucketEdge {
   cursor?: string | null;
@@ -1171,7 +2240,43 @@ export interface PlatformFileEdge {
   /** The `PlatformFile` at the end of the edge. */
   node?: PlatformFile | null;
 }
+/** A `PlatformFilesArtifact` edge in the connection. */
+export interface PlatformFilesArtifactEdge {
+  cursor?: string | null;
+  /** The `PlatformFilesArtifact` at the end of the edge. */
+  node?: PlatformFilesArtifact | null;
+}
+/** A `PlatformFilesChunk` edge in the connection. */
+export interface PlatformFilesChunkEdge {
+  cursor?: string | null;
+  /** The `PlatformFilesChunk` at the end of the edge. */
+  node?: PlatformFilesChunk | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
 export interface UploadFileBulkFilePayload {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: unknown | null;
+  fileId: string;
+  key: string;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: unknown | null;
+  uploadUrl?: string | null;
+}
+export interface UploadOrgFileBulkFilePayload {
   deduplicated: boolean;
   expiresAt?: string | null;
   /** The projection document for the created file. */

@@ -12,8 +12,8 @@ csdk agent-thread list --where.<field>.<op> <value> --orderBy <values>
 csdk agent-thread list --limit 10 --after <cursor>
 csdk agent-thread find-first --where.<field>.<op> <value>
 csdk agent-thread get --id <UUID>
-csdk agent-thread create --databaseId <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--maxHandoffs <Int>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--permissionMode <String>] [--promptTemplateId <UUID>] [--refs <JSON>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--thinkingLevel <String>] [--title <String>] [--visibility <String>]
-csdk agent-thread update --id <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--databaseId <UUID>] [--isArchived <Boolean>] [--machineId <UUID>] [--maxHandoffs <Int>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--permissionMode <String>] [--promptTemplateId <UUID>] [--refs <JSON>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--thinkingLevel <String>] [--title <String>] [--visibility <String>]
+csdk agent-thread create --databaseId <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--maxHandoffs <Int>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--permissionMode <String>] [--promptTemplateId <UUID>] [--refs <JSON>] [--status <String>] [--statusChangedAt <Datetime>] [--statusNote <String>] [--statusReason <String>] [--systemPrompt <String>] [--tags <String>] [--thinkingLevel <String>] [--title <String>] [--visibility <String>]
+csdk agent-thread update --id <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--databaseId <UUID>] [--isArchived <Boolean>] [--machineId <UUID>] [--maxHandoffs <Int>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--permissionMode <String>] [--promptTemplateId <UUID>] [--refs <JSON>] [--status <String>] [--statusChangedAt <Datetime>] [--statusNote <String>] [--statusReason <String>] [--systemPrompt <String>] [--tags <String>] [--thinkingLevel <String>] [--title <String>] [--visibility <String>]
 csdk agent-thread delete --id <UUID>
 ```
 
@@ -58,7 +58,7 @@ csdk agent-thread list --where.id.equalTo <value> --orderBy ID_ASC
 ### Create a agentThread
 
 ```bash
-csdk agent-thread create --databaseId <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--maxHandoffs <Int>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--permissionMode <String>] [--promptTemplateId <UUID>] [--refs <JSON>] [--status <String>] [--systemPrompt <String>] [--tags <String>] [--thinkingLevel <String>] [--title <String>] [--visibility <String>]
+csdk agent-thread create --databaseId <UUID> [--agentId <UUID>] [--agentMode <String>] [--archivedAt <Datetime>] [--isArchived <Boolean>] [--machineId <UUID>] [--maxHandoffs <Int>] [--mode <String>] [--model <String>] [--ownerId <UUID>] [--parentThreadId <UUID>] [--permissionMode <String>] [--promptTemplateId <UUID>] [--refs <JSON>] [--status <String>] [--statusChangedAt <Datetime>] [--statusNote <String>] [--statusReason <String>] [--systemPrompt <String>] [--tags <String>] [--thinkingLevel <String>] [--title <String>] [--visibility <String>]
 ```
 
 ### Get a agentThread by id

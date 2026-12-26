@@ -5,5 +5,11 @@
  */
 export { BucketModel } from './bucket';
 export { FileModel } from './file';
+export { FilesArtifactModel } from './filesArtifact';
+export { FilesChunkModel } from './filesChunk';
+export { OrgBucketModel } from './orgBucket';
+export { OrgFileModel } from './orgFile';
 export { PlatformBucketModel } from './platformBucket';
 export { PlatformFileModel } from './platformFile';
+export { PlatformFilesArtifactModel } from './platformFilesArtifact';
+export { PlatformFilesChunkModel } from './platformFilesChunk';

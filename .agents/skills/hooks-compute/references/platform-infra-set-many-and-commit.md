@@ -7,7 +7,7 @@ React Query mutation hook for platformInfraSetManyAndCommit
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformInfraSetManyAndCommitMutation(); mutate({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } });
+const { mutate } = usePlatformInfraSetManyAndCommitMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformInfraSetManyAndCommitMutation(); mutate({ input: {
 ### Use usePlatformInfraSetManyAndCommitMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformInfraSetManyAndCommitMutation();
+const { mutate, isPending } = usePlatformInfraSetManyAndCommitMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } });
 ```

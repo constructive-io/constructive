@@ -7,7 +7,7 @@ Reads and enables pagination through a set of `AppCapability`.
 ## Usage
 
 ```typescript
-useAppCapabilitiesGetByMaskQuery({ after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' })
+useAppCapabilitiesGetByMaskQuery({ variables: { after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useAppCapabilitiesGetByMaskQuery({ after: '<Cursor>', first: '<Int>', mask: '<Bi
 ### Use useAppCapabilitiesGetByMaskQuery
 
 ```typescript
-const { data, isLoading } = useAppCapabilitiesGetByMaskQuery({ after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' });
+const { data, isLoading } = useAppCapabilitiesGetByMaskQuery({ variables: { after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' } });
 ```

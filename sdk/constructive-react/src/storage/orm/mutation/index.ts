@@ -8,30 +8,42 @@ import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
   FilesRenameInput,
+  OrgFilesRenameInput,
   PlatformFilesRenameInput,
   ProvisionBucketInput,
   UploadFileInput,
   UploadFileBulkInput,
+  UploadOrgFileInput,
+  UploadOrgFileBulkInput,
   UploadPlatformFileInput,
   UploadPlatformFileBulkInput,
   FilesRenamePayload,
+  OrgFilesRenamePayload,
   PlatformFilesRenamePayload,
   ProvisionBucketPayload,
   UploadFilePayload,
   UploadFileBulkPayload,
+  UploadOrgFilePayload,
+  UploadOrgFileBulkPayload,
   UploadPlatformFilePayload,
   UploadPlatformFileBulkPayload,
   FilesRenamePayloadSelect,
+  OrgFilesRenamePayloadSelect,
   PlatformFilesRenamePayloadSelect,
   ProvisionBucketPayloadSelect,
   UploadFilePayloadSelect,
   UploadFileBulkPayloadSelect,
+  UploadOrgFilePayloadSelect,
+  UploadOrgFileBulkPayloadSelect,
   UploadPlatformFilePayloadSelect,
   UploadPlatformFileBulkPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface FilesRenameVariables {
   input: FilesRenameInput;
+}
+export interface OrgFilesRenameVariables {
+  input: OrgFilesRenameInput;
 }
 export interface PlatformFilesRenameVariables {
   input: PlatformFilesRenameInput;
@@ -61,6 +73,20 @@ export interface UploadFileVariables {
  */
 export interface UploadFilesVariables {
   input: UploadFileBulkInput;
+}
+/**
+ * Variables for uploadOrgFile
+ * Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+ */
+export interface UploadOrgFileVariables {
+  input: UploadOrgFileInput;
+}
+/**
+ * Variables for uploadOrgFiles
+ * Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+ */
+export interface UploadOrgFilesVariables {
+  input: UploadOrgFileBulkInput;
 }
 /**
  * Variables for uploadPlatformFile
@@ -105,6 +131,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'FilesRenamePayload'
+        ),
+      }),
+    orgFilesRename: <S extends OrgFilesRenamePayloadSelect>(
+      args: OrgFilesRenameVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, OrgFilesRenamePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        orgFilesRename: InferSelectResult<OrgFilesRenamePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'OrgFilesRename',
+        fieldName: 'orgFilesRename',
+        ...buildCustomDocument(
+          'mutation',
+          'OrgFilesRename',
+          'orgFilesRename',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'OrgFilesRenameInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'OrgFilesRenamePayload'
         ),
       }),
     platformFilesRename: <S extends PlatformFilesRenamePayloadSelect>(
@@ -221,6 +276,64 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'UploadFileBulkPayload'
+        ),
+      }),
+    uploadOrgFile: <S extends UploadOrgFilePayloadSelect>(
+      args: UploadOrgFileVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, UploadOrgFilePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadOrgFile: InferSelectResult<UploadOrgFilePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadOrgFile',
+        fieldName: 'uploadOrgFile',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadOrgFile',
+          'uploadOrgFile',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadOrgFileInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'UploadOrgFilePayload'
+        ),
+      }),
+    uploadOrgFiles: <S extends UploadOrgFileBulkPayloadSelect>(
+      args: UploadOrgFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, UploadOrgFileBulkPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadOrgFiles: InferSelectResult<UploadOrgFileBulkPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadOrgFiles',
+        fieldName: 'uploadOrgFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadOrgFiles',
+          'uploadOrgFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadOrgFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'UploadOrgFileBulkPayload'
         ),
       }),
     uploadPlatformFile: <S extends UploadPlatformFilePayloadSelect>(

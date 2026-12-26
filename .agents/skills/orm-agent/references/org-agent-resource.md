@@ -15,8 +15,8 @@ Fields provided by the Unified Search plugin. Includes full-text search (tsvecto
 ```typescript
 db.orgAgentResource.findMany({ select: { id: true } }).execute()
 db.orgAgentResource.findOne({ id: '<UUID>', select: { id: true } }).execute()
-db.orgAgentResource.create({ data: { archivedAt: '<Datetime>', body: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', embedding: '<Vector>', entityId: '<UUID>', isActive: '<Boolean>', isArchived: '<Boolean>', keywords: '<String>', kind: '<String>', metadata: '<JSON>', slug: '<String>', title: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute()
-db.orgAgentResource.update({ where: { id: '<UUID>' }, data: { archivedAt: '<Datetime>' }, select: { id: true } }).execute()
+db.orgAgentResource.create({ data: { allowedTools: '<String>', alwaysOn: '<Boolean>', archivedAt: '<Datetime>', argumentHint: '<String>', body: '<String>', compatibility: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', disableModelInvocation: '<Boolean>', embedding: '<Vector>', entityId: '<UUID>', isActive: '<Boolean>', isArchived: '<Boolean>', keywords: '<String>', kind: '<String>', license: '<String>', metadata: '<JSON>', slug: '<String>', title: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute()
+db.orgAgentResource.update({ where: { id: '<UUID>' }, data: { allowedTools: '<String>' }, select: { id: true } }).execute()
 db.orgAgentResource.delete({ where: { id: '<UUID>' } }).execute()
 ```
 
@@ -26,7 +26,7 @@ db.orgAgentResource.delete({ where: { id: '<UUID>' } }).execute()
 
 ```typescript
 const items = await db.orgAgentResource.findMany({
-  select: { id: true, archivedAt: true }
+  select: { id: true, allowedTools: true }
 }).execute();
 ```
 
@@ -34,7 +34,7 @@ const items = await db.orgAgentResource.findMany({
 
 ```typescript
 const item = await db.orgAgentResource.create({
-  data: { archivedAt: '<Datetime>', body: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', embedding: '<Vector>', entityId: '<UUID>', isActive: '<Boolean>', isArchived: '<Boolean>', keywords: '<String>', kind: '<String>', metadata: '<JSON>', slug: '<String>', title: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' },
+  data: { allowedTools: '<String>', alwaysOn: '<Boolean>', archivedAt: '<Datetime>', argumentHint: '<String>', body: '<String>', compatibility: '<String>', createdBy: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', disableModelInvocation: '<Boolean>', embedding: '<Vector>', entityId: '<UUID>', isActive: '<Boolean>', isArchived: '<Boolean>', keywords: '<String>', kind: '<String>', license: '<String>', metadata: '<JSON>', slug: '<String>', title: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' },
   select: { id: true }
 }).execute();
 ```

@@ -1,13 +1,13 @@
 ---
 name: hooks-storage
-description: React Query hooks for the storage API — provides typed query and mutation hooks for 4 tables and 7 custom operations
+description: React Query hooks for the storage API — provides typed query and mutation hooks for 10 tables and 12 custom operations
 ---
 
 # hooks-storage
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the storage API — provides typed query and mutation hooks for 4 tables and 7 custom operations
+React Query hooks for the storage API — provides typed query and mutation hooks for 10 tables and 12 custom operations
 
 ## Usage
 
@@ -40,12 +40,23 @@ See the `references/` directory for detailed per-entity API documentation:
 
 - [bucket](references/bucket.md)
 - [file](references/file.md)
+- [files-artifact](references/files-artifact.md)
+- [files-chunk](references/files-chunk.md)
+- [org-bucket](references/org-bucket.md)
+- [org-file](references/org-file.md)
 - [platform-bucket](references/platform-bucket.md)
 - [platform-file](references/platform-file.md)
+- [platform-files-artifact](references/platform-files-artifact.md)
+- [platform-files-chunk](references/platform-files-chunk.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [files-rename](references/files-rename.md)
+- [org-files-rename](references/org-files-rename.md)
 - [platform-files-rename](references/platform-files-rename.md)
 - [provision-bucket](references/provision-bucket.md)
 - [upload-file](references/upload-file.md)
 - [upload-files](references/upload-files.md)
+- [upload-org-file](references/upload-org-file.md)
+- [upload-org-files](references/upload-org-files.md)
 - [upload-platform-file](references/upload-platform-file.md)
 - [upload-platform-files](references/upload-platform-files.md)
