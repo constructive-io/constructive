@@ -211,6 +211,17 @@ async function readInviteAndPassword(ctx: CommandContext, cause: string): Promis
   return { link: piped.slice(0, end).replace(/\r$/, ''), password: piped.slice(end + 1) };
 }
 
+/**
+ * The same run with --code-stdin in place of any value it gave that flag. Stdin carries the link, so input that the
+ * run read from stdin (--input -) comes from a file instead.
+ */
+function inviteLinkStep(email: string, ctx: CommandContext): NextStep {
+  const why = `Give the link of the invite email from the inbox of ${email}`;
+  const step = ctx.followUp(['--code-stdin'], { why, drop: ['code-stdin'] });
+  if (!step.argv.some((word, index) => word === '--input=-' || (word === '--input' && step.argv[index + 1] === '-'))) return step;
+  return ctx.followUp(['--input', { placeholder: '@file-with-original-json' }, '--code-stdin'], { why: `${why}, with the original JSON input in an @file`, drop: ['code-stdin', 'input'] });
+}
+
 /** The stop of a run that cannot prompt for the invite link: the run after gives it. */
 function inviteLinkNeeded(email: string, app: string, emailed: boolean, passwordStdin: boolean | undefined, ctx: CommandContext): CliError {
   return new CliError<CliCode>({
@@ -221,7 +232,7 @@ function inviteLinkNeeded(email: string, app: string, emailed: boolean, password
     hint: `Run the same command again with --code-stdin and the link of the invite email on stdin${passwordStdin ? ', on the line before the password' : ''}.`,
     exitCode: ExitCode.usage,
     details: { flag: '--code-stdin', missing: ['--code-stdin'] },
-    next: [ctx.followUp(['--code-stdin'], { why: `Give the link of the invite email from the inbox of ${email}` })]
+    next: [inviteLinkStep(email, ctx)]
   });
 }
 

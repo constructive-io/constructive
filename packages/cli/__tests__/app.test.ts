@@ -553,6 +553,25 @@ describe('the members of the app of this directory', () => {
     expect(seen.find((call) => /signUp/.test(call.query)).input).toMatchObject({ inviteToken: 'invite-tok', password: fs.readFileSync(file, 'utf8') });
   });
 
+  it('gives a next step that can read the link, when the run turned --code-stdin off or read its input from stdin', async () => {
+    await signedInToApp();
+    const off = path.join(outside, 'off.pw');
+    const piped = path.join(outside, 'piped.pw');
+    const inputFile = path.join(outside, 'input.json');
+    const input = JSON.stringify({ email: 'tester@example.com', save_password: piped, code_stdin: false });
+    for (const [argv, stdin] of [
+      [['app', 'members', 'add', 'tester@example.com', '--save-password', off, '--code-stdin=false', '--yes'], undefined],
+      [['app', 'members', 'add', '--input', '-', '--yes'], input]
+    ] as Array<[string[], string | undefined]>) {
+      const first = await run(argv, stdin);
+      expect(first.json.error.code).toBe('missing-input');
+      fs.writeFileSync(inputFile, input);
+      const step = stepWords(first.json)[0].map((word) => (word.includes('file-with-original-json') ? `@${inputFile}` : word));
+      const second = await run(step, inviteLink('tester@example.com'));
+      expect(second.code).toBe(0);
+    }
+  });
+
   it('asks the person on a terminal for the link once the invite email is sent', async () => {
     await signedInToApp();
     const file = path.join(outside, 'tester.pw');
