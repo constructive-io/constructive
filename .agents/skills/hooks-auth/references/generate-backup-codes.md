@@ -7,7 +7,7 @@ React Query mutation hook for generateBackupCodes
 ## Usage
 
 ```typescript
-const { mutate } = useGenerateBackupCodesMutation(); mutate({ input: '<GenerateBackupCodesInput>' });
+const { mutate } = useGenerateBackupCodesMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<GenerateBackupCodesInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useGenerateBackupCodesMutation(); mutate({ input: '<GenerateB
 ### Use useGenerateBackupCodesMutation
 
 ```typescript
-const { mutate, isLoading } = useGenerateBackupCodesMutation();
+const { mutate, isPending } = useGenerateBackupCodesMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<GenerateBackupCodesInput>' });
 ```

@@ -30,12 +30,14 @@ csdk auth set-token <your-token>
 | `crypto-address` | cryptoAddress CRUD operations |
 | `email` | email CRUD operations |
 | `identity-provider` | identityProvider CRUD operations |
+| `list-trusted-devices-record` | listTrustedDevicesRecord CRUD operations |
 | `org-api-key-list` | orgApiKeyList CRUD operations |
 | `phone-number` | phoneNumber CRUD operations |
 | `principal` | principal CRUD operations |
 | `principal-entity` | principalEntity CRUD operations |
 | `principal-scope-override` | principalScopeOverride CRUD operations |
 | `role-type` | roleType CRUD operations |
+| `step-up-options-record` | stepUpOptionsRecord CRUD operations |
 | `user-connected-account` | userConnectedAccount CRUD operations |
 | `user` | user CRUD operations |
 | `user-setting` | userSetting CRUD operations |
@@ -45,7 +47,13 @@ csdk auth set-token <your-token>
 | `current-user` | currentUser |
 | `current-user-agent` | currentUserAgent |
 | `current-user-id` | currentUserId |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `get-mfa-status` | getMfaStatus |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `require-step-up` | requireStepUp |
 | `sign-in-options` | signInOptions |
 | `verify-email-password-required` | verifyEmailPasswordRequired |
@@ -74,6 +82,7 @@ csdk auth set-token <your-token>
 | `ensure-auth-csrf` | ensureAuthCsrf |
 | `exchange-native-handoff` | exchangeNativeHandoff |
 | `extend-token-expires` | extendTokenExpires |
+| `forget-trusted-device` | forgetTrustedDevice |
 | `forgot-password` | forgotPassword |
 | `generate-backup-codes` | generateBackupCodes |
 | `link-identity` | linkIdentity |
@@ -111,12 +120,15 @@ errors. |
 | `sign-up` | signUp |
 | `sign-up-magic-link` | signUpMagicLink |
 | `sign-up-sms` | signUpSms |
+| `trust-device` | trustDevice |
 | `update-principal` | updatePrincipal |
 | `verify-email` | verifyEmail |
 | `verify-email-handoff` | verifyEmailHandoff |
 | `verify-password` | verifyPassword |
 | `verify-phone` | verifyPhone |
 | `verify-step-up-code` | verifyStepUpCode |
+| `verify-step-up-proof` | Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried. |
 | `verify-totp` | verifyTotp |
 
 ## Infrastructure Commands
@@ -271,6 +283,31 @@ CRUD operations for IdentityProvider records.
 
 **Required create fields:** `displayName`, `enabled`, `kind`, `slug`
 
+### `list-trusted-devices-record`
+
+CRUD operations for ListTrustedDevicesRecord records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all listTrustedDevicesRecord records |
+| `find-first` | Find first matching listTrustedDevicesRecord record |
+| `get` | Get a listTrustedDevicesRecord by id |
+| `update` | Update an existing listTrustedDevicesRecord |
+| `delete` | Delete a listTrustedDevicesRecord |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `id` | UUID |
+| `label` | String |
+| `lastSeenAt` | Datetime |
+| `trustExpiresAt` | Datetime |
+| `trustedAt` | Datetime |
+| `userAgent` | String |
+
+**Required create fields:** `label`, `lastSeenAt`, `trustExpiresAt`, `trustedAt`, `userAgent`
+
 ### `org-api-key-list`
 
 CRUD operations for OrgApiKeyList records.
@@ -357,13 +394,14 @@ CRUD operations for Principal records.
 | `id` | UUID |
 | `isReadOnly` | Boolean |
 | `name` | String |
+| `orgId` | UUID |
 | `ownerId` | UUID |
 | `parentPrincipalId` | UUID |
 | `updatedAt` | Datetime |
 | `useAdminOwner` | Boolean |
 | `userId` | UUID |
 
-**Required create fields:** `apiKeyMaxDuration`, `bypassStepUp`, `createdBySessionId`, `depth`, `expiresAt`, `id`, `isReadOnly`, `name`, `ownerId`, `parentPrincipalId`, `useAdminOwner`, `userId`
+**Required create fields:** `apiKeyMaxDuration`, `bypassStepUp`, `createdBySessionId`, `depth`, `expiresAt`, `id`, `isReadOnly`, `name`, `orgId`, `ownerId`, `parentPrincipalId`, `useAdminOwner`, `userId`
 
 ### `principal-entity`
 
@@ -439,6 +477,30 @@ CRUD operations for RoleType records.
 | `name` | String |
 
 **Required create fields:** `name`
+
+### `step-up-options-record`
+
+CRUD operations for StepUpOptionsRecord records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all stepUpOptionsRecord records |
+| `find-first` | Find first matching stepUpOptionsRecord record |
+| `get` | Get a stepUpOptionsRecord by id |
+| `update` | Update an existing stepUpOptionsRecord |
+| `delete` | Delete a stepUpOptionsRecord |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `acceptsShortcuts` | Boolean |
+| `attribute` | String |
+| `channel` | String |
+| `method` | String |
+| `serverVerified` | Boolean |
+
+**Required create fields:** `acceptsShortcuts`, `attribute`, `channel`, `method`, `serverVerified`
 
 ### `user-connected-account`
 
@@ -544,12 +606,21 @@ CRUD operations for UserSetting records.
 
 | Field | Type |
 |-------|------|
+| `chatCount` | String |
+| `chatSort` | String |
+| `compactionEnabled` | Boolean |
 | `createdAt` | Datetime |
+| `defaultPermissionMode` | String |
+| `defaultThinkingLevel` | String |
+| `hideThinkingBlock` | Boolean |
 | `id` | UUID |
 | `ownerId` | UUID |
+| `showSuggestedPrompts` | Boolean |
+| `sidebarSections` | JSON |
+| `theme` | String |
 | `updatedAt` | Datetime |
 
-**Optional create fields (backend defaults):** `ownerId`
+**Optional create fields (backend defaults):** `chatCount`, `chatSort`, `compactionEnabled`, `defaultPermissionMode`, `defaultThinkingLevel`, `hideThinkingBlock`, `ownerId`, `showSuggestedPrompts`, `sidebarSections`, `theme`
 
 ### `user-settings-security`
 
@@ -646,12 +717,41 @@ currentUserId
 - **Type:** query
 - **Arguments:** none
 
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
 ### `get-mfa-status`
 
 getMfaStatus
 
 - **Type:** query
 - **Arguments:** none
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `require-step-up`
 
@@ -662,6 +762,14 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `--acceptsShortcuts` | Boolean |
+  | `--maxAge.days` | Int |
+  | `--maxAge.hours` | Int |
+  | `--maxAge.minutes` | Int |
+  | `--maxAge.months` | Int |
+  | `--maxAge.seconds` | Float |
+  | `--maxAge.years` | Int |
+  | `--methods` | String |
   | `--stepUpType` | String |
 
 ### `sign-in-options`
@@ -1014,6 +1122,18 @@ extendTokenExpires
   |----------|------|
   | `--input.amount` | IntervalInput |
   | `--input.clientMutationId` | String |
+
+### `forget-trusted-device`
+
+forgetTrustedDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.deviceId` | UUID |
 
 ### `forgot-password`
 
@@ -1442,6 +1562,18 @@ signUpSms
   | `--input.phone` | String |
   | `--input.rememberMe` | Boolean |
 
+### `trust-device`
+
+trustDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.deviceToken` | String |
+
 ### `update-principal`
 
 updatePrincipal
@@ -1523,6 +1655,20 @@ verifyStepUpCode
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.code` | String (required) |
+
+### `verify-step-up-proof`
+
+Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.method` | String (required) |
+  | `--input.token` | String (required) |
 
 ### `verify-totp`
 

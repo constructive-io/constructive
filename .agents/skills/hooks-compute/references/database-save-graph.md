@@ -7,7 +7,7 @@ React Query mutation hook for databaseSaveGraph
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseSaveGraphMutation(); mutate({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } });
+const { mutate } = useDatabaseSaveGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseSaveGraphMutation(); mutate({ input: { graphId: '<
 ### Use useDatabaseSaveGraphMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseSaveGraphMutation();
+const { mutate, isPending } = useDatabaseSaveGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { graphId: '<UUID>', message: '<String>', rootHash: '<UUID>' } });
 ```

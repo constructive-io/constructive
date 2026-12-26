@@ -10,7 +10,7 @@ Requires both an embedding provider and a chat provider to be configured.
 ## Usage
 
 ```typescript
-useRagQueryQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' })
+useRagQueryQuery({ variables: { contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }, selection: { fields: { answer: true, tokensUsed: true } } })
 ```
 
 ## Examples
@@ -18,5 +18,5 @@ useRagQueryQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<St
 ### Use useRagQueryQuery
 
 ```typescript
-const { data, isLoading } = useRagQueryQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' });
+const { data, isLoading } = useRagQueryQuery({ variables: { contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }, selection: { fields: { answer: true, tokensUsed: true } } });
 ```

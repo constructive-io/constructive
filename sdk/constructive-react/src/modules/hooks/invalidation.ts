@@ -94,6 +94,7 @@ import {
   siteSurfaceModuleKeys,
   storageLogModuleKeys,
   storageModuleKeys,
+  tableNodeProvisionKeys,
   transferLogModuleKeys,
   userAuthModuleKeys,
   userCredentialsModuleKeys,
@@ -1465,6 +1466,23 @@ export const invalidate = {
         queryKey: storageModuleKeys.detail(id),
       }),
   },
+  /** Invalidate tableNodeProvision queries */ tableNodeProvision: {
+    /** Invalidate all tableNodeProvision queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: tableNodeProvisionKeys.all,
+      }),
+    /** Invalidate tableNodeProvision list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: tableNodeProvisionKeys.lists(),
+      }),
+    /** Invalidate a specific tableNodeProvision */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: tableNodeProvisionKeys.detail(id),
+      }),
+  },
   /** Invalidate transferLogModule queries */ transferLogModule: {
     /** Invalidate all transferLogModule queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -2266,6 +2284,14 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: storageModuleKeys.detail(id),
+    });
+  },
+  /** Remove tableNodeProvision from cache */ tableNodeProvision: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: tableNodeProvisionKeys.detail(id),
     });
   },
   /** Remove transferLogModule from cache */ transferLogModule: (

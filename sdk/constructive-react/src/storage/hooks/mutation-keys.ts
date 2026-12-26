@@ -34,6 +34,39 @@ export const fileMutationKeys = {
   /** Delete file mutation key */ delete: (id: string | number) =>
     ['mutation', 'file', 'delete', id] as const,
 } as const;
+export const filesArtifactMutationKeys = {
+  /** All filesArtifact mutation keys */ all: ['mutation', 'filesartifact'] as const,
+  /** Create filesArtifact mutation key */ create: () =>
+    ['mutation', 'filesartifact', 'create'] as const,
+  /** Update filesArtifact mutation key */ update: (id: string | number) =>
+    ['mutation', 'filesartifact', 'update', id] as const,
+  /** Delete filesArtifact mutation key */ delete: (id: string | number) =>
+    ['mutation', 'filesartifact', 'delete', id] as const,
+} as const;
+export const filesChunkMutationKeys = {
+  /** All filesChunk mutation keys */ all: ['mutation', 'fileschunk'] as const,
+  /** Create filesChunk mutation key */ create: () => ['mutation', 'fileschunk', 'create'] as const,
+  /** Update filesChunk mutation key */ update: (id: string | number) =>
+    ['mutation', 'fileschunk', 'update', id] as const,
+  /** Delete filesChunk mutation key */ delete: (id: string | number) =>
+    ['mutation', 'fileschunk', 'delete', id] as const,
+} as const;
+export const orgBucketMutationKeys = {
+  /** All orgBucket mutation keys */ all: ['mutation', 'orgbucket'] as const,
+  /** Create orgBucket mutation key */ create: () => ['mutation', 'orgbucket', 'create'] as const,
+  /** Update orgBucket mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgbucket', 'update', id] as const,
+  /** Delete orgBucket mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgbucket', 'delete', id] as const,
+} as const;
+export const orgFileMutationKeys = {
+  /** All orgFile mutation keys */ all: ['mutation', 'orgfile'] as const,
+  /** Create orgFile mutation key */ create: () => ['mutation', 'orgfile', 'create'] as const,
+  /** Update orgFile mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgfile', 'update', id] as const,
+  /** Delete orgFile mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgfile', 'delete', id] as const,
+} as const;
 export const platformBucketMutationKeys = {
   /** All platformBucket mutation keys */ all: ['mutation', 'platformbucket'] as const,
   /** Create platformBucket mutation key */ create: () =>
@@ -52,6 +85,27 @@ export const platformFileMutationKeys = {
   /** Delete platformFile mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformfile', 'delete', id] as const,
 } as const;
+export const platformFilesArtifactMutationKeys = {
+  /** All platformFilesArtifact mutation keys */ all: [
+    'mutation',
+    'platformfilesartifact',
+  ] as const,
+  /** Create platformFilesArtifact mutation key */ create: () =>
+    ['mutation', 'platformfilesartifact', 'create'] as const,
+  /** Update platformFilesArtifact mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformfilesartifact', 'update', id] as const,
+  /** Delete platformFilesArtifact mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformfilesartifact', 'delete', id] as const,
+} as const;
+export const platformFilesChunkMutationKeys = {
+  /** All platformFilesChunk mutation keys */ all: ['mutation', 'platformfileschunk'] as const,
+  /** Create platformFilesChunk mutation key */ create: () =>
+    ['mutation', 'platformfileschunk', 'create'] as const,
+  /** Update platformFilesChunk mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformfileschunk', 'update', id] as const,
+  /** Delete platformFilesChunk mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformfileschunk', 'delete', id] as const,
+} as const;
 
 // ============================================================================
 // Custom Mutation Keys
@@ -62,6 +116,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'filesRename', identifier] as const)
       : (['mutation', 'filesRename'] as const),
+  /** Mutation key for orgFilesRename */ orgFilesRename: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'orgFilesRename', identifier] as const)
+      : (['mutation', 'orgFilesRename'] as const),
   /** Mutation key for platformFilesRename */ platformFilesRename: (identifier?: string) =>
     identifier
       ? (['mutation', 'platformFilesRename', identifier] as const)
@@ -78,6 +136,14 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'uploadFiles', identifier] as const)
       : (['mutation', 'uploadFiles'] as const),
+  /** Mutation key for uploadOrgFile */ uploadOrgFile: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadOrgFile', identifier] as const)
+      : (['mutation', 'uploadOrgFile'] as const),
+  /** Mutation key for uploadOrgFiles */ uploadOrgFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadOrgFiles', identifier] as const)
+      : (['mutation', 'uploadOrgFiles'] as const),
   /** Mutation key for uploadPlatformFile */ uploadPlatformFile: (identifier?: string) =>
     identifier
       ? (['mutation', 'uploadPlatformFile', identifier] as const)
@@ -112,7 +178,13 @@ export const customMutationKeys = {
 export const mutationKeys = {
   bucket: bucketMutationKeys,
   file: fileMutationKeys,
+  filesArtifact: filesArtifactMutationKeys,
+  filesChunk: filesChunkMutationKeys,
+  orgBucket: orgBucketMutationKeys,
+  orgFile: orgFileMutationKeys,
   platformBucket: platformBucketMutationKeys,
   platformFile: platformFileMutationKeys,
+  platformFilesArtifact: platformFilesArtifactMutationKeys,
+  platformFilesChunk: platformFilesChunkMutationKeys,
   custom: customMutationKeys,
 } as const;

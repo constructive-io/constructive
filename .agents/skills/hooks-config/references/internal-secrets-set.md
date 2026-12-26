@@ -7,7 +7,7 @@ React Query mutation hook for _internalSecretsSet
 ## Usage
 
 ```typescript
-const { mutate } = use_internalSecretsSetMutation(); mutate({ input: { algo: '<String>', scopeDatabaseId: '<UUID>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } });
+const { mutate } = use_internalSecretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { algo: '<String>', scopeDatabaseId: '<UUID>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = use_internalSecretsSetMutation(); mutate({ input: { algo: '<S
 ### Use use_internalSecretsSetMutation
 
 ```typescript
-const { mutate, isLoading } = use_internalSecretsSetMutation();
+const { mutate, isPending } = use_internalSecretsSetMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { algo: '<String>', scopeDatabaseId: '<UUID>', secretName: '<String>', secretRealm: '<String>', secretValue: '<String>' } });
 ```

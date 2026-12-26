@@ -12,3 +12,5 @@ export * from './useRefsQuery';
 export * from './useRefQuery';
 export * from './useStoresQuery';
 export * from './useStoreQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

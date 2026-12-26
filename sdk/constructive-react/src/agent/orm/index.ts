@@ -9,19 +9,24 @@ import { AgentModel } from './models/agent';
 import { AgentEventModel } from './models/agentEvent';
 import { AgentMessageModel } from './models/agentMessage';
 import { AgentPersonaModel } from './models/agentPersona';
+import { AgentPersonaResourceModel } from './models/agentPersonaResource';
 import { AgentPlanModel } from './models/agentPlan';
 import { AgentPromptModel } from './models/agentPrompt';
 import { AgentResourceChunkModel } from './models/agentResourceChunk';
 import { AgentResourceModel } from './models/agentResource';
+import { AgentResourceFileModel } from './models/agentResourceFile';
+import { AgentResourceRepositoryModel } from './models/agentResourceRepository';
 import { AgentRunModel } from './models/agentRun';
 import { AgentRunWorkspaceModel } from './models/agentRunWorkspace';
 import { AgentTaskModel } from './models/agentTask';
 import { AgentThreadModel } from './models/agentThread';
 import { AgentThreadParticipantModel } from './models/agentThreadParticipant';
+import { AgentThreadReadModel } from './models/agentThreadRead';
 import { OrgAgentModel } from './models/orgAgent';
 import { OrgAgentEventModel } from './models/orgAgentEvent';
 import { OrgAgentMessageModel } from './models/orgAgentMessage';
 import { OrgAgentPersonaModel } from './models/orgAgentPersona';
+import { OrgAgentPersonaResourceModel } from './models/orgAgentPersonaResource';
 import { OrgAgentPlanModel } from './models/orgAgentPlan';
 import { OrgAgentPromptModel } from './models/orgAgentPrompt';
 import { OrgAgentResourceChunkModel } from './models/orgAgentResourceChunk';
@@ -30,24 +35,30 @@ import { OrgAgentRunModel } from './models/orgAgentRun';
 import { OrgAgentRunWorkspaceModel } from './models/orgAgentRunWorkspace';
 import { OrgAgentTaskModel } from './models/orgAgentTask';
 import { OrgAgentThreadModel } from './models/orgAgentThread';
+import { OrgAgentThreadReadModel } from './models/orgAgentThreadRead';
 import { PlatformAgentModel } from './models/platformAgent';
 import { PlatformAgentEventModel } from './models/platformAgentEvent';
 import { PlatformAgentMessageModel } from './models/platformAgentMessage';
 import { PlatformAgentPersonaModel } from './models/platformAgentPersona';
+import { PlatformAgentPersonaResourceModel } from './models/platformAgentPersonaResource';
 import { PlatformAgentPlanModel } from './models/platformAgentPlan';
 import { PlatformAgentPromptModel } from './models/platformAgentPrompt';
 import { PlatformAgentResourceChunkModel } from './models/platformAgentResourceChunk';
 import { PlatformAgentResourceModel } from './models/platformAgentResource';
+import { PlatformAgentResourceFileModel } from './models/platformAgentResourceFile';
+import { PlatformAgentResourceRepositoryModel } from './models/platformAgentResourceRepository';
 import { PlatformAgentRunModel } from './models/platformAgentRun';
 import { PlatformAgentRunWorkspaceModel } from './models/platformAgentRunWorkspace';
 import { PlatformAgentTaskModel } from './models/platformAgentTask';
 import { PlatformAgentThreadModel } from './models/platformAgentThread';
+import { PlatformAgentThreadReadModel } from './models/platformAgentThreadRead';
 import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
 export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
@@ -81,19 +92,24 @@ export function createClient(config: OrmClientConfig) {
     agentEvent: new AgentEventModel(client),
     agentMessage: new AgentMessageModel(client),
     agentPersona: new AgentPersonaModel(client),
+    agentPersonaResource: new AgentPersonaResourceModel(client),
     agentPlan: new AgentPlanModel(client),
     agentPrompt: new AgentPromptModel(client),
     agentResourceChunk: new AgentResourceChunkModel(client),
     agentResource: new AgentResourceModel(client),
+    agentResourceFile: new AgentResourceFileModel(client),
+    agentResourceRepository: new AgentResourceRepositoryModel(client),
     agentRun: new AgentRunModel(client),
     agentRunWorkspace: new AgentRunWorkspaceModel(client),
     agentTask: new AgentTaskModel(client),
     agentThread: new AgentThreadModel(client),
     agentThreadParticipant: new AgentThreadParticipantModel(client),
+    agentThreadRead: new AgentThreadReadModel(client),
     orgAgent: new OrgAgentModel(client),
     orgAgentEvent: new OrgAgentEventModel(client),
     orgAgentMessage: new OrgAgentMessageModel(client),
     orgAgentPersona: new OrgAgentPersonaModel(client),
+    orgAgentPersonaResource: new OrgAgentPersonaResourceModel(client),
     orgAgentPlan: new OrgAgentPlanModel(client),
     orgAgentPrompt: new OrgAgentPromptModel(client),
     orgAgentResourceChunk: new OrgAgentResourceChunkModel(client),
@@ -102,18 +118,23 @@ export function createClient(config: OrmClientConfig) {
     orgAgentRunWorkspace: new OrgAgentRunWorkspaceModel(client),
     orgAgentTask: new OrgAgentTaskModel(client),
     orgAgentThread: new OrgAgentThreadModel(client),
+    orgAgentThreadRead: new OrgAgentThreadReadModel(client),
     platformAgent: new PlatformAgentModel(client),
     platformAgentEvent: new PlatformAgentEventModel(client),
     platformAgentMessage: new PlatformAgentMessageModel(client),
     platformAgentPersona: new PlatformAgentPersonaModel(client),
+    platformAgentPersonaResource: new PlatformAgentPersonaResourceModel(client),
     platformAgentPlan: new PlatformAgentPlanModel(client),
     platformAgentPrompt: new PlatformAgentPromptModel(client),
     platformAgentResourceChunk: new PlatformAgentResourceChunkModel(client),
     platformAgentResource: new PlatformAgentResourceModel(client),
+    platformAgentResourceFile: new PlatformAgentResourceFileModel(client),
+    platformAgentResourceRepository: new PlatformAgentResourceRepositoryModel(client),
     platformAgentRun: new PlatformAgentRunModel(client),
     platformAgentRunWorkspace: new PlatformAgentRunWorkspaceModel(client),
     platformAgentTask: new PlatformAgentTaskModel(client),
     platformAgentThread: new PlatformAgentThreadModel(client),
+    platformAgentThreadRead: new PlatformAgentThreadReadModel(client),
     query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };

@@ -7,7 +7,7 @@ React Query mutation hook for sendPhoneVerificationCode
 ## Usage
 
 ```typescript
-const { mutate } = useSendPhoneVerificationCodeMutation(); mutate({ input: { phone: '<String>' } });
+const { mutate } = useSendPhoneVerificationCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { phone: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSendPhoneVerificationCodeMutation(); mutate({ input: { pho
 ### Use useSendPhoneVerificationCodeMutation
 
 ```typescript
-const { mutate, isLoading } = useSendPhoneVerificationCodeMutation();
+const { mutate, isPending } = useSendPhoneVerificationCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { phone: '<String>' } });
 ```

@@ -19,12 +19,14 @@ import {
   cryptoAddressKeys,
   emailKeys,
   identityProviderKeys,
+  listTrustedDevicesRecordKeys,
   orgApiKeyListKeys,
   phoneNumberKeys,
   principalKeys,
   principalEntityKeys,
   principalScopeOverrideKeys,
   roleTypeKeys,
+  stepUpOptionsRecordKeys,
   userConnectedAccountKeys,
   userKeys,
   userSettingKeys,
@@ -114,6 +116,23 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: identityProviderKeys.detail(id),
+      }),
+  },
+  /** Invalidate listTrustedDevicesRecord queries */ listTrustedDevicesRecord: {
+    /** Invalidate all listTrustedDevicesRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: listTrustedDevicesRecordKeys.all,
+      }),
+    /** Invalidate listTrustedDevicesRecord list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: listTrustedDevicesRecordKeys.lists(),
+      }),
+    /** Invalidate a specific listTrustedDevicesRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: listTrustedDevicesRecordKeys.detail(id),
       }),
   },
   /** Invalidate orgApiKeyList queries */ orgApiKeyList: {
@@ -213,6 +232,23 @@ export const invalidate = {
     /** Invalidate a specific roleType */ detail: (queryClient: QueryClient, id: string | number) =>
       queryClient.invalidateQueries({
         queryKey: roleTypeKeys.detail(id),
+      }),
+  },
+  /** Invalidate stepUpOptionsRecord queries */ stepUpOptionsRecord: {
+    /** Invalidate all stepUpOptionsRecord queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: stepUpOptionsRecordKeys.all,
+      }),
+    /** Invalidate stepUpOptionsRecord list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: stepUpOptionsRecordKeys.lists(),
+      }),
+    /** Invalidate a specific stepUpOptionsRecord */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: stepUpOptionsRecordKeys.detail(id),
       }),
   },
   /** Invalidate userConnectedAccount queries */ userConnectedAccount: {
@@ -339,6 +375,14 @@ export const remove = {
       queryKey: identityProviderKeys.detail(id),
     });
   },
+  /** Remove listTrustedDevicesRecord from cache */ listTrustedDevicesRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: listTrustedDevicesRecordKeys.detail(id),
+    });
+  },
   /** Remove orgApiKeyList from cache */ orgApiKeyList: (
     queryClient: QueryClient,
     id: string | number
@@ -379,6 +423,14 @@ export const remove = {
   /** Remove roleType from cache */ roleType: (queryClient: QueryClient, id: string | number) => {
     queryClient.removeQueries({
       queryKey: roleTypeKeys.detail(id),
+    });
+  },
+  /** Remove stepUpOptionsRecord from cache */ stepUpOptionsRecord: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: stepUpOptionsRecordKeys.detail(id),
     });
   },
   /** Remove userConnectedAccount from cache */ userConnectedAccount: (

@@ -1,13 +1,13 @@
 ---
 name: orm-config
-description: ORM client for the config API — provides typed CRUD operations for 9 tables and 21 custom operations
+description: ORM client for the config API — provides typed CRUD operations for 9 tables and 23 custom operations
 ---
 
 # orm-config
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the config API — provides typed CRUD operations for 9 tables and 21 custom operations
+ORM client for the config API — provides typed CRUD operations for 9 tables and 23 custom operations
 
 ## Usage
 
@@ -46,6 +46,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [platform-internal-secret](references/platform-internal-secret.md)
 - [platform-secret](references/platform-secret.md)
 - [secret](references/secret.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [internal-secrets-del](references/internal-secrets-del.md)
 - [internal-secrets-remove-array](references/internal-secrets-remove-array.md)
 - [internal-secrets-rotate](references/internal-secrets-rotate.md)

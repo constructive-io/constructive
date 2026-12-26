@@ -7,7 +7,7 @@ React Query mutation hook for resetPassword
 ## Usage
 
 ```typescript
-const { mutate } = useResetPasswordMutation(); mutate({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } });
+const { mutate } = useResetPasswordMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useResetPasswordMutation(); mutate({ input: { newPassword: '<
 ### Use useResetPasswordMutation
 
 ```typescript
-const { mutate, isLoading } = useResetPasswordMutation();
+const { mutate, isPending } = useResetPasswordMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } });
 ```

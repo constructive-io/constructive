@@ -12,7 +12,7 @@ csdk billing-balance list --where.<field>.<op> <value> --orderBy <values>
 csdk billing-balance list --limit 10 --after <cursor>
 csdk billing-balance find-first --where.<field>.<op> <value>
 csdk billing-balance get --id <UUID>
-csdk billing-balance update --id <UUID> [--currentUsage <BigFloat>] [--effectiveLimit <BigFloat>] [--entityId <UUID>] [--meterSlug <String>] [--nextExpiresAt <Datetime>] [--periodCredits <BigFloat>] [--periodStart <Datetime>] [--planLimit <BigFloat>] [--purchasedCredits <BigFloat>] [--rolloverCredits <BigFloat>]
+csdk billing-balance update --id <UUID> [--allowOverflow <Boolean>] [--currentUsage <BigFloat>] [--effectiveLimit <BigFloat>] [--entityId <UUID>] [--meterSlug <String>] [--monthlySpendLimit <BigFloat>] [--monthlySpendUsed <BigFloat>] [--nextExpiresAt <Datetime>] [--periodCredits <BigFloat>] [--periodStart <Datetime>] [--planLimit <BigFloat>] [--purchasedCredits <BigFloat>] [--rolloverCredits <BigFloat>] [--spendPeriodStart <Datetime>]
 csdk billing-balance delete --id <UUID>
 ```
 

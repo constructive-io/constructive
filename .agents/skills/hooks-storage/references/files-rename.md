@@ -7,7 +7,7 @@ React Query mutation hook for filesRename
 ## Usage
 
 ```typescript
-const { mutate } = useFilesRenameMutation(); mutate({ input: { fileId: '<UUID>', newFilename: '<String>' } });
+const { mutate } = useFilesRenameMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { fileId: '<UUID>', newFilename: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useFilesRenameMutation(); mutate({ input: { fileId: '<UUID>',
 ### Use useFilesRenameMutation
 
 ```typescript
-const { mutate, isLoading } = useFilesRenameMutation();
+const { mutate, isPending } = useFilesRenameMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { fileId: '<UUID>', newFilename: '<String>' } });
 ```

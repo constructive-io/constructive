@@ -1,13 +1,13 @@
 ---
 name: orm-auth
-description: ORM client for the auth API — provides typed CRUD operations for 15 tables and 71 custom operations
+description: ORM client for the auth API — provides typed CRUD operations for 17 tables and 76 custom operations
 ---
 
 # orm-auth
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-ORM client for the auth API — provides typed CRUD operations for 15 tables and 71 custom operations
+ORM client for the auth API — provides typed CRUD operations for 17 tables and 76 custom operations
 
 ## Usage
 
@@ -15,7 +15,7 @@ ORM client for the auth API — provides typed CRUD operations for 15 tables and
 // Import the ORM client
 import { db } from './orm';
 
-// Available models: auditLogAuth, cryptoAddress, email, identityProvider, orgApiKeyList, phoneNumber, principal, principalEntity, ...
+// Available models: auditLogAuth, cryptoAddress, email, identityProvider, listTrustedDevicesRecord, orgApiKeyList, phoneNumber, principal, ...
 db.<model>.findMany({ select: { id: true } }).execute()
 db.<model>.findOne({ id: '<UUID>', select: { id: true } }).execute()
 db.<model>.create({ data: { ... }, select: { id: true } }).execute()
@@ -41,12 +41,14 @@ See the `references/` directory for detailed per-entity API documentation:
 - [crypto-address](references/crypto-address.md)
 - [email](references/email.md)
 - [identity-provider](references/identity-provider.md)
+- [list-trusted-devices-record](references/list-trusted-devices-record.md)
 - [org-api-key-list](references/org-api-key-list.md)
 - [phone-number](references/phone-number.md)
 - [principal](references/principal.md)
 - [principal-entity](references/principal-entity.md)
 - [principal-scope-override](references/principal-scope-override.md)
 - [role-type](references/role-type.md)
+- [step-up-options-record](references/step-up-options-record.md)
 - [user-connected-account](references/user-connected-account.md)
 - [user](references/user.md)
 - [user-setting](references/user-setting.md)
@@ -56,7 +58,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [current-user](references/current-user.md)
 - [current-user-agent](references/current-user-agent.md)
 - [current-user-id](references/current-user-id.md)
+- [embed-text](references/embed-text.md)
 - [get-mfa-status](references/get-mfa-status.md)
+- [rag-query](references/rag-query.md)
 - [require-step-up](references/require-step-up.md)
 - [sign-in-options](references/sign-in-options.md)
 - [verify-email-password-required](references/verify-email-password-required.md)
@@ -85,6 +89,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [ensure-auth-csrf](references/ensure-auth-csrf.md)
 - [exchange-native-handoff](references/exchange-native-handoff.md)
 - [extend-token-expires](references/extend-token-expires.md)
+- [forget-trusted-device](references/forget-trusted-device.md)
 - [forgot-password](references/forgot-password.md)
 - [generate-backup-codes](references/generate-backup-codes.md)
 - [link-identity](references/link-identity.md)
@@ -116,10 +121,12 @@ See the `references/` directory for detailed per-entity API documentation:
 - [sign-up](references/sign-up.md)
 - [sign-up-magic-link](references/sign-up-magic-link.md)
 - [sign-up-sms](references/sign-up-sms.md)
+- [trust-device](references/trust-device.md)
 - [update-principal](references/update-principal.md)
 - [verify-email](references/verify-email.md)
 - [verify-email-handoff](references/verify-email-handoff.md)
 - [verify-password](references/verify-password.md)
 - [verify-phone](references/verify-phone.md)
 - [verify-step-up-code](references/verify-step-up-code.md)
+- [verify-step-up-proof](references/verify-step-up-proof.md)
 - [verify-totp](references/verify-totp.md)

@@ -2208,6 +2208,8 @@ export interface PlatformProposalsChunk {
   /** VECTOR distance when searching `embedding`. Returns null when no vector search filter is active. */
   embeddingVectorDistance?: number | null;
   id: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string | null;
   metadata?: Record<string, unknown> | null;
   platformProposalsId?: string | null;
   /** Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active. */
@@ -3033,6 +3035,8 @@ export interface ProposalsChunk {
   /** VECTOR distance when searching `embedding`. Returns null when no vector search filter is active. */
   embeddingVectorDistance?: number | null;
   id: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string | null;
   metadata?: Record<string, unknown> | null;
   proposalsId?: string | null;
   /** Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active. */
@@ -5810,6 +5814,7 @@ export type PlatformProposalsChunkSelect = {
   embedding?: boolean;
   embeddingVectorDistance?: boolean;
   id?: boolean;
+  langCode?: boolean;
   metadata?: boolean;
   platformProposalsId?: boolean;
   searchScore?: boolean;
@@ -6594,6 +6599,7 @@ export type ProposalsChunkSelect = {
   embedding?: boolean;
   embeddingVectorDistance?: boolean;
   id?: boolean;
+  langCode?: boolean;
   metadata?: boolean;
   proposalsId?: boolean;
   searchScore?: boolean;
@@ -9934,6 +9940,8 @@ export interface PlatformProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -11306,6 +11314,8 @@ export interface ProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -14529,6 +14539,8 @@ export type PlatformProposalsChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -15605,6 +15617,8 @@ export type ProposalsChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -19031,6 +19045,7 @@ export interface CreatePlatformProposalsChunkInput {
     chunkIndex?: number;
     embedding?: number[];
     embeddingText?: string;
+    langCode?: string;
     metadata?: Record<string, unknown>;
     platformProposalsId: string;
   };
@@ -19041,6 +19056,7 @@ export interface PlatformProposalsChunkPatch {
   chunkIndex?: number | null;
   embedding?: number[] | null;
   embeddingText?: string | null;
+  langCode?: string | null;
   metadata?: Record<string, unknown> | null;
   platformProposalsId?: string | null;
 }
@@ -20094,6 +20110,7 @@ export interface CreateProposalsChunkInput {
     databaseId?: string;
     embedding?: number[];
     embeddingText?: string;
+    langCode?: string;
     metadata?: Record<string, unknown>;
     proposalsId: string;
   };
@@ -20105,6 +20122,7 @@ export interface ProposalsChunkPatch {
   databaseId?: string | null;
   embedding?: number[] | null;
   embeddingText?: string | null;
+  langCode?: string | null;
   metadata?: Record<string, unknown> | null;
   proposalsId?: string | null;
 }
@@ -24868,6 +24886,8 @@ export interface PlatformProposalsChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: Record<string, unknown>;
   platformProposalsId: string;
   updatedAt?: string;
@@ -25487,6 +25507,8 @@ export interface ProposalsChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: Record<string, unknown>;
   proposalsId: string;
   updatedAt?: string;
@@ -28366,6 +28388,8 @@ export interface PlatformProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -29019,6 +29043,8 @@ export interface ProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -30190,7 +30216,34 @@ export interface FullTextFilter {
   /** Not included in the specified list. */
   notIn?: string[];
 }
+/** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
+};
 export interface AddEdgePayload {
   clientMutationId?: string | null;
   result?: string | null;
@@ -35645,6 +35698,26 @@ export type ResourceRequirementSelect = {
   name?: boolean;
   provider?: boolean;
   required?: boolean;
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 /** A `DatabaseGraphCommit` edge in the connection. */
 export interface DatabaseGraphCommitEdge {

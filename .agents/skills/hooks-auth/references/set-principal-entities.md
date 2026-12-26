@@ -7,7 +7,7 @@ React Query mutation hook for setPrincipalEntities
 ## Usage
 
 ```typescript
-const { mutate } = useSetPrincipalEntitiesMutation(); mutate({ input: { entityIds: '<UUID>', principalId: '<UUID>' } });
+const { mutate } = useSetPrincipalEntitiesMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { entityIds: '<UUID>', principalId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSetPrincipalEntitiesMutation(); mutate({ input: { entityId
 ### Use useSetPrincipalEntitiesMutation
 
 ```typescript
-const { mutate, isLoading } = useSetPrincipalEntitiesMutation();
+const { mutate, isPending } = useSetPrincipalEntitiesMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { entityIds: '<UUID>', principalId: '<UUID>' } });
 ```

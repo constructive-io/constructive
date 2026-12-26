@@ -21,17 +21,21 @@ import type {
 } from '../../orm/input-types';
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
+  allowOverflow: 'boolean',
   currentUsage: 'bigint',
   effectiveLimit: 'bigint',
   entityId: 'uuid',
   id: 'uuid',
   meterSlug: 'string',
+  monthlySpendLimit: 'bigint',
+  monthlySpendUsed: 'bigint',
   nextExpiresAt: 'string',
   periodCredits: 'bigint',
   periodStart: 'string',
   planLimit: 'bigint',
   purchasedCredits: 'bigint',
   rolloverCredits: 'bigint',
+  spendPeriodStart: 'string',
 };
 const usage =
   '\nbilling-balance <command>\n\nCommands:\n  list                  List billingBalance records\n  find-first            Find first matching billingBalance record\n  create                Create a new billingBalance\n\nList Options:\n  --limit <n>           Max number of records to return (forward pagination)\n  --last <n>            Number of records from the end (backward pagination)\n  --after <cursor>      Cursor for forward pagination\n  --before <cursor>     Cursor for backward pagination\n  --offset <n>          Number of records to skip\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.name.equalTo foo)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\nFind-First Options:\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.status.equalTo active)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\n  --help, -h            Show this help message\n';
@@ -76,17 +80,21 @@ async function handleTableSubcommand(
 async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inquirerer) {
   try {
     const defaultSelect = {
+      allowOverflow: true,
       currentUsage: true,
       effectiveLimit: true,
       entityId: true,
       id: true,
       meterSlug: true,
+      monthlySpendLimit: true,
+      monthlySpendUsed: true,
       nextExpiresAt: true,
       periodCredits: true,
       periodStart: true,
       planLimit: true,
       purchasedCredits: true,
       rolloverCredits: true,
+      spendPeriodStart: true,
     };
     const findManyArgs = parseFindManyArgs<
       FindManyArgs<BillingBalanceSelect, BillingBalanceFilter, BillingBalanceOrderBy> & {
@@ -107,17 +115,21 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
 async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter: Inquirerer) {
   try {
     const defaultSelect = {
+      allowOverflow: true,
       currentUsage: true,
       effectiveLimit: true,
       entityId: true,
       id: true,
       meterSlug: true,
+      monthlySpendLimit: true,
+      monthlySpendUsed: true,
       nextExpiresAt: true,
       periodCredits: true,
       periodStart: true,
       planLimit: true,
       purchasedCredits: true,
       rolloverCredits: true,
+      spendPeriodStart: true,
     };
     const findFirstArgs = parseFindFirstArgs<
       FindFirstArgs<BillingBalanceSelect, BillingBalanceFilter, BillingBalanceOrderBy> & {

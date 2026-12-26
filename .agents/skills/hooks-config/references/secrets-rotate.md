@@ -7,7 +7,7 @@ React Query mutation hook for _secretsRotate
 ## Usage
 
 ```typescript
-const { mutate } = use_secretsRotateMutation(); mutate({ input: '<_SecretsRotateInput>' });
+const { mutate } = use_secretsRotateMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<_SecretsRotateInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = use_secretsRotateMutation(); mutate({ input: '<_SecretsRotate
 ### Use use_secretsRotateMutation
 
 ```typescript
-const { mutate, isLoading } = use_secretsRotateMutation();
+const { mutate, isPending } = use_secretsRotateMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<_SecretsRotateInput>' });
 ```

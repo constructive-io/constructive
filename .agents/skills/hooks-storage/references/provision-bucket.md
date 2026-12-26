@@ -12,7 +12,7 @@ errors.
 ## Usage
 
 ```typescript
-const { mutate } = useProvisionBucketMutation(); mutate({ input: { bucketKey: '<String>', ownerId: '<UUID>' } });
+const { mutate } = useProvisionBucketMutation({ selection: { fields: { bucketId: true, bucketKey: true, physicalName: true, provisionRequestedAt: true } } }); mutate({ input: { bucketKey: '<String>', ownerId: '<UUID>' } });
 ```
 
 ## Examples
@@ -20,6 +20,6 @@ const { mutate } = useProvisionBucketMutation(); mutate({ input: { bucketKey: '<
 ### Use useProvisionBucketMutation
 
 ```typescript
-const { mutate, isLoading } = useProvisionBucketMutation();
+const { mutate, isPending } = useProvisionBucketMutation({ selection: { fields: { bucketId: true, bucketKey: true, physicalName: true, provisionRequestedAt: true } } });
 mutate({ input: { bucketKey: '<String>', ownerId: '<UUID>' } });
 ```

@@ -7,7 +7,7 @@ React Query query hook for orgCapabilitiesGetMaskByNames
 ## Usage
 
 ```typescript
-useOrgCapabilitiesGetMaskByNamesQuery({ names: '<String>' })
+useOrgCapabilitiesGetMaskByNamesQuery({ variables: { names: '<String>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useOrgCapabilitiesGetMaskByNamesQuery({ names: '<String>' })
 ### Use useOrgCapabilitiesGetMaskByNamesQuery
 
 ```typescript
-const { data, isLoading } = useOrgCapabilitiesGetMaskByNamesQuery({ names: '<String>' });
+const { data, isLoading } = useOrgCapabilitiesGetMaskByNamesQuery({ variables: { names: '<String>' } });
 ```

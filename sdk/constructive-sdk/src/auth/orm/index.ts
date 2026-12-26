@@ -9,12 +9,14 @@ import { AuditLogAuthModel } from './models/auditLogAuth';
 import { CryptoAddressModel } from './models/cryptoAddress';
 import { EmailModel } from './models/email';
 import { IdentityProviderModel } from './models/identityProvider';
+import { ListTrustedDevicesRecordModel } from './models/listTrustedDevicesRecord';
 import { OrgApiKeyListModel } from './models/orgApiKeyList';
 import { PhoneNumberModel } from './models/phoneNumber';
 import { PrincipalModel } from './models/principal';
 import { PrincipalEntityModel } from './models/principalEntity';
 import { PrincipalScopeOverrideModel } from './models/principalScopeOverride';
 import { RoleTypeModel } from './models/roleType';
+import { StepUpOptionsRecordModel } from './models/stepUpOptionsRecord';
 import { UserConnectedAccountModel } from './models/userConnectedAccount';
 import { UserModel } from './models/user';
 import { UserSettingModel } from './models/userSetting';
@@ -26,6 +28,7 @@ export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from 
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
 export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
@@ -59,12 +62,14 @@ export function createClient(config: OrmClientConfig) {
     cryptoAddress: new CryptoAddressModel(client),
     email: new EmailModel(client),
     identityProvider: new IdentityProviderModel(client),
+    listTrustedDevicesRecord: new ListTrustedDevicesRecordModel(client),
     orgApiKeyList: new OrgApiKeyListModel(client),
     phoneNumber: new PhoneNumberModel(client),
     principal: new PrincipalModel(client),
     principalEntity: new PrincipalEntityModel(client),
     principalScopeOverride: new PrincipalScopeOverrideModel(client),
     roleType: new RoleTypeModel(client),
+    stepUpOptionsRecord: new StepUpOptionsRecordModel(client),
     userConnectedAccount: new UserConnectedAccountModel(client),
     user: new UserModel(client),
     userSetting: new UserSettingModel(client),

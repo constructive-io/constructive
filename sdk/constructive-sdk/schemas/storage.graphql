@@ -1,3 +1,51 @@
+enum ArtifactStatus {
+  FAILED
+  PENDING
+  READY
+}
+
+"""
+A filter to be used against ArtifactStatus fields. All fields are combined with a logical ‘and.’
+"""
+input ArtifactStatusFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: ArtifactStatus
+
+  """Equal to the specified value."""
+  equalTo: ArtifactStatus
+
+  """Greater than the specified value."""
+  greaterThan: ArtifactStatus
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: ArtifactStatus
+
+  """Included in the specified list."""
+  in: [ArtifactStatus!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: ArtifactStatus
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: ArtifactStatus
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: ArtifactStatus
+
+  """Not equal to the specified value."""
+  notEqualTo: ArtifactStatus
+
+  """Not included in the specified list."""
+  notIn: [ArtifactStatus!]
+}
+
 """
 A signed eight-byte integer. The upper big integer values are greater than the
 max value for a JavaScript number. Therefore all big integers will be output as
@@ -709,6 +757,41 @@ type CreateBucketPayload {
   query: Query
 }
 
+"""All input for the create `OrgBucket` mutation."""
+input CreateOrgBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `OrgBucket` to be created by this mutation."""
+  orgBucket: OrgBucketInput!
+}
+
+"""The output of our create `OrgBucket` mutation."""
+type CreateOrgBucketPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgBucket` that was created by this mutation."""
+  orgBucket: OrgBucket
+
+  """An edge for our `OrgBucket`. May be used by Relay 1."""
+  orgBucketEdge(
+    """The method to use when ordering `OrgBucket`."""
+    orderBy: [OrgBucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgBucketEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the create `PlatformBucket` mutation."""
 input CreatePlatformBucketInput {
   """
@@ -864,6 +947,72 @@ type DeleteFilePayload {
   query: Query
 }
 
+"""All input for the `deleteOrgBucket` mutation."""
+input DeleteOrgBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgBucket` mutation."""
+type DeleteOrgBucketPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgBucket` that was deleted by this mutation."""
+  orgBucket: OrgBucket
+
+  """An edge for our `OrgBucket`. May be used by Relay 1."""
+  orgBucketEdge(
+    """The method to use when ordering `OrgBucket`."""
+    orderBy: [OrgBucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgBucketEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteOrgFile` mutation."""
+input DeleteOrgFileInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `OrgFile` mutation."""
+type DeleteOrgFilePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgFile` that was deleted by this mutation."""
+  orgFile: OrgFile
+
+  """An edge for our `OrgFile`. May be used by Relay 1."""
+  orgFileEdge(
+    """The method to use when ordering `OrgFile`."""
+    orderBy: [OrgFileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgFileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `deletePlatformBucket` mutation."""
 input DeletePlatformBucketInput {
   """
@@ -930,6 +1079,15 @@ type DeletePlatformFilePayload {
   query: Query
 }
 
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
+}
+
 """
 Individual file records within buckets, with immutable identity fields and mutable metadata
 """
@@ -939,6 +1097,20 @@ type File {
   """
   actorId: UUID!
 
+  """
+  The artifact of one kind made from this file, whatever its status. Null when the file has none.
+  """
+  artifact(
+    """Kind of artifact, as its ProcessArtifact node names it."""
+    kind: String!
+
+    """Language of the artifact. Omit for the one made first."""
+    langCode: String
+
+    """Name of the artifact, for a kind that makes several per file."""
+    name: String = ""
+  ): FilesArtifact
+
   """Reads a single `Bucket` that is related to this `File`."""
   bucket: Bucket
 
@@ -946,6 +1118,9 @@ type File {
   Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
   """
   bucketId: UUID!
+  chunksCount: Int
+  chunksError: String
+  chunksStatus: String
 
   """
   SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
@@ -968,6 +1143,14 @@ type File {
     """
     version: String
   ): String
+  embedding: Vector
+  embeddingModel: String
+  embeddingUpdatedAt: Datetime
+
+  """
+  VECTOR distance when searching `embedding`. Returns null when no vector search filter is active.
+  """
+  embeddingVectorDistance: Float
 
   """
   When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
@@ -979,6 +1162,64 @@ type File {
   Original filename provided by the uploader. Used for display and Content-Disposition header on download.
   """
   filename: String
+
+  """Reads and enables pagination through a set of `FilesArtifact`."""
+  filesArtifactsByFilesId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FilesArtifact`."""
+    orderBy: [FilesArtifactOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FilesArtifactFilter
+  ): FilesArtifactConnection!
+
+  """Reads and enables pagination through a set of `FilesChunk`."""
+  filesChunksByFilesId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FilesChunk`."""
+    orderBy: [FilesChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FilesChunkFilter
+  ): FilesChunkConnection!
   id: UUID!
 
   """
@@ -1015,6 +1256,11 @@ type File {
   Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
   """
   rejectionReason: String
+
+  """
+  Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active.
+  """
+  searchScore: Float
 
   """File size in bytes. Immutable after INSERT."""
   size: BigInt!
@@ -1091,6 +1337,15 @@ input FileFilter {
   """Filter by the object’s `bucketId` field."""
   bucketId: UUIDFilter
 
+  """Filter by the object’s `chunksCount` field."""
+  chunksCount: IntFilter
+
+  """Filter by the object’s `chunksError` field."""
+  chunksError: StringFilter
+
+  """Filter by the object’s `chunksStatus` field."""
+  chunksStatus: StringFilter
+
   """Filter by the object’s `contentHash` field."""
   contentHash: StringFilter
 
@@ -1103,11 +1358,32 @@ input FileFilter {
   """Filter by the object’s `description` field."""
   description: StringFilter
 
+  """Filter by the object’s `embedding` field."""
+  embedding: VectorFilter
+
+  """Filter by the object’s `embeddingModel` field."""
+  embeddingModel: StringFilter
+
+  """Filter by the object’s `embeddingUpdatedAt` field."""
+  embeddingUpdatedAt: DatetimeFilter
+
   """Filter by the object’s `expiryEnqueuedAt` field."""
   expiryEnqueuedAt: DatetimeFilter
 
   """Filter by the object’s `filename` field."""
   filename: StringFilter
+
+  """Filter by the object’s `filesArtifactsByFilesId` relation."""
+  filesArtifactsByFilesId: FileToManyFilesArtifactFilter
+
+  """`filesArtifactsByFilesId` exist."""
+  filesArtifactsByFilesIdExist: Boolean
+
+  """Filter by the object’s `filesChunksByFilesId` relation."""
+  filesChunksByFilesId: FileToManyFilesChunkFilter
+
+  """`filesChunksByFilesId` exist."""
+  filesChunksByFilesIdExist: Boolean
 
   """Filter by the object’s `id` field."""
   id: UUIDFilter
@@ -1153,6 +1429,9 @@ input FileFilter {
 
   """Filter by the object’s `upload` field."""
   upload: ConstructiveInternalTypeUploadFilter
+
+  """VECTOR search on the `embedding` column."""
+  vectorEmbedding: VectorNearbyInput
 }
 
 """Methods to use when ordering `File`."""
@@ -1161,6 +1440,12 @@ enum FileOrderBy {
   ACTOR_ID_DESC
   BUCKET_ID_ASC
   BUCKET_ID_DESC
+  CHUNKS_COUNT_ASC
+  CHUNKS_COUNT_DESC
+  CHUNKS_ERROR_ASC
+  CHUNKS_ERROR_DESC
+  CHUNKS_STATUS_ASC
+  CHUNKS_STATUS_DESC
   CONTENT_HASH_ASC
   CONTENT_HASH_DESC
   CREATED_AT_ASC
@@ -1169,6 +1454,14 @@ enum FileOrderBy {
   DATABASE_ID_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  EMBEDDING_ASC
+  EMBEDDING_DESC
+  EMBEDDING_MODEL_ASC
+  EMBEDDING_MODEL_DESC
+  EMBEDDING_UPDATED_AT_ASC
+  EMBEDDING_UPDATED_AT_DESC
+  EMBEDDING_VECTOR_DISTANCE_ASC
+  EMBEDDING_VECTOR_DISTANCE_DESC
   EXPIRY_ENQUEUED_AT_ASC
   EXPIRY_ENQUEUED_AT_DESC
   FILENAME_ASC
@@ -1192,6 +1485,8 @@ enum FileOrderBy {
   PROMOTED_AT_DESC
   REJECTION_REASON_ASC
   REJECTION_REASON_DESC
+  SEARCH_SCORE_ASC
+  SEARCH_SCORE_DESC
   SIZE_ASC
   SIZE_DESC
   STATUS_ASC
@@ -1227,6 +1522,12 @@ input FilePatch {
 
   """Human-readable description or alt text for the file (mutable)"""
   description: String
+  embedding: Vector
+
+  """
+  Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  embeddingText: String
 
   """
   When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
@@ -1342,6 +1643,34 @@ input FileStatusFilter {
   notIn: [FileStatus!]
 }
 
+"""
+A filter to be used against many `FilesArtifact` object types. All fields are combined with a logical ‘and.’
+"""
+input FileToManyFilesArtifactFilter {
+  """Filters to entities where every related entity matches."""
+  every: FilesArtifactFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FilesArtifactFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FilesArtifactFilter
+}
+
+"""
+A filter to be used against many `FilesChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input FileToManyFilesChunkFilter {
+  """Filters to entities where every related entity matches."""
+  every: FilesChunkFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FilesChunkFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FilesChunkFilter
+}
+
 """One version rendered beside a file, with a URL to fetch it."""
 type FileVersion {
   format: String
@@ -1351,6 +1680,460 @@ type FileVersion {
   size: Int
   url: String!
   width: Int
+}
+
+"""
+Artifacts of constructive_storage_public.files: what machines made of a file, one row per kind, name and language
+"""
+type FilesArtifact {
+  """
+  Policy-required field derived from source table (used by AuthzRelatedMemberOwner)
+  """
+  actorId: UUID
+
+  """The artifact as text"""
+  content: String
+  createdAt: Datetime
+
+  """
+  The artifact as structured data (a table schema, word timings, page boxes)
+  """
+  data: JSON
+
+  """
+  Policy-required field derived from source table (used by AuthzRelatedEntityMembership)
+  """
+  databaseId: UUID
+
+  """Why the artifact failed"""
+  error: String
+
+  """Reads a single `File` that is related to this `FilesArtifact`."""
+  files: File
+
+  """Reads and enables pagination through a set of `FilesChunk`."""
+  filesChunksByArtifactId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FilesChunk`."""
+    orderBy: [FilesChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FilesChunkFilter
+  ): FilesChunkConnection!
+
+  """The file this artifact was made from"""
+  filesId: UUID!
+  id: UUID!
+
+  """
+  Policy-required field derived from source table (used by AuthzPublishable)
+  """
+  isPublic: Boolean
+
+  """
+  What the artifact is: card, description, ocr, transcript, text, table_schema, summary, or a kind the tenant defined
+  """
+  kind: String!
+
+  """
+  Text search configuration the content is written in (english, french, ...; simple when it has no language)
+  """
+  langCode: String!
+
+  """Model that produced the artifact"""
+  model: String
+
+  """
+  Tells apart several artifacts of one kind on one file (a sheet, a page range); empty when there is one
+  """
+  name: String!
+
+  """Hash of the parameters the artifact was produced with"""
+  paramsHash: String
+
+  """Version of the producing task"""
+  producerVersion: String
+
+  """Provider of that model"""
+  provider: String
+
+  """Content hash of the file the artifact was produced from"""
+  sourceContentHash: String
+
+  """pending, ready or failed"""
+  status: ArtifactStatus!
+
+  """Task that produced the artifact"""
+  taskIdentifier: String
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `FilesArtifact` values."""
+type FilesArtifactConnection {
+  """
+  A list of edges which contains the `FilesArtifact` and cursor to aid in pagination.
+  """
+  edges: [FilesArtifactEdge]!
+
+  """A list of `FilesArtifact` objects."""
+  nodes: [FilesArtifact]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `FilesArtifact` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `FilesArtifact` edge in the connection."""
+type FilesArtifactEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `FilesArtifact` at the end of the edge."""
+  node: FilesArtifact
+}
+
+"""
+A filter to be used against `FilesArtifact` object types. All fields are combined with a logical ‘and.’
+"""
+input FilesArtifactFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [FilesArtifactFilter!]
+
+  """Filter by the object’s `content` field."""
+  content: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `data` field."""
+  data: JSONFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `error` field."""
+  error: StringFilter
+
+  """Filter by the object’s `files` relation."""
+  files: FileFilter
+
+  """Filter by the object’s `filesChunksByArtifactId` relation."""
+  filesChunksByArtifactId: FilesArtifactToManyFilesChunkFilter
+
+  """`filesChunksByArtifactId` exist."""
+  filesChunksByArtifactIdExist: Boolean
+
+  """Filter by the object’s `filesId` field."""
+  filesId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringFilter
+
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
+  """Filter by the object’s `model` field."""
+  model: StringFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: FilesArtifactFilter
+
+  """Checks for any expressions in this list."""
+  or: [FilesArtifactFilter!]
+
+  """Filter by the object’s `paramsHash` field."""
+  paramsHash: StringFilter
+
+  """Filter by the object’s `producerVersion` field."""
+  producerVersion: StringFilter
+
+  """Filter by the object’s `provider` field."""
+  provider: StringFilter
+
+  """Filter by the object’s `sourceContentHash` field."""
+  sourceContentHash: StringFilter
+
+  """Filter by the object’s `status` field."""
+  status: ArtifactStatusFilter
+
+  """Filter by the object’s `taskIdentifier` field."""
+  taskIdentifier: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+}
+
+"""Methods to use when ordering `FilesArtifact`."""
+enum FilesArtifactOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  CONTENT_ASC
+  CONTENT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  DATA_ASC
+  DATA_DESC
+  ERROR_ASC
+  ERROR_DESC
+  FILES_ID_ASC
+  FILES_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KIND_ASC
+  KIND_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
+  MODEL_ASC
+  MODEL_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PARAMS_HASH_ASC
+  PARAMS_HASH_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PRODUCER_VERSION_ASC
+  PRODUCER_VERSION_DESC
+  PROVIDER_ASC
+  PROVIDER_DESC
+  SOURCE_CONTENT_HASH_ASC
+  SOURCE_CONTENT_HASH_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TASK_IDENTIFIER_ASC
+  TASK_IDENTIFIER_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+A filter to be used against many `FilesChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input FilesArtifactToManyFilesChunkFilter {
+  """Filters to entities where every related entity matches."""
+  every: FilesChunkFilter
+
+  """Filters to entities where no related entity matches."""
+  none: FilesChunkFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: FilesChunkFilter
+}
+
+type FilesChunk {
+  """
+  Policy-required field derived from source table (used by AuthzRelatedMemberOwner)
+  """
+  actorId: UUID
+
+  """Reads a single `FilesArtifact` that is related to this `FilesChunk`."""
+  artifact: FilesArtifact
+
+  """
+  The artifact this chunk was cut from; NULL for a chunk of the file's own text
+  """
+  artifactId: UUID
+  chunkIndex: Int!
+  content: String!
+  createdAt: Datetime
+
+  """
+  Policy-required field derived from source table (used by AuthzRelatedEntityMembership)
+  """
+  databaseId: UUID
+  embedding: Vector
+
+  """
+  VECTOR distance when searching `embedding`. Returns null when no vector search filter is active.
+  """
+  embeddingVectorDistance: Float
+
+  """Reads a single `File` that is related to this `FilesChunk`."""
+  files: File
+  filesId: UUID!
+  id: UUID!
+
+  """
+  Policy-required field derived from source table (used by AuthzPublishable)
+  """
+  isPublic: Boolean
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String!
+  metadata: JSON
+
+  """
+  Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active.
+  """
+  searchScore: Float
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `FilesChunk` values."""
+type FilesChunkConnection {
+  """
+  A list of edges which contains the `FilesChunk` and cursor to aid in pagination.
+  """
+  edges: [FilesChunkEdge]!
+
+  """A list of `FilesChunk` objects."""
+  nodes: [FilesChunk]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `FilesChunk` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `FilesChunk` edge in the connection."""
+type FilesChunkEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `FilesChunk` at the end of the edge."""
+  node: FilesChunk
+}
+
+"""
+A filter to be used against `FilesChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input FilesChunkFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [FilesChunkFilter!]
+
+  """Filter by the object’s `artifact` relation."""
+  artifact: FilesArtifactFilter
+
+  """A related `artifact` exists."""
+  artifactExists: Boolean
+
+  """Filter by the object’s `artifactId` field."""
+  artifactId: UUIDFilter
+
+  """Filter by the object’s `chunkIndex` field."""
+  chunkIndex: IntFilter
+
+  """Filter by the object’s `content` field."""
+  content: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `embedding` field."""
+  embedding: VectorFilter
+
+  """Filter by the object’s `files` relation."""
+  files: FileFilter
+
+  """Filter by the object’s `filesId` field."""
+  filesId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
+  """Filter by the object’s `metadata` field."""
+  metadata: JSONFilter
+
+  """Negates the expression."""
+  not: FilesChunkFilter
+
+  """Checks for any expressions in this list."""
+  or: [FilesChunkFilter!]
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """VECTOR search on the `embedding` column."""
+  vectorEmbedding: VectorNearbyInput
+}
+
+"""Methods to use when ordering `FilesChunk`."""
+enum FilesChunkOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ARTIFACT_ID_ASC
+  ARTIFACT_ID_DESC
+  CHUNK_INDEX_ASC
+  CHUNK_INDEX_DESC
+  CONTENT_ASC
+  CONTENT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  EMBEDDING_ASC
+  EMBEDDING_DESC
+  EMBEDDING_VECTOR_DISTANCE_ASC
+  EMBEDDING_VECTOR_DISTANCE_DESC
+  FILES_ID_ASC
+  FILES_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
+  METADATA_ASC
+  METADATA_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  SEARCH_SCORE_ASC
+  SEARCH_SCORE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
 }
 
 """All input for the `filesRename` mutation."""
@@ -1383,6 +2166,48 @@ type FilesRenamePayload {
   """
   query: Query
   result: File
+}
+
+"""
+A filter to be used against Int fields. All fields are combined with a logical ‘and.’
+"""
+input IntFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: Int
+
+  """Equal to the specified value."""
+  equalTo: Int
+
+  """Greater than the specified value."""
+  greaterThan: Int
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: Int
+
+  """Included in the specified list."""
+  in: [Int!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: Int
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: Int
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: Int
+
+  """Not equal to the specified value."""
+  notEqualTo: Int
+
+  """Not included in the specified list."""
+  notIn: [Int!]
 }
 
 """
@@ -1485,6 +2310,63 @@ input IntervalInput {
 Represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
 scalar JSON
+
+"""
+A filter to be used against JSON fields. All fields are combined with a logical ‘and.’
+"""
+input JSONFilter {
+  """Contained by the specified JSON."""
+  containedBy: JSON
+
+  """Contains the specified JSON."""
+  contains: JSON
+
+  """Contains all of the specified keys."""
+  containsAllKeys: [String!]
+
+  """Contains any of the specified keys."""
+  containsAnyKeys: [String!]
+
+  """Contains the specified key."""
+  containsKey: String
+
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: JSON
+
+  """Equal to the specified value."""
+  equalTo: JSON
+
+  """Greater than the specified value."""
+  greaterThan: JSON
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: JSON
+
+  """Included in the specified list."""
+  in: [JSON!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: JSON
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: JSON
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: JSON
+
+  """Not equal to the specified value."""
+  notEqualTo: JSON
+
+  """Not included in the specified list."""
+  notIn: [JSON!]
+}
 
 """A belongs-to (forward FK) relation"""
 type MetaBelongsToRelation {
@@ -1967,6 +2849,14 @@ type Mutation {
     input: CreateBucketInput!
   ): CreateBucketPayload
 
+  """Creates a single `OrgBucket`."""
+  createOrgBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateOrgBucketInput!
+  ): CreateOrgBucketPayload
+
   """Creates a single `PlatformBucket`."""
   createPlatformBucket(
     """
@@ -1991,6 +2881,22 @@ type Mutation {
     input: DeleteFileInput!
   ): DeleteFilePayload
 
+  """Deletes a single `OrgBucket` using a unique key."""
+  deleteOrgBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgBucketInput!
+  ): DeleteOrgBucketPayload
+
+  """Deletes a single `OrgFile` using a unique key."""
+  deleteOrgFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrgFileInput!
+  ): DeleteOrgFilePayload
+
   """Deletes a single `PlatformBucket` using a unique key."""
   deletePlatformBucket(
     """
@@ -2012,6 +2918,12 @@ type Mutation {
     """
     input: FilesRenameInput!
   ): FilesRenamePayload
+  orgFilesRename(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: OrgFilesRenameInput!
+  ): OrgFilesRenamePayload
   platformFilesRename(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -2049,6 +2961,22 @@ type Mutation {
     """
     input: UpdateFileInput!
   ): UpdateFilePayload
+
+  """Updates a single `OrgBucket` using a unique key and a patch."""
+  updateOrgBucket(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgBucketInput!
+  ): UpdateOrgBucketPayload
+
+  """Updates a single `OrgFile` using a unique key and a patch."""
+  updateOrgFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateOrgFileInput!
+  ): UpdateOrgFilePayload
 
   """Updates a single `PlatformBucket` using a unique key and a patch."""
   updatePlatformBucket(
@@ -2089,6 +3017,26 @@ type Mutation {
   """
   Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
   """
+  uploadOrgFile(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadOrgFileInput!
+  ): UploadOrgFilePayload
+
+  """
+  Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call.
+  """
+  uploadOrgFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadOrgFileBulkInput!
+  ): UploadOrgFileBulkPayload
+
+  """
+  Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL.
+  """
   uploadPlatformFile(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -2105,6 +3053,890 @@ type Mutation {
     """
     input: UploadPlatformFileBulkInput!
   ): UploadPlatformFileBulkPayload
+}
+
+"""
+Logical storage containers that group files with shared access policies and CDN behavior
+"""
+type OrgBucket {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID!
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean!
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """Reads a single `OrgBucket` that is related to this `OrgBucket`."""
+  destinationBucket: OrgBucket
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID!
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean!
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String!
+
+  """
+  The most files one bulk-upload call accepts for this bucket. Batches larger than this are refused with BULK_UPLOAD_FILES_EXCEEDED.
+  """
+  maxBulkFiles: Int!
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """Reads and enables pagination through a set of `OrgBucket`."""
+  orgBucketsByDestinationBucketId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgBucket`."""
+    orderBy: [OrgBucketOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgBucketFilter
+  ): OrgBucketConnection!
+
+  """Reads and enables pagination through a set of `OrgFile`."""
+  orgFilesByBucketId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgFile`."""
+    orderBy: [OrgFileOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgFileFilter
+  ): OrgFileConnection!
+
+  """
+  Entity that owns this bucket. Determines RLS visibility via entity membership.
+  """
+  ownerId: UUID!
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: Interval
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType!
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `OrgBucket` values."""
+type OrgBucketConnection {
+  """
+  A list of edges which contains the `OrgBucket` and cursor to aid in pagination.
+  """
+  edges: [OrgBucketEdge]!
+
+  """A list of `OrgBucket` objects."""
+  nodes: [OrgBucket]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgBucket` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgBucket` edge in the connection."""
+type OrgBucketEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgBucket` at the end of the edge."""
+  node: OrgBucket
+}
+
+"""
+A filter to be used against `OrgBucket` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgBucketFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Filter by the object’s `allowCustomKeys` field."""
+  allowCustomKeys: BooleanFilter
+
+  """Filter by the object’s `allowedMimeTypes` field."""
+  allowedMimeTypes: StringListFilter
+
+  """Filter by the object’s `allowedOrigins` field."""
+  allowedOrigins: StringListFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgBucketFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `destinationBucket` relation."""
+  destinationBucket: OrgBucketFilter
+
+  """A related `destinationBucket` exists."""
+  destinationBucketExists: Boolean
+
+  """Filter by the object’s `destinationBucketId` field."""
+  destinationBucketId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `key` field."""
+  key: StringFilter
+
+  """Filter by the object’s `maxFileSize` field."""
+  maxFileSize: BigIntFilter
+
+  """Negates the expression."""
+  not: OrgBucketFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgBucketFilter!]
+
+  """Filter by the object’s `orgBucketsByDestinationBucketId` relation."""
+  orgBucketsByDestinationBucketId: OrgBucketToManyOrgBucketFilter
+
+  """`orgBucketsByDestinationBucketId` exist."""
+  orgBucketsByDestinationBucketIdExist: Boolean
+
+  """Filter by the object’s `orgFilesByBucketId` relation."""
+  orgFilesByBucketId: OrgBucketToManyOrgFileFilter
+
+  """`orgFilesByBucketId` exist."""
+  orgFilesByBucketIdExist: Boolean
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `physicalName` field."""
+  physicalName: StringFilter
+
+  """Filter by the object’s `provisionRequestedAt` field."""
+  provisionRequestedAt: DatetimeFilter
+
+  """Filter by the object’s `stagingTtl` field."""
+  stagingTtl: IntervalFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `type` field."""
+  type: BucketTypeFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+}
+
+"""An input for mutations affecting `OrgBucket`"""
+input OrgBucketInput {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID!
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String!
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Entity that owns this bucket. Determines RLS visibility via entity membership.
+  """
+  ownerId: UUID!
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: IntervalInput
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `OrgBucket`."""
+enum OrgBucketOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ALLOWED_MIME_TYPES_ASC
+  ALLOWED_MIME_TYPES_DESC
+  ALLOWED_ORIGINS_ASC
+  ALLOWED_ORIGINS_DESC
+  ALLOW_CUSTOM_KEYS_ASC
+  ALLOW_CUSTOM_KEYS_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  DESTINATION_BUCKET_ID_ASC
+  DESTINATION_BUCKET_ID_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KEY_ASC
+  KEY_DESC
+  MAX_FILE_SIZE_ASC
+  MAX_FILE_SIZE_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PHYSICAL_NAME_ASC
+  PHYSICAL_NAME_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROVISION_REQUESTED_AT_ASC
+  PROVISION_REQUESTED_AT_DESC
+  STAGING_TTL_ASC
+  STAGING_TTL_DESC
+  TAGS_ASC
+  TAGS_DESC
+  TYPE_ASC
+  TYPE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `OrgBucket`. Fields that are set will be updated.
+"""
+input OrgBucketPatch {
+  """User who created this bucket. Forced to current_user_id() on INSERT."""
+  actorId: UUID
+
+  """
+  When true, clients can provide custom S3 keys (e.g. reports/2024/Q1.pdf). When false (default), S3 key = content hash (automatic dedup). contentHash always required for integrity.
+  """
+  allowCustomKeys: Boolean
+
+  """
+  Whitelist of allowed MIME types for files in this bucket (NULL = all allowed, enforcement deferred)
+  """
+  allowedMimeTypes: [String]
+
+  """
+  Per-bucket CORS allowed origins override (NULL = inherit from storage_module/plugin defaults). Use ARRAY['*'] for open/CDN mode.
+  """
+  allowedOrigins: [String]
+  createdAt: Datetime
+
+  """Human-readable description of the bucket purpose"""
+  description: String
+
+  """
+  For a temp bucket, the permanent bucket its uploads are promoted into. NULL on non-temp buckets; required on temp buckets.
+  """
+  destinationBucketId: UUID
+  id: UUID
+
+  """
+  Whether bucket contents are publicly readable. Set to true when type is public.
+  """
+  isPublic: Boolean
+
+  """
+  Unique bucket identifier used in S3 key paths (e.g. avatars, documents, temp)
+  """
+  key: String
+
+  """
+  Maximum file size in bytes allowed in this bucket (NULL = no limit, enforcement deferred)
+  """
+  maxFileSize: BigInt
+
+  """
+  Entity that owns this bucket. Determines RLS visibility via entity membership.
+  """
+  ownerId: UUID
+
+  """
+  Physical S3/MinIO bucket name recorded at provision time (NULL until the physical bucket exists)
+  """
+  physicalName: String
+
+  """
+  When re-provisioning was last requested (provisionBucket); NULL until requested
+  """
+  provisionRequestedAt: Datetime
+
+  """
+  For a temp bucket, how long an unpromoted staged file survives before it is eligible for expiry. NULL on non-temp buckets; required on temp buckets.
+  """
+  stagingTtl: IntervalInput
+
+  """
+  Selector labels for capability resolution and grouping (e.g. uploads, variants, exports). A function's required bucket key is matched against these plus type.
+  """
+  tags: [String]
+
+  """
+  Bucket CDN access type: public (CDN-served), private (presigned GET), temp (staging uploads)
+  """
+  type: BucketType
+  updatedAt: Datetime
+}
+
+"""
+A filter to be used against many `OrgBucket` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgBucketToManyOrgBucketFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgBucketFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgBucketFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgBucketFilter
+}
+
+"""
+A filter to be used against many `OrgFile` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgBucketToManyOrgFileFilter {
+  """Filters to entities where every related entity matches."""
+  every: OrgFileFilter
+
+  """Filters to entities where no related entity matches."""
+  none: OrgFileFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: OrgFileFilter
+}
+
+"""
+Individual file records within buckets, with immutable identity fields and mutable metadata
+"""
+type OrgFile {
+  """
+  User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization.
+  """
+  actorId: UUID!
+
+  """Reads a single `OrgBucket` that is related to this `OrgFile`."""
+  bucket: OrgBucket
+
+  """
+  Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
+  """
+  bucketId: UUID!
+
+  """
+  SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
+  """
+  contentHash: String
+  createdAt: Datetime
+
+  """Human-readable description or alt text for the file (mutable)"""
+  description: String
+
+  """
+  URL to download this file. For public files, returns the public URL. For private files, returns a time-limited presigned URL. Null unless the file is uploaded, processed, or superseded.
+  """
+  downloadUrl(
+    """
+    Exact name of a generated image version. Omit or pass null for the original file. Returns null when the named version is unavailable or ambiguous.
+    """
+    version: String
+  ): String
+
+  """
+  When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
+  """
+  expiryEnqueuedAt: Datetime
+  filePath: String
+
+  """
+  Original filename provided by the uploader. Used for display and Content-Disposition header on download.
+  """
+  filename: String
+  id: UUID!
+
+  """
+  Whether this file is publicly readable. Inherited from bucket on INSERT.
+  """
+  isPublic: Boolean!
+
+  """
+  Server-allocated physical object key. Independent of the user logical key.
+  """
+  key: String!
+
+  """
+  User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects.
+  """
+  logicalKey: String
+
+  """
+  MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT.
+  """
+  mimeType: String!
+
+  """
+  Entity that owns this file. Inherited from bucket on INSERT, immutable after.
+  """
+  ownerId: UUID!
+
+  """
+  Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
+  """
+  previousVersionId: UUID
+
+  """
+  When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged.
+  """
+  promotedAt: Datetime
+
+  """
+  Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
+  """
+  rejectionReason: String
+
+  """File size in bytes. Immutable after INSERT."""
+  size: BigInt!
+
+  """
+  File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop.
+  """
+  status: FileStatus!
+
+  """User-defined tags for categorization and search (mutable)"""
+  tags: [String]
+  updatedAt: Datetime
+
+  """
+  Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
+  """
+  upload: ConstructiveInternalTypeUpload
+
+  """
+  URL to fetch `upload`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch.
+  """
+  uploadUrl(
+    """
+    The width the file will be shown at, in device pixels. Without a version that wide, the source.
+    """
+    width: Int
+  ): String
+
+  """
+  The versions rendered beside `upload`, narrowest first, each with a URL. Empty when there are none.
+  """
+  uploadVersions: [FileVersion!]
+}
+
+"""A connection to a list of `OrgFile` values."""
+type OrgFileConnection {
+  """
+  A list of edges which contains the `OrgFile` and cursor to aid in pagination.
+  """
+  edges: [OrgFileEdge]!
+
+  """A list of `OrgFile` objects."""
+  nodes: [OrgFile]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `OrgFile` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `OrgFile` edge in the connection."""
+type OrgFileEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrgFile` at the end of the edge."""
+  node: OrgFile
+}
+
+"""
+A filter to be used against `OrgFile` object types. All fields are combined with a logical ‘and.’
+"""
+input OrgFileFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [OrgFileFilter!]
+
+  """Filter by the object’s `bucket` relation."""
+  bucket: OrgBucketFilter
+
+  """Filter by the object’s `bucketId` field."""
+  bucketId: UUIDFilter
+
+  """Filter by the object’s `contentHash` field."""
+  contentHash: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `description` field."""
+  description: StringFilter
+
+  """Filter by the object’s `expiryEnqueuedAt` field."""
+  expiryEnqueuedAt: DatetimeFilter
+
+  """Filter by the object’s `filename` field."""
+  filename: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `key` field."""
+  key: StringFilter
+
+  """Filter by the object’s `logicalKey` field."""
+  logicalKey: StringFilter
+
+  """Filter by the object’s `mimeType` field."""
+  mimeType: StringFilter
+
+  """Negates the expression."""
+  not: OrgFileFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrgFileFilter!]
+
+  """Filter by the object’s `ownerId` field."""
+  ownerId: UUIDFilter
+
+  """Filter by the object’s `previousVersionId` field."""
+  previousVersionId: UUIDFilter
+
+  """Filter by the object’s `promotedAt` field."""
+  promotedAt: DatetimeFilter
+
+  """Filter by the object’s `rejectionReason` field."""
+  rejectionReason: StringFilter
+
+  """Filter by the object’s `size` field."""
+  size: BigIntFilter
+
+  """Filter by the object’s `status` field."""
+  status: FileStatusFilter
+
+  """Filter by the object’s `tags` field."""
+  tags: StringListFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `upload` field."""
+  upload: ConstructiveInternalTypeUploadFilter
+}
+
+"""Methods to use when ordering `OrgFile`."""
+enum OrgFileOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  BUCKET_ID_ASC
+  BUCKET_ID_DESC
+  CONTENT_HASH_ASC
+  CONTENT_HASH_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  EXPIRY_ENQUEUED_AT_ASC
+  EXPIRY_ENQUEUED_AT_DESC
+  FILENAME_ASC
+  FILENAME_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KEY_ASC
+  KEY_DESC
+  LOGICAL_KEY_ASC
+  LOGICAL_KEY_DESC
+  MIME_TYPE_ASC
+  MIME_TYPE_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PREVIOUS_VERSION_ID_ASC
+  PREVIOUS_VERSION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROMOTED_AT_ASC
+  PROMOTED_AT_DESC
+  REJECTION_REASON_ASC
+  REJECTION_REASON_DESC
+  SIZE_ASC
+  SIZE_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TAGS_ASC
+  TAGS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPLOAD_ASC
+  UPLOAD_DESC
+}
+
+"""
+Represents an update to a `OrgFile`. Fields that are set will be updated.
+"""
+input OrgFilePatch {
+  """
+  User who uploaded this file. Forced to current_user_id() on INSERT. Used for UPDATE/DELETE authorization.
+  """
+  actorId: UUID
+
+  """
+  Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
+  """
+  bucketId: UUID
+
+  """
+  SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
+  """
+  contentHash: String
+  createdAt: Datetime
+
+  """Human-readable description or alt text for the file (mutable)"""
+  description: String
+
+  """
+  When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
+  """
+  expiryEnqueuedAt: Datetime
+
+  """
+  Original filename provided by the uploader. Used for display and Content-Disposition header on download.
+  """
+  filename: String
+  id: UUID
+
+  """
+  Whether this file is publicly readable. Inherited from bucket on INSERT.
+  """
+  isPublic: Boolean
+
+  """
+  Server-allocated physical object key. Independent of the user logical key.
+  """
+  key: String
+
+  """
+  User logical key, or content hash when omitted. Confirmed uploads replace this slot; pending uploads have independent objects.
+  """
+  logicalKey: String
+
+  """
+  MIME type of the file (e.g. image/png, application/pdf). Immutable after INSERT.
+  """
+  mimeType: String
+
+  """
+  Entity that owns this file. Inherited from bucket on INSERT, immutable after.
+  """
+  ownerId: UUID
+
+  """
+  Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
+  """
+  previousVersionId: UUID
+
+  """
+  When this file was promoted out of its staging bucket into its destination bucket. NULL for a file that was never staged, or is still staged.
+  """
+  promotedAt: Datetime
+
+  """
+  Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
+  """
+  rejectionReason: String
+
+  """File size in bytes. Immutable after INSERT."""
+  size: BigInt
+
+  """
+  File lifecycle status: requested (awaiting upload), uploaded (validated), processed (processing completed), rejected (validation failed), superseded (replaced at its logical key). A requested row whose bytes never arrive within upload_url_expiry_seconds is deleted by the confirm loop.
+  """
+  status: FileStatus
+
+  """User-defined tags for categorization and search (mutable)"""
+  tags: [String]
+  updatedAt: Datetime
+
+  """
+  Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
+  """
+  upload: ConstructiveInternalTypeUpload
+}
+
+"""All input for the `orgFilesRename` mutation."""
+input OrgFilesRenameInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  fileId: UUID
+  newFilename: String
+}
+
+"""The output of our `orgFilesRename` mutation."""
+type OrgFilesRenamePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """An edge for our `OrgFile`. May be used by Relay 1."""
+  orgFileEdge(
+    """The method to use when ordering `OrgFile`."""
+    orderBy: [OrgFileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgFileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: OrgFile
 }
 
 """Information about pagination in a connection."""
@@ -2600,6 +4432,20 @@ type PlatformFile {
   actorId: UUID!
 
   """
+  The artifact of one kind made from this file, whatever its status. Null when the file has none.
+  """
+  artifact(
+    """Kind of artifact, as its ProcessArtifact node names it."""
+    kind: String!
+
+    """Language of the artifact. Omit for the one made first."""
+    langCode: String
+
+    """Name of the artifact, for a kind that makes several per file."""
+    name: String = ""
+  ): PlatformFilesArtifact
+
+  """
   Reads a single `PlatformBucket` that is related to this `PlatformFile`.
   """
   bucket: PlatformBucket
@@ -2608,6 +4454,9 @@ type PlatformFile {
   Bucket this file belongs to. Determines owner_id and is_public via inheritance trigger.
   """
   bucketId: UUID!
+  chunksCount: Int
+  chunksError: String
+  chunksStatus: String
 
   """
   SHA-256 content hash for integrity verification and dedup. Independent of the physical object key.
@@ -2627,6 +4476,14 @@ type PlatformFile {
     """
     version: String
   ): String
+  embedding: Vector
+  embeddingModel: String
+  embeddingUpdatedAt: Datetime
+
+  """
+  VECTOR distance when searching `embedding`. Returns null when no vector search filter is active.
+  """
+  embeddingVectorDistance: Float
 
   """
   When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
@@ -2660,6 +4517,64 @@ type PlatformFile {
   """
   mimeType: String!
 
+  """Reads and enables pagination through a set of `PlatformFilesArtifact`."""
+  platformFilesArtifactsByPlatformFilesId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFilesArtifact`."""
+    orderBy: [PlatformFilesArtifactOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFilesArtifactFilter
+  ): PlatformFilesArtifactConnection!
+
+  """Reads and enables pagination through a set of `PlatformFilesChunk`."""
+  platformFilesChunksByPlatformFilesId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFilesChunk`."""
+    orderBy: [PlatformFilesChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFilesChunkFilter
+  ): PlatformFilesChunkConnection!
+
   """
   Predecessor file ID. For a logical key, confirmation must still see the head observed at upload request time.
   """
@@ -2674,6 +4589,11 @@ type PlatformFile {
   Why the upload was rejected (declared MIME, extension and magic bytes disagreed, size mismatch, ...). NULL unless status is rejected.
   """
   rejectionReason: String
+
+  """
+  Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active.
+  """
+  searchScore: Float
 
   """File size in bytes. Immutable after INSERT."""
   size: BigInt!
@@ -2750,6 +4670,15 @@ input PlatformFileFilter {
   """Filter by the object’s `bucketId` field."""
   bucketId: UUIDFilter
 
+  """Filter by the object’s `chunksCount` field."""
+  chunksCount: IntFilter
+
+  """Filter by the object’s `chunksError` field."""
+  chunksError: StringFilter
+
+  """Filter by the object’s `chunksStatus` field."""
+  chunksStatus: StringFilter
+
   """Filter by the object’s `contentHash` field."""
   contentHash: StringFilter
 
@@ -2758,6 +4687,15 @@ input PlatformFileFilter {
 
   """Filter by the object’s `description` field."""
   description: StringFilter
+
+  """Filter by the object’s `embedding` field."""
+  embedding: VectorFilter
+
+  """Filter by the object’s `embeddingModel` field."""
+  embeddingModel: StringFilter
+
+  """Filter by the object’s `embeddingUpdatedAt` field."""
+  embeddingUpdatedAt: DatetimeFilter
 
   """Filter by the object’s `expiryEnqueuedAt` field."""
   expiryEnqueuedAt: DatetimeFilter
@@ -2786,6 +4724,22 @@ input PlatformFileFilter {
   """Checks for any expressions in this list."""
   or: [PlatformFileFilter!]
 
+  """
+  Filter by the object’s `platformFilesArtifactsByPlatformFilesId` relation.
+  """
+  platformFilesArtifactsByPlatformFilesId: PlatformFileToManyPlatformFilesArtifactFilter
+
+  """`platformFilesArtifactsByPlatformFilesId` exist."""
+  platformFilesArtifactsByPlatformFilesIdExist: Boolean
+
+  """
+  Filter by the object’s `platformFilesChunksByPlatformFilesId` relation.
+  """
+  platformFilesChunksByPlatformFilesId: PlatformFileToManyPlatformFilesChunkFilter
+
+  """`platformFilesChunksByPlatformFilesId` exist."""
+  platformFilesChunksByPlatformFilesIdExist: Boolean
+
   """Filter by the object’s `previousVersionId` field."""
   previousVersionId: UUIDFilter
 
@@ -2809,6 +4763,9 @@ input PlatformFileFilter {
 
   """Filter by the object’s `upload` field."""
   upload: ConstructiveInternalTypeUploadFilter
+
+  """VECTOR search on the `embedding` column."""
+  vectorEmbedding: VectorNearbyInput
 }
 
 """Methods to use when ordering `PlatformFile`."""
@@ -2817,12 +4774,26 @@ enum PlatformFileOrderBy {
   ACTOR_ID_DESC
   BUCKET_ID_ASC
   BUCKET_ID_DESC
+  CHUNKS_COUNT_ASC
+  CHUNKS_COUNT_DESC
+  CHUNKS_ERROR_ASC
+  CHUNKS_ERROR_DESC
+  CHUNKS_STATUS_ASC
+  CHUNKS_STATUS_DESC
   CONTENT_HASH_ASC
   CONTENT_HASH_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  EMBEDDING_ASC
+  EMBEDDING_DESC
+  EMBEDDING_MODEL_ASC
+  EMBEDDING_MODEL_DESC
+  EMBEDDING_UPDATED_AT_ASC
+  EMBEDDING_UPDATED_AT_DESC
+  EMBEDDING_VECTOR_DISTANCE_ASC
+  EMBEDDING_VECTOR_DISTANCE_DESC
   EXPIRY_ENQUEUED_AT_ASC
   EXPIRY_ENQUEUED_AT_DESC
   FILENAME_ASC
@@ -2846,6 +4817,8 @@ enum PlatformFileOrderBy {
   PROMOTED_AT_DESC
   REJECTION_REASON_ASC
   REJECTION_REASON_DESC
+  SEARCH_SCORE_ASC
+  SEARCH_SCORE_DESC
   SIZE_ASC
   SIZE_DESC
   STATUS_ASC
@@ -2880,6 +4853,12 @@ input PlatformFilePatch {
 
   """Human-readable description or alt text for the file (mutable)"""
   description: String
+  embedding: Vector
+
+  """
+  Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  embeddingText: String
 
   """
   When the staged-expiry sweep enqueued deletion of this file's object. NULL until it expires; set once so expiry is enqueued exactly once.
@@ -2943,6 +4922,478 @@ input PlatformFilePatch {
   Processed file reference (upload domain). Populated by processing jobs after file is uploaded. Copy this value to other tables to reference the file.
   """
   upload: ConstructiveInternalTypeUpload
+}
+
+"""
+A filter to be used against many `PlatformFilesArtifact` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformFileToManyPlatformFilesArtifactFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformFilesArtifactFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformFilesArtifactFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformFilesArtifactFilter
+}
+
+"""
+A filter to be used against many `PlatformFilesChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformFileToManyPlatformFilesChunkFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformFilesChunkFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformFilesChunkFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformFilesChunkFilter
+}
+
+"""
+Artifacts of constructive_storage_public.platform_files: what machines made of a file, one row per kind, name and language
+"""
+type PlatformFilesArtifact {
+  """
+  Policy-required field derived from source table (used by AuthzAppMemberOwner)
+  """
+  actorId: UUID
+
+  """The artifact as text"""
+  content: String
+  createdAt: Datetime
+
+  """
+  The artifact as structured data (a table schema, word timings, page boxes)
+  """
+  data: JSON
+
+  """Why the artifact failed"""
+  error: String
+  id: UUID!
+
+  """
+  Policy-required field derived from source table (used by AuthzPublishable)
+  """
+  isPublic: Boolean
+
+  """
+  What the artifact is: card, description, ocr, transcript, text, table_schema, summary, or a kind the tenant defined
+  """
+  kind: String!
+
+  """
+  Text search configuration the content is written in (english, french, ...; simple when it has no language)
+  """
+  langCode: String!
+
+  """Model that produced the artifact"""
+  model: String
+
+  """
+  Tells apart several artifacts of one kind on one file (a sheet, a page range); empty when there is one
+  """
+  name: String!
+
+  """Hash of the parameters the artifact was produced with"""
+  paramsHash: String
+
+  """
+  Reads a single `PlatformFile` that is related to this `PlatformFilesArtifact`.
+  """
+  platformFiles: PlatformFile
+
+  """Reads and enables pagination through a set of `PlatformFilesChunk`."""
+  platformFilesChunksByArtifactId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFilesChunk`."""
+    orderBy: [PlatformFilesChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFilesChunkFilter
+  ): PlatformFilesChunkConnection!
+
+  """The file this artifact was made from"""
+  platformFilesId: UUID!
+
+  """Version of the producing task"""
+  producerVersion: String
+
+  """Provider of that model"""
+  provider: String
+
+  """Content hash of the file the artifact was produced from"""
+  sourceContentHash: String
+
+  """pending, ready or failed"""
+  status: ArtifactStatus!
+
+  """Task that produced the artifact"""
+  taskIdentifier: String
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `PlatformFilesArtifact` values."""
+type PlatformFilesArtifactConnection {
+  """
+  A list of edges which contains the `PlatformFilesArtifact` and cursor to aid in pagination.
+  """
+  edges: [PlatformFilesArtifactEdge]!
+
+  """A list of `PlatformFilesArtifact` objects."""
+  nodes: [PlatformFilesArtifact]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `PlatformFilesArtifact` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `PlatformFilesArtifact` edge in the connection."""
+type PlatformFilesArtifactEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlatformFilesArtifact` at the end of the edge."""
+  node: PlatformFilesArtifact
+}
+
+"""
+A filter to be used against `PlatformFilesArtifact` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformFilesArtifactFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [PlatformFilesArtifactFilter!]
+
+  """Filter by the object’s `content` field."""
+  content: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `data` field."""
+  data: JSONFilter
+
+  """Filter by the object’s `error` field."""
+  error: StringFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringFilter
+
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
+  """Filter by the object’s `model` field."""
+  model: StringFilter
+
+  """Filter by the object’s `name` field."""
+  name: StringFilter
+
+  """Negates the expression."""
+  not: PlatformFilesArtifactFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlatformFilesArtifactFilter!]
+
+  """Filter by the object’s `paramsHash` field."""
+  paramsHash: StringFilter
+
+  """Filter by the object’s `platformFiles` relation."""
+  platformFiles: PlatformFileFilter
+
+  """Filter by the object’s `platformFilesChunksByArtifactId` relation."""
+  platformFilesChunksByArtifactId: PlatformFilesArtifactToManyPlatformFilesChunkFilter
+
+  """`platformFilesChunksByArtifactId` exist."""
+  platformFilesChunksByArtifactIdExist: Boolean
+
+  """Filter by the object’s `platformFilesId` field."""
+  platformFilesId: UUIDFilter
+
+  """Filter by the object’s `producerVersion` field."""
+  producerVersion: StringFilter
+
+  """Filter by the object’s `provider` field."""
+  provider: StringFilter
+
+  """Filter by the object’s `sourceContentHash` field."""
+  sourceContentHash: StringFilter
+
+  """Filter by the object’s `status` field."""
+  status: ArtifactStatusFilter
+
+  """Filter by the object’s `taskIdentifier` field."""
+  taskIdentifier: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+}
+
+"""Methods to use when ordering `PlatformFilesArtifact`."""
+enum PlatformFilesArtifactOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  CONTENT_ASC
+  CONTENT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATA_ASC
+  DATA_DESC
+  ERROR_ASC
+  ERROR_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  KIND_ASC
+  KIND_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
+  MODEL_ASC
+  MODEL_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PARAMS_HASH_ASC
+  PARAMS_HASH_DESC
+  PLATFORM_FILES_ID_ASC
+  PLATFORM_FILES_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PRODUCER_VERSION_ASC
+  PRODUCER_VERSION_DESC
+  PROVIDER_ASC
+  PROVIDER_DESC
+  SOURCE_CONTENT_HASH_ASC
+  SOURCE_CONTENT_HASH_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TASK_IDENTIFIER_ASC
+  TASK_IDENTIFIER_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+A filter to be used against many `PlatformFilesChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformFilesArtifactToManyPlatformFilesChunkFilter {
+  """Filters to entities where every related entity matches."""
+  every: PlatformFilesChunkFilter
+
+  """Filters to entities where no related entity matches."""
+  none: PlatformFilesChunkFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: PlatformFilesChunkFilter
+}
+
+type PlatformFilesChunk {
+  """
+  Policy-required field derived from source table (used by AuthzAppMemberOwner)
+  """
+  actorId: UUID
+
+  """
+  Reads a single `PlatformFilesArtifact` that is related to this `PlatformFilesChunk`.
+  """
+  artifact: PlatformFilesArtifact
+
+  """
+  The artifact this chunk was cut from; NULL for a chunk of the file's own text
+  """
+  artifactId: UUID
+  chunkIndex: Int!
+  content: String!
+  createdAt: Datetime
+  embedding: Vector
+
+  """
+  VECTOR distance when searching `embedding`. Returns null when no vector search filter is active.
+  """
+  embeddingVectorDistance: Float
+  id: UUID!
+
+  """
+  Policy-required field derived from source table (used by AuthzPublishable)
+  """
+  isPublic: Boolean
+
+  """
+  Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it
+  """
+  langCode: String!
+  metadata: JSON
+
+  """
+  Reads a single `PlatformFile` that is related to this `PlatformFilesChunk`.
+  """
+  platformFiles: PlatformFile
+  platformFilesId: UUID!
+
+  """
+  Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active.
+  """
+  searchScore: Float
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `PlatformFilesChunk` values."""
+type PlatformFilesChunkConnection {
+  """
+  A list of edges which contains the `PlatformFilesChunk` and cursor to aid in pagination.
+  """
+  edges: [PlatformFilesChunkEdge]!
+
+  """A list of `PlatformFilesChunk` objects."""
+  nodes: [PlatformFilesChunk]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `PlatformFilesChunk` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `PlatformFilesChunk` edge in the connection."""
+type PlatformFilesChunkEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `PlatformFilesChunk` at the end of the edge."""
+  node: PlatformFilesChunk
+}
+
+"""
+A filter to be used against `PlatformFilesChunk` object types. All fields are combined with a logical ‘and.’
+"""
+input PlatformFilesChunkFilter {
+  """Filter by the object’s `actorId` field."""
+  actorId: UUIDFilter
+
+  """Checks for all expressions in this list."""
+  and: [PlatformFilesChunkFilter!]
+
+  """Filter by the object’s `artifact` relation."""
+  artifact: PlatformFilesArtifactFilter
+
+  """A related `artifact` exists."""
+  artifactExists: Boolean
+
+  """Filter by the object’s `artifactId` field."""
+  artifactId: UUIDFilter
+
+  """Filter by the object’s `chunkIndex` field."""
+  chunkIndex: IntFilter
+
+  """Filter by the object’s `content` field."""
+  content: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `embedding` field."""
+  embedding: VectorFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `isPublic` field."""
+  isPublic: BooleanFilter
+
+  """Filter by the object’s `langCode` field."""
+  langCode: StringFilter
+
+  """Filter by the object’s `metadata` field."""
+  metadata: JSONFilter
+
+  """Negates the expression."""
+  not: PlatformFilesChunkFilter
+
+  """Checks for any expressions in this list."""
+  or: [PlatformFilesChunkFilter!]
+
+  """Filter by the object’s `platformFiles` relation."""
+  platformFiles: PlatformFileFilter
+
+  """Filter by the object’s `platformFilesId` field."""
+  platformFilesId: UUIDFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """VECTOR search on the `embedding` column."""
+  vectorEmbedding: VectorNearbyInput
+}
+
+"""Methods to use when ordering `PlatformFilesChunk`."""
+enum PlatformFilesChunkOrderBy {
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ARTIFACT_ID_ASC
+  ARTIFACT_ID_DESC
+  CHUNK_INDEX_ASC
+  CHUNK_INDEX_DESC
+  CONTENT_ASC
+  CONTENT_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  EMBEDDING_ASC
+  EMBEDDING_DESC
+  EMBEDDING_VECTOR_DISTANCE_ASC
+  EMBEDDING_VECTOR_DISTANCE_DESC
+  ID_ASC
+  ID_DESC
+  IS_PUBLIC_ASC
+  IS_PUBLIC_DESC
+  LANG_CODE_ASC
+  LANG_CODE_DESC
+  METADATA_ASC
+  METADATA_DESC
+  NATURAL
+  PLATFORM_FILES_ID_ASC
+  PLATFORM_FILES_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  SEARCH_SCORE_ASC
+  SEARCH_SCORE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
 }
 
 """All input for the `platformFilesRename` mutation."""
@@ -3038,6 +5489,15 @@ type Query {
     where: BucketFilter
   ): BucketConnection
 
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
+
   """Reads and enables pagination through a set of `File`."""
   files(
     """Read all values in the set after (below) this cursor."""
@@ -3066,6 +5526,122 @@ type Query {
     """
     where: FileFilter
   ): FileConnection
+
+  """Reads and enables pagination through a set of `FilesArtifact`."""
+  filesArtifacts(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FilesArtifact`."""
+    orderBy: [FilesArtifactOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FilesArtifactFilter
+  ): FilesArtifactConnection
+
+  """Reads and enables pagination through a set of `FilesChunk`."""
+  filesChunks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `FilesChunk`."""
+    orderBy: [FilesChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: FilesChunkFilter
+  ): FilesChunkConnection
+
+  """Reads and enables pagination through a set of `OrgBucket`."""
+  orgBuckets(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgBucket`."""
+    orderBy: [OrgBucketOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgBucketFilter
+  ): OrgBucketConnection
+
+  """Reads and enables pagination through a set of `OrgFile`."""
+  orgFiles(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrgFile`."""
+    orderBy: [OrgFileOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: OrgFileFilter
+  ): OrgFileConnection
 
   """Reads and enables pagination through a set of `PlatformBucket`."""
   platformBuckets(
@@ -3124,6 +5700,116 @@ type Query {
     """
     where: PlatformFileFilter
   ): PlatformFileConnection
+
+  """Reads and enables pagination through a set of `PlatformFilesArtifact`."""
+  platformFilesArtifacts(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFilesArtifact`."""
+    orderBy: [PlatformFilesArtifactOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFilesArtifactFilter
+  ): PlatformFilesArtifactConnection
+
+  """Reads and enables pagination through a set of `PlatformFilesChunk`."""
+  platformFilesChunks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `PlatformFilesChunk`."""
+    orderBy: [PlatformFilesChunkOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: PlatformFilesChunkFilter
+  ): PlatformFilesChunkConnection
+
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 """
@@ -3444,6 +6130,82 @@ type UpdateFilePayload {
   query: Query
 }
 
+"""All input for the `updateOrgBucket` mutation."""
+input UpdateOrgBucketInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgBucket` being updated.
+  """
+  orgBucketPatch: OrgBucketPatch!
+}
+
+"""The output of our update `OrgBucket` mutation."""
+type UpdateOrgBucketPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgBucket` that was updated by this mutation."""
+  orgBucket: OrgBucket
+
+  """An edge for our `OrgBucket`. May be used by Relay 1."""
+  orgBucketEdge(
+    """The method to use when ordering `OrgBucket`."""
+    orderBy: [OrgBucketOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgBucketEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateOrgFile` mutation."""
+input UpdateOrgFileInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `OrgFile` being updated.
+  """
+  orgFilePatch: OrgFilePatch!
+}
+
+"""The output of our update `OrgFile` mutation."""
+type UpdateOrgFilePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `OrgFile` that was updated by this mutation."""
+  orgFile: OrgFile
+
+  """An edge for our `OrgFile`. May be used by Relay 1."""
+  orgFileEdge(
+    """The method to use when ordering `OrgFile`."""
+    orderBy: [OrgFileOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): OrgFileEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `updatePlatformBucket` mutation."""
 input UpdatePlatformBucketInput {
   """
@@ -3634,6 +6396,116 @@ type UploadFilePayload {
   uploadUrl: String
 }
 
+input UploadOrgFileBulkFileInput {
+  """SHA-256 content hash (hex-encoded, 64 chars)"""
+  contentHash: String!
+
+  """MIME type of the file"""
+  contentType: String!
+
+  """Original filename (optional)"""
+  filename: String
+
+  """Custom logical key (only when bucket has allow_custom_keys=true)"""
+  key: String
+
+  """File size in bytes"""
+  size: Int!
+}
+
+type UploadOrgFileBulkFilePayload {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String!
+  key: String!
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
+input UploadOrgFileBulkInput {
+  """
+  Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access.
+  """
+  bucketKey: String
+
+  """Array of files to upload"""
+  files: [UploadOrgFileBulkFileInput!]!
+
+  """
+  Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given.
+  """
+  isPublic: Boolean
+
+  """Owner entity ID (required for entity-scoped buckets)"""
+  ownerId: UUID!
+}
+
+type UploadOrgFileBulkPayload {
+  files: [UploadOrgFileBulkFilePayload!]!
+}
+
+input UploadOrgFileInput {
+  """
+  Bucket key (e.g., "public", "private"). Omit to use the database's default bucket for the requested access.
+  """
+  bucketKey: String
+
+  """SHA-256 content hash (hex-encoded, 64 chars)"""
+  contentHash: String!
+
+  """MIME type of the file"""
+  contentType: String!
+
+  """Original filename (optional)"""
+  filename: String
+
+  """
+  Which default bucket to resolve when bucketKey is omitted: the public one (true) or the private one (default false). Ignored when bucketKey is given.
+  """
+  isPublic: Boolean
+
+  """Custom logical key (only when bucket has allow_custom_keys=true)"""
+  key: String
+
+  """Owner entity ID (required for entity-scoped buckets)"""
+  ownerId: UUID!
+
+  """File size in bytes"""
+  size: Int!
+}
+
+type UploadOrgFilePayload {
+  """Whether this file was deduplicated (content already exists)"""
+  deduplicated: Boolean!
+
+  """Presigned URL expiry time (null if deduplicated)"""
+  expiresAt: String
+
+  """
+  The projection document for the created file: {id, key, bucket_id, mime, size, filename?}. Store this verbatim in an image/upload column — its `id` is what keeps the object from being garbage collected while the column still references it. After the upload is confirmed, use `file.id` to query the file row's `downloadUrl`.
+  """
+  file: JSON
+
+  """The file ID (UUID)"""
+  fileId: String!
+
+  """The S3 object key"""
+  key: String!
+
+  """
+  The exact headers the PUT to uploadUrl must send (Content-Type and every header the URL is signed over, e.g. x-amz-checksum-sha256 and x-amz-meta-upload-id). Forward them as-is. Null if deduplicated.
+  """
+  uploadHeaders: JSON
+
+  """Presigned PUT URL (null if deduplicated)"""
+  uploadUrl: String
+}
+
 input UploadPlatformFileBulkFileInput {
   """SHA-256 content hash (hex-encoded, 64 chars)"""
   contentHash: String!
@@ -3736,4 +6608,84 @@ type UploadPlatformFilePayload {
 
   """Presigned PUT URL (null if deduplicated)"""
   uploadUrl: String
+}
+
+"""
+A pgvector embedding — array of floats. Dimensions must match the column (e.g. 768 for nomic-embed-text).
+"""
+scalar Vector
+
+"""
+A filter to be used against Vector fields. All fields are combined with a logical ‘and.’
+"""
+input VectorFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: Vector
+
+  """Equal to the specified value."""
+  equalTo: Vector
+
+  """Included in the specified list."""
+  in: [Vector!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: Vector
+
+  """Not equal to the specified value."""
+  notEqualTo: Vector
+
+  """Not included in the specified list."""
+  notIn: [Vector!]
+}
+
+"""Similarity metric for vector search"""
+enum VectorMetric {
+  """
+  Cosine distance (1 - cosine similarity). Range: 0 (identical) to 2 (opposite).
+  """
+  COSINE
+
+  """Negative inner product. Higher (less negative) = more similar."""
+  IP
+
+  """Euclidean (L2) distance. Range: 0 (identical) to infinity."""
+  L2
+}
+
+"""
+Input for vector similarity search. Provide a query vector, optional metric, and optional max distance threshold.
+"""
+input VectorNearbyInput {
+  """
+  Maximum distance threshold. Only rows within this distance are returned.
+  """
+  distance: Float
+
+  """
+  When true (default for tables with @hasChunks), transparently queries the chunks table and returns the minimum distance across parent + all chunks. Set to false to only search the parent embedding.
+  """
+  includeChunks: Boolean
+
+  """Similarity metric to use (default: COSINE)."""
+  metric: VectorMetric
+
+  """
+  The model that produced `vector`. On a column that records the model of each row's vector, only rows embedded with this model are compared; vectors of two models are not comparable. Filled in server-side when `text` is embedded.
+  """
+  model: String
+
+  """
+  Natural language text to embed server-side for similarity search. Provide exactly one of `text` or `vector`; sending both or neither is an error. Blank text on its own counts as not given. Requires the LLM plugin to be configured with an embedding provider.
+  """
+  text: String
+
+  """Query vector for similarity search."""
+  vector: [Float!]
 }

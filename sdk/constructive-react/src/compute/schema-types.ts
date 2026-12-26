@@ -2349,6 +2349,8 @@ export type PlatformProposalsChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -3454,6 +3456,8 @@ export type ProposalsChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -12898,6 +12902,8 @@ export interface PlatformProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -12924,6 +12930,8 @@ export interface PlatformProposalsChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   platformProposalsId: string;
   updatedAt?: string;
@@ -12939,6 +12947,8 @@ export interface PlatformProposalsChunkPatch {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   platformProposalsId?: string;
   updatedAt?: string;
@@ -15734,6 +15744,8 @@ export interface ProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -15762,6 +15774,8 @@ export interface ProposalsChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   proposalsId: string;
   updatedAt?: string;
@@ -15779,6 +15793,8 @@ export interface ProposalsChunkPatch {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   proposalsId?: string;
   updatedAt?: string;
@@ -19025,6 +19041,13 @@ export interface DbPresetConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `FunctionApiBinding` values. */
 export interface FunctionApiBindingConnection {
   edges: FunctionApiBindingEdge[];
@@ -19633,6 +19656,15 @@ export interface ProposalsChunkConnection {
   nodes: ProposalsChunk[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
 }
 /** A connection to a list of `Registry` values. */
 export interface RegistryConnection {
@@ -22657,6 +22689,19 @@ export interface ProposalsChunkEdge {
   cursor?: string | null;
   /** The `ProposalsChunk` at the end of the edge. */
   node?: ProposalsChunk | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A `Registry` edge in the connection. */
 export interface RegistryEdge {

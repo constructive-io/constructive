@@ -23,10 +23,17 @@ import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   actorId: 'uuid',
   bucketId: 'uuid',
+  chunksCount: 'int',
+  chunksError: 'string',
+  chunksStatus: 'string',
   contentHash: 'string',
   createdAt: 'string',
   description: 'string',
   downloadUrl: 'string',
+  embedding: 'string',
+  embeddingModel: 'string',
+  embeddingUpdatedAt: 'string',
+  embeddingVectorDistance: 'float',
   expiryEnqueuedAt: 'string',
   filePath: 'string',
   filename: 'string',
@@ -38,6 +45,7 @@ const fieldSchema: FieldSchema = {
   previousVersionId: 'uuid',
   promotedAt: 'string',
   rejectionReason: 'string',
+  searchScore: 'float',
   size: 'bigint',
   status: 'string',
   tags: 'string',
@@ -46,8 +54,9 @@ const fieldSchema: FieldSchema = {
   uploadUrl: 'string',
   uploadVersions: 'string',
 };
+import { resolveEmbedder, autoEmbedWhere, autoEmbedInput } from '../embedder';
 const usage =
-  '\nplatform-file <command>\n\nCommands:\n  list                  List platformFile records\n  find-first            Find first matching platformFile record\n  get                   Get a platformFile by ID\n  create                Create a new platformFile\n  update                Update an existing platformFile\n  delete                Delete a platformFile\n\nList Options:\n  --limit <n>           Max number of records to return (forward pagination)\n  --last <n>            Number of records from the end (backward pagination)\n  --after <cursor>      Cursor for forward pagination\n  --before <cursor>     Cursor for backward pagination\n  --offset <n>          Number of records to skip\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.name.equalTo foo)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\nFind-First Options:\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.status.equalTo active)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\n  --help, -h            Show this help message\n';
+  '\nplatform-file <command>\n\nCommands:\n  list                  List platformFile records\n  find-first            Find first matching platformFile record\n  search <query>        Search platformFile records\n  get                   Get a platformFile by ID\n  create                Create a new platformFile\n  update                Update an existing platformFile\n\nCreate/Update Options:\n  --auto-embed          Convert text values in vector fields to embeddings before saving\n  delete                Delete a platformFile\n\nList Options:\n  --limit <n>           Max number of records to return (forward pagination)\n  --last <n>            Number of records from the end (backward pagination)\n  --after <cursor>      Cursor for forward pagination\n  --before <cursor>     Cursor for backward pagination\n  --offset <n>          Number of records to skip\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.name.equalTo foo)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\nFind-First Options:\n  --select <fields>     Comma-separated list of fields to return\n  --where.<field>.<op>  Filter (dot-notation, e.g. --where.status.equalTo active)\n  --condition.<f>.<op>  Condition filter (dot-notation)\n  --orderBy <values>    Comma-separated ordering values (e.g. NAME_ASC,CREATED_AT_DESC)\n\nSearch Options:\n  <query>               Search query string (required)\n  --limit <n>           Max number of records to return\n  --offset <n>          Number of records to skip\n  --select <fields>     Comma-separated list of fields to return\n  --orderBy <values>    Comma-separated list of ordering values\n  --auto-embed          Convert text queries to vectors via configured embedder\n\nEmbedding Options (for --auto-embed):\n  Set EMBEDDER_PROVIDER=ollama to enable text-to-vector embedding.\n  Optional: EMBEDDER_MODEL (default: nomic-embed-text)\n  Optional: EMBEDDER_BASE_URL (default: http://localhost:11434)\n\n  --help, -h            Show this help message\n';
 export default async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,
@@ -64,7 +73,7 @@ export default async (
         type: 'autocomplete',
         name: 'subcommand',
         message: 'What do you want to do?',
-        options: ['list', 'find-first', 'get', 'update', 'delete'],
+        options: ['list', 'find-first', 'search', 'get', 'update', 'delete'],
       },
     ]);
     return handleTableSubcommand(answer.subcommand as string, newArgv, prompter);
@@ -81,6 +90,8 @@ async function handleTableSubcommand(
       return handleList(argv, prompter);
     case 'find-first':
       return handleFindFirst(argv, prompter);
+    case 'search':
+      return handleSearch(argv, prompter);
     case 'get':
       return handleGet(argv, prompter);
     case 'update':
@@ -100,6 +111,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       contentHash: true,
       createdAt: true,
       description: true,
+      embedding: true,
       expiryEnqueuedAt: true,
       filename: true,
       id: true,
@@ -121,6 +133,16 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
         select: PlatformFileSelect;
       }
     >(argv, defaultSelect);
+    if (argv['auto-embed']) {
+      const embedder = resolveEmbedder();
+      if (!embedder) {
+        console.error(
+          '--auto-embed requires an embedder. Set EMBEDDER_PROVIDER=ollama (and optionally EMBEDDER_MODEL, EMBEDDER_BASE_URL).'
+        );
+        process.exit(1);
+      }
+      findManyArgs.where = await autoEmbedWhere(findManyArgs.where ?? {}, ['embedding'], embedder);
+    }
     const client = getClient();
     const result = await client.platformFile.findMany(findManyArgs).execute().then(ensureOk);
     console.log(JSON.stringify(result, null, 2));
@@ -140,6 +162,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       contentHash: true,
       createdAt: true,
       description: true,
+      embedding: true,
       expiryEnqueuedAt: true,
       filename: true,
       id: true,
@@ -172,6 +195,67 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
     process.exit(1);
   }
 }
+async function handleSearch(argv: Partial<Record<string, unknown>>, _prompter: Inquirerer) {
+  try {
+    const query = Array.isArray(argv._) && argv._.length > 0 ? String(argv._[0]) : undefined;
+    if (!query) {
+      console.error('Error: search requires a <query> argument');
+      process.exit(1);
+    }
+    const searchWhere = {
+      embedding: {
+        vector: query,
+      },
+    };
+    if (argv['auto-embed']) {
+      const embedder = resolveEmbedder();
+      if (!embedder) {
+        console.error(
+          '--auto-embed requires an embedder. Set EMBEDDER_PROVIDER=ollama (and optionally EMBEDDER_MODEL, EMBEDDER_BASE_URL).'
+        );
+        process.exit(1);
+      }
+      await autoEmbedWhere(searchWhere ?? {}, ['embedding'], embedder);
+    }
+    const defaultSelect = {
+      actorId: true,
+      bucketId: true,
+      contentHash: true,
+      createdAt: true,
+      description: true,
+      embedding: true,
+      expiryEnqueuedAt: true,
+      filename: true,
+      id: true,
+      isPublic: true,
+      key: true,
+      logicalKey: true,
+      mimeType: true,
+      previousVersionId: true,
+      promotedAt: true,
+      rejectionReason: true,
+      size: true,
+      status: true,
+      tags: true,
+      updatedAt: true,
+      upload: true,
+    };
+    const findManyArgs = parseFindManyArgs<
+      FindManyArgs<PlatformFileSelect, PlatformFileFilter, PlatformFileOrderBy> & {
+        select: PlatformFileSelect;
+      }
+    >(argv, defaultSelect, searchWhere);
+    const client = getClient();
+    const result = await client.platformFile.findMany(findManyArgs).execute().then(ensureOk);
+    console.log(JSON.stringify(result, null, 2));
+  } catch (error) {
+    console.error('Failed to search records.');
+    if (error instanceof Error) {
+      console.error(error.message);
+    }
+    process.exit(1);
+  }
+}
 async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inquirerer) {
   try {
     const answers = await prompter.prompt(argv, [
@@ -192,6 +276,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           contentHash: true,
           createdAt: true,
           description: true,
+          embedding: true,
           expiryEnqueuedAt: true,
           filename: true,
           id: true,
@@ -251,6 +336,12 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'description',
         message: 'description',
+        required: false,
+      },
+      {
+        type: 'text',
+        name: 'embedding',
+        message: 'embedding',
         required: false,
       },
       {
@@ -334,6 +425,16 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
     ]);
     const answers = coerceAnswers(rawAnswers, fieldSchema);
     const cleanedData = stripUndefined(answers, fieldSchema) as PlatformFilePatch;
+    if (argv['auto-embed']) {
+      const embedder = resolveEmbedder();
+      if (!embedder) {
+        console.error(
+          '--auto-embed requires an embedder. Set EMBEDDER_PROVIDER=ollama (and optionally EMBEDDER_MODEL, EMBEDDER_BASE_URL).'
+        );
+        process.exit(1);
+      }
+      await autoEmbedInput(cleanedData, ['embedding'], embedder);
+    }
     const client = getClient();
     const result = await client.platformFile
       .update({
@@ -345,6 +446,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           bucketId: cleanedData.bucketId,
           contentHash: cleanedData.contentHash,
           description: cleanedData.description,
+          embedding: cleanedData.embedding,
           expiryEnqueuedAt: cleanedData.expiryEnqueuedAt,
           filename: cleanedData.filename,
           isPublic: cleanedData.isPublic,
@@ -365,6 +467,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           contentHash: true,
           createdAt: true,
           description: true,
+          embedding: true,
           expiryEnqueuedAt: true,
           filename: true,
           id: true,

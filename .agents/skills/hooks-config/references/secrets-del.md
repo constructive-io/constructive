@@ -7,7 +7,7 @@ React Query mutation hook for _secretsDel
 ## Usage
 
 ```typescript
-const { mutate } = use_secretsDelMutation(); mutate({ input: { databaseId: '<UUID>', namespaceId: '<UUID>', realm: '<String>', secretName: '<String>' } });
+const { mutate } = use_secretsDelMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { databaseId: '<UUID>', namespaceId: '<UUID>', realm: '<String>', secretName: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = use_secretsDelMutation(); mutate({ input: { databaseId: '<UUI
 ### Use use_secretsDelMutation
 
 ```typescript
-const { mutate, isLoading } = use_secretsDelMutation();
+const { mutate, isPending } = use_secretsDelMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { databaseId: '<UUID>', namespaceId: '<UUID>', realm: '<String>', secretName: '<String>' } });
 ```

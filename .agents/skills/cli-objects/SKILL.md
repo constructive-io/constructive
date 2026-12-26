@@ -1,13 +1,13 @@
 ---
 name: cli-objects
-description: CLI tool (csdk) for the objects API — provides CRUD commands for 5 tables and 7 custom operations
+description: CLI tool (csdk) for the objects API — provides CRUD commands for 5 tables and 9 custom operations
 ---
 
 # cli-objects
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-CLI tool (csdk) for the objects API — provides CRUD commands for 5 tables and 7 custom operations
+CLI tool (csdk) for the objects API — provides CRUD commands for 5 tables and 9 custom operations
 
 ## Usage
 
@@ -61,6 +61,8 @@ See the `references/` directory for detailed per-entity API documentation:
 - [object](references/object.md)
 - [ref](references/ref.md)
 - [store](references/store.md)
+- [embed-text](references/embed-text.md)
+- [rag-query](references/rag-query.md)
 - [init-empty-repo](references/init-empty-repo.md)
 - [insert-node-at-path](references/insert-node-at-path.md)
 - [insert-nodes-at-paths](references/insert-nodes-at-paths.md)

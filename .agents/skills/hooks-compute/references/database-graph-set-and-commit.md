@@ -7,7 +7,7 @@ React Query mutation hook for databaseGraphSetAndCommit
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseGraphSetAndCommitMutation(); mutate({ input: '<DatabaseGraphSetAndCommitInput>' });
+const { mutate } = useDatabaseGraphSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<DatabaseGraphSetAndCommitInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseGraphSetAndCommitMutation(); mutate({ input: '<Dat
 ### Use useDatabaseGraphSetAndCommitMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseGraphSetAndCommitMutation();
+const { mutate, isPending } = useDatabaseGraphSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<DatabaseGraphSetAndCommitInput>' });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for grantBillingCredits
 ## Usage
 
 ```typescript
-const { mutate } = useGrantBillingCreditsMutation(); mutate({ input: '<GrantBillingCreditsInput>' });
+const { mutate } = useGrantBillingCreditsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<GrantBillingCreditsInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useGrantBillingCreditsMutation(); mutate({ input: '<GrantBill
 ### Use useGrantBillingCreditsMutation
 
 ```typescript
-const { mutate, isLoading } = useGrantBillingCreditsMutation();
+const { mutate, isPending } = useGrantBillingCreditsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<GrantBillingCreditsInput>' });
 ```

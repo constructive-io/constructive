@@ -7,7 +7,7 @@ React Query mutation hook for cancelDatabaseTransfer
 ## Usage
 
 ```typescript
-const { mutate } = useCancelDatabaseTransferMutation(); mutate({ input: { transferId: '<UUID>' } });
+const { mutate } = useCancelDatabaseTransferMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { transferId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCancelDatabaseTransferMutation(); mutate({ input: { transf
 ### Use useCancelDatabaseTransferMutation
 
 ```typescript
-const { mutate, isLoading } = useCancelDatabaseTransferMutation();
+const { mutate, isPending } = useCancelDatabaseTransferMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { transferId: '<UUID>' } });
 ```

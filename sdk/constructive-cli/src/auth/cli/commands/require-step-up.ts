@@ -5,7 +5,7 @@
  */
 import { CLIOptions, Inquirerer } from 'inquirerer';
 import { getClient } from '../executor';
-import { ensureOk } from '../utils';
+import { ensureOk, coerceNestedAnswers, unflattenDotNotation } from '../utils';
 import type { RequireStepUpVariables } from '../../orm/query';
 export default async (
   argv: Partial<Record<string, unknown>>,
@@ -19,14 +19,40 @@ export default async (
     }
     const answers = await prompter.prompt(argv, [
       {
+        type: 'confirm',
+        name: 'acceptsShortcuts',
+        message: 'acceptsShortcuts',
+        default: false,
+      },
+      {
+        type: 'text',
+        name: 'maxAge',
+        message: 'maxAge',
+      },
+      {
+        type: 'text',
+        name: 'methods',
+        message: 'methods',
+      },
+      {
         type: 'text',
         name: 'stepUpType',
         message: 'stepUpType',
       },
     ]);
     const client = getClient();
+    const parsedAnswers = unflattenDotNotation(answers);
+    const coercedAnswers = coerceNestedAnswers(parsedAnswers, {
+      acceptsShortcuts: 'boolean',
+      'maxAge.days': 'int',
+      'maxAge.hours': 'int',
+      'maxAge.minutes': 'int',
+      'maxAge.months': 'int',
+      'maxAge.seconds': 'float',
+      'maxAge.years': 'int',
+    });
     const result = await client.query
-      .requireStepUp(answers as unknown as RequireStepUpVariables)
+      .requireStepUp(coercedAnswers as unknown as RequireStepUpVariables)
       .execute()
       .then(ensureOk);
     console.log(JSON.stringify(result, null, 2));

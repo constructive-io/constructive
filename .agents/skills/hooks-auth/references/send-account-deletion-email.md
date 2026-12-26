@@ -7,7 +7,7 @@ React Query mutation hook for sendAccountDeletionEmail
 ## Usage
 
 ```typescript
-const { mutate } = useSendAccountDeletionEmailMutation(); mutate({ input: '<SendAccountDeletionEmailInput>' });
+const { mutate } = useSendAccountDeletionEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<SendAccountDeletionEmailInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSendAccountDeletionEmailMutation(); mutate({ input: '<Send
 ### Use useSendAccountDeletionEmailMutation
 
 ```typescript
-const { mutate, isLoading } = useSendAccountDeletionEmailMutation();
+const { mutate, isPending } = useSendAccountDeletionEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<SendAccountDeletionEmailInput>' });
 ```

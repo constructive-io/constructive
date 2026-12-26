@@ -378,17 +378,21 @@ export interface AppLimitWarning {
   warningType?: string | null;
 }
 export interface BillingBalance {
+  allowOverflow?: boolean | null;
   currentUsage?: string | null;
   effectiveLimit?: string | null;
   entityId?: string | null;
   id: string;
   meterSlug?: string | null;
+  monthlySpendLimit?: string | null;
+  monthlySpendUsed?: string | null;
   nextExpiresAt?: string | null;
   periodCredits?: string | null;
   periodStart?: string | null;
   planLimit?: string | null;
   purchasedCredits?: string | null;
   rolloverCredits?: string | null;
+  spendPeriodStart?: string | null;
 }
 export interface BillingCustomer {
   createdAt?: string | null;
@@ -1927,17 +1931,21 @@ export type AppLimitWarningSelect = {
   warningType?: boolean;
 };
 export type BillingBalanceSelect = {
+  allowOverflow?: boolean;
   currentUsage?: boolean;
   effectiveLimit?: boolean;
   entityId?: boolean;
   id?: boolean;
   meterSlug?: boolean;
+  monthlySpendLimit?: boolean;
+  monthlySpendUsed?: boolean;
   nextExpiresAt?: boolean;
   periodCredits?: boolean;
   periodStart?: boolean;
   planLimit?: boolean;
   purchasedCredits?: boolean;
   rolloverCredits?: boolean;
+  spendPeriodStart?: boolean;
 };
 export type BillingCustomerSelect = {
   createdAt?: boolean;
@@ -3036,6 +3044,8 @@ export interface AppLimitWarningFilter {
   warningType?: StringFilter;
 }
 export interface BillingBalanceFilter {
+  /** Filter by the object’s `allowOverflow` field. */
+  allowOverflow?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: BillingBalanceFilter[];
   /** Filter by the object’s `currentUsage` field. */
@@ -3048,6 +3058,10 @@ export interface BillingBalanceFilter {
   id?: UUIDFilter;
   /** Filter by the object’s `meterSlug` field. */
   meterSlug?: StringFilter;
+  /** Filter by the object’s `monthlySpendLimit` field. */
+  monthlySpendLimit?: BigFloatFilter;
+  /** Filter by the object’s `monthlySpendUsed` field. */
+  monthlySpendUsed?: BigFloatFilter;
   /** Filter by the object’s `nextExpiresAt` field. */
   nextExpiresAt?: DatetimeFilter;
   /** Negates the expression. */
@@ -3064,6 +3078,8 @@ export interface BillingBalanceFilter {
   purchasedCredits?: BigFloatFilter;
   /** Filter by the object’s `rolloverCredits` field. */
   rolloverCredits?: BigFloatFilter;
+  /** Filter by the object’s `spendPeriodStart` field. */
+  spendPeriodStart?: DatetimeFilter;
 }
 export interface BillingCustomerFilter {
   /** Checks for all expressions in this list. */
@@ -5062,6 +5078,8 @@ export type AppLimitWarningOrderBy =
   | 'WARNING_TYPE_ASC'
   | 'WARNING_TYPE_DESC';
 export type BillingBalanceOrderBy =
+  | 'ALLOW_OVERFLOW_ASC'
+  | 'ALLOW_OVERFLOW_DESC'
   | 'CURRENT_USAGE_ASC'
   | 'CURRENT_USAGE_DESC'
   | 'EFFECTIVE_LIMIT_ASC'
@@ -5072,6 +5090,10 @@ export type BillingBalanceOrderBy =
   | 'ID_DESC'
   | 'METER_SLUG_ASC'
   | 'METER_SLUG_DESC'
+  | 'MONTHLY_SPEND_LIMIT_ASC'
+  | 'MONTHLY_SPEND_LIMIT_DESC'
+  | 'MONTHLY_SPEND_USED_ASC'
+  | 'MONTHLY_SPEND_USED_DESC'
   | 'NATURAL'
   | 'NEXT_EXPIRES_AT_ASC'
   | 'NEXT_EXPIRES_AT_DESC'
@@ -5084,7 +5106,9 @@ export type BillingBalanceOrderBy =
   | 'PURCHASED_CREDITS_ASC'
   | 'PURCHASED_CREDITS_DESC'
   | 'ROLLOVER_CREDITS_ASC'
-  | 'ROLLOVER_CREDITS_DESC';
+  | 'ROLLOVER_CREDITS_DESC'
+  | 'SPEND_PERIOD_START_ASC'
+  | 'SPEND_PERIOD_START_DESC';
 export type BillingCustomerOrderBy =
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
@@ -6917,16 +6941,20 @@ export interface DeleteAppLimitWarningInput {
   id: string;
 }
 export interface BillingBalancePatch {
+  allowOverflow?: boolean | null;
   currentUsage?: string | null;
   effectiveLimit?: string | null;
   entityId?: string | null;
   meterSlug?: string | null;
+  monthlySpendLimit?: string | null;
+  monthlySpendUsed?: string | null;
   nextExpiresAt?: string | null;
   periodCredits?: string | null;
   periodStart?: string | null;
   planLimit?: string | null;
   purchasedCredits?: string | null;
   rolloverCredits?: string | null;
+  spendPeriodStart?: string | null;
 }
 export interface UpdateBillingBalanceInput {
   clientMutationId?: string;
@@ -9011,6 +9039,12 @@ export interface SeedPlanInput {
   planConfig?: Record<string, unknown>;
   planName?: string;
 }
+export interface SetBillingOverflowInput {
+  allowOverflow?: boolean;
+  clientMutationId?: string;
+  entityId?: string;
+  monthlySpendLimit?: string;
+}
 /** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
 export interface IntervalFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
@@ -11022,6 +11056,33 @@ export type BillingUsageSyncStatusRecordSelect = {
   pending?: boolean;
   reported?: boolean;
 };
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
+};
 export interface GrantBillingCreditsPayload {
   clientMutationId?: string | null;
   result?: string | null;
@@ -11090,6 +11151,14 @@ export interface SeedPlanPayload {
   result?: string | null;
 }
 export type SeedPlanPayloadSelect = {
+  clientMutationId?: boolean;
+  result?: boolean;
+};
+export interface SetBillingOverflowPayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
+export type SetBillingOverflowPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
@@ -13567,6 +13636,26 @@ export type DeleteTransferUsageSummaryPayloadSelect = {
   transferUsageSummaryEdge?: {
     select: TransferUsageSummaryEdgeSelect;
   };
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 /** A `AppLimitCap` edge in the connection. */
 export interface AppLimitCapEdge {

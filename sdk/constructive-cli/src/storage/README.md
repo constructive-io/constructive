@@ -8,9 +8,9 @@
 
 ## Overview
 
-- **Tables:** 4
-- **Custom queries:** 0
-- **Custom mutations:** 7
+- **Tables:** 10
+- **Custom queries:** 2
+- **Custom mutations:** 10
 
 **Generators:** ORM, CLI
 

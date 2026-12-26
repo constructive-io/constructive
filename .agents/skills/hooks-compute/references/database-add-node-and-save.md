@@ -7,7 +7,7 @@ React Query mutation hook for databaseAddNodeAndSave
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseAddNodeAndSaveMutation(); mutate({ input: '<DatabaseAddNodeAndSaveInput>' });
+const { mutate } = useDatabaseAddNodeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DatabaseAddNodeAndSaveInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseAddNodeAndSaveMutation(); mutate({ input: '<Databa
 ### Use useDatabaseAddNodeAndSaveMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseAddNodeAndSaveMutation();
+const { mutate, isPending } = useDatabaseAddNodeAndSaveMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DatabaseAddNodeAndSaveInput>' });
 ```
