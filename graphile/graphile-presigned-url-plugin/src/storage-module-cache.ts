@@ -61,6 +61,19 @@ const storageModuleCache = new LRUCache<string, StorageModuleConfig>({
   ttl: process.env.NODE_ENV === 'development' ? FIVE_MINUTES_MS : ONE_HOUR_MS,
 });
 
+interface SiteSurfaceModuleRow {
+  database_id: string;
+  scope: string;
+  storage_key: string;
+  sites_schema: string;
+  sites_table: string;
+}
+
+const siteSurfaceModuleCache = new LRUCache<string, SiteSurfaceModuleRow[]>({
+  max: 50,
+  ttl: process.env.NODE_ENV === 'development' ? FIVE_MINUTES_MS : ONE_HOUR_MS,
+});
+
 /**
  * Resolve ALL storage modules of the request's own database (its
  * jwt.claims.database_id), whatever their scope, through the claim-scoped
@@ -80,6 +93,7 @@ const ALL_STORAGE_MODULES_QUERY = `
 interface StorageModuleRow {
   id: string;
   scope: string;
+  key: string;
   entity_table_id: string | null;
   buckets_schema: string;
   buckets_table: string;
@@ -125,6 +139,7 @@ function buildConfig(row: StorageModuleRow): StorageModuleConfig {
     bucketsTableName: row.buckets_table,
     filesTableName: row.files_table,
     scope: row.scope,
+    key: row.key,
     entityTableId: row.entity_table_id,
     entityQualifiedName: row.entity_schema && row.entity_table
       ? QuoteUtils.quoteQualifiedIdentifier(row.entity_schema, row.entity_table)
@@ -146,6 +161,23 @@ function buildConfig(row: StorageModuleRow): StorageModuleConfig {
     maxBulkFiles: row.max_bulk_files ?? DEFAULT_MAX_BULK_FILES,
     maxBulkTotalSize: row.max_bulk_total_size ?? DEFAULT_MAX_BULK_TOTAL_SIZE,
   };
+}
+
+export async function loadAllSiteSurfaceModules(
+  pgClient: { query: (opts: { text: string }) => Promise<{ rows: unknown[] }> },
+  databaseId: string,
+): Promise<SiteSurfaceModuleRow[]> {
+  const cached = siteSurfaceModuleCache.get(databaseId);
+  if (cached) return cached;
+
+  return readAndCache(databaseId, 'module', async () => {
+    const result = await pgClient.query({
+      text: 'SELECT database_id, scope, storage_key, sites_schema, sites_table FROM function_resolution.site_surface_modules()',
+    });
+    return result.rows as SiteSurfaceModuleRow[];
+  }, (modules) => {
+    if (modules.length > 0) siteSurfaceModuleCache.set(databaseId, modules);
+  });
 }
 
 /**
@@ -407,8 +439,10 @@ export function clearStorageModuleCache(databaseId?: string): void {
   }
   if (databaseId === undefined) {
     storageModuleCache.clear();
+    siteSurfaceModuleCache.clear();
   } else {
     storageModuleCache.delete(`storage:${databaseId}:all-list`);
+    siteSurfaceModuleCache.delete(databaseId);
   }
   clearBucketCache(databaseId);
 }

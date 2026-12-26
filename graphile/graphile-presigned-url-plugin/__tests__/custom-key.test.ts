@@ -111,6 +111,16 @@ describe('validateCustomKey for site routes', () => {
     expect(validateCustomKey(`.well-known/${'a'.repeat(1013)}`, { siteRoute: true })).toMatch(/INVALID_KEY_LENGTH/);
   });
 
+  it.each([
+    '.well-known/constructive/config.json',
+    '.well-known/Constructive/CONFIG.JSON',
+    '.well-known/constructive//config.json',
+    '.well-known/constructive/config.json/',
+  ])('reserves %s for the gateway for all custom uploads', (key) => {
+    expect(validateCustomKey(key, { siteRoute: true })).toMatch(/reserved/);
+    expect(validateCustomKey(key, { siteRoute: false })).toMatch(/reserved/);
+  });
+
   it('leaves generic custom keys unchanged', () => {
     expect(validateCustomKey('.well-known/security.txt')).toMatch(/^INVALID_KEY:/);
     expect(validateCustomKey('a/.env')).toBeNull();

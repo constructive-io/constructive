@@ -20,6 +20,7 @@ import { respondWithError } from '../errors/graphql-response';
 import { ApiConfigResult, ApiError, ApiOptions, ApiStructure, AuthSettings, DatabaseSettings, PubkeyChallengeSettings, RlsModule, WebauthnSettings } from '../types';
 import { validateApiRoles, validateServerLogin } from './api-roles';
 import { evictServiceKey, generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
+import { invalidateDatabaseEndpoints } from './database-endpoints';
 import { isCurrentPlacement, PlacementError, resolvePlacementTarget } from './placement';
 import { activeRoutingPool, requireApiRole, resolveRouteWithShadow, routeToApiDetails, routeToApiStructure, servedDatabasePool } from './routing';
 
@@ -43,6 +44,7 @@ export const createRequestLoaderRegistry = (opts: ApiOptions): LoaderRegistry =>
  */
 export const invalidateApiSettings = (databaseId?: string): void => {
   defaultRegistry.invalidate(databaseId);
+  invalidateDatabaseEndpoints(databaseId);
 };
 
 // =============================================================================

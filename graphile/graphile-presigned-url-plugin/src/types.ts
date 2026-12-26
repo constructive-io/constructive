@@ -45,6 +45,8 @@ export interface StorageModuleConfig {
 
   /** Scope name (e.g., 'app', 'org', 'team') */
   scope: string;
+  /** Semantic key of the storage plane within its scope */
+  key: string;
   /** Entity table ID for entity-scoped storage (NULL for app-level) */
   entityTableId: string | null;
   /** Qualified entity table name for ownerId lookups (NULL for app-level) */

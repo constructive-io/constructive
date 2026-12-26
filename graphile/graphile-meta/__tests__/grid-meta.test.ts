@@ -7,6 +7,7 @@ import {
 } from 'graphql';
 
 import { _buildFieldMeta, MetaSchemaPlugin } from '../src';
+import { createMetaSchemaConfig } from '../src/graphql-meta-field';
 import { collectTablesMeta } from '../src/table-meta-builder';
 
 // What a generic grid needs from _meta beyond names: whether a table is a
@@ -49,6 +50,7 @@ const typeName = (name: string) =>
 function build(resources: Record<string, any>, overrides: Record<string, any> = {}) {
   const list = Object.values(resources);
   return {
+    getTypeByName: () => new GraphQLObjectType({ name: 'MetaSchema', ...createMetaSchemaConfig() }),
     input: {
       pgRegistry: {
         pgResources: resources,
