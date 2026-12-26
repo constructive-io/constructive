@@ -4,6 +4,7 @@ import {
   type CommandContext,
   type CommandDefinition,
   ExitCode,
+  isCliError,
   type Planned,
   type ReadCommand
 } from '@agentic-kit/command';
@@ -22,6 +23,7 @@ import {
   assertToolchain,
   createOriginsBackend,
   deployStaticApp,
+  describeCorsFailure,
   detectAppOutDir,
   fetchLiveMeta,
   frameworkDescriptor,
@@ -42,6 +44,8 @@ import {
   runSubcommand,
   type SeedStepResult,
   skippedSeedText,
+  smokeDeployedSite,
+  type SmokeDeployedSiteResult,
   ToolchainError,
   verifyApp,
   writeBuildRecord
@@ -1343,7 +1347,7 @@ const AppDeployInput = z.object({
   skip_build: z.boolean().optional().describe('Skip running pnpm build before uploading'),
   preview: z.string().optional().describe('Also point preview/<name> at this release'),
   no_publish: z.boolean().optional().describe('Upload and commit the release without moving the live activeCommitId'),
-  skip_live_check: z.boolean().optional().describe('Skip HTTP 200 verification of the deployed site URL'),
+  skip_live_check: z.boolean().optional().describe('Skip live site and CORS verification'),
   preview_origin: z.string().optional().describe('Optional local dev origin to keep listed in CORS alongside the deployed site')
 });
 
@@ -1353,7 +1357,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   name: 'app deploy',
   summary: 'Build and publish the static fast-app to Constructive site hosting',
   description:
-    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a bucket-backed app site of its own (never the locked account site that serves its auth pages), publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL. ' +
+    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a bucket-backed app site of its own (never the locked account site that serves its auth pages), publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live site and its CORS preflights. ' +
     `Requires a bound database with static site hosting enabled and an app owner sign-in ("${CLI_NAME} app login --email <email>" or "${CLI_NAME} app login --browser").`,
   effect: 'write',
   input: AppDeployInput,
@@ -1440,6 +1444,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       databaseId: app.database.id,
       databaseName: app.database.name,
       dataEndpoint: endpoints.appEndpoint,
+      authEndpoint: endpoints.authEndpoint,
       storageEndpoint,
       ownerBearer: app.signIn.accessToken,
       projectName: existingBuild?.specName ?? app.database.name,
@@ -1453,6 +1458,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     });
 
     const liveFailed = Boolean(deployed.liveCheck && !deployed.liveCheck.ok);
+    const corsFailures = deployed.corsChecks?.filter((check) => !check.ok) ?? [];
     const publishSkipped = !input.no_publish && !deployed.deploy.published && !deployed.deploy.unchanged;
     if (!publishSkipped) {
       writeBuildRecord(ctx.cwd, {
@@ -1463,7 +1469,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         siteUrl: deployed.site.siteUrl,
         lastCommitId: deployed.deploy.commitId,
         ...(deployRevision !== undefined && !input.no_publish ? { deployRevision } : {}),
-        steps: { deploy: liveFailed ? 'failed' : 'done' }
+        steps: { deploy: liveFailed || corsFailures.length ? 'failed' : 'done' }
       });
     }
 
@@ -1472,13 +1478,27 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         ? `Live check OK (HTTP ${deployed.liveCheck.status})`
         : `Live check failed (${deployed.liveCheck.error ?? `HTTP ${deployed.liveCheck.status}`})`
       : 'Live check skipped';
-    const warnings = publishSkipped
-      ? ['Activation was skipped because a newer release was already committed.']
-      : liveFailed
-        ? [
-          `Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`
-        ]
-        : undefined;
+    const corsNote = deployed.corsChecks?.length ? ` CORS checks passed (${deployed.corsChecks.length} endpoints).` : '';
+    const warnings: string[] = [];
+    if (publishSkipped) {
+      warnings.push('Activation was skipped because a newer release was already committed.');
+    } else if (liveFailed) {
+      warnings.push(`Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`);
+    }
+    if (deployed.originMismatch) {
+      const { reported, final } = deployed.originMismatch;
+      const mismatch = deployed.liveCheck?.finalOrigin === final ? `the site redirected to ${final}` : `deploy is using ${final}`;
+      const added = deployed.origins?.some((finding) => finding.added.includes(final));
+      warnings.push(`The backend reported ${reported}, but ${mismatch}.${added ? ' The final origin was added to the allowed origins.' : ''}`);
+    }
+    if (corsFailures.length) {
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        exitCode: ExitCode.failure,
+        message: [...warnings, 'Deployed site CORS verification failed:', ...corsFailures.map(describeCorsFailure)].join('\n'),
+        details: { corsChecks: deployed.corsChecks }
+      });
+    }
 
     return {
       data: {
@@ -1490,14 +1510,82 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         uploaded: deployed.deploy.uploaded,
         skipped: deployed.deploy.skipped,
         ...(deployed.origins ? { origins: deployed.origins } : {}),
-        ...(deployed.liveCheck ? { liveCheck: deployed.liveCheck } : {})
+        ...(deployed.liveCheck ? { liveCheck: deployed.liveCheck } : {}),
+        ...(deployed.originMismatch ? { originMismatch: deployed.originMismatch } : {}),
+        ...(deployed.corsChecks ? { corsChecks: deployed.corsChecks } : {})
       },
       text:
         `Deployed "${deployed.site.siteName}" to ${deployed.site.siteUrl} (${deployed.mode}, ${deployed.deploy.commitId}, ` +
-        `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.`,
-      ...(warnings ? { warnings } : {}),
+        `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.${corsNote}`,
+      ...(warnings.length ? { warnings } : {}),
       next: [ctx.next(['app', 'doctor', '--site', deployed.site.siteUrl], 'Verify CORS and storage origins for the deployed site')]
     };
+  }
+};
+
+const AppSmokeInput = z.object({
+  site: z.string().optional().describe('Deployed site URL (defaults to the last deployed site in this project)'),
+  skip_signup: z.boolean().optional().describe('Skip submitting a test signup'),
+  email: z.email().optional().describe('Disposable email address to use for the test signup')
+});
+
+function smokeSummary(res: SmokeDeployedSiteResult): string {
+  const signup = res.signupCheck;
+  const signupNote = signup?.ran === false ? `signup skipped (${signup.skippedReason})` : signup ? 'signup request completed' : 'signup skipped';
+  return `Smoke check passed for ${res.finalOrigin} (HTTP ${res.liveCheck.status}, ${res.corsChecks.length} CORS checks, ${signupNote}).`;
+}
+
+const smokeFailure = (res: SmokeDeployedSiteResult) => `Deployed site smoke check failed:\n- ${res.failures.join('\n- ')}`;
+
+function smokeSiteUrl(input: z.output<typeof AppSmokeInput>, cwd: string): string {
+  const siteUrl = input.site ?? readBuildRecord(cwd)?.siteUrl;
+  if (!siteUrl || !originOf(siteUrl)) {
+    throw new CliError<CliCode>({
+      code: siteUrl ? 'invalid-input' : 'missing-input',
+      message: siteUrl ? 'The site must be an HTTP or HTTPS URL.' : 'No deployed site is recorded in this project. Pass --site.',
+      exitCode: ExitCode.usage
+    });
+  }
+  return siteUrl;
+}
+
+async function smokeEndpoints(ctx: CommandContext) {
+  const database = await readBoundDatabase(ctx).catch((err): undefined => {
+    if (isCliError(err) && err.code === 'not-bound') return undefined;
+    throw err;
+  });
+  const targets = database?.api.endpoints;
+  const data = targets?.find(({ name }) => name === 'app')?.url;
+  const auth = targets?.find(({ name }) => name === 'auth')?.url;
+  const storage = targets?.find(({ name }) => name === 'storage')?.url;
+  return data || auth || storage ? { data, auth, storage } : undefined;
+}
+
+const appSmokeCommand: ReadCommand<typeof AppSmokeInput, SmokeDeployedSiteResult> = {
+  name: 'app smoke',
+  summary: 'Check a deployed site and its browser access to the app APIs',
+  description: 'Checks the live site, tests CORS from its final origin, and submits a disposable signup when a browser and signup form are available.',
+  effect: 'read',
+  input: AppSmokeInput,
+  examples: [{ command: `${CLI_NAME} app smoke --site https://app.example.com --skip-signup`, description: 'Check delivery and CORS without submitting a signup' }],
+  async run(input, ctx) {
+    const res = await smokeDeployedSite({
+      siteUrl: smokeSiteUrl(input, ctx.cwd),
+      endpoints: await smokeEndpoints(ctx),
+      skipSignup: input.skip_signup,
+      email: input.email,
+      env: ctx.env,
+      signal: ctx.signal
+    });
+    if (!res.ok) {
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        exitCode: ExitCode.failure,
+        message: smokeFailure(res),
+        details: res
+      });
+    }
+    return { text: smokeSummary(res), data: res };
   }
 };
 
@@ -1512,7 +1600,8 @@ export const fastAppCommands: CommandDefinition[] = [
   appGenerateCommand,
   appVerifyCommand,
   appDoctorCommand,
-  appDeployCommand
+  appDeployCommand,
+  appSmokeCommand
 ];
 
 const getAppSpecSchemaTool = defineHarnessTool({
@@ -1669,11 +1758,48 @@ const verifyAppTool = defineHarnessTool({
   }
 });
 
+function createSmokeAppTool(ctx?: CommandContext) {
+  return defineHarnessTool({
+    name: 'smoke_app',
+    label: 'Smoke Test Deployed App',
+    description: 'Checks a deployed site and CORS from its final origin. Submits a disposable signup unless signup is skipped or no browser or signup form is available.',
+    effect: 'read',
+    parameters: AppSmokeInput,
+    async execute(params, context) {
+      try {
+        const res = await smokeDeployedSite({
+          siteUrl: smokeSiteUrl(params, context.cwd),
+          endpoints: ctx ? await smokeEndpoints(ctx) : undefined,
+          skipSignup: params.skip_signup,
+          email: params.email,
+          env: ctx?.env,
+          signal: context.signal
+        });
+        return res.ok
+          ? okTool(smokeSummary(res), res)
+          : failTool({ code: 'backend-error', message: smokeFailure(res), retryable: false });
+      } catch (err) {
+        return failTool({
+          code: isCliError(err) && (err.code === 'invalid-input' || err.code === 'missing-input') ? 'invalid-input' : 'backend-error',
+          message: err instanceof Error ? err.message : String(err),
+          retryable: false
+        });
+      }
+    }
+  });
+}
+
+const smokeAppTool = createSmokeAppTool();
+
 export const fastAppMcpTools: AnyHarnessTool[] = [
   getAppSpecSchemaTool,
   listCuratedBlueprintsTool,
   listAppFrameworksTool,
   planAppTool,
   initAppTool,
-  verifyAppTool
+  verifyAppTool,
+  smokeAppTool
 ];
+
+export const fastAppMcpToolsFor = (ctx: CommandContext): AnyHarnessTool[] =>
+  fastAppMcpTools.map((tool) => tool === smokeAppTool ? createSmokeAppTool(ctx) : tool);

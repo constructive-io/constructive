@@ -13,6 +13,7 @@ import { ensureAppOrigins, type OriginFinding, type OriginsBackend } from '../or
 import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
 import { authSiteApi } from './auth-site-gql';
+import { type CorsPreflightResult, probeCorsPreflights } from './cors';
 import { deploySiteByRoute, isBucketNotReconciledError, type PutRouteFile } from './route-upload';
 import { makeSiteName } from './site-name';
 
@@ -25,6 +26,8 @@ export type DeployStaticAppOptions = {
   databaseName: string;
   /** Published tenant app data GraphQL endpoint. */
   dataEndpoint: string;
+  /** Published tenant auth GraphQL endpoint, when available. */
+  authEndpoint?: string;
   /** Published tenant storage GraphQL endpoint. */
   storageEndpoint: string;
   /** Tenant app owner bearer token (from `constructive app login`). */
@@ -47,6 +50,10 @@ export type DeployStaticAppOptions = {
   dryRun?: boolean;
   /** Verify deployed URL responds with HTTP 2xx after publish. Defaults to true. */
   verifyLive?: boolean;
+  /** Verify browser CORS after publishing and syncing origins. Defaults to the live-check setting. */
+  verifyCors?: boolean;
+  /** Optional fetch implementation for verification requests. */
+  fetchImpl?: typeof fetch;
   /** Progress callback from `@constructive-io/site-deploy`. */
   onProgress?: (event: DeployProgress) => void;
   /** Cancellation signal. */
@@ -57,6 +64,7 @@ export type DeployStaticAppOptions = {
 
 export type LiveCheckResult = {
   url: string;
+  finalOrigin?: string;
   ok: boolean;
   status: number | null;
   error?: string;
@@ -70,6 +78,8 @@ export type DeployStaticAppResult = {
   mode: DeployMode;
   origins?: OriginFinding[];
   liveCheck?: LiveCheckResult;
+  originMismatch?: { reported: string; final: string };
+  corsChecks?: CorsPreflightResult[];
 };
 
 /**
@@ -112,20 +122,6 @@ function isLoopbackHost(hostname: string): boolean {
   );
 }
 
-function resolveUpgradedSiteUrl(requestedUrl: string, finalUrl: string | undefined): string {
-  if (!finalUrl) return requestedUrl;
-  try {
-    const req = new URL(requestedUrl);
-    const res = new URL(finalUrl);
-    if (req.protocol === 'http:' && res.protocol === 'https:' && req.hostname === res.hostname) {
-      return res.origin;
-    }
-  } catch {
-    // Keep requestedUrl when either URL cannot be parsed.
-  }
-  return requestedUrl;
-}
-
 function upgradeSchemeForHttpsBackend(siteUrl: string, dataEndpoint: string): string {
   try {
     const api = new URL(dataEndpoint);
@@ -154,6 +150,8 @@ export async function probeLiveSite(
   const fetchFn = options.fetchImpl ?? fetch;
   let lastStatus: number | null = null;
   let lastError: string | undefined;
+  let finalOrigin: string | null = null;
+  let resolvedUrl = url;
   if (signal?.aborted) {
     return { url, ok: false, status: null, error: 'aborted' };
   }
@@ -164,20 +162,22 @@ export async function probeLiveSite(
     const timeout = AbortSignal.timeout(10_000);
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
-      const res = await fetchFn(url, { signal: combinedSignal });
+      const res = await fetchFn(url, { redirect: 'follow', signal: combinedSignal });
       if (signal?.aborted) {
         return { url, ok: false, status: null, error: 'aborted' };
       }
       lastStatus = res.status;
+      finalOrigin = originOf(res.url);
+      resolvedUrl = finalOrigin && (res.redirected || finalOrigin !== originOf(url)) ? finalOrigin : url;
       if (res.ok) {
         const body = await res.text();
         if (signal?.aborted) {
           return { url, ok: false, status: null, error: 'aborted' };
         }
-        if (body.trim().length > 0) {
-          return { url: resolveUpgradedSiteUrl(url, res.url), ok: true, status: res.status };
+        if (/<(?:!doctype\s+html\b|[a-z][\w:-]*(?:[\s/>]))/i.test(body)) {
+          return { url: resolvedUrl, ...(finalOrigin ? { finalOrigin } : {}), ok: true, status: res.status };
         }
-        lastError = 'empty response body';
+        lastError = body.trim() ? 'response body is not HTML' : 'empty response body';
       } else {
         await res.body?.cancel?.().catch(() => {});
         lastError = `HTTP ${res.status}`;
@@ -196,15 +196,15 @@ export async function probeLiveSite(
       }
     }
   }
-  return { url, ok: false, status: lastStatus, error: lastError };
+  return { url: resolvedUrl, ...(finalOrigin ? { finalOrigin } : {}), ok: false, status: lastStatus, error: lastError };
 }
 
 /**
  * Publishes a static build directory (`packages/app/out`) to Constructive static site hosting:
  *   1. Ensures a bucket-backed app site via `ensureAuthSite`, never the locked account site.
  *   2. Uploads deduplicated content-addressed assets & publishes an immutable release via `@constructive-io/site-deploy`.
- *   3. Syncs CORS + storage `allowed_origins` for the deployed site origin if `originsBackend` is supplied.
- *   4. Probes the live site URL to verify HTTP 200 delivery.
+ *   3. Probes the live site and follows redirects to determine its browser origin.
+ *   4. Syncs CORS + storage `allowed_origins` when `originsBackend` is supplied, then verifies preflights.
  */
 export async function deployStaticApp(options: DeployStaticAppOptions): Promise<DeployStaticAppResult> {
   const resolvedOut = path.resolve(options.outDir);
@@ -276,32 +276,45 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     });
   }
 
-  const liveCheck =
-    options.verifyLive !== false && !options.dryRun && options.publish !== false && (deploy.published || deploy.unchanged)
-      ? await probeLiveSite(site.siteUrl, options.signal)
-      : undefined;
+  const canVerify = !options.dryRun && options.publish !== false && (deploy.published || deploy.unchanged);
+  const liveCheck = canVerify && options.verifyLive !== false
+    ? await probeLiveSite(site.siteUrl, options.signal, { fetchImpl: options.fetchImpl })
+    : undefined;
 
-  const effectiveSiteUrl = liveCheck?.ok
+  const effectiveSiteUrl = liveCheck?.ok || liveCheck?.finalOrigin
     ? liveCheck.url
     : upgradeSchemeForHttpsBackend(site.siteUrl, options.dataEndpoint);
   const resolvedSite: AuthSite =
     effectiveSiteUrl !== site.siteUrl ? { ...site, siteUrl: effectiveSiteUrl } : site;
+  const reported = originOf(site.siteUrl);
+  const final = originOf(effectiveSiteUrl);
+  const originMismatch = reported && final && reported !== final ? { reported, final } : undefined;
 
   let originFindings: OriginFinding[] | undefined;
   if (options.originsBackend && !options.dryRun) {
     const appOrigins: AppOrigins = {
       preview: originOf(options.origins?.preview ?? null),
-      site: originOf(resolvedSite.siteUrl),
+      site: final,
       dashboard: originOf(options.origins?.dashboard ?? null)
     };
     originFindings = await ensureAppOrigins(options.originsBackend, appOrigins);
   }
+
+  const corsChecks = canVerify && final && (options.verifyCors ?? options.verifyLive !== false)
+    ? await probeCorsPreflights(
+      { data: options.dataEndpoint, auth: options.authEndpoint, storage: options.storageEndpoint },
+      final,
+      { fetchImpl: options.fetchImpl, signal: options.signal }
+    )
+    : undefined;
 
   return {
     site: resolvedSite,
     deploy,
     mode,
     ...(originFindings ? { origins: originFindings } : {}),
-    ...(liveCheck ? { liveCheck } : {})
+    ...(liveCheck ? { liveCheck } : {}),
+    ...(originMismatch ? { originMismatch } : {}),
+    ...(corsChecks ? { corsChecks } : {})
   };
 }

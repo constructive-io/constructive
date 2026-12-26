@@ -39,3 +39,13 @@ export {
   updateSiteWebConfig
 } from './site-gql';
 export { makeSiteName, slugifySiteName } from './site-name';
+export {
+  type CorsPreflightResult,
+  describeCorsFailure,
+  probeCorsPreflight,
+  probeCorsPreflights,
+  type SignupCheckResult,
+  smokeDeployedSite,
+  type SmokeDeployedSiteOptions,
+  type SmokeDeployedSiteResult
+} from './smoke';
