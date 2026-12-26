@@ -86,6 +86,14 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'uploadPlatformFiles', identifier] as const)
       : (['mutation', 'uploadPlatformFiles'] as const),
+  /** Mutation key for uploadPlatformSiteFiles */ uploadPlatformSiteFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadPlatformSiteFiles', identifier] as const)
+      : (['mutation', 'uploadPlatformSiteFiles'] as const),
+  /** Mutation key for uploadSiteFiles */ uploadSiteFiles: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'uploadSiteFiles', identifier] as const)
+      : (['mutation', 'uploadSiteFiles'] as const),
 } as const;
 /**
 

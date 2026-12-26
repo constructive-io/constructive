@@ -1,15 +1,13 @@
 ---
 name: cli-storage
-description: CLI tool (csdk) for the storage API — provides CRUD commands for 4 tables and 7 custom operations
+description: CLI tool (csdk) for the storage API — provides CRUD commands for 4 tables and 9 custom operations
 ---
 
 # cli-storage
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
-
-CLI tool (csdk) for the storage API — provides CRUD commands for 4 tables and 7 custom operations
+CLI tool (csdk) for the storage API — provides CRUD commands for 4 tables and 9 custom operations
 
 ## Usage
 
@@ -69,3 +67,5 @@ See the `references/` directory for detailed per-entity API documentation:
 - [upload-files](references/upload-files.md)
 - [upload-platform-file](references/upload-platform-file.md)
 - [upload-platform-files](references/upload-platform-files.md)
+- [upload-platform-site-files](references/upload-platform-site-files.md)
+- [upload-site-files](references/upload-site-files.md)

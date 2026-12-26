@@ -2105,6 +2105,18 @@ type Mutation {
     """
     input: UploadPlatformFileBulkInput!
   ): UploadPlatformFileBulkPayload
+  uploadPlatformSiteFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadPlatformSiteFileBulkInput!
+  ): PlatformSiteFileUploadPayload
+  uploadSiteFiles(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UploadSiteFileBulkInput!
+  ): SiteFileUploadPayload
 }
 
 """Information about pagination in a connection."""
@@ -2977,6 +2989,26 @@ type PlatformFilesRenamePayload {
   result: PlatformFile
 }
 
+type PlatformSiteFileUploadPayload {
+  files: [PlatformSiteFileUploadResult!]
+}
+
+type PlatformSiteFileUploadResult {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String
+  key: String
+  logicalKey: String!
+  pending: Boolean
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
 input ProvisionBucketInput {
   """The logical bucket key (e.g., "public", "private")"""
   bucketKey: String!
@@ -3129,6 +3161,26 @@ type Query {
 """
 A filter to be used against String fields. All fields are combined with a logical ‘and.’
 """
+type SiteFileUploadPayload {
+  files: [SiteFileUploadResult!]
+}
+
+type SiteFileUploadResult {
+  deduplicated: Boolean!
+  expiresAt: String
+
+  """The projection document for the created file."""
+  file: JSON
+  fileId: String
+  key: String
+  logicalKey: String!
+  pending: Boolean
+
+  """The exact headers the PUT to uploadUrl must send."""
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
 input StringFilter {
   """
   Not equal to the specified value, treating null like an ordinary value.
@@ -3736,4 +3788,38 @@ type UploadPlatformFilePayload {
 
   """Presigned PUT URL (null if deduplicated)"""
   uploadUrl: String
+}
+
+input UploadPlatformSiteFileBulkInput {
+  """Read upload status without issuing PUT URLs."""
+  checkOnly: Boolean
+  files: [UploadPlatformSiteFileInput!]!
+  siteId: UUID!
+}
+
+input UploadPlatformSiteFileInput {
+  contentHash: String!
+  contentType: String!
+  filename: String
+
+  """Mutable route. Omit for release content."""
+  route: String
+  size: Int!
+}
+
+input UploadSiteFileBulkInput {
+  """Read upload status without issuing PUT URLs."""
+  checkOnly: Boolean
+  files: [UploadSiteFileInput!]!
+  siteId: UUID!
+}
+
+input UploadSiteFileInput {
+  contentHash: String!
+  contentType: String!
+  filename: String
+
+  """Mutable route. Omit for release content."""
+  route: String
+  size: Int!
 }

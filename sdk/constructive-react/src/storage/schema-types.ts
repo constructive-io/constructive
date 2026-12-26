@@ -950,6 +950,34 @@ export interface UploadPlatformFileInput {
   /** File size in bytes */
   size: number;
 }
+export interface UploadPlatformSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadPlatformSiteFileInput[];
+  siteId: string;
+}
+export interface UploadPlatformSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
+export interface UploadSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadSiteFileInput[];
+  siteId: string;
+}
+export interface UploadSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
 /** Root meta schema type */
 export interface MetaSchema {
   tables: MetaTable[];
@@ -1099,6 +1127,13 @@ export interface UploadPlatformFilePayload {
 export interface UploadPlatformFileBulkPayload {
   files: UploadPlatformFileBulkFilePayload[];
 }
+export interface PlatformSiteFileUploadPayload {
+  files?: PlatformSiteFileUploadResult[] | null;
+}
+/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
+export interface SiteFileUploadPayload {
+  files?: SiteFileUploadResult[] | null;
+}
 /** Information about a database table */
 export interface MetaTable {
   /** Companion tables that belong to this one (empty for a companion or a table without companions) */
@@ -1189,6 +1224,32 @@ export interface UploadPlatformFileBulkFilePayload {
   file?: unknown | null;
   fileId: string;
   key: string;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: unknown | null;
+  uploadUrl?: string | null;
+}
+export interface PlatformSiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: unknown | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: unknown | null;
+  uploadUrl?: string | null;
+}
+export interface SiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: unknown | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
   /** The exact headers the PUT to uploadUrl must send. */
   uploadHeaders?: unknown | null;
   uploadUrl?: string | null;
