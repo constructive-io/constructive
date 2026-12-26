@@ -326,9 +326,10 @@ export async function writeRows(
       return failAttempt(group, result.error);
     }
 
-    const count = result.value.affectedCount ?? (ignore ? Number.NaN : group.length);
     const ids = journal ? (result.value as { ids?: unknown }).ids : undefined;
     const newIds: unknown[] = Array.isArray(ids) ? ids : [];
+    const count = result.value.affectedCount
+      ?? (!ignore ? group.length : Array.isArray(ids) ? ids.length : Number.NaN);
     if (!Number.isInteger(count) || count < 0 || count > group.length || (!ignore && count !== group.length)) {
       const tracked = newIds.filter((id) => track(id)).length;
       journal?.unconfirmed(Math.max(0, group.length - tracked));

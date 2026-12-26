@@ -344,3 +344,20 @@ test('does not stub a parent whose extracted row was rejected', async () => {
   await executeWorkbookPlan(workbook, existing.transport, { createMissingParents: true });
   expect(existing.all('orders')).toEqual([{ number: '1', customerId: 'customers-1' }]);
 });
+
+test('counts the rows of a bulk skip from the returned ids', async () => {
+  const db = database();
+  const transport: ImportRunTransport = {
+    ...db.transport('contacts'),
+    findByMatchKey: undefined,
+    bulkCreate: async ({ values }) => ({ ids: [await db.transport('contacts').createOne(values[0])] })
+  };
+  const { result, manifest } = await executeImportRun(
+    transport,
+    { ...contacts, uniqueConstraints: [{ name: 'contacts_email_key', columns: ['email'] }] },
+    [row(2, { email: 'a@x.io' }), row(3, { email: 'b@x.io' })],
+    { duplicateMode: 'skip', matchKey: { columns: ['email'] } }
+  );
+  expect(result).toMatchObject({ added: 1, skipped: 1, failures: [], stopReason: null });
+  expect(await rollbackImportRun(manifest, db.transport)).toMatchObject({ complete: true, deleted: 1 });
+});
