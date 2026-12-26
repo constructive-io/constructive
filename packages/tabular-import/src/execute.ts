@@ -214,7 +214,11 @@ export async function executeWorkbookPlan(
       foreignKeyProblems.has(JSON.stringify([stage.targetTable, row.sourceSheet, row.row, reason]));
     const problems = row.problems.filter((problem) => !flagged(problem.reason));
     if (problems.length) return { ...row, problems };
-    const values = { ...row.values };
+    // References can share columns, so the row changes only after all of them are resolved.
+    const kept = new Set<string>();
+    const replaced = new Set<string>();
+    const ids: Values = {};
+    const keep = (columns: string[]) => columns.forEach((name) => kept.add(name));
     const reject = (column: string, reason: string): NormalizedRow => ({
       ...row, problems: [{ row: row.row, column, columnIndex: -1, value: '', reason }]
     });
@@ -224,6 +228,7 @@ export async function executeWorkbookPlan(
       const cells = from.map((name) => Object.hasOwn(row.values, name) ? row.values[name] : undefined);
       if (!cells.every(present)) {
         if (column !== null && cells.some(present)) return reject(from[0], 'A value of this reference is missing.');
+        if (column === null) keep(from);
         continue;
       }
       if (halted()) return null;
@@ -231,7 +236,10 @@ export async function executeWorkbookPlan(
       if (!parent) return null;
       if ('reason' in parent) return reject(from[0], parent.reason);
       // A null id means that the sheet value is already the parent's primary key.
-      if (column === null || (parent.id === null && column === from[0])) continue;
+      if (column === null || (parent.id === null && column === from[0])) {
+        keep(from);
+        continue;
+      }
       const field = stage.table.fields.find((item) => item.name === column);
       const parentValue = parent.id ?? String(cells[0]);
       let id: unknown = parentValue;
@@ -239,14 +247,22 @@ export async function executeWorkbookPlan(
         const parsed = parseValue(field, parentValue, 'mdy');
         if (parsed.ok === false) {
           // The sheet's own number is the only value that the column can hold.
-          if (column === from[0]) continue;
+          if (column === from[0]) {
+            keep(from);
+            continue;
+          }
           return reject(from[0], `${field.label} cannot hold the id of ${edge.toTable} “${cells.join(', ')}”.`);
         }
         id = parsed.value;
       }
-      from.forEach((name) => delete values[name]);
-      values[column] = id;
+      from.forEach((name) => replaced.add(name));
+      ids[column] = id;
     }
+    const values = { ...row.values };
+    replaced.forEach((name) => {
+      if (!kept.has(name)) delete values[name];
+    });
+    Object.assign(values, ids);
     return { ...row, values, problems: [] };
   }
 

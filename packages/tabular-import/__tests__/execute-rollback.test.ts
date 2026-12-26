@@ -381,3 +381,31 @@ test('does not count a row with a partial composite reference to an idColumn as 
   expect(workbook.issues).toEqual([expect.objectContaining({ row: 2, reason: 'A value of this reference is missing.' })]);
   expect(workbook.summary).toMatchObject({ readyRows: 0, invalidRows: 1 });
 });
+
+test('keeps the columns of one reference when another reference shares them', async () => {
+  const linked = table('orders', text('number'), text('customerId'), text('sku'), text('productId'));
+  const workbook = (idColumn: string | null) => planNormalizedImport({
+    sheets: [{ name: 'orders', csv: readCsv('number,customer,sku\n1,C1,S1') }],
+    mappings: [{
+      sheetName: 'orders', targetTable: 'orders', table: linked,
+      choice: { table: 'orders', mapping: ['number', 'customerId', 'sku'], dateOrder: 'mdy' }
+    }],
+    tables: [customers, table('products', text('customer'), text('sku'))],
+    existingRows: new Map([['customers', [{ code: 'C1' }]], ['products', [{ customer: 'C1', sku: 'S1' }]]]),
+    foreignKeys: [
+      { fromTable: 'orders', fromColumn: 'customerId', toTable: 'customers', toColumn: 'code', idColumn },
+      {
+        fromTable: 'orders', toTable: 'products', fromColumn: 'customerId', toColumn: 'customer', idColumn: 'productId',
+        compositeColumns: [{ fromColumn: 'customerId', toColumn: 'customer' }, { fromColumn: 'sku', toColumn: 'sku' }]
+      }
+    ]
+  });
+  const seed = { customers: [{ code: 'C1' }], products: [{ customer: 'C1', sku: 'S1' }] };
+  const replaced = database(seed);
+  await executeWorkbookPlan(workbook('customerId'), replaced.transport);
+  expect(replaced.all('orders')).toEqual([{ number: '1', customerId: 'customers-1', productId: 'products-2' }]);
+
+  const kept = database(seed);
+  await executeWorkbookPlan(workbook(null), kept.transport);
+  expect(kept.all('orders')).toEqual([{ number: '1', customerId: 'C1', productId: 'products-2' }]);
+});
