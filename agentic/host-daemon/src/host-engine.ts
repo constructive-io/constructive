@@ -52,6 +52,7 @@ import {
 } from './headless-mcp.js';
 import { assertPermissionMode } from './permission-mode.js';
 import { classifyFailure, errorMessageOf, sleep } from './resilience.js';
+import { numberTurns } from './run-log-entries.js';
 import { settledToolStatus } from './tool-status.js';
 import type {
   HostApprovalDecideResult,
@@ -247,11 +248,12 @@ function normalizeToolArguments(input: unknown): Record<string, unknown> {
   return { value: input };
 }
 
-type HandoffTimelineItem =
-  | { kind: 'user'; ts: number; order: 0; seq: number; message: HostMessage }
-  | { kind: 'tool_call'; ts: number; order: 1; seq: number; tool: HostToolCall }
-  | { kind: 'tool_result'; ts: number; order: 2; seq: number; tool: HostToolCall }
-  | { kind: 'assistant'; ts: number; order: 3; seq: number; message: HostMessage };
+type HandoffTimelineItem = { turn: number; ts: number; seq: number } & (
+  | { kind: 'user'; order: 0; message: HostMessage }
+  | { kind: 'tool_call'; order: 1; tool: HostToolCall }
+  | { kind: 'tool_result'; order: 2; tool: HostToolCall }
+  | { kind: 'assistant'; order: 3; message: HostMessage }
+);
 
 /**
  * Build a bounded cross-harness `TranscriptHandoff` from `HostEngine`'s
@@ -269,19 +271,24 @@ export function buildHostTranscriptHandoff(
   const timeline: HandoffTimelineItem[] = [];
   let seq = 0;
 
-  for (const msg of messages) {
+  const turns = numberTurns(messages);
+
+  for (const [i, msg] of messages.entries()) {
+    const turn = turns.ofMessage[i];
     if (msg.role === 'user') {
-      timeline.push({ kind: 'user', ts: msg.at, order: 0, seq: seq++, message: msg });
+      timeline.push({ kind: 'user', turn, ts: msg.at, order: 0, seq: seq++, message: msg });
     } else if (msg.role === 'assistant') {
-      timeline.push({ kind: 'assistant', ts: msg.at, order: 3, seq: seq++, message: msg });
+      timeline.push({ kind: 'assistant', turn, ts: msg.at, order: 3, seq: seq++, message: msg });
     }
   }
 
   for (const tool of tools) {
-    timeline.push({ kind: 'tool_call', ts: tool.startedAt, order: 1, seq: seq++, tool });
+    const turn = turns.ofTool(tool);
+    timeline.push({ kind: 'tool_call', turn, ts: tool.startedAt, order: 1, seq: seq++, tool });
     if (tool.endedAt !== undefined || tool.output !== undefined) {
       timeline.push({
         kind: 'tool_result',
+        turn,
         ts: tool.endedAt ?? tool.startedAt,
         order: 2,
         seq: seq++,
@@ -290,7 +297,7 @@ export function buildHostTranscriptHandoff(
     }
   }
 
-  timeline.sort((a, b) => a.ts - b.ts || a.order - b.order || a.seq - b.seq);
+  timeline.sort((a, b) => a.turn - b.turn || a.ts - b.ts || a.order - b.order || a.seq - b.seq);
 
   for (const item of timeline) {
     if (item.kind === 'user') {
@@ -1158,7 +1165,11 @@ export class HostEngine implements HostController {
       }
       // A resumed turn's prompt is already in the transcript.
       const isNew = !pending.recorded;
-      if (isNew) record.messages.push(userMsg);
+      if (isNew) {
+        // A prompt that waited stands where it was taken up, after the answer before it.
+        userMsg.at = turnStartedAt;
+        record.messages.push(userMsg);
+      }
       pending.recorded = true;
       pending.runs = (pending.runs ?? 0) + 1;
       this.saveState();

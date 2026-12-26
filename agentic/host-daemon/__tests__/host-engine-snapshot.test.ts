@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createScriptedHarness } from '../src/harness';
-import { HostEngine } from '../src/host-engine';
+import { buildHostTranscriptHandoff, HostEngine } from '../src/host-engine';
 import { until } from './test-helpers';
 
 test('a chat snapshot says what time the host read it at', async () => {
@@ -57,4 +57,14 @@ test('a chat that is read in the middle of an answer comes with what is written 
   assert.equal(done.streamingMessage, undefined);
   assert.equal(done.messages.at(-1)!.text, 'The first half and the rest');
   assert.equal(done.messages.at(-1)!.id, pieces[0]);
+});
+
+test('another agent gets a prompt that waited after the answer before it, also from the same millisecond', () => {
+  const says = (role: 'user' | 'assistant', text: string, at: number) => ({ id: text, role, text, at });
+  const handoff = buildHostTranscriptHandoff(
+    [says('user', 'ask-1', 1), says('assistant', 'answer-1', 5), says('user', 'ask-2', 5), says('assistant', 'answer-2', 9)],
+    [{ id: 't', turnId: 'turn-1', name: 'ls', input: {}, status: 'ok', output: 'listed', startedAt: 2, endedAt: 5 }],
+    'pi',
+  )!;
+  assert.deepEqual(handoff.summaryText.match(/(ask|answer)-\d|listed/g), ['ask-1', 'listed', 'answer-1', 'ask-2', 'answer-2']);
 });

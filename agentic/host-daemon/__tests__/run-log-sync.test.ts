@@ -125,6 +125,27 @@ it('writes a chat into one run, each entry once and under the one before it', as
   expect(platform.calls).toHaveLength(calls);
 });
 
+it('puts a prompt that waited for the turn before it after the answer of that turn', async () => {
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => (finish = resolve));
+  const host = start(async (turn) => {
+    if (turn.prompt === 'first') await finished;
+    const answer = await echo(turn);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return answer;
+  });
+  const id = await host.chat();
+  await host.engine.prompt(id, { text: 'first' });
+  await host.engine.prompt(id, { text: 'second' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  finish();
+  await until(async () => (await host.engine.getChatSnapshot(id))!.messages.length === 4);
+  await host.settled(id);
+  await host.sync.flush();
+
+  expect(platform.entriesOf(id).map(gist)).toEqual(['session', ...turnOf('first'), ...turnOf('second')]);
+});
+
 it('opens the run when the turn begins, and nothing for a chat without one', async () => {
   let end = () => {};
   const { engine, chat, settled, sync } = start(async () => {
