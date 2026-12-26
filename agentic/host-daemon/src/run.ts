@@ -15,7 +15,7 @@ async function main(): Promise<number> {
   if (oldNode) throw new Error(oldNode);
   // Loaded only now: an old Node.js fails on what this imports.
   const { runCli } = await import('./cli.js');
-  return runCli(process.argv.slice(2), { version });
+  return runCli(process.argv.slice(2), { version, program: __filename });
 }
 
 main().then((code) => {

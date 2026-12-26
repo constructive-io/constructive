@@ -8,6 +8,7 @@
 //   MACHINE_ENROLLMENT_TOKEN='enroll-...' constructive-host enroll \
 //     --relay <url> --machine <id> --database <dbId> --owner <userId> \
 //     --root /path/to/projects
+//   constructive-host install | uninstall
 //   constructive-host add-root /another/path
 //   constructive-host start [--harness pi|scripted|antigravity|codex|acp:<command>]
 //   constructive-host status
@@ -44,6 +45,15 @@ import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
 import { createPiHostHarness } from './pi-harness.js';
 import { writePrivateJson } from './private-file.js';
 import { becomeHost, readConnection, writeConnection } from './running-host.js';
+import {
+  alreadyRuns,
+  hasSystemd,
+  installService,
+  pasteable,
+  refuseService,
+  serviceStatus,
+  uninstallService,
+} from './service.js';
 import { createRunLogSyncMirror, type RunLogSyncMirror } from './sync-mirror.js';
 import { TERM_CAPABILITY, TerminalModule } from './term.js';
 import { changeTerminalPolicy, describeTerminalPolicy } from './term-policy.js';
@@ -222,6 +232,21 @@ export function loadHeadlessConfig(dir = defaultHeadlessConfigDir()): HeadlessHo
 
 const BOOLEAN_FLAGS = new Set(['yolo', 'scripted']);
 
+/** What each command takes besides `--dir`. */
+const COMMANDS: Record<string, { flags?: string[]; words?: true }> = {
+  enroll: {
+    flags: ['relay', 'database', 'machine', 'owner', 'root', 'harness', 'yolo', 'permission-mode', 'sync-url', 'sync-endpoint'],
+  },
+  install: {},
+  uninstall: {},
+  status: { flags: ['yolo', 'permission-mode'] },
+  start: {
+    flags: ['harness', 'scripted', 'acp-arg', 'yolo', 'permission-mode', 'sync-url', 'sync-endpoint', 'sync-token'],
+  },
+  'add-root': { words: true },
+  terminal: { words: true },
+};
+
 interface ParsedCli {
   cmd: string;
   flags: Record<string, string[]>;
@@ -266,6 +291,16 @@ function parseFlags(argv: string[]): ParsedCli {
     }
   }
   return { cmd, flags, flagOrder, words };
+}
+
+function refuseArgs({ cmd, flags, words }: ParsedCli): string | undefined {
+  const command = COMMANDS[cmd];
+  if (!command) return `Unknown command "${cmd}".`;
+  for (const key of Object.keys(flags)) {
+    if (key !== 'dir' && !command.flags?.includes(key)) return `${cmd} knows no --${key}.`;
+    if (flags[key].includes('')) return `--${key} needs a value.`;
+  }
+  return words.length > 0 && !command.words ? `${cmd} takes no "${words[0]}".` : undefined;
 }
 
 function parseBooleanValue(raw: string): boolean | undefined {
@@ -460,9 +495,40 @@ function refuseRoots(roots: string[], dir: string): boolean {
   return bad !== undefined;
 }
 
-export async function runCli(argv: string[], opts: { version?: string } = {}): Promise<number> {
-  const { cmd, flags, flagOrder, words } = parseFlags(argv);
-  const dir = flags.dir?.[0] ?? defaultHeadlessConfigDir();
+const howToRestart = (dir: string) =>
+  `To use it, run constructive-host again: ${pasteable(dir, serviceStatus(dir).installed ? 'install' : 'start')}`;
+
+const NOT_PAIRED = 'This machine is not paired. Add it in the app and run the command that is shown there.';
+
+const USAGE = `Usage: constructive-host <command> [--dir <dir>]
+  enroll      connect this machine to your account; the app shows the whole command
+  install     run on boot, or restart with a new version
+  uninstall   stop running on boot
+  status      one line of JSON
+  start       run in this terminal
+              [--harness pi|scripted|antigravity|codex|acp:<command>] [--acp-arg <arg>] [--sync-url <url>]
+  add-root    allow workspaces in another folder
+  terminal    on | off | add | remove`;
+
+export interface RunCliOptions {
+  version?: string;
+  /** The file a service has to start. */
+  program?: string;
+}
+
+export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<number> {
+  const parsed = parseFlags(argv);
+  const { cmd, flags, flagOrder, words } = parsed;
+  if (['help', '--help', '-h'].includes(cmd) || flags.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  const wrong = refuseArgs(parsed);
+  if (wrong) {
+    console.error(`${wrong}\n${USAGE}`);
+    return 1;
+  }
+  const dir = path.resolve(flags.dir?.[0] ?? defaultHeadlessConfigDir());
 
   if (cmd === 'enroll') {
     const cliMode = parseCliFlagPermissionMode(flagOrder);
@@ -503,10 +569,26 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     return 0;
   }
 
+  if (cmd === 'install') {
+    const paired = loadHeadlessConfig(dir)?.roots;
+    const problem = !paired
+      ? NOT_PAIRED
+      : !hasSystemd()
+        ? `Starting on boot needs systemd, which is not here. Run this instead: ${pasteable(dir, 'start')}`
+        : (refuseService(dir, opts.program, opts.version) ?? (await alreadyRuns(dir, true)));
+    if (problem) {
+      console.error(problem);
+      return 1;
+    }
+    return installService(opts.program, dir);
+  }
+
+  if (cmd === 'uninstall') return uninstallService(dir);
+
   if (cmd === 'add-root') {
     const cfg = loadHeadlessConfig(dir);
     if (!cfg?.roots) {
-      console.error(`No enrollment found at ${dir}. Run 'constructive-host enroll' first.`);
+      console.error(NOT_PAIRED);
       return 1;
     }
     if (words.length !== 1 || !fs.statSync(words[0], { throwIfNoEntry: false })?.isDirectory()) {
@@ -516,7 +598,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     const roots = prepareRoots(words);
     if (refuseRoots(roots, dir)) return 1;
     saveHeadlessConfig({ ...cfg, roots: [...new Set([...cfg.roots, ...roots])] }, dir);
-    console.log(`Workspaces may now lie in ${roots[0]}. Restart constructive-host to use it.`);
+    console.log(`Workspaces may now lie in ${roots[0]}. ${howToRestart(dir)}`);
     return 0;
   }
 
@@ -541,6 +623,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     console.log(
       JSON.stringify({
         enrolled: true,
+        version: opts.version,
         dir,
         relayUrl: cfg.relayUrl,
         databaseId: cfg.databaseId,
@@ -552,6 +635,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         ...(stopped ? { stopped } : {}),
         terminal: describeTerminalPolicy(cfg.terminal),
         connection: await readConnection(dir),
+        service: serviceStatus(dir),
       }),
     );
     return 0;
@@ -560,7 +644,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
   if (cmd === 'terminal') {
     const cfg = loadHeadlessConfig(dir);
     if (!cfg) {
-      console.error(`No enrollment found at ${dir}. Run 'constructive-host enroll' first.`);
+      console.error(NOT_PAIRED);
       return 1;
     }
     try {
@@ -571,14 +655,14 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     }
     saveHeadlessConfig(cfg, dir);
     console.log(JSON.stringify({ terminal: describeTerminalPolicy(cfg.terminal) }));
-    console.log('Restart constructive-host to use it.');
+    console.log(howToRestart(dir));
     return 0;
   }
 
   if (cmd === 'start') {
     const cfg = loadHeadlessConfig(dir);
     if (!cfg?.roots) {
-      console.error(`No enrollment found at ${dir}. Run 'constructive-host enroll' first.`);
+      console.error(NOT_PAIRED);
       return 1;
     }
     const modeRes = resolveHeadlessPermissionMode({
@@ -601,8 +685,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
 
     const stopBeingHost = await becomeHost(dir);
     if (!stopBeingHost) {
-      const { pid } = await readConnection(dir);
-      console.error(`constructive-host already runs here, as process ${pid}. Stop it and run this again.`);
+      console.error((await alreadyRuns(dir)) ?? 'constructive-host already runs here.');
       return 1;
     }
 
@@ -757,8 +840,5 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     return 0;
   }
 
-  console.log(
-    'constructive-host <enroll|add-root|start|status|terminal>\n  start options: --harness pi|scripted|antigravity|codex|acp:<command> [--acp-arg <arg>] [--sync-url <url>]',
-  );
-  return 0;
+  throw new Error(`Nothing runs "${cmd}".`);
 }
