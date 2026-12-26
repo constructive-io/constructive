@@ -43,7 +43,7 @@ For every primary key and unique constraint on a table (e.g. `id`, unique `email
 - **Keep existing (skip duplicates):** `bulkCreate<Plural>` with `onConflict: { constraint: <UNIQUE_CONSTRAINT>, action: IGNORE }`.
 - **Overwrite mapped columns:** `bulkUpsert<Plural>` with `onConflict: { constraint: <UNIQUE_CONSTRAINT>, updateColumns: [...] }`.
   - Pass `updateColumns` explicitly when importing a subset of columns so unmapped columns keep their existing values.
-  - If `updateColumns` is omitted, only provided, updatable non-key columns are updated.
+  - If `updateColumns` is omitted, each conflicting row updates only the updatable non-key columns it provides.
 
 ## Column-level grants & limits
 

@@ -100,6 +100,44 @@ it('upserts when some columns have no INSERT, UPDATE, or SELECT grant', async ()
   ]);
 });
 
+it('keeps a column that a row omits while another row provides it', async () => {
+  await db.client.query('RESET ROLE');
+  await db.client.query('GRANT UPDATE (body) ON bulk_grants.notes TO authenticated');
+  db.setContext({ role: 'authenticated' });
+  await insert('{ email: "a@example.com", title: "v1", body: "keep me" }');
+
+  const result = await upsert(
+    '{ email: "a@example.com", title: "v2" }, { email: "b@example.com", title: "new", body: "fresh" }, { email: "c@example.com", title: "bare" }'
+  );
+  expect(result.errors).toBeUndefined();
+  expect(result.data?.bulkUpsertNotes.affectedCount).toBe(3);
+  const rows = [...(result.data?.bulkUpsertNotes.returning ?? [])].sort((a, b) =>
+    (a.email ?? '').localeCompare(b.email ?? '')
+  );
+  expect(rows).toEqual([
+    { email: 'a@example.com', title: 'v2', body: 'keep me' },
+    { email: 'b@example.com', title: 'new', body: 'fresh' },
+    { email: 'c@example.com', title: 'bare', body: null }
+  ]);
+});
+
+it('writes nothing when a later row of a mixed-shape upsert fails', async () => {
+  await db.client.query('RESET ROLE');
+  await db.client.query('GRANT UPDATE (body) ON bulk_grants.notes TO authenticated');
+  db.setContext({ role: 'authenticated' });
+  await insert('{ email: "a@example.com", title: "v1", body: "orig" }');
+
+  const failed = await upsert(
+    '{ email: "a@example.com", title: "v2" }, { email: "b@example.com", title: "x", body: "1" }, { email: "b@example.com", title: "y", body: "2" }'
+  );
+  expect(failed.errors?.[0]?.message).toMatch(/cannot affect row a second time/);
+
+  const result = await upsert('{ email: "a@example.com", title: "v1" }');
+  expect(result.data?.bulkUpsertNotes.returning).toEqual([
+    { email: 'a@example.com', title: 'v1', body: 'orig' }
+  ]);
+});
+
 it('respects explicit updateColumns on granted columns', async () => {
   await insert('{ email: "a@example.com", title: "v1", body: "orig" }');
   const result = await upsert(
