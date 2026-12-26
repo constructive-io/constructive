@@ -8,12 +8,17 @@ Use the pairing command from your Constructive client to enroll the machine,
 then use `constructive-host start` to connect and `constructive-host status`
 to inspect the local enrollment. Node.js 22.19 or newer is required.
 
+When the machine is revoked, or another host connects with its credential, the
+daemon ends every turn and refuses new ones. It keeps asking the relay every few
+minutes and works again once it is accepted; `status` shows `stopped` meanwhile.
+
 A turn that fails on the network waits and is tried again; the log and the
 chat's `retrying` field say why. Turns still open when the host stops continue
 once it is back, but one that was running for the third time ends with an error.
 
 Pi is the default harness. The standalone CLI also supports Codex,
-Antigravity, a custom ACP command, and a scripted harness for testing.
+Antigravity, a custom ACP command, and a scripted harness for testing. An ACP
+agent starts in the workspace of its chat, so give its files as full paths.
 Applications embedding the daemon can inject additional drivers with
 `createExternalDriverRegistry({ drivers })`.
 

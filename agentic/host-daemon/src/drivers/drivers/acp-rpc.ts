@@ -2,6 +2,8 @@
 
 import { type ChildProcess, spawn, type SpawnOptions } from 'node:child_process';
 
+import { endProcessGroup } from './process-group.js';
+
 export const DEFAULT_MAX_LINE_BYTES = 64 * 1024 * 1024; // 64 MiB
 export const DEFAULT_MAX_STDERR_BYTES = 8 * 1024; // 8 KiB
 export const DEFAULT_CLOSE_GRACE_MS = 2_000;
@@ -599,6 +601,7 @@ export class AcpRpcClient {
     if (this.exited) return;
     this.exited = true;
     this.exitInfo = info;
+    if (this.detachedProcessGroup) endProcessGroup(this.child, this.closeGraceMs);
 
     const details = info.error
       ? info.error.message

@@ -125,6 +125,7 @@ export async function resolveCliHarness(
     const registry = createExternalDriverRegistry({
       hostMachineId: opts.hostMachineId,
       extraDenyPaths: opts.extraDenyPaths,
+      antigravity: { processMode: 'per-session' },
     });
     const driver = registry.get(normalized as HarnessId);
     if (!driver) {
@@ -150,6 +151,7 @@ export async function resolveCliHarness(
       id,
       command,
       ...(args.length > 0 ? { args } : {}),
+      processMode: 'per-session',
       hostMachineId: opts.hostMachineId,
       evaluateGuard: (payload) =>
         evaluatePreToolUse(
@@ -353,16 +355,25 @@ function parseEnvPermissionMode(env: NodeJS.ProcessEnv): {
   return {};
 }
 
-function readPersistedPermissionMode(dir: string): PermissionMode | undefined {
+function readPersistedState(dir: string): {
+  permissionMode?: PermissionMode;
+  stopped?: { reason: string; at: number };
+} {
   const stateFile = path.join(dir, 'state', 'host-state.json');
-  if (!fs.existsSync(stateFile)) return undefined;
+  if (!fs.existsSync(stateFile)) return {};
   try {
     const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as {
       defaultPermissionMode?: unknown;
+      stopped?: { reason: string; at: number };
     };
-    return isPermissionMode(raw.defaultPermissionMode) ? raw.defaultPermissionMode : undefined;
+    return {
+      ...(isPermissionMode(raw.defaultPermissionMode)
+        ? { permissionMode: raw.defaultPermissionMode }
+        : {}),
+      ...(raw.stopped ? { stopped: raw.stopped } : {}),
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -460,11 +471,12 @@ export async function runCli(argv: string[]): Promise<number> {
       console.log(JSON.stringify({ enrolled: false, dir }));
       return 0;
     }
+    const { permissionMode: persistedMode, stopped } = readPersistedState(dir);
     const modeRes = resolveHeadlessPermissionMode({
       flagOrder,
       env: process.env,
       configMode: cfg.permissionMode,
-      persistedMode: readPersistedPermissionMode(dir),
+      persistedMode,
     });
     if (modeRes.error) {
       console.error(modeRes.error);
@@ -481,6 +493,7 @@ export async function runCli(argv: string[]): Promise<number> {
         workspaces: cfg.workspaces,
         permissionMode: modeRes.effective,
         ...(cfg.harness ? { harness: cfg.harness } : {}),
+        ...(stopped ? { stopped } : {}),
       }),
     );
     return 0;
@@ -496,7 +509,7 @@ export async function runCli(argv: string[]): Promise<number> {
       flagOrder,
       env: process.env,
       configMode: cfg.permissionMode,
-      persistedMode: readPersistedPermissionMode(dir),
+      persistedMode: readPersistedState(dir).permissionMode,
     });
     if (modeRes.error) {
       console.error(modeRes.error);
@@ -595,6 +608,17 @@ export async function runCli(argv: string[]): Promise<number> {
     transport = tunnel;
     tunnel.onStatus((status, detail) => {
       console.log(`[constructive-host] status=${status}${detail ? ` (${detail})` : ''}`);
+      if (status === 'replaced') {
+        console.warn(
+          '[constructive-host] another host connected with the credential of this machine; if that was not you, revoke the machine',
+        );
+      }
+      if (status === 'revoked' || status === 'replaced') {
+        engine.stopWork(status).catch((err) => {
+          console.error('[constructive-host] stopping work failed:', err);
+        });
+      }
+      if (status === 'online') engine.resumeWork();
     });
     tunnel.start();
 

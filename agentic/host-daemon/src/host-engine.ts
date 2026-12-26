@@ -159,6 +159,9 @@ interface PendingTurn {
   runs?: number;
 }
 
+/** Why the relay turned the machine away. */
+type StopReason = 'revoked' | 'replaced';
+
 type LocalChatSummary = Omit<HostChatSummary, 'harness' | 'externalSession'> & {
   harness?: HarnessId;
   externalSession?: ExternalSessionRef;
@@ -338,6 +341,12 @@ export class HostEngine implements HostController {
   private defaultPermissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
   private activeTurns = 0;
   private disposed = false;
+  /** Set while the machine may not work. On disk, so a restart does not forget it. */
+  private stopped?: { reason: StopReason; at: number };
+  /** Aborted by `stopWork()`, then replaced for whatever comes after it. */
+  private work = new AbortController();
+  /** Turns the previous process did not finish, held until `resumeWork()`. */
+  private owedTurns: Array<{ chatId: string; turn: PendingTurn }> = [];
   private readonly turnRetry?: HostEngineOptions['turnRetry'];
   private readonly onTurnDegraded?: (detail: string | undefined) => void;
   /** Chats whose turn is between attempts, with no harness turn to steer. */
@@ -424,26 +433,54 @@ export class HostEngine implements HostController {
     if (stateDirty) {
       this.saveState();
     }
-    // Queued before the constructor returns, so owed turns run ahead of any new prompt.
-    this.resumeFromCheckpoint();
+    // Writes the mirror still owed when the process stopped; it skips what already landed.
+    for (const chatId of this.chats.keys()) this.scheduleMirror(chatId);
   }
 
-  private resumeFromCheckpoint(): void {
+  /**
+   * Ends every running, queued and owed turn and refuses new ones until
+   * `resumeWork()`, also across a restart. Resolves once the live agents are gone.
+   */
+  async stopWork(reason: StopReason): Promise<void> {
+    if (this.stopped?.reason === reason) return;
+    // Queued only to end below with the rest, so clients see how they ended.
+    this.queueOwedTurns();
+    this.stopped = { reason, at: Date.now() };
+    this.work.abort();
+    this.work = new AbortController();
     for (const [chatId, record] of this.chats) {
-      // Writes the mirror still owed when the process stopped; it skips what already landed.
-      this.scheduleMirror(chatId);
-      if (!this.workspaces.has(record.summary.workspaceId)) continue;
-      for (const pending of record.pendingTurns) {
-        void this.prompt(
-          chatId,
-          {
-            text: pending.prompt,
-            clientMessageId: pending.clientMessageId,
-            images: pending.images,
-          },
-          pending,
-        ).catch(() => {});
-      }
+      record.pendingTurns = [];
+      record.abortController?.abort();
+      this.approvals.denyForChat(chatId, reason);
+    }
+    const gone = Promise.all(
+      [...this.chats].map(([chatId, record]) => this.disposeLiveSession(chatId, record)),
+    );
+    this.saveState();
+    await gone;
+  }
+
+  /**
+   * Lets the machine work again. The first call also continues the turns the
+   * previous process left, so they never run before the relay accepted the machine.
+   */
+  resumeWork(): void {
+    if (this.stopped) {
+      this.stopped = undefined;
+      this.saveState();
+    }
+    this.queueOwedTurns();
+  }
+
+  private queueOwedTurns(): void {
+    const owed = this.owedTurns;
+    this.owedTurns = [];
+    for (const { chatId, turn } of owed) {
+      void this.prompt(
+        chatId,
+        { text: turn.prompt, clientMessageId: turn.clientMessageId, images: turn.images },
+        turn,
+      ).catch(() => {});
     }
   }
 
@@ -496,8 +533,9 @@ export class HostEngine implements HostController {
     const live = record.harnessState.live;
     if (!live) return;
     record.harnessState.live = undefined;
-    await live.session.dispose().catch(() => {});
+    // First, or it could take the endpoint of the session that comes next.
     this.mcpRegistry?.unregisterChat(chatId);
+    await live.session.dispose().catch(() => {});
   }
 
   private resolveChatHarness(record: ChatRecord): {
@@ -524,6 +562,7 @@ export class HostEngine implements HostController {
     try {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as {
         defaultPermissionMode?: unknown;
+        stopped?: { reason: StopReason; at: number };
         workspaces?: HostWorkspace[];
         chats?: Array<{
           summary: LocalChatSummary;
@@ -537,6 +576,7 @@ export class HostEngine implements HostController {
       if (isPermissionMode(raw.defaultPermissionMode)) {
         this.persistedDefaultPermissionMode = raw.defaultPermissionMode;
       }
+      this.stopped = raw.stopped;
       for (const w of raw.workspaces ?? []) {
         this.workspaces.set(w.id, w);
       }
@@ -589,6 +629,9 @@ export class HostEngine implements HostController {
         };
         this.syncChatHarnessSummary(record);
         this.chats.set(c.summary.id, record);
+        for (const turn of record.pendingTurns) {
+          this.owedTurns.push({ chatId: c.summary.id, turn });
+        }
       }
     } catch (err) {
       // Boot without it, but keep the bytes: the next save would overwrite them.
@@ -608,6 +651,7 @@ export class HostEngine implements HostController {
       ...(this.persistedDefaultPermissionMode
         ? { defaultPermissionMode: this.persistedDefaultPermissionMode }
         : {}),
+      ...(this.stopped ? { stopped: this.stopped } : {}),
       workspaces: [...this.workspaces.values()],
       chats: [...this.chats.values()].map((c) => ({
         summary: c.summary,
@@ -864,6 +908,12 @@ export class HostEngine implements HostController {
     input: PromptInput,
     resumed?: PendingTurn,
   ): Promise<{ turnId: string; steered: boolean }> {
+    if (this.stopped) {
+      throw Object.assign(
+        new Error(`this machine was ${this.stopped.reason} and takes no work until it is accepted again`),
+        { status: 409 },
+      );
+    }
     const record = this.requireChat(chatId);
     const ws = this.requireWorkspace(record.summary.workspaceId);
     const text = input.text ?? '';
@@ -942,11 +992,13 @@ export class HostEngine implements HostController {
       this.saveState();
     }
 
+    const { signal: work } = this.work;
     const run = async (): Promise<void> => {
       // After a shutdown the checkpoint belongs to the next process.
       if (this.disposed || !this.chats.has(chatId)) return;
       const priorMessages = record.messages.slice();
       const abort = new AbortController();
+      if (work.aborted) abort.abort();
       const turnStartedAt = Date.now();
       record.activeTurnId = turnId;
       record.abortController = abort;
@@ -1106,10 +1158,9 @@ export class HostEngine implements HostController {
               ...(this.systemPromptAppend ? { systemPromptAppend: this.systemPromptAppend } : {}),
               onExternalSessionRef: handleExternalSessionRef,
             });
-            if (this.disposed || !this.chats.has(chatId)) {
+            if (this.disposed || abort.signal.aborted || !this.chats.has(chatId)) {
               await createdSession.dispose().catch(() => {});
-              if (registeredMcp) this.mcpRegistry?.unregisterChat(chatId);
-              throw new Error('Chat was deleted or host shut down during session startup');
+              throw new Error('Turn was stopped during session startup');
             }
             record.harnessState.live = {
               harness: targetHarnessId,
@@ -1144,6 +1195,7 @@ export class HostEngine implements HostController {
           }
         }
 
+        if (abort.signal.aborted) throw new Error('Turn was stopped before it started');
         return record.harnessState.live.session.runTurn({
           turnId,
           prompt: turnPrompt,
@@ -1254,6 +1306,7 @@ export class HostEngine implements HostController {
       };
 
       try {
+        if (work.aborted) throw new Error('Turn was stopped before it started');
         if (pending.runs > MAX_TURN_RUNS) {
           throw new Error(
             `The host stopped ${MAX_TURN_RUNS} times while it worked on this request, so it does not start it again. Send it again to go on.`,

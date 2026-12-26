@@ -8,8 +8,9 @@
 //
 // Lifecycle guarantees:
 //  - Exponential backoff reconnect (1s -> 60s with jitter), forever
-//  - Gives up on credentials only once the enrollment token is refused twice
-//  - Stops cleanly on 4409 (`replaced`) and 4003 (`revoked`) — never flaps!
+//  - `revoked` (4003, or the enrollment token refused with 401 twice in a row)
+//    and `replaced` (4409) hold until the relay accepts the host again; it is
+//    asked every few minutes, so a host turned away by mistake comes back by itself
 //  - `wake()` cuts backoff immediately on OS resume / network online
 //  - Stamps `x-constructive-remote: 1` and `x-constructive-client-id` on every
 //    tunneled call so `desktopOnly` approval gates stay strictly enforced.
@@ -30,7 +31,7 @@ import {
 } from '@constructive-db/machine-protocol';
 import { WebSocket } from 'ws';
 
-import { backoffDelay, RETRY_INITIAL_MS, RETRY_MAX_MS } from './backoff.js';
+import { backoffDelay, RETRY_INITIAL_MS, RETRY_MAX_MS, SLOW_RETRY_MS } from './backoff.js';
 import type { HostFacts, HostTransport, HostTransportStatus } from './types.js';
 
 const CREDENTIAL_SKEW_MS = 30_000;
@@ -54,6 +55,8 @@ export interface ConstructiveTunnelConfig {
   getFacts: () => Promise<HostFacts> | HostFacts;
   reconnectInitialMs?: number;
   reconnectMaxMs?: number;
+  /** Longest wait between dials while revoked or replaced. Default 5min. */
+  slowRetryMs?: number;
   /** Terminate and reconnect if relay sends zero frames/pings for this long. Default 45s. */
   livenessTimeoutMs?: number;
   /** Max time `wake()` waits for a ping/pong before terminating a half-open socket. Default 2.5s. */
@@ -69,6 +72,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
   private readonly cfg: ConstructiveTunnelConfig;
   private readonly initialMs: number;
   private readonly maxMs: number;
+  private readonly slowRetryMs: number;
   private readonly livenessTimeoutMs: number;
   private readonly wakeProbeMs: number;
   private readonly statusListeners = new Set<
@@ -96,12 +100,15 @@ export class ConstructiveTunnelTransport implements HostTransport {
   private relayActivitySeq = 0;
   private failures = 0;
   private enrollmentRejections = 0;
+  /** The relay turned this host away; only `enrolled` clears it. */
+  private standing: 'revoked' | 'replaced' | null = null;
   private stopped = true;
 
   constructor(config: ConstructiveTunnelConfig) {
     this.cfg = config;
     this.initialMs = config.reconnectInitialMs ?? RETRY_INITIAL_MS;
     this.maxMs = config.reconnectMaxMs ?? RETRY_MAX_MS;
+    this.slowRetryMs = config.slowRetryMs ?? SLOW_RETRY_MS;
     this.livenessTimeoutMs = config.livenessTimeoutMs ?? DEFAULT_LIVENESS_TIMEOUT_MS;
     this.wakeProbeMs = config.wakeProbeMs ?? DEFAULT_WAKE_PROBE_MS;
   }
@@ -134,6 +141,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     this.stopped = false;
     this.failures = 0;
     this.enrollmentRejections = 0;
+    this.standing = null;
     this.connect();
   }
 
@@ -167,8 +175,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
   }
 
   wake(): void {
-    if (this.stopped) return;
-    if (this._status === 'replaced' || this._status === 'revoked') return;
+    if (this.stopped || this.standing) return;
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       // Probe liveness with a WS ping: after OS sleep/Wi-Fi handoff a half-open
       // TCP socket still reports OPEN. If no pong/frame returns within wakeProbeMs,
@@ -195,10 +202,11 @@ export class ConstructiveTunnelTransport implements HostTransport {
       return;
     }
     if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
-      // Abort any stalled TLS/WS handshake (e.g. from captive portal / blackholed TCP)
-      // and retry immediately on OS wake / network change.
-      this.ws.terminate();
-      return;
+      // Drop any stalled TLS/WS handshake (e.g. from captive portal / blackholed TCP):
+      // its close event would dial again only after the usual backoff.
+      const stalled = this.ws;
+      this.ws = null;
+      stalled.terminate();
     }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -288,7 +296,9 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
   private scheduleReconnect(): void {
     if (this.stopped || this.reconnectTimer) return;
-    const delay = backoffDelay(this.failures, this.initialMs, this.maxMs);
+    const delay = this.standing
+      ? backoffDelay(0, this.slowRetryMs, this.slowRetryMs)
+      : backoffDelay(this.failures, this.initialMs, this.maxMs);
     this.failures++;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
@@ -296,12 +306,18 @@ export class ConstructiveTunnelTransport implements HostTransport {
     }, delay);
   }
 
+  private turnedAway(standing: 'revoked' | 'replaced', detail: string): void {
+    this.standing = standing;
+    this.credential = null;
+    this.setStatus(standing, detail);
+  }
+
   private explainFailure(cause: string | undefined): void {
     if (!this.cfg.diagnose) return;
     void this.cfg
       .diagnose(this.cfg.relayUrl)
       .then((detail) => {
-        if (this.stopped || this._status === 'online') return;
+        if (this.stopped || this.standing || this._status === 'online') return;
         this.setStatus('unreachable', cause ? `${detail} [${cause}]` : detail);
       })
       .catch(() => {});
@@ -309,7 +325,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
   private connect(): void {
     if (this.stopped) return;
-    this.setStatus('connecting');
+    if (!this.standing) this.setStatus('connecting');
 
     let url: URL;
     try {
@@ -339,20 +355,18 @@ export class ConstructiveTunnelTransport implements HostTransport {
     ws.on('unexpected-response', (_req, res) => {
       if (this.ws !== ws) return;
       const status = res.statusCode ?? 0;
-      if (status === 401 || status === 403) {
+      failure = `relay HTTP ${status}`;
+      // A 403 is about the database, not about this machine's credential.
+      if (status === 401) {
         refused = true;
         // A refused lane credential says nothing about the enrollment token, so
         // drop it; revoke only when the token itself is refused twice in a row.
         if (secret !== this.cfg.enrollmentToken) {
           this.credential = null;
-        } else if (++this.enrollmentRejections >= 2) {
-          this.stopped = true;
-          this.setStatus('revoked', `relay refused credentials (HTTP ${status})`);
-          ws.terminate();
-          return;
+        } else if (++this.enrollmentRejections >= 2 && this.standing !== 'revoked') {
+          this.turnedAway('revoked', `relay refused credentials (HTTP ${status})`);
         }
       }
-      failure = `relay HTTP ${status}`;
       ws.terminate();
     });
 
@@ -398,18 +412,14 @@ export class ConstructiveTunnelTransport implements HostTransport {
 
       const reason = reasonBuf.toString('utf8') || undefined;
       if (code === TUNNEL_CLOSE_REPLACED) {
-        this.stopped = true;
-        this.setStatus('replaced', reason ?? 'another host instance connected for this machine');
-        return;
+        this.turnedAway('replaced', reason ?? 'another host instance connected for this machine');
+      } else if (code === TUNNEL_CLOSE_FORBIDDEN) {
+        this.turnedAway('revoked', reason ?? 'machine enrollment revoked');
+      } else if (!this.standing) {
+        this.setStatus('unreachable', reason ?? failure);
+        this.explainFailure(reason ?? failure);
       }
-      if (code === TUNNEL_CLOSE_FORBIDDEN) {
-        this.stopped = true;
-        this.setStatus('revoked', reason ?? 'machine enrollment revoked');
-        return;
-      }
-      this.setStatus('unreachable', reason ?? failure);
       this.scheduleReconnect();
-      this.explainFailure(reason ?? failure);
     });
   }
 
@@ -419,6 +429,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
       this.credential = { value: frame.credential, expiresAt: frame.expiresAt };
       this.failures = 0;
       this.enrollmentRejections = 0;
+      this.standing = null;
       this.setStatus('online');
       if (this.ws) {
         this.publishFreshFacts(this.ws);

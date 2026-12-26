@@ -1,6 +1,4 @@
 import fs from 'node:fs';
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,22 +7,15 @@ import { HostEngine } from '../src/host-engine';
 import { createRunLogSyncMirror } from '../src/sync-mirror';
 import { type ConstructiveTunnelConfig, ConstructiveTunnelTransport } from '../src/tunnel-transport';
 import type { HostChatSnapshot, HostWorkspace } from '../src/types';
-import { until } from './test-helpers';
+import { startRelay, until } from './test-helpers';
 
-const startRefusingRelay = async (
-  answer?: (attempt: number) => number,
+const connect = async (
+  answer?: (dial: number) => number,
   options: Partial<ConstructiveTunnelConfig> = {},
 ) => {
-  const relay = { status: 401, attempts: 0 };
-  const server = http.createServer();
-  server.on('upgrade', (_req, socket) => {
-    relay.attempts += 1;
-    const status = answer ? answer(relay.attempts) : relay.status;
-    socket.end(`HTTP/1.1 ${status} Nope\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const relay = await startRelay(answer);
   const transport = new ConstructiveTunnelTransport({
-    relayUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    relayUrl: relay.url,
     databaseId: 'db',
     machineId: 'm',
     enrollmentToken: 'enroll',
@@ -35,41 +26,98 @@ const startRefusingRelay = async (
     reconnectMaxMs: 20,
     ...options,
   });
+  const statuses: string[] = [];
+  transport.onStatus((status) => statuses.push(status));
   const close = async () => {
     await transport.stop();
-    await new Promise((resolve) => server.close(resolve));
+    await relay.close();
   };
-  return { relay, transport, close };
+  return { relay, transport, statuses, close };
 };
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 describe('tunnel reconnect', () => {
-  it('revokes only when the enrollment token is refused twice', async () => {
-    const { relay, transport, close } = await startRefusingRelay();
+  it('revokes only when the enrollment token is refused twice, then asks rarely', async () => {
+    const { relay, transport, close } = await connect(() => 401);
     transport.start();
     await until(async () => transport.status === 'revoked');
-    expect(relay.attempts).toBe(2);
+    expect(relay.dials).toHaveLength(2);
+    transport.wake();
+    await pause(100);
+    expect(relay.dials).toHaveLength(2);
     await close();
   });
 
   it('counts only consecutive refusals toward revocation', async () => {
-    const { relay, transport, close } = await startRefusingRelay((attempt) => (attempt % 2 ? 401 : 503));
+    const { relay, transport, close } = await connect((dial) => (dial % 2 ? 401 : 503));
     transport.start();
-    await until(async () => relay.attempts >= 6);
+    await until(async () => relay.dials.length >= 6);
     expect(transport.status).not.toBe('revoked');
     await close();
   });
 
-  it.each([502, 503])('keeps dialing through HTTP %i', async (status) => {
-    const { relay, transport, close } = await startRefusingRelay();
-    relay.status = status;
+  it.each([403, 502, 503])('keeps dialing through HTTP %i', async (status) => {
+    const { relay, statuses, transport, close } = await connect(() => status);
     transport.start();
-    await until(async () => relay.attempts >= 5);
-    expect(transport.status).not.toBe('revoked');
+    await until(async () => relay.dials.length >= 5);
+    expect(statuses).not.toContain('revoked');
+    await close();
+  });
+
+  it.each([
+    ['revoked', 4003],
+    ['replaced', 4409],
+  ])('%s (%i) holds until the relay accepts the host again', async (standing, code) => {
+    const { relay, statuses, transport, close } = await connect(undefined, { slowRetryMs: 10 });
+    transport.start();
+    await until(async () => transport.status === 'online');
+
+    relay.status = 503;
+    statuses.length = 0;
+    relay.socket!.close(code);
+    await until(async () => relay.dials.length >= 5);
+    expect(statuses).toEqual([standing]);
+    // A host that was turned away does not try its short-lived credential again.
+    expect(relay.dials.slice(1).every((secret) => secret === 'enroll')).toBe(true);
+
+    relay.status = 101;
+    await until(async () => transport.status === 'online');
+    expect(statuses).toEqual([standing, 'online']);
+
+    relay.status = 503;
+    relay.socket!.terminate();
+    await until(async () => transport.status === 'unreachable');
+    await close();
+  });
+
+  it('a revoke of a replaced host is still noticed', async () => {
+    const { relay, statuses, transport, close } = await connect(undefined, { slowRetryMs: 10 });
+    transport.start();
+    await until(async () => transport.status === 'online');
+    relay.status = 401;
+    relay.socket!.close(4409);
+    await until(async () => transport.status === 'revoked');
+    await until(async () => relay.dials.length >= 6);
+    expect(statuses.slice(2)).toEqual(['replaced', 'revoked']);
+    await close();
+  });
+
+  it('wake dials again at once when the last dial is stalled', async () => {
+    // 0 leaves the dial unanswered.
+    const { relay, transport, close } = await connect((dial) => (dial > 1 ? 101 : 0), {
+      reconnectInitialMs: 60_000,
+      reconnectMaxMs: 60_000,
+    });
+    transport.start();
+    await until(async () => relay.dials.length === 1);
+    transport.wake();
+    await until(async () => transport.status === 'online');
     await close();
   });
 
   it('says what the relay answered and what the diagnosis found', async () => {
-    const { transport, close } = await startRefusingRelay(() => 503, {
+    const { transport, close } = await connect(() => 503, {
       diagnose: async () => 'network path is OK',
     });
     const details: Array<string | undefined> = [];

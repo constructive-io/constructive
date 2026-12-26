@@ -1,5 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 
+import { endProcessGroup } from './process-group.js';
+
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 const DEFAULT_KILL_GRACE_MS = 2_000;
 const DEFAULT_STDERR_LIMIT = 8_192;
@@ -282,6 +284,7 @@ export class CodexRpcClient {
 
     this.child.on('exit', (code, signal) => {
       this.exited = true;
+      if (this.detachedGroup) endProcessGroup(this.child, this.killGraceMs);
       this.exitCode = code;
       this.exitSignal = signal;
       const tail = this.stderrTail.trim();

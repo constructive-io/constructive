@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { HarnessTurnCallbacks } from '../src/harness';
+import { HostEngine } from '../src/host-engine';
 import { createPiHostHarness } from '../src/pi-harness';
+import { until } from './test-helpers';
 
 interface ChatMessage {
   role: string;
@@ -113,5 +115,42 @@ it('a restarted host reopens the chat it had', async () => {
   }
   expect(seen[1]).toContain('remember blue');
   expect(seen[1]).toContain('which colour');
+  await provider.close();
+});
+
+it('stopping work kills the command a tool is running', async () => {
+  const provider = await startProvider(() => ({
+    tool_calls: [
+      {
+        index: 0,
+        id: 'call',
+        type: 'function',
+        function: { name: 'bash', arguments: '{"command":"echo $$ > pid; sleep 300"}' },
+      },
+    ],
+  }));
+  const engine = new HostEngine({
+    harness: await provider.harness(),
+    initialWorkspaces: [{ id: 'ws', cwd: provider.cwd }],
+    defaultPermissionMode: 'full',
+  });
+  const chat = await engine.createChat({ workspaceId: 'ws' });
+  await engine.setModel(chat.id, model.provider, model.id);
+  await engine.prompt(chat.id, { text: 'go' });
+  const pid = await until(async () => {
+    const file = path.join(provider.cwd, 'pid');
+    return fs.existsSync(file) && Number(fs.readFileSync(file, 'utf8'));
+  });
+  expect(() => process.kill(pid, 0)).not.toThrow();
+
+  await engine.stopWork('revoked');
+  await until(async () => {
+    try {
+      return !process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+  });
+  await engine.dispose();
   await provider.close();
 });

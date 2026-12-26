@@ -207,7 +207,9 @@ describe('chaos', () => {
     const start = () => {
       const mirror = createRunLogSyncMirror({ gql });
       const harness = createScriptedHarness(flakyHandler(net, prompts));
-      return { mirror, engine: new HostEngine({ harness, stateDir, mirror }) };
+      const engine = new HostEngine({ harness, stateDir, mirror });
+      engine.resumeWork();
+      return { mirror, engine };
     };
     const first = start();
     db.down = netError('ECONNREFUSED');
@@ -248,6 +250,7 @@ describe('chaos', () => {
 
     net.up = true;
     const second = start();
+    second.resumeWork();
     for (let i = 0; i < 100 && prompts.length < 3; i++) {
       await new Promise((r) => setTimeout(r, 10));
     }
@@ -269,6 +272,7 @@ describe('chaos', () => {
     const start = () => {
       const harness = createScriptedHarness(() => (ran++, new Promise(() => {})));
       const engine = new HostEngine({ harness, stateDir });
+      engine.resumeWork();
       engines.push(engine);
       return engine;
     };
@@ -307,6 +311,7 @@ describe('chaos', () => {
 
     // The agent has not wound down yet.
     const second = start();
+    second.resumeWork();
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(prompts, ['drop the table']);
     await second.dispose();
@@ -335,6 +340,7 @@ describe('chaos', () => {
 
     up = true;
     const second = start();
+    second.resumeWork();
     for (let i = 0; i < 100 && seen.length < 2; i++) {
       await new Promise((r) => setTimeout(r, 10));
     }
