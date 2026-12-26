@@ -247,9 +247,6 @@ export async function executeWorkbookPlan(
       from.forEach((name) => delete values[name]);
       values[column] = id;
     }
-    const unfilled = stage.table.fields.find((field) => field.required && !present(values[field.name])
-      && references.some(({ edge, column }) => edge.fromTable === stage.targetTable && column === field.name));
-    if (unfilled) return reject(unfilled.name, `${unfilled.label} is required.`);
     return { ...row, values, problems: [] };
   }
 

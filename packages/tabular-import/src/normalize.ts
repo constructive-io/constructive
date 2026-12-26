@@ -347,9 +347,37 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     return keys;
   }
 
+  /** Why execution could not fill an `idColumn` of the row, per column of the sheet's reference. */
+  function unfilledReferences(table: ImportTable, row: NormalizedRow) {
+    const filled = new Set<string>();
+    const blank: Array<{ fromColumn: string; idColumn: string; partial: boolean }> = [];
+    for (const edge of stageEdges.get(table.name) ?? []) {
+      const { idColumn } = edge;
+      if (!idColumn) continue;
+      const cells = columnsOf(edge).map(({ fromColumn }) => row.values[fromColumn]);
+      if (cells.every(present)) filled.add(idColumn);
+      else blank.push({ fromColumn: edge.fromColumn, idColumn, partial: cells.some(present) });
+    }
+    return blank.flatMap(({ fromColumn, idColumn, partial }) => {
+      if (partial) return [{ fromColumn, reason: 'A value of this reference is missing.' }];
+      const field = findField(table, idColumn)!;
+      if (!field.required || table.ownerFields.includes(idColumn) || filled.has(idColumn) || present(row.values[idColumn])) return [];
+      filled.add(idColumn);
+      return [{ fromColumn, reason: `${field.label} is required.` }];
+    });
+  }
+
   for (const stage of stages) {
     for (const row of stage.rows) {
       summary.rowCount += 1;
+      // A row with a refused cell already says why its reference is blank.
+      if (!row.problems.length) {
+        const source = rowSources.get(row)!;
+        for (const { fromColumn, reason } of unfilledReferences(stage.table, row)) {
+          const columnIndex = source.indexes.get(fromColumn) ?? -1;
+          row.problems.push({ row: row.row, column: source.header[columnIndex] ?? fromColumn, columnIndex, value: '', reason });
+        }
+      }
       for (const problem of row.problems) {
         issues.push({
           kind: 'row', sheetName: row.sourceSheet, targetTable: stage.targetTable, row: row.row,

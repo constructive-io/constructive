@@ -151,7 +151,9 @@ test('fills a required column from the parent id when the edge names it', async 
     }],
     foreignKeys: [{ fromTable: 'orders', fromColumn: 'customerCode', toTable: 'customers', toColumn: 'code', idColumn: 'customerId' }]
   });
-  expect(workbook.issues).toEqual([]);
+  expect(workbook.issues).toEqual([expect.objectContaining({ kind: 'row', row: 3, reason: 'customerId is required.' })]);
+  expect(workbook.summary).toMatchObject({ readyRows: 2, invalidRows: 1 });
+  expect(workbook.ready).toBe(false);
   const db = database();
   const result = await executeWorkbookPlan(workbook, db.transport);
   expect(db.all('orders')).toEqual([{ number: '1', customerId: 'customers-1' }]);
@@ -360,4 +362,22 @@ test('counts the rows of a bulk skip from the returned ids', async () => {
   );
   expect(result).toMatchObject({ added: 1, skipped: 1, failures: [], stopReason: null });
   expect(await rollbackImportRun(manifest, db.transport)).toMatchObject({ complete: true, deleted: 1 });
+});
+
+test('does not count a row with a partial composite reference to an idColumn as ready', () => {
+  const linked = table('orders', text('region'), text('code'), text('customerId'));
+  const workbook = planNormalizedImport({
+    sheets: [{ name: 'orders', csv: readCsv('region,code\neu,') }],
+    mappings: [{
+      sheetName: 'orders', targetTable: 'orders', table: linked,
+      choice: { table: 'orders', mapping: ['region', 'code'], dateOrder: 'mdy' }
+    }],
+    tables: [table('customers', text('region'), text('code'))],
+    foreignKeys: [{
+      fromTable: 'orders', toTable: 'customers', fromColumn: 'region', toColumn: 'region', idColumn: 'customerId',
+      compositeColumns: [{ fromColumn: 'region', toColumn: 'region' }, { fromColumn: 'code', toColumn: 'code' }]
+    }]
+  });
+  expect(workbook.issues).toEqual([expect.objectContaining({ row: 2, reason: 'A value of this reference is missing.' })]);
+  expect(workbook.summary).toMatchObject({ readyRows: 0, invalidRows: 1 });
 });
