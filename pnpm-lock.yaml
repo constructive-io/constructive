@@ -406,9 +406,6 @@ importers:
       '@pgpmjs/logger':
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
-      node-pty:
-        specifier: 1.1.0
-        version: 1.1.0
       ws:
         specifier: ^8.21.3
         version: 8.21.3
@@ -416,6 +413,10 @@ importers:
       '@types/ws':
         specifier: ^8.5.13
         version: 8.18.1
+    optionalDependencies:
+      node-pty:
+        specifier: 1.2.0-beta.19
+        version: 1.2.0-beta.19
     publishDirectory: dist
 
   agentic/mcp:
@@ -10028,8 +10029,8 @@ packages:
   node-machine-id@1.1.12:
     resolution: {integrity: sha512-QNABxbrPa3qEIfrE6GOJ7BYIuignnJw7iQ2YPbc3Nla1HzRJjXzZOiikfF8m7eAMfichLt3M4VgLOetqgDmgGQ==}
 
-  node-pty@1.1.0:
-    resolution: {integrity: sha512-20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==}
+  node-pty@1.2.0-beta.19:
+    resolution: {integrity: sha512-0+5A9oLX4GYEaPTNAxhVKe8AF4yCnJWdR7V5l4LO9crYafPtJyU73pLDxNxpYvXVuT+4JxxRXZmq4fPTI6630A==}
 
   node-releases@2.0.27:
     resolution: {integrity: sha512-nmh3lCkYZ3grZvqcCH+fjmQ7X+H0OeZgP40OierEaAptX4XofMh5kwNbWh7lBduUzCcV/8kZ+NDLCwm2iorIlA==}
@@ -18945,7 +18946,8 @@ snapshots:
 
   nested-obj@0.2.3: {}
 
-  node-addon-api@7.1.1: {}
+  node-addon-api@7.1.1:
+    optional: true
 
   node-domexception@1.0.0: {}
 
@@ -18980,9 +18982,10 @@ snapshots:
 
   node-machine-id@1.1.12: {}
 
-  node-pty@1.1.0:
+  node-pty@1.2.0-beta.19:
     dependencies:
       node-addon-api: 7.1.1
+    optional: true
 
   node-releases@2.0.27: {}
 

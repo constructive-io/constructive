@@ -1,3 +1,6 @@
+// Tests start pty-helper.ts from its source, and Node warns about each.
+process.env.NODE_NO_WARNINGS = '1';
+
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 module.exports = {
   preset: 'ts-jest',

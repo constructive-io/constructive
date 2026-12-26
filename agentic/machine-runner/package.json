@@ -22,6 +22,17 @@
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./terminal": {
+      "types": "./terminal.d.ts",
+      "default": "./terminal.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "machine-runner": "run.js"
   },
@@ -41,8 +52,10 @@
   "dependencies": {
     "@constructive-db/machine-protocol": "workspace:*",
     "@pgpmjs/logger": "workspace:^",
-    "node-pty": "1.1.0",
     "ws": "^8.21.3"
+  },
+  "optionalDependencies": {
+    "node-pty": "1.2.0-beta.19"
   },
   "devDependencies": {
     "@types/ws": "^8.5.13"

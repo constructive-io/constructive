@@ -24,7 +24,9 @@ npm i -g @constructive-db/machine-runner
 
 MIT-licensed and dependency-light on purpose (`node-pty`, `ws`,
 `@pgpmjs/logger`): it holds no database connection and no schema knowledge — every
-authorization answer comes from the relay it dials.
+authorization answer comes from the relay it dials. `node-pty` is an optional
+dependency with binaries for macOS, Windows and glibc Linux; elsewhere npm needs
+a C++ compiler to build it.
 
 ## Usage
 
@@ -177,3 +179,26 @@ its output; the runner ran an allow-listed command:
   "env": { "allow": ["PATH", "HOME"] }
 }
 ```
+
+## Terminals without the daemon
+
+`@constructive-db/machine-runner/terminal` starts the programs of a terminal
+session for a host that brings its own connection, such as
+`@constructive-db/host-daemon`. The owner's `TerminalPolicy` lists shells (whole
+argument lists, run in a pty) and stored commands (one line for `/bin/sh`, run on
+pipes without input); a caller only names one.
+
+```ts
+import { loadPty, startCommand, startShell } from '@constructive-db/machine-runner/terminal';
+
+await loadPty(); // rejects where node-pty cannot be loaded
+const shell = await startShell(policy, policy.shells.bash, 80, 24);
+shell.onData(data => process.stdout.write(data));
+shell.write?.('ls\r');
+await shell.end(); // SIGHUP to the process group, SIGKILL after two seconds
+```
+
+`hold(true)` stops reading, so the program waits once its buffer is full. `write`
+returns false when the program has left too much of its input unread. Each shell has
+a small Node process of its own that holds the pty: whatever else the host starts
+cannot reach the terminal, and the shell ends with the host.
