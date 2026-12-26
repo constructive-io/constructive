@@ -1,37 +1,52 @@
 # @constructive-db/coding-host
 
-Run the Pi coding agent on a machine without a desktop app, using Node.js
-22.19 or later. The machine runner launches `constructive-agent-host` as an
-ordinary allow-listed command on **pipes**, not in a pty. This package embeds
-Pi through `@agentic-kit/pi` and implements the existing
-`@constructive-db/machine-protocol` agent stdio contract. It opens no sockets
-for clients and has no relay or enrollment configuration of its own.
+Run the Pi coding agent without a desktop app, using Node.js 22.19 or later: as
+a program that another one drives over stdin and stdout, or embedded in a Node
+host. It embeds Pi through `@agentic-kit/pi` and opens no sockets for clients.
+
+## Run as a program
 
 ```sh
 npm install -g @constructive-db/coding-host
 constructive-agent-host --help
 ```
 
-Install the executable on the runner account's PATH and add
-`constructive-agent-host` to the runner's `allowedCommands`. Launch it in an
-approved workspace with an `embedded` run binding; the relay supplies
-`--run <run-id>`. Pi uses the machine account's configured model and
-credentials. The command does not accept storage paths from the remote caller.
-Provide only the provider credentials it needs, using the runner's environment
-policy or Pi's auth storage, not command-line arguments.
+Start `constructive-agent-host` on **pipes**, not in a pty, with the workspace as
+its working directory. `--run <id>` names the run; without it Pi's session id is
+used. Pi uses the configured model and credentials of the account it runs under.
+Pass provider credentials through the environment or Pi's auth storage, not
+through command-line arguments.
 
 Send one prompt per input line. The host returns JSON-line `AgentEvent`s on
 stdout and sends diagnostics to stderr. Prompts share one live Pi session
 and execute in order. Tool calls wait for a matching `approval_decision`
 line; unanswered requests are denied on timeout or loss of the approval
 channel. Approvals are not an OS sandbox: a tool you approve runs with the
-machine account's permissions. Pi transcripts are saved in its normal session
+account's permissions. Pi transcripts are saved in its normal session
 directory. Local embedders can set `agentDir` and `sessionsDir` when calling
 `createPiCodingSession`.
 
-The host does not replace the Desktop v2 Control API. The v2 machine client,
-Desktop workspace/UI state, and the sync mirror are separate from this
-stdio-based execution path.
+The package exports what the other end of the pipes needs:
+
+```ts
+import { spawn } from 'node:child_process';
+import { assertAgentEvent, encodeApprovalDecisionLine, LineSplitter } from '@constructive-db/coding-host';
+
+const host = spawn('constructive-agent-host', { cwd: workspace });
+const lines = new LineSplitter();
+host.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+  for (const line of lines.push(chunk)) {
+    const event = assertAgentEvent(JSON.parse(line));
+    if (event.kind === 'text') process.stdout.write(event.text);
+    if (event.kind === 'approval_requested') {
+      host.stdin.write(encodeApprovalDecisionLine({
+        kind: 'approval_decision', requestId: event.requestId, decision: 'deny'
+      }));
+    }
+  }
+});
+host.stdin.write('Explain this repository\n');
+```
 
 ## Embed in an existing Pi host
 

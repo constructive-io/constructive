@@ -4,12 +4,12 @@ import { PassThrough, Writable } from 'node:stream';
 import {
   type AgentEvent,
   assertAgentEvent,
+  type CreateCodingSession,
   encodeApprovalDecisionLine,
   LineSplitter,
-  MAX_LINE_LENGTH
-} from '@constructive-db/machine-protocol';
-
-import { type CreateCodingSession, runCodingHost } from '../src';
+  MAX_LINE_LENGTH,
+  runCodingHost
+} from '../src';
 
 type ApprovalRequest = Extract<AgentEvent, { kind: 'approval_requested' }>;
 
@@ -168,7 +168,7 @@ it('reports a failed turn and still handles the next queued prompt', async () =>
   ]);
 });
 
-it('keeps a large image tool result within the machine protocol line limit', async () => {
+it('keeps a large image tool result within the line limit', async () => {
   const output = {
     content: [{ type: 'image', mimeType: 'image/png', data: Buffer.alloc(800 * 1024).toString('base64') }]
   };
@@ -185,7 +185,7 @@ it('keeps a large image tool result within the machine protocol line limit', asy
   expect(result).toEqual({
     kind: 'tool_result',
     id: 'read-image',
-    output: '[Tool output omitted: exceeds the machine protocol line limit.]',
+    output: '[Tool output omitted: exceeds the line limit.]',
     isError: false
   });
   const line = JSON.stringify(result);

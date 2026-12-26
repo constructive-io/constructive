@@ -1,3 +1,10 @@
+export type { AgentEvent, ApprovalDecision, ApprovalDecisionLine } from './agent-stdio';
+export {
+  assertAgentEvent,
+  encodeApprovalDecisionLine,
+  LineSplitter,
+  MAX_LINE_LENGTH
+} from './agent-stdio';
 export {
   createEmbeddedCodingSession,
   type EmbeddedCodingSession,

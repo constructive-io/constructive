@@ -7,7 +7,7 @@ import {
   LineSplitter,
   MAX_LINE_LENGTH,
   parseApprovalDecisionLine
-} from '@constructive-db/machine-protocol';
+} from './agent-stdio';
 
 const MAX_QUEUED_PROMPTS = 16;
 const DEFAULT_APPROVAL_TIMEOUT_MS = 5 * 60_000;
@@ -90,7 +90,7 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
   const emit = (event: AgentEvent) => {
     const serialized = JSON.stringify(event);
     const line = event.kind === 'tool_result' && serialized.length > MAX_LINE_LENGTH
-      ? JSON.stringify({ ...event, output: '[Tool output omitted: exceeds the machine protocol line limit.]' })
+      ? JSON.stringify({ ...event, output: '[Tool output omitted: exceeds the line limit.]' })
       : serialized;
     stdout.write(`${line}\n`);
   };
@@ -109,7 +109,7 @@ export async function runCodingHost(options: CodingHostOptions): Promise<void> {
   };
 
   const accept = (line: string) => {
-    if (line.length > MAX_LINE_LENGTH) throw new Error('Input line exceeds the machine protocol limit.');
+    if (line.length > MAX_LINE_LENGTH) throw new Error('Input line exceeds the line limit.');
     if (!line.trim()) return;
     const answer = parseApprovalDecisionLine(line);
     if (answer) {

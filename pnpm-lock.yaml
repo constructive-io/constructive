@@ -199,9 +199,6 @@ importers:
       '@agentic-kit/pi':
         specifier: workspace:^
         version: link:../pi/dist
-      '@constructive-db/machine-protocol':
-        specifier: workspace:^
-        version: link:../machine-protocol/dist
     devDependencies:
       '@earendil-works/pi-coding-agent':
         specifier: 1.7.0
