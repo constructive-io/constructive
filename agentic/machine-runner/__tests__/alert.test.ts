@@ -62,6 +62,29 @@ it('posts the alert JSON with configured headers, no redirect and a timeout sign
   expect(JSON.parse(String(init?.body))).toEqual({ ...alert, sinceIso: '1970-01-01T00:00:00.001Z' });
 });
 
+it.each([
+  ['https://example.com/hook', true],
+  ['http://127.0.0.1:8080/hook', true],
+  ['http://localhost/hook', true],
+  ['http://[::1]/hook', true],
+  ['http://example.com/hook', false],
+  ['http://localhost.example.com/hook', false]
+])('enforces webhook transport for %s in both config and direct delivery', async (webhookUrl, allowed) => {
+  const alertConfig = { webhookUrl };
+  const fetch = jest.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  const sink = createWebhookAlertSink(alertConfig, { fetch });
+  const parse = () => parseRunnerConfig({ ...config, alert: alertConfig });
+  if (allowed) {
+    expect(parse().alert).toEqual(alertConfig);
+    await expect(sink(alert)).resolves.toEqual({ ok: true, status: 204 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } else {
+    expect(parse).toThrow(/alert.webhookUrl.*must use https/);
+    await expect(sink(alert)).resolves.toMatchObject({ ok: false, error: expect.stringContaining('must use https') });
+    expect(fetch).not.toHaveBeenCalled();
+  }
+});
+
 it('reports HTTP and network failures without leaking response bodies or raw fetch errors', async () => {
   const logger = { warn: jest.fn() };
   const fetch = jest.fn()

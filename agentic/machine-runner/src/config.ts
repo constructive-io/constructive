@@ -4,7 +4,7 @@
 
 import fs from 'fs';
 
-import type { RunnerAlertConfig } from './alert';
+import { RunnerAlertConfig, WEBHOOK_URL_REQUIREMENT, webhookUrl } from './alert';
 import { RunnerPolicy } from './policy';
 
 export interface Enrollment {
@@ -37,14 +37,9 @@ function parseAlert(raw: unknown): RunnerAlertConfig {
     throw new Error("machine-runner config: 'alert' must be an object");
   }
   const alert = raw as Record<string, unknown>;
-  const webhookUrl = requireString(alert, 'webhookUrl', 'alert');
-  try {
-    const url = new URL(webhookUrl);
-    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) {
-      throw new Error();
-    }
-  } catch {
-    throw new Error("machine-runner config: 'alert.webhookUrl' must use http or https without embedded credentials");
+  const url = requireString(alert, 'webhookUrl', 'alert');
+  if (!webhookUrl(url)) {
+    throw new Error(`machine-runner config: 'alert.webhookUrl' ${WEBHOOK_URL_REQUIREMENT}`);
   }
   const { headers, timeoutMs } = alert;
   if (headers !== undefined) {
@@ -63,7 +58,7 @@ function parseAlert(raw: unknown): RunnerAlertConfig {
     throw new Error("machine-runner config: 'alert.timeoutMs' must be a positive timer interval in milliseconds");
   }
   return {
-    webhookUrl,
+    webhookUrl: url,
     ...(headers === undefined ? {} : { headers: headers as Record<string, string> }),
     ...(timeoutMs === undefined ? {} : { timeoutMs: timeoutMs as number })
   };

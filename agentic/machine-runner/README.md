@@ -90,8 +90,8 @@ do not use the cached IP path.
 Alerts are always logged. To also send them as JSON to an external endpoint,
 set the following in the runner config, or set
 `MACHINE_RUNNER_ALERT_WEBHOOK_URL` in the service environment. The config takes
-precedence and the default request timeout is 10 seconds. Use HTTPS for
-non-local endpoints and keep any header credentials in the protected config.
+precedence and the default request timeout is 10 seconds. HTTPS is required
+except for loopback endpoints. Keep any header credentials in the protected config.
 
 ```json
 "alert": {

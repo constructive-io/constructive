@@ -15,6 +15,21 @@ export type WebhookAlertResult =
   | { ok: true; status: number }
   | { ok: false; status?: number; error: string };
 
+export const WEBHOOK_URL_REQUIREMENT = 'must use https (http is allowed only on loopback) without embedded credentials';
+
+export function webhookUrl(value: string): URL | undefined {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.username || url.password) return undefined;
+  const loopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname);
+  if (url.protocol === 'https:' || (url.protocol === 'http:' && loopback)) return url;
+  return undefined;
+}
+
 export function createWebhookAlertSink(config: RunnerAlertConfig, options: WebhookAlertOptions = {}) {
   const { fetch: request = fetch, logger } = options;
   const fail = (error: string, status?: number): WebhookAlertResult => {
@@ -23,12 +38,10 @@ export function createWebhookAlertSink(config: RunnerAlertConfig, options: Webho
   };
 
   return async (alert: RunnerAlert): Promise<WebhookAlertResult> => {
+    const url = webhookUrl(config.webhookUrl);
+    if (!url) return fail(`webhook URL ${WEBHOOK_URL_REQUIREMENT}`);
     let signal: AbortSignal | undefined;
     try {
-      const url = new URL(config.webhookUrl);
-      if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) {
-        return fail('webhook URL must use http or https without embedded credentials');
-      }
       const headers = new Headers(config.headers);
       headers.set('Content-Type', 'application/json');
       signal = AbortSignal.timeout(config.timeoutMs ?? 10_000);
