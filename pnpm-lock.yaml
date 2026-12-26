@@ -652,6 +652,9 @@ importers:
 
   examples/site-deploy-ssg:
     dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
       '@constructive-io/site-deploy':
         specifier: workspace:^
         version: link:../../packages/site-deploy/dist
@@ -3271,6 +3274,9 @@ importers:
 
   packages/site-deploy:
     dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
       '@constructive-io/upload-client':
         specifier: workspace:^
         version: link:../upload-client/dist

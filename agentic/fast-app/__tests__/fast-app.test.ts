@@ -13,6 +13,7 @@ import {
   type AuthSiteApi,
   BUNDLED_APP_SPEC_SCHEMA,
   collectStaticFiles,
+  createSiteDeployClients,
   CURATED_BLUEPRINTS,
   defaultPutRouteFile,
   deploySiteByRoute,
@@ -32,6 +33,7 @@ import {
   planAppSpec,
   probeLiveSite,
   readBuildRecord,
+  requestRouteUploadTickets,
   resolveZeroConfigTemplateArchive,
   runAppDoctor,
   type SiteRow,
@@ -42,6 +44,7 @@ import {
   withProjectLock,
   writeBuildRecord
 } from '../src';
+import { mockApiClient, mockStorageClient } from './mock-deploy-clients';
 
 function makeTarEntry(name: string, content: Buffer, typeflag = '0'): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -732,23 +735,23 @@ describe('@agentic-kit/fast-app', () => {
   });
 
   describe('route-based static site deploy & capability detection', () => {
-    it('detects CAS release support from SiteRelease introspection', async () => {
+    it('detects CAS release support by reading a release through the generated client', async () => {
+      const queries: string[] = [];
       expect(
-        await supportsCasSiteReleases(async () => ({
-          __type: { fields: [{ name: 'id' }, { name: 'commitId' }] }
+        await supportsCasSiteReleases(mockApiClient((query) => {
+          queries.push(query);
+          return { siteReleases: { nodes: [] as unknown[] } };
         }))
       ).toBe(true);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain('siteReleases');
+      expect(queries[0]).toContain('commitId');
+      expect(queries[0]).not.toContain('__type');
 
       expect(
-        await supportsCasSiteReleases(async () => ({
-          __type: { fields: [{ name: 'id' }, { name: 'manifest' }] }
+        await supportsCasSiteReleases(mockApiClient(() => {
+          throw new Error('Cannot query field "commitId" on type "SiteRelease".');
         }))
-      ).toBe(false);
-
-      expect(
-        await supportsCasSiteReleases(async () => {
-          throw new Error('introspection disabled');
-        })
       ).toBe(false);
     });
 
@@ -768,7 +771,7 @@ describe('@agentic-kit/fast-app', () => {
       let checkRound = 0;
 
       const result = await deploySiteByRoute({
-        api: async (_query, variables) => {
+        api: mockStorageClient(async (_query, variables) => {
           const input = variables.input as {
             siteId: string;
             checkOnly?: boolean;
@@ -819,7 +822,7 @@ describe('@agentic-kit/fast-app', () => {
               }))
             }
           };
-        },
+        }),
         siteId: 'site-1',
         outDir,
         confirmPollMs: 5,
@@ -838,6 +841,92 @@ describe('@agentic-kit/fast-app', () => {
       expect(result.published).toBe(true);
       expect(result.manifest.file_count).toBe(2);
       expect(result.commitId).toHaveLength(16);
+    });
+
+    it('requests upload tickets with the generated storage operation', async () => {
+      const seen: Array<{ query: string; variables: Record<string, unknown> }> = [];
+      const file = { key: 'index.html', absPath: '/out/index.html', size: 4, contentHash: 'a'.repeat(64), contentType: 'text/html' };
+      const ticket = {
+        uploadUrl: 'https://storage.example/signed?x=1',
+        uploadHeaders: { 'x-amz-meta-upload-id': 'f-1' },
+        fileId: 'f-1',
+        key: 'index.html',
+        logicalKey: 'index.html',
+        deduplicated: false,
+        pending: true
+      };
+
+      const tickets = await requestRouteUploadTickets(
+        mockStorageClient((query, variables) => {
+          seen.push({ query, variables });
+          return { uploadSiteFiles: { files: [ticket] } };
+        }),
+        'site-1',
+        [file]
+      );
+
+      // The signed URL and headers are the backend's, passed through untouched.
+      expect(tickets).toEqual([ticket]);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].query).toContain('mutation UploadSiteFiles($input: UploadSiteFileBulkInput!)');
+      expect(seen[0].variables).toEqual({
+        input: {
+          siteId: 'site-1',
+          files: [{ contentHash: file.contentHash, contentType: 'text/html', size: 4, route: 'index.html', filename: 'index.html' }]
+        }
+      });
+    });
+
+    it('names the files whose routes the backend refuses', async () => {
+      const files = ['ok.html', 'bad name.html'].map((key) => ({
+        key, absPath: `/out/${key}`, size: 1, contentHash: 'b'.repeat(64), contentType: 'text/html'
+      }));
+      const api = mockStorageClient((_query, variables) => {
+        const input = variables.input as { files: Array<{ route: string }> };
+        if (input.files.some((f) => f.route.includes(' '))) throw new Error('INVALID_KEY: route has unsupported characters');
+        return { uploadSiteFiles: { files: input.files.map((f) => ({ logicalKey: f.route, deduplicated: true })) } };
+      });
+
+      await expect(requestRouteUploadTickets(api, 'site-1', files)).rejects.toThrow(
+        'The site cannot serve "bad name.html": rename it with letters, digits, "-", "_" or ".", then deploy again.'
+      );
+    });
+
+    it('sends deploy requests to the published endpoints with the bearer and the caller signal', async () => {
+      const calls: Array<{ url: string; authorization: string | null; signal: AbortSignal | undefined }> = [];
+      const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(input),
+          authorization: new Headers(init?.headers).get('authorization'),
+          signal: init?.signal ?? undefined
+        });
+        return new Response(JSON.stringify({ data: { siteReleases: { nodes: [] }, uploadSiteFiles: { files: [] } } }), {
+          headers: { 'content-type': 'application/json' }
+        });
+      }) as typeof fetch;
+      const controller = new AbortController();
+      const clients = createSiteDeployClients({
+        dataEndpoint: 'https://api.example.test/graphql',
+        storageEndpoint: 'https://uploads.example.test/tickets',
+        bearer: 'owner-token',
+        signal: controller.signal,
+        fetchFn
+      });
+
+      await clients.api.siteRelease.findMany({ first: 1, select: { id: true } }).unwrap();
+      await clients.storage.mutation
+        .uploadSiteFiles({ input: { siteId: 'site-1', files: [] } }, { select: { files: { select: { logicalKey: true } } } })
+        .unwrap();
+      expect(calls.map((call) => [call.url, call.authorization])).toEqual([
+        ['https://api.example.test/graphql', 'Bearer owner-token'],
+        ['https://uploads.example.test/tickets', 'Bearer owner-token']
+      ]);
+
+      controller.abort();
+      await expect(
+        clients.api.siteRelease.findMany({ first: 1, select: { id: true } }).unwrap()
+      ).rejects.toThrow();
+      expect(calls).toHaveLength(2);
     });
 
     it('retries transient gateway 404s on PUT but fails immediately on 403', async () => {

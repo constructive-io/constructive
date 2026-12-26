@@ -8,8 +8,37 @@
  * the row) — so the tests exercise real dedupe and rollback semantics.
  */
 
+import { api as constructiveApi, storage as constructiveStorage } from '@constructive-io/sdk';
+
+import type { SiteDeployApiClient, SiteDeployStorageClient } from '../src/client';
 import { casKey, hashBytes } from '../src/manifest';
-import type { DeployFile, GraphQLExecutor, PutObject, ReleaseManifest } from '../src/types';
+import type { DeployFile, PutObject, ReleaseManifest } from '../src/types';
+
+/** Answers one generated document with its `data`, or throws. */
+export type MockExecute = (
+  query: string,
+  variables: Record<string, unknown>,
+) => Promise<Record<string, any>>;
+
+function adapter(execute: MockExecute) {
+  return {
+    execute: async <T>(document: string, variables?: Record<string, unknown>) => ({
+      ok: true as const,
+      data: (await execute(document, variables ?? {})) as T,
+      errors: undefined as undefined,
+    }),
+  };
+}
+
+/** A generated `api` client answered by `execute`. */
+export function apiClient(execute: MockExecute): SiteDeployApiClient {
+  return constructiveApi.createClient({ adapter: adapter(execute) });
+}
+
+/** A generated `storage` client answered by `execute`. */
+export function storageClient(execute: MockExecute): SiteDeployStorageClient {
+  return constructiveStorage.createClient({ adapter: adapter(execute) });
+}
 
 export interface MockCall {
   operation: string;
@@ -28,7 +57,12 @@ export interface MockServerOptions {
 }
 
 export interface MockServer {
-  api: GraphQLExecutor;
+  /** Generated `api` client over the mock. */
+  api: SiteDeployApiClient;
+  /** Generated `storage` client over the mock. */
+  uploadApi: SiteDeployStorageClient;
+  /** The mock itself: answers one generated document. */
+  execute: MockExecute;
   putObject: PutObject;
   calls: MockCall[];
   puts: { url: string; size: number; contentType: string; headers?: Record<string, string> }[];
@@ -59,7 +93,9 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
     release: options.release ?? null,
     activeCommitId: null,
     previewRefs: {},
-    api: async (query, variables) => {
+    api: undefined as unknown as SiteDeployApiClient,
+    uploadApi: undefined as unknown as SiteDeployStorageClient,
+    execute: async (query, variables) => {
       const operation = operationName(query);
       server.calls.push({ operation, variables });
       const failure = failOn[operation];
@@ -67,7 +103,7 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
         delete failOn[operation];
         throw failure;
       }
-      return handle(operation, variables);
+      return handleScoped(operation, variables);
     },
     putObject: async (url, body, contentType, _signal, _contentHash, headers) => {
       assertSignedHeaders(url, headers);
@@ -77,6 +113,25 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
     countOf: (operation) => server.calls.filter((call) => call.operation === operation).length,
     firstCall: (operation) => server.calls.find((call) => call.operation === operation)?.variables,
   };
+
+  /** The platform lane is the same surface under `platform`-prefixed names. */
+  function handleScoped(operation: string, variables: Record<string, unknown>) {
+    const names = PLATFORM_NAMES[operation];
+    if (!names) return handle(operation, variables);
+    const input = { ...((variables.input ?? {}) as Record<string, unknown>) };
+    for (const [platform, tenant] of Object.entries(names.input ?? {})) {
+      if (platform in input) {
+        input[tenant] = input[platform];
+        delete input[platform];
+      }
+    }
+    const payload = (handle(names.operation, { ...variables, input }) as Record<string, any>)[names.operation];
+    for (const [tenant, platform] of Object.entries(names.payload ?? {})) {
+      payload[platform] = payload[tenant];
+      delete payload[tenant];
+    }
+    return { [operation]: payload };
+  }
 
   function handle(operation: string, variables: Record<string, unknown>) {
     const input = (variables.input ?? {}) as Record<string, any>;
@@ -138,11 +193,12 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
         provisionSitePreview: {
           result: {
             id: 'route-1',
-            previewRef: `preview/${input.name}`,
-            domain: { hostname: `${input.name}--docs.${input.apex}` },
+            domainId: `${input.name}--docs.${input.apex}`,
           },
         },
       };
+    case 'domains':
+      return { domains: { nodes: [{ hostname: (variables.where as any).id.equalTo as string }] } };
     case 'setSitePreview':
       server.previewRefs[input.targetName as string] = input.targetCommitId as string;
       return { setSitePreview: { result: input.targetCommitId } };
@@ -156,8 +212,36 @@ export function createMockServer(options: MockServerOptions = {}): MockServer {
     return `commit-${commits}`;
   }
 
+  server.api = apiClient(server.execute);
+  server.uploadApi = storageClient(server.execute);
   return server;
 }
+
+const PLATFORM_NAMES: Record<
+  string,
+  { operation: string; input?: Record<string, string>; payload?: Record<string, string> }
+> = {
+  uploadPlatformSiteFiles: { operation: 'uploadSiteFiles' },
+  platformSiteReleases: { operation: 'siteReleases' },
+  createPlatformSiteRelease: {
+    operation: 'createSiteRelease',
+    input: { platformSiteRelease: 'siteRelease' },
+    payload: { siteRelease: 'platformSiteRelease' },
+  },
+  updatePlatformSiteRelease: {
+    operation: 'updateSiteRelease',
+    input: { platformSiteReleasePatch: 'siteReleasePatch' },
+    payload: { siteRelease: 'platformSiteRelease' },
+  },
+  updatePlatformSite: {
+    operation: 'updateSite',
+    input: { platformSitePatch: 'sitePatch' },
+    payload: { site: 'platformSite' },
+  },
+  platformProvisionSitePreview: { operation: 'provisionSitePreview' },
+  platformSetSitePreview: { operation: 'setSitePreview' },
+  platformDomains: { operation: 'domains' },
+};
 
 /** The mutation/query field being selected, e.g. `uploadSiteFiles`. */
 function operationName(query: string): string {

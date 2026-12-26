@@ -331,3 +331,33 @@ Upload multiple files: resolves the bucket by key, creates file rows, and return
 ```typescript
 const result = await db.mutation.uploadPlatformFiles({ input: { bucketKey: '<String>', files: '<UploadPlatformFileBulkFileInput>', isPublic: '<Boolean>' } }).execute();
 ```
+
+### `db.mutation.uploadPlatformSiteFiles`
+
+uploadPlatformSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadPlatformSiteFileBulkInput (required) |
+
+```typescript
+const result = await db.mutation.uploadPlatformSiteFiles({ input: { checkOnly: '<Boolean>', files: '<UploadPlatformSiteFileInput>', siteId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.uploadSiteFiles`
+
+uploadSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadSiteFileBulkInput (required) |
+
+```typescript
+const result = await db.mutation.uploadSiteFiles({ input: { checkOnly: '<Boolean>', files: '<UploadSiteFileInput>', siteId: '<UUID>' } }).execute();
+```

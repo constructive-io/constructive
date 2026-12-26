@@ -6,7 +6,7 @@ import { deploySite } from '@constructive-io/site-deploy';
 
 import type { AuthSite } from '../src/deploy/auth-site';
 import { deployStaticApp } from '../src/deploy/deploy-app';
-import { createGraphQLExecutor } from '../src/graphql';
+import { createSiteDeployClients } from '../src/graphql';
 
 jest.mock('@constructive-io/site-deploy', () => ({ deploySite: jest.fn() }));
 jest.mock('../src/deploy/auth-site-gql', () => ({ authSiteApi: jest.fn() }));
@@ -20,7 +20,10 @@ jest.mock('../src/deploy/auth-site', () => ({
   })
 }));
 jest.mock('../src/graphql', () => ({
-  createGraphQLExecutor: jest.fn(() => async () => ({ __type: { fields: [{ name: 'commitId' }] } }))
+  createSiteDeployClients: jest.fn(() => ({
+    api: { siteRelease: { findMany: () => ({ unwrap: async () => ({ siteReleases: { nodes: [] as unknown[] } }) }) } },
+    storage: {}
+  }))
 }));
 
 describe('deployStaticApp live verification', () => {
@@ -66,14 +69,16 @@ describe('deployStaticApp live verification', () => {
       ownerBearer: 'test'
     });
 
-    const executors = jest.mocked(createGraphQLExecutor);
-    expect(executors.mock.calls).toEqual([
-      ['https://api.example.test/graphql', 'test'],
-      ['https://uploads.example.test/tickets', 'test']
-    ]);
+    const clients = jest.mocked(createSiteDeployClients);
+    expect(clients.mock.calls).toEqual([[{
+      dataEndpoint: 'https://api.example.test/graphql',
+      storageEndpoint: 'https://uploads.example.test/tickets',
+      bearer: 'test',
+      signal: undefined
+    }]]);
     expect(deploySite).toHaveBeenCalledWith(expect.objectContaining({
-      api: executors.mock.results[0].value,
-      uploadApi: executors.mock.results[1].value
+      api: clients.mock.results[0].value.api,
+      uploadApi: clients.mock.results[0].value.storage
     }));
     expect(fetch).toHaveBeenCalledTimes(verify ? 1 : 0);
     expect(result.liveCheck).toEqual(verify ? { url: 'https://demo.example.test', ok: true, status: 200 } : undefined);

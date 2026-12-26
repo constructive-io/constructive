@@ -62,6 +62,8 @@ errors. |
 | `useUploadFilesMutation` | Mutation | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
 | `useUploadPlatformFileMutation` | Mutation | Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL. |
 | `useUploadPlatformFilesMutation` | Mutation | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
+| `useUploadPlatformSiteFilesMutation` | Mutation | uploadPlatformSiteFiles |
+| `useUploadSiteFilesMutation` | Mutation | uploadSiteFiles |
 
 ## Table Hooks
 
@@ -222,3 +224,25 @@ Upload multiple files: resolves the bucket by key, creates file rows, and return
   | Argument | Type |
   |----------|------|
   | `input` | UploadPlatformFileBulkInput (required) |
+
+### `useUploadPlatformSiteFilesMutation`
+
+uploadPlatformSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadPlatformSiteFileBulkInput (required) |
+
+### `useUploadSiteFilesMutation`
+
+uploadSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | UploadSiteFileBulkInput (required) |

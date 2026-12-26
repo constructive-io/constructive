@@ -18,9 +18,9 @@
  * to, or point a preview ref at.
  */
 
+export type { SiteDeployApiClient, SiteDeployStorageClient } from './client';
 export { contentTypeFor, DEFAULT_CONTENT_TYPE } from './content-type';
 export { deploySite, publishCommit } from './deploy';
-export { deployNames } from './documents';
 export type { HashedFile } from './manifest';
 export { buildManifest, CAS_KEY_PATTERN, CAS_PREFIX, casKey, hashBytes, manifestsEqual, normalizePath } from './manifest';
 export type {
@@ -30,12 +30,11 @@ export type {
   DeploySiteOptions,
   DeploySiteResult,
   DeploySource,
-  GraphQLExecutor,
   ManifestEntry,
   PublishCommitOptions,
   PutObject,
   ReleaseManifest,
-  SiteDeployNames,
+  SiteDeployScope,
 } from './types';
 export { DeployError } from './types';
 export { walkDirectory } from './walk';

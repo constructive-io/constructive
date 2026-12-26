@@ -13,34 +13,24 @@
  * lines are what a CI job or an admin UI runs.
  */
 
-import { type DeployProgress, deploySite, type GraphQLExecutor } from '@constructive-io/site-deploy';
+import { api as constructiveApi, storage as constructiveStorage } from '@constructive-io/sdk';
+import { type DeployProgress, deploySite } from '@constructive-io/site-deploy';
 import { join } from 'path';
 
 import { buildSite } from './ssg';
 
-/** Minimal GraphQL executor over `fetch` — any client works here. */
-export function fetchExecutor(url: string, token?: string): GraphQLExecutor {
-  return async (query, variables) => {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ query, variables }),
-    });
-    if (!response.ok) {
-      throw new Error(`GraphQL HTTP ${response.status}: ${await response.text()}`);
-    }
-    const payload = (await response.json()) as {
-      data?: Record<string, unknown>;
-      errors?: { message: string }[];
-    };
-    if (payload.errors?.length) {
-      throw new Error(payload.errors.map((e) => e.message).join('; '));
-    }
-    return payload.data ?? {};
-  };
+function authHeaders(token?: string): Record<string, string> {
+  return token ? { authorization: `Bearer ${token}` } : {};
+}
+
+/** Generated client for the published tenant API: releases, previews and the site pointer. */
+export function createApiClient(endpoint: string, token?: string) {
+  return constructiveApi.createClient({ endpoint, headers: authHeaders(token) });
+}
+
+/** Generated client for the published storage API: upload tickets and confirmation. */
+export function createStorageClient(endpoint: string, token?: string) {
+  return constructiveStorage.createClient({ endpoint, headers: authHeaders(token) });
 }
 
 function required(name: string): string {
@@ -79,8 +69,8 @@ async function main(): Promise<void> {
   const files = await buildSite(join(root, 'content'), dist, { banner: process.env.BANNER });
   console.log(`built ${files.length} files into ${dist}`);
 
-  const api = fetchExecutor(required('CONSTRUCTIVE_API_URL'), process.env.CONSTRUCTIVE_TOKEN);
-  const uploadApi = fetchExecutor(required('CONSTRUCTIVE_STORAGE_URL'), process.env.CONSTRUCTIVE_TOKEN);
+  const api = createApiClient(required('CONSTRUCTIVE_API_URL'), process.env.CONSTRUCTIVE_TOKEN);
+  const uploadApi = createStorageClient(required('CONSTRUCTIVE_STORAGE_URL'), process.env.CONSTRUCTIVE_TOKEN);
   const result = await deploySite({
     api,
     uploadApi,

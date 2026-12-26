@@ -7,15 +7,10 @@
  * store, so the returned commit id *is* the release id.
  */
 
-/**
- * Executes a GraphQL document and returns its `data`, throwing on GraphQL
- * errors. The only integration point with a GraphQL client — works with the
- * generated SDK, urql, Apollo or plain fetch.
- */
-export type GraphQLExecutor = (
-  query: string,
-  variables: Record<string, unknown>,
-) => Promise<Record<string, unknown>>;
+import type { SiteDeployApiClient, SiteDeployStorageClient } from './client';
+
+/** Which generated surface a deploy talks to: tenant (`database`) or self-hosted (`platform`). */
+export type SiteDeployScope = 'database' | 'platform';
 
 /** One file of a build, as the caller hands it over. */
 export interface DeployFile {
@@ -42,45 +37,11 @@ export interface ManifestEntry {
 }
 
 /** The release manifest, exactly as the gateway reads it. */
-export interface ReleaseManifest {
+export type ReleaseManifest = {
   files: Record<string, ManifestEntry>;
   file_count: number;
   total_bytes: number;
-}
-
-/**
- * GraphQL field names of one scope's deploy surface.
- *
- * Every name is generated per scope: unprefixed for the tenant (`database`)
- * scope, `platform`-prefixed for the self-hosted lane. Override individual
- * names when a plane's inflection differs.
- */
-export interface SiteDeployNames {
-  /** Site-scoped bulk presigned-upload mutation, e.g. `uploadSiteFiles`. */
-  bulkUploadMutation: string;
-  /** Site release collection query, e.g. `siteReleases`. */
-  releasesQuery: string;
-  /** Create mutation for the release row, e.g. `createSiteRelease`. */
-  createRelease: string;
-  /** Input field holding the new row, e.g. `siteRelease`. */
-  releaseInputField: string;
-  /** Update mutation for the release row, e.g. `updateSiteRelease`. */
-  updateRelease: string;
-  /** Patch field on the update input, e.g. `siteReleasePatch`. */
-  releasePatchField: string;
-  /** Payload field holding the row, e.g. `siteRelease`. */
-  releasePayloadField: string;
-  /** Site update mutation, e.g. `updateSite`. */
-  updateSite: string;
-  /** Patch field on the site update input, e.g. `sitePatch`. */
-  sitePatchField: string;
-  /** Payload field holding the site, e.g. `site`. */
-  sitePayloadField: string;
-  /** Preview provisioning mutation, e.g. `provisionSitePreview`. */
-  provisionPreview: string;
-  /** Preview ref move mutation, e.g. `setSitePreview`. */
-  setPreview: string;
-}
+};
 
 /** Progress events, in the order a deploy emits them. */
 export type DeployProgress =
@@ -114,10 +75,10 @@ export type PutObject = (
 ) => Promise<void>;
 
 export interface DeploySiteOptions {
-  /** Executor for site releases and previews. */
-  api: GraphQLExecutor;
-  /** Executor for upload tickets and confirmation on the published storage API. */
-  uploadApi: GraphQLExecutor;
+  /** Generated `api` client for site releases and previews. */
+  api: SiteDeployApiClient;
+  /** Generated `storage` client for upload tickets and confirmation on the published storage API. */
+  uploadApi: SiteDeployStorageClient;
   /** The site to deploy to. */
   siteId: string;
   /**
@@ -128,9 +89,7 @@ export interface DeploySiteOptions {
   /** The build: a directory path, or the files themselves. */
   source: DeploySource;
   /** Which generated surface to talk to. Defaults to `database`. */
-  scope?: 'database' | 'platform';
-  /** Override individual generated field names. */
-  names?: Partial<SiteDeployNames>;
+  scope?: SiteDeployScope;
   /** Move `site.activeCommitId` to the new release if it is still the release head. */
   publish?: boolean;
   /** Also point `preview/<name>` at the new release. */
@@ -162,6 +121,8 @@ export interface DeploySiteOptions {
 export interface PublishCommitOptions {
   /** Skip activation when the site's current release points to another commit. */
   onlyIfLatest?: boolean;
+  /** Which generated surface to talk to. Defaults to `database`. */
+  scope?: SiteDeployScope;
   /** Cancel before sending the activation mutation. */
   signal?: AbortSignal;
 }
