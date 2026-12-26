@@ -227,10 +227,23 @@ export function checkEntities(
           message: `fields also lists "${key.field}" as ${listed.type}; a key is a uuid, so drop it from fields`,
         });
       }
-      if (key.onDelete === 'set_null' && listed?.required) {
+      if (key.onDelete === 'set_null' && (key.required === true || listed?.required)) {
         errors.push({
-          path: `${kat}.onDelete`,
-          message: `"set_null" needs an optional key, but fields marks "${key.field}" as required`,
+          path: key.required === true ? `${kat}.required` : `${kat}.onDelete`,
+          message:
+            key.required === true
+              ? `"set_null" needs an optional key, so "${key.field}" cannot set required: true`
+              : `"set_null" needs an optional key, but fields marks "${key.field}" as required`,
+        });
+      }
+      if (
+        key.required !== undefined &&
+        listed?.required !== undefined &&
+        key.required !== listed.required
+      ) {
+        errors.push({
+          path: `${kat}.required`,
+          message: `"${key.field}" sets required: ${key.required} on belongsTo, but fields sets required: ${listed.required}`,
         });
       }
     });
