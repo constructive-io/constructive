@@ -131,7 +131,7 @@ export function appSignInSteps(ctx: CommandContext, email: string | undefined, p
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
 const TEST_RULES_HINT =
   'Test these rules for real as two users of the app, trying the table as each in turn: with the person\'s own app sign-in as the owner (app login), ' +
-  `\`${CLI_NAME} app members add <email> --save-password "$HOME"/test-user.pw\` makes one, and \`cat "$HOME"/test-user.pw | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
+  `\`${CLI_NAME} app members add <email> --save-password "$HOME"/test-user.pw\` makes one (the person gives the link of the invite email it sends), and \`cat "$HOME"/test-user.pw | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
@@ -1377,6 +1377,12 @@ async function readSecret(ctx: CommandContext, secret: Secret, { stdin, command,
 }
 
 const LINK: Secret = { flag: 'confirm', what: 'the link of the confirmation email', pipe: '"$LINK"' };
+
+const INVITE_LINK: Secret = { flag: 'code-stdin', what: 'the link of the invite email', pipe: '"$LINK"' };
+
+/** The link of an app invite email, from stdin with --code-stdin or from a prompt on a terminal. */
+export const readInviteLink = (ctx: CommandContext, { stdin, command, cause }: { stdin: boolean; command: string; cause: string }): Promise<string> =>
+  readSecret(ctx, INVITE_LINK, { stdin, command, prompt: 'Link of the invite email', cause });
 
 /**
  * The link of a confirmation email and the password of its sign-up. The link confirms an address, so it arrives as a

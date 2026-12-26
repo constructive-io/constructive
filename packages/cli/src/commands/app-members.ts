@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { within } from '../project-files';
-import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readPassword, type Session, type StoredCredentialUse } from '../session';
+import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readInviteLink, readPassword, type Session, type StoredCredentialUse } from '../session';
 import { sdk, type TypedRequest } from '../typed';
 import { type RequestNext, resolveTarget, sendSdk, type Target } from './api/target';
 import { afterAppSignIn } from './app';
@@ -82,7 +82,7 @@ function testUserFile(): string {
 }
 
 const addStep = (ctx: CommandContext): NextStep =>
-  ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', testUserFile()], 'Make a test user of the app, who signs in at once', AS_PERSON);
+  ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', testUserFile()], 'Make a test user of the app, with the invite link it emails to an address you read', AS_PERSON);
 
 /** The steps that test the rules of a table for real: make a user of the app as its owner, then sign in to the app as it. */
 export const testUserSteps = (ctx: CommandContext): Promise<NextStep[]> =>
@@ -160,9 +160,10 @@ const appMembers: ReadCommand<z.ZodObject<Record<string, never>>, MembersData> =
 };
 
 const AddInput = z.object({
-  email: z.email().describe('The email of the test user. The app sends an invite email to it, which the test user does not need'),
+  email: z.email().describe('The email of the test user, an address you read: the app emails it the invite link that this command needs'),
   save_password: z.string().optional().describe('Make a new password for the test user and write it to this file, readable only by you. The file must not exist yet, and must be outside the project, as nothing secret is written to it'),
-  ...PASSWORD_STDIN
+  ...PASSWORD_STDIN,
+  code_stdin: z.boolean().optional().meta({ description: 'Read the link of the invite email from stdin, on the run after the one that sent it (with --password-stdin, the link line then the password line); on a terminal it is asked for', 'x-delivery': true })
 });
 
 type Added = Planned & StoredCredentialUse & { session: Session; admin: OwnerTarget; auth: Target; file?: string };
@@ -174,9 +175,55 @@ const notFinished = (email: string, why: string): CliError =>
   new CliError<CliCode>({
     code: 'backend-error',
     message: `The app made the user ${email}, but ${why}, so the user has no password yet and cannot sign in.`,
-    hint: 'Run the same command again: the app keeps the invite of the user for 6 months, and the command finishes it. If it fails again, check the backend logs.',
+    hint: 'Run the same command again with the link of the invite email: the app keeps the invite of the user for 6 months, and the command finishes it. If it fails again, check the backend logs.',
     exitCode: ExitCode.failure
   });
+
+/** The token of the invite link that `pasted` holds, which the app emailed to `email` and keeps only a digest of. */
+function inviteTokenOf(pasted: string, email: string): string {
+  const word = pasted.trim().split(/\s+/)[0];
+  const query = URL.canParse(word) ? new URL(word).searchParams : undefined;
+  const token = query?.get('invite_token');
+  const invitee = query?.get('email');
+  if (token && (!invitee || invitee.toLowerCase() === email.toLowerCase())) return token;
+  throw new CliError<CliCode>({
+    code: 'invalid-input',
+    message: token ? `The invite link is one of another address than ${email}, so it was not used.` : 'What was read is not an invite link, which carries invite_token, so it was not used.',
+    hint: `Copy the whole link of the invite email the app sent to ${email}.`,
+    exitCode: ExitCode.usage,
+    details: { flag: '--code-stdin' }
+  });
+}
+
+/** Both secrets of a run with --code-stdin and --password-stdin. */
+async function readInviteAndPassword(ctx: CommandContext, cause: string): Promise<{ link: string; password: string }> {
+  const piped = await readPassword(ctx, { stdin: true, command: 'app members add', prompt: 'Password for the test user', cause, two: { holds: 'the link of the invite email, then the password', pipe: '"$LINK" "$PASSWORD"' } });
+  const end = piped.indexOf('\n');
+  if (end < 0) {
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: '--code-stdin with --password-stdin reads two lines from stdin, the link of the invite email and then the password, and stdin held one.',
+      hint: `Pipe both, for example: printf '%s\\n%s' "$LINK" "$PASSWORD" | ${CLI_NAME} app members add <email> --code-stdin --password-stdin.`,
+      exitCode: ExitCode.usage,
+      details: { flag: '--code-stdin' }
+    });
+  }
+  return { link: piped.slice(0, end).replace(/\r$/, ''), password: piped.slice(end + 1) };
+}
+
+/** The stop of a run that cannot prompt for the invite link: the run after gives it. */
+function inviteLinkNeeded(email: string, app: string, emailed: boolean, passwordStdin: boolean | undefined, ctx: CommandContext): CliError {
+  return new CliError<CliCode>({
+    code: 'missing-input',
+    message: emailed
+      ? `The app ${app} made the user ${email} and emailed it an invite link, which sets the password. No password is set yet.`
+      : `The app ${app} invited ${email} already, and the address is not confirmed yet. It sends no second invite email: the link of the first one sets the password.`,
+    hint: `Run the same command again with --code-stdin and the link of the invite email on stdin${passwordStdin ? ', on the line before the password' : ''}.`,
+    exitCode: ExitCode.usage,
+    details: { flag: '--code-stdin', missing: ['--code-stdin'] },
+    next: [ctx.followUp(['--code-stdin'], { why: `Give the link of the invite email from the inbox of ${email}` })]
+  });
+}
 
 /** Why `file` cannot take a new password, or undefined: it must be new, in a directory this run writes to, outside the project. */
 function passwordFileProblem(file: string, project: string): string | undefined {
@@ -214,9 +261,9 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
   name: 'app members add',
   summary: 'Make a test user of the app of this directory',
   description:
-    'Makes a user of the app of the database bound to this directory, as its owner (your app sign-in, from app login), with a password, so that the user signs in at once with app login: a second user to test the row rules with. ' +
-    'The app makes the user and an invite; the command takes the invite with the password, which verifies and approves the user, so no email has to be opened. ' +
-    'The address counts as confirmed with no mail check, and the app sends an invite email to it, so use an address of your own, such as you+test@example.com. ' +
+    'Makes a user of the app of the database bound to this directory, as its owner (your app sign-in, from app login), with a password, so that the user signs in with app login: a second user to test the row rules with. ' +
+    'The app makes the user and emails it an invite link; the command takes the invite with that link and the password, which confirms the address and approves the user. ' +
+    'Only the email holds the link, so use an address you read, such as you+test@example.com. A terminal asks for the link; any other run stops after the email is sent, and the run after gives the link with --code-stdin. ' +
     'The password comes from a prompt on a terminal, from stdin with --password-stdin, or new with --save-password <file>, a new file outside the project; never from a flag, and never in the output. ' +
     'An address that has an account of the app already is refused, and its password stays as it is.',
   effect: 'write',
@@ -257,7 +304,7 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
         message: [
           `+ user ${input.email}  a member of the app ${admin.database.name}, verified and approved`,
           `  password  ${file ? `new, written to ${file}` : input.password_stdin ? 'from stdin' : 'asked for'}`,
-          '! The address counts as confirmed with no mail check, and the app sends an invite email to it.'
+          '! It needs the link of the invite email the app sends to the address.'
         ].join('\n'),
         target: planTarget(admin)
       },
@@ -272,16 +319,26 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
   async apply(input, { session, admin, auth, file }, ctx) {
     const app = admin.database.name;
     const next = ownerNext(session, ctx, 'app members add');
-    const password = file
-      ? randomBytes(24).toString('base64url')
-      : await readPassword(ctx, { stdin: input.password_stdin, command: 'app members add', prompt: 'Password for the test user', cause: `The test user ${input.email} of the app ${app} signs in with it.` });
+    const cause = `The test user ${input.email} of the app ${app} signs in with it.`;
+    let inviteToken: string | undefined;
+    let password: string;
+    if (input.code_stdin && input.password_stdin) {
+      const piped = await readInviteAndPassword(ctx, cause);
+      inviteToken = inviteTokenOf(piped.link, input.email);
+      password = piped.password;
+    } else {
+      if (input.code_stdin) inviteToken = inviteTokenOf(await readInviteLink(ctx, { stdin: true, command: 'app members add', cause }), input.email);
+      password = file
+        ? randomBytes(24).toString('base64url')
+        : await readPassword(ctx, { stdin: input.password_stdin, command: 'app members add', prompt: 'Password for the test user', cause });
+    }
     const provisioned = await sendSdk(
       admin,
       sdk.admin.mutation.provisionAppUser({ input: { email: input.email } }, { select: { result: { select: { userId: true, inviteId: true, created: true } } } }),
       `Making the user ${input.email} of the app ${app}`,
       next
     );
-    const { userId, inviteId } = provisioned.provisionAppUser.result;
+    const { userId, inviteId, created } = provisioned.provisionAppUser.result;
     if (!inviteId) {
       throw new CliError<CliCode>({
         code: 'conflict',
@@ -292,9 +349,11 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
         next: [ctx.next(['app', 'login', '--email', input.email, ...passwordWords(ctx.interactive)], 'Sign in to the app as that user, with its own password', AS_PERSON), membersStep(ctx)]
       });
     }
-    const invite = await sendSdk(admin, sdk.admin.appInvite.findMany({ where: { id: { equalTo: inviteId } }, first: 1, select: { inviteToken: true } }), `Reading the invite of ${input.email}`, next);
-    const inviteToken = invite.appInvites.nodes[0]?.inviteToken;
-    if (!inviteToken) throw notFinished(input.email, 'its invite could not be read');
+    if (!inviteToken) {
+      if (!ctx.interactive) throw inviteLinkNeeded(input.email, app, created, input.password_stdin, ctx);
+      const emailed = `The app emailed ${input.email} an invite link${created ? '' : ' when it made the user, and sends no second one'}. Paste it to set the password.`;
+      inviteToken = inviteTokenOf(await readInviteLink(ctx, { stdin: false, command: 'app members add', cause: emailed }), input.email);
+    }
     if (file) await writeFile(file, password, { mode: 0o600, flag: 'wx' });
     // The invitee takes the invite as a person who is not signed in, as the sign-up page of the app does.
     const anonymous: Target = { ...auth, credential: { kind: 'none', why: '' } };

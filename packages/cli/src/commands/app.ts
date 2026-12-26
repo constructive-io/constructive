@@ -135,7 +135,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
     "Signs in to the app of the database bound to this directory, as one of the app's own users, and keeps the sign-in in your store for that database. " +
     "The records commands, the record tools of mcp, app deploy, app members, and api with --plane app act as that user, under the app's own row rules. " +
     `Use --browser to sign in as the database owner through your system browser (for Google/SSO accounts without a password), or pass --email for email and password sign-in. ` +
-    `The app keeps its own accounts: when you created the database with email and password, your Constructive email and password are its first one, as its owner. "${CLI_NAME} app members add" makes a test user that signs in at once, to test what a second user sees; "${CLI_NAME} app signup" signs one up as the sign-up page of the app does. ` +
+    `The app keeps its own accounts: when you created the database with email and password, your Constructive email and password are its first one, as its owner. "${CLI_NAME} app members add" makes a test user from the invite link the app emails it, to test what a second user sees; "${CLI_NAME} app signup" signs one up as the sign-up page of the app does. ` +
     'For password sign-in, the password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag; a second factor, as login takes it.',
   effect: 'write',
   immediate: true,
