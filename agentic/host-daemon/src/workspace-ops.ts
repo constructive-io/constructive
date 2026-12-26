@@ -3,9 +3,11 @@
 // Security invariant: every relative path is resolved against the workspace's
 // realpath and rejected if it traverses outside the workspace root (including
 // through symlinks!). Every git invocation uses `execFile` with fixed argv so
-// filenames or commit messages can never inject shell commands.
+// filenames or commit messages can never inject shell commands. Of the programs a
+// repository's config can name it runs only filters and, to sign a commit, gpg.
 
 import { execFile } from 'node:child_process';
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -30,6 +32,11 @@ export class WorkspacePathError extends Error {
 function isInsideRoot(root: string, target: string): boolean {
   const rel = path.relative(root, target);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/** True for `.git` and everything in it, where a file can name a program that git runs. */
+export function isInsideGitDir(rel: string): boolean {
+  return rel.split(/[\\/]/).some((part) => part.toLowerCase() === '.git');
 }
 
 /** Resolve `relPath` safely inside `workspaceRoot`, blocking traversal and symlink escapes. */
@@ -150,9 +157,24 @@ export async function workspaceWriteFile(
   relPath: string,
   content: string,
 ): Promise<{ ok: boolean }> {
-  const { target } = await resolveJailedPath(workspaceRoot, relPath, { allowMissingLeaf: true });
+  const { target, rel } = await resolveJailedPath(workspaceRoot, relPath, {
+    allowMissingLeaf: true,
+  });
+  if (isInsideGitDir(rel)) {
+    throw new WorkspacePathError(`'${relPath}' belongs to git and cannot be written here`);
+  }
   await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(target, content, 'utf8');
+  try {
+    // The path is resolved, so a link still at its end is one that points at nothing yet.
+    const { O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = constants;
+    await fs.writeFile(target, content, {
+      encoding: 'utf8',
+      flag: O_WRONLY | O_CREAT | O_TRUNC | (O_NOFOLLOW ?? 0),
+    });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ELOOP') throw err;
+    throw new WorkspacePathError(`'${relPath}' is a link to a file that does not exist`);
+  }
   return { ok: true };
 }
 
@@ -193,13 +215,35 @@ export async function workspaceSearchFiles(
   return results;
 }
 
-async function runGit(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync('git', args, {
-    cwd,
-    maxBuffer: 8 * 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  });
-  return stdout;
+// Without these, a plain `git status` can run a program: a hook, an fsmonitor, or
+// one named by a folder that only looks like a bare repository.
+const NO_REPO_PROGRAMS = [
+  '-c', 'core.hooksPath=/dev/null',
+  '-c', 'core.fsmonitor=false',
+  '-c', 'safe.bareRepository=explicit',
+];
+
+export async function runGit(
+  cwd: string,
+  args: string[],
+  opts: { env?: Record<string, string>; signal?: AbortSignal; timeout?: number } = {},
+): Promise<string> {
+  try {
+    // A path is a name here, never a pattern.
+    const fixed = [...NO_REPO_PROGRAMS, '--literal-pathspecs'];
+    const { stdout } = await execFileAsync('git', [...fixed, ...args], {
+      cwd,
+      maxBuffer: 8 * 1024 * 1024,
+      ...opts,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...opts.env },
+    });
+    return stdout;
+  } catch (err) {
+    const { code, stdout, stderr } = err as { code?: unknown; stdout?: string; stderr?: string };
+    // That there is nothing to commit, it says on stdout.
+    const said = stderr?.trim() || (typeof code === 'number' && stdout?.trim());
+    throw said ? new Error(said, { cause: err }) : err;
+  }
 }
 
 /** Whether this machine has a git that runs. */
@@ -215,13 +259,13 @@ export async function gitWorks(): Promise<boolean> {
 export async function workspaceGitStatus(workspaceRoot: string): Promise<GitStatusResult> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
   try {
-    const out = await runGit(rootReal, ['status', '--porcelain=v1', '-b']);
-    const lines = out.split(/\r?\n/).filter(Boolean);
+    const out = await runGit(rootReal, ['status', '--porcelain=v1', '-b', '-z']);
+    const fields = out.split('\0').filter(Boolean).values();
     let branch = 'HEAD';
     let ahead = 0;
     let behind = 0;
     const entries: GitStatusEntry[] = [];
-    for (const line of lines) {
+    for (const line of fields) {
       if (line.startsWith('## ')) {
         const header = line.slice(3);
         const branchPart = header.split('...')[0].replace(/^No commits yet on /, '').trim();
@@ -236,8 +280,10 @@ export async function workspaceGitStatus(workspaceRoot: string): Promise<GitStat
         entries.push({
           index: line[0],
           workingTree: line[1],
-          path: line.slice(3).trim(),
+          path: line.slice(3),
         });
+        // The old name of a moved file follows as a field of its own.
+        if (/^.?[RC]/.test(line)) fields.next();
       }
     }
     return { branch, ahead, behind, entries, dirty: entries.length > 0 };
@@ -252,7 +298,7 @@ export async function workspaceGitDiff(
   staged = false,
 ): Promise<{ diff: string }> {
   const { rootReal } = await resolveJailedPath(workspaceRoot, '');
-  const args = ['diff'];
+  const args = ['diff', '--no-ext-diff', '--no-textconv'];
   if (staged) args.push('--cached');
   if (relPath) {
     const safe = await resolveJailedPath(workspaceRoot, relPath, { allowMissingLeaf: true });

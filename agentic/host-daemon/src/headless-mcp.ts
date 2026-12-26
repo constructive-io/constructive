@@ -16,7 +16,7 @@ import {
   type LoopbackMcpTool,
   type LoopbackMcpToolResult,
 } from './drivers/index.js';
-import { resolveJailedPath } from './workspace-ops.js';
+import { resolveJailedPath, runGit } from './workspace-ops.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -170,13 +170,9 @@ async function probeGitRepo(
   cwd: string,
   signal?: AbortSignal,
 ): Promise<{ isGitRepo: boolean; gitBranch?: string; gitDirty?: boolean }> {
+  const opts = { timeout: PREFLIGHT_TIMEOUT_MS, signal };
   try {
-    const { stdout: inside } = await execFileAsync('git', ['rev-parse', '--is-inside-work-tree'], {
-      cwd,
-      timeout: PREFLIGHT_TIMEOUT_MS,
-      encoding: 'utf8',
-      signal,
-    });
+    const inside = await runGit(cwd, ['rev-parse', '--is-inside-work-tree'], opts);
     if (inside.trim() !== 'true') {
       return { isGitRepo: false };
     }
@@ -188,30 +184,14 @@ async function probeGitRepo(
   let gitDirty: boolean | undefined;
 
   try {
-    const { stdout: branchOut } = await execFileAsync(
-      'git',
-      ['rev-parse', '--abbrev-ref', 'HEAD'],
-      {
-        cwd,
-        timeout: PREFLIGHT_TIMEOUT_MS,
-        encoding: 'utf8',
-        signal,
-      },
-    );
-    const trimmed = branchOut.trim();
+    const trimmed = (await runGit(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'], opts)).trim();
     if (trimmed) gitBranch = trimmed;
   } catch {
     // Unborn HEAD or detached state without commits; leave branch undefined.
   }
 
   try {
-    const { stdout: statusOut } = await execFileAsync('git', ['status', '--porcelain'], {
-      cwd,
-      timeout: PREFLIGHT_TIMEOUT_MS,
-      encoding: 'utf8',
-      signal,
-    });
-    gitDirty = statusOut.trim().length > 0;
+    gitDirty = (await runGit(cwd, ['status', '--porcelain'], opts)).trim().length > 0;
   } catch {
     // Best-effort dirty check.
   }
