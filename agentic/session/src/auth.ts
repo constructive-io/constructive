@@ -620,7 +620,7 @@ export function clearSignInChallenge(store: ConfigStore, context: string, authEn
 
 /** Where a sign-in goes: a backend and the context to file it under (null: its default name), or why there is none. */
 export type SignInTarget =
-  | { kind: 'target'; backend: BackendConfig; context: string | null; from: 'environment' | 'context' }
+  | { kind: 'target'; backend: BackendConfig; context: string | null; from: 'environment' | 'context'; siteOriginOverride?: string }
   /** No configured backend is chosen. */
   | { kind: 'no-backend' }
   /** The session names a backend that cannot be used; `sessionProblem(session)` says why and what to do. */
@@ -648,7 +648,14 @@ export function signInTarget({ api, context, env, store }: TargetOptions): SignI
   case 'signed-out':
   case 'issuer-mismatch':
     if (api === undefined || api.trim() === state.backend.apiEndpoint) {
-      return { kind: 'target', backend: state.backend, context: state.context, from: state.source === 'env' ? 'environment' : 'context' };
+      const { siteOriginOverride } = state;
+      return {
+        kind: 'target',
+        backend: state.backend,
+        context: state.context,
+        from: state.source === 'env' ? 'environment' : 'context',
+        ...(siteOriginOverride ? { siteOriginOverride } : {})
+      };
     }
     break;
   case 'no-backend':

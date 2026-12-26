@@ -230,6 +230,7 @@ const placeholder = (name: string): NextWord => ({ placeholder: name });
 /** The backend to sign in to, the context to file the session under (null: the default name), and where the backend came from. */
 export interface LoginTarget {
   backend: BackendConfig;
+  siteOriginOverride?: string;
   context: string | null;
   from: string;
   /** This run named the backend itself, by flag or at the prompt, so a next step must name it again. */
@@ -273,6 +274,7 @@ export async function loginTarget(input: { api_endpoint?: string }, ctx: Command
   const context = contextToFile(ctx) ?? undefined;
   const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed?: string): LoginTarget => ({
     backend: target.backend,
+    siteOriginOverride: target.siteOriginOverride,
     context: target.context,
     named: typed !== undefined,
     from: typed ?? (target.from === 'environment' ? 'CONSTRUCTIVE_API_ENDPOINT' : `the context "${target.context}"`)
@@ -417,7 +419,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
     }
     if (input.browser && input.api_endpoint !== undefined) {
       const checked = await loginTarget(input, ctx);
-      if (!checked.backend.siteOrigin) {
+      if (!(checked.siteOriginOverride ?? checked.backend.siteOrigin)) {
         throw usageError(
           'invalid-input',
           'Browser sign-in requires an explicitly configured sign-in site origin.',
@@ -455,6 +457,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
         result = await browserSignIn({
           store,
           backend,
+          siteOrigin: target.siteOriginOverride,
           ...(target.context ? { context: target.context } : {}),
           ...(input.provider ? { provider: input.provider.trim() } : {}),
           signal: ctx.signal,

@@ -50,9 +50,11 @@ export type PersonSession =
    * it was issued for (`issuedFor: null`, `differs: []`). It is never used or
    * sent; a new sign-in replaces it.
    */
-  | { kind: 'issuer-mismatch'; source: 'store'; context: string; backend: BackendConfig; issuedFor: BackendEndpoints | null; differs: PlatformPlane[] }
-  | { kind: 'signed-out'; source: SessionSource; context: string | null; backend: BackendConfig }
-  | { kind: 'signed-in'; source: SessionSource; context: string | null; backend: BackendConfig; account: SessionAccount };
+  | ({ backend: BackendConfig; siteOriginOverride?: string } & (
+    | { kind: 'issuer-mismatch'; source: 'store'; context: string; issuedFor: BackendEndpoints | null; differs: PlatformPlane[] }
+    | { kind: 'signed-out'; source: SessionSource; context: string | null }
+    | { kind: 'signed-in'; source: SessionSource; context: string | null; account: SessionAccount }
+  ));
 
 /** The named agent cannot act; `fix` says how to recover. */
 type AgentUnusable = { kind: 'agent-unusable'; context: string | null; agent: string; reason: AgentUnusableReason; problem: string; fix: string };
@@ -103,7 +105,7 @@ export const OVERRIDE_ENV_VARS = [...CREDENTIAL_VARS, ...ENDPOINT_VARS] as reado
 
 const isSet = (env: ConstructiveEnv, name: string) => env[name] !== undefined;
 
-type EnvBackend = { kind: 'none' } | { kind: 'backend'; backend: BackendConfig } | Extract<Session, { kind: 'invalid-override' }>;
+type EnvBackend = { kind: 'none' } | { kind: 'backend'; backend: BackendConfig; siteOriginOverride?: string } | Extract<Session, { kind: 'invalid-override' }>;
 
 function envBackend(env: ConstructiveEnv): EnvBackend {
   const empty = ENDPOINT_VARS.find((name) => env[name] === '');
@@ -123,7 +125,8 @@ function envBackend(env: ConstructiveEnv): EnvBackend {
     PLATFORM_PLANES.filter((plane) => plane !== 'api' && isSet(env, endpointVar(plane))).map((plane) => [plane, env[endpointVar(plane)]])
   );
   try {
-    return { kind: 'backend', backend: backendFromEndpoints({ api, ...given, siteOrigin: env[SITE_ORIGIN_VAR] }) };
+    const { siteOrigin, ...backend } = backendFromEndpoints({ api, ...given, siteOrigin: env[SITE_ORIGIN_VAR] });
+    return { kind: 'backend', backend, ...(siteOrigin ? { siteOriginOverride: siteOrigin } : {}) };
   } catch (err) {
     if (!(err instanceof EndpointError)) throw err;
     const variable = endpointVar(err.plane);
@@ -264,18 +267,19 @@ export function resolveSession({ context, env = getConstructiveEnv(), store }: R
       };
     }
     if (context !== undefined) return conflict(context, CREDENTIAL_VARS.find((name) => isSet(env, name)), backend.backend, 'credential');
-    return { kind: 'signed-in', source: 'env', context: null, backend: backend.backend, account: account.account };
+    const { siteOriginOverride } = backend;
+    return { kind: 'signed-in', source: 'env', context: null, backend: backend.backend, account: account.account, ...(siteOriginOverride ? { siteOriginOverride } : {}) };
   }
 
   const stored = storedSession(opened, context);
   if (backend.kind === 'none') return stored;
+  const { siteOriginOverride } = backend;
   if ((stored.kind === 'signed-in' || stored.kind === 'signed-out' || stored.kind === 'issuer-mismatch') &&
       sameBackend(stored.backend, backend.backend)) {
-    const { siteOrigin } = backend.backend;
-    return siteOrigin ? { ...stored, backend: { ...stored.backend, siteOrigin } } : stored;
+    return siteOriginOverride ? { ...stored, siteOriginOverride } : stored;
   }
   if (context !== undefined) return conflict(context, 'CONSTRUCTIVE_API_ENDPOINT', backend.backend, 'backend');
-  return { kind: 'signed-out', source: 'env', context: null, backend: backend.backend };
+  return { kind: 'signed-out', source: 'env', context: null, backend: backend.backend, ...(siteOriginOverride ? { siteOriginOverride } : {}) };
 }
 
 function agentConflict(context: string, agent: string, variable: string): Extract<Session, { kind: 'conflict' }> {

@@ -227,6 +227,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
           store: session.store,
           context: app.context,
           backend: app.backend,
+          siteOrigin: 'siteOriginOverride' in session.state ? session.state.siteOriginOverride : undefined,
           database: app.database,
           tenantAuthEndpoint: boundAppAuthEndpoint(app),
           ...(input.provider ? { provider: input.provider.trim() } : {}),

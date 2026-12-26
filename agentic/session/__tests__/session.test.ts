@@ -1,9 +1,12 @@
+import { createServer } from 'node:http';
+
 import { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 import { checkContextName, ContextNameError, openStore, saveSession, stashBaseDir } from '../src/account-store';
+import { signInTarget } from '../src/auth';
 import {
   addBackend,
   BackendConfig,
@@ -15,6 +18,7 @@ import {
   removeBackend,
   selectBackend
 } from '../src/backend-store';
+import { browserSignIn } from '../src/browser-auth';
 import { resolveSession, sessionProblem } from '../src/session';
 import { sessionToolsHost } from '../src/tools-host';
 
@@ -214,12 +218,66 @@ describe('resolveSession with environment overrides', () => {
       kind: 'signed-in',
       source: 'store',
       context: 'api.example.com',
-      backend: { ...REMOTE, siteOrigin: 'https://sign-in.example.com' },
+      backend: { ...REMOTE, ...(siteOrigin ? { siteOrigin } : {}) },
+      siteOriginOverride: 'https://sign-in.example.com',
       account: { accessToken: stored.accessToken }
     });
     const withoutOverride = resolve(endpointEnv(REMOTE));
     expect(withoutOverride).toMatchObject({ kind: 'signed-in', backend: { ...REMOTE, ...(siteOrigin ? { siteOrigin } : {}) } });
     if (withoutOverride.kind === 'signed-in') expect(withoutOverride.backend.siteOrigin).toBe(siteOrigin);
+  });
+
+  it('uses the environment origin for browser login without persisting it to the context or session', async () => {
+    const replies: Record<string, unknown> = {
+      signInOptions: {
+        allowIdentitySignIn: true,
+        identityProviders: [{ slug: 'google', kind: 'oidc', display_name: 'Google' }],
+        nativeSignUpHandoff: true
+      },
+      exchangeNativeHandoff: { result: { userId: 'u1', accessToken: 'handoff-token' } },
+      emails: { nodes: [] },
+      createApiKey: { result: { apiKey: 'key', keyId: 'key-id', expiresAt: '2099-01-01T00:00:00Z' } },
+      signOut: { clientMutationId: null }
+    };
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => { body += chunk; });
+      req.on('end', () => {
+        const operation = Object.keys(replies).find((key) => JSON.parse(body).query.includes(key));
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ data: operation ? { [operation]: replies[operation] } : {} }));
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Expected a TCP listener');
+      const endpoint = 'http://127.0.0.1:' + address.port + '/auth';
+      const backend = backendFromEndpoints({
+        api: endpoint, auth: endpoint, modules: endpoint, agent: endpoint, compute: endpoint,
+        siteOrigin: 'https://stored.example.com'
+      });
+      selectBackend(store, addBackend(store, backend, 'test').name);
+      const env = { ...endpointEnv(backend), CONSTRUCTIVE_SITE_ORIGIN: 'https://sign-in.example.com/' };
+      const target = signInTarget({ store, env, api: endpoint });
+      let openedOrigin: string | undefined;
+      await browserSignIn({
+        store, backend: target.backend, context: target.context ?? undefined, siteOrigin: target.siteOriginOverride,
+        openBrowser: async (startUrl) => {
+          const start = new URL(startUrl);
+          openedOrigin = start.origin;
+          const callback = new URL(start.searchParams.get('native_redirect_uri')!);
+          callback.searchParams.set('code', 'one-time-code');
+          return (await fetch(callback)).ok;
+        }
+      });
+      expect(openedOrigin).toBe('https://sign-in.example.com');
+      expect(readBackend(store, 'test')).toMatchObject({ backend: { siteOrigin: 'https://stored.example.com' } });
+      expect(store.getCredentials('test')).toMatchObject({ issuedFor: { siteOrigin: 'https://stored.example.com' } });
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+    }
   });
 
   it('uses a complete credential override with the backend it names', () => {
