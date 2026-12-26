@@ -97,6 +97,8 @@ export interface HostEngineOptions {
   kind?: HostKind;
   version?: string;
   hostname?: string;
+  /** What the modules around the engine add to the machine's capabilities. */
+  extraCapabilities?: () => string[];
   /** Optional directory for durable WAL & state.json. Omit for pure in-memory mode. */
   stateDir?: string;
   harness: HostHarness;
@@ -352,7 +354,10 @@ export class HostEngine implements HostController {
   /** Chats whose turn is between attempts, with no harness turn to steer. */
   private readonly backingOff = new Set<string>();
 
+  private readonly extraCapabilities?: () => string[];
+
   constructor(options: HostEngineOptions) {
+    this.extraCapabilities = options.extraCapabilities;
     this.hostId = options.hostId ?? `host-${crypto.randomUUID()}`;
     this.kind = options.kind ?? 'headless';
     this.version = options.version ?? '0.2.0';
@@ -735,7 +740,10 @@ export class HostEngine implements HostController {
         name: w.name,
         cwd: w.cwd,
       })),
-      capabilities: ['agent', 'fs', 'git', 'approvals', 'steer', 'interrupt', 'replay'],
+      capabilities: [
+        ...['agent', 'fs', 'git', 'approvals', 'steer', 'interrupt', 'replay'],
+        ...(this.extraCapabilities?.() ?? []),
+      ],
     };
   }
 

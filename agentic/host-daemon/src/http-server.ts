@@ -61,9 +61,13 @@ export interface HostHttpServer {
   close(): Promise<void>;
 }
 
-class HttpError extends Error {
+export class HttpError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    readonly code?: string,
+  ) {
     super(message);
     this.status = status;
   }
@@ -76,7 +80,7 @@ function timingSafeMatch(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ba, bb);
 }
 
-function readJsonBody(
+export function readJsonBody(
   req: http.IncomingMessage,
   maxBytes = MAX_JSON_BODY,
 ): Promise<Record<string, unknown>> {
@@ -617,11 +621,11 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
       throw new HttpError(404, 'not found');
     } catch (err) {
       if (err instanceof HttpError) {
-        sendJson(res, err.status, { error: err.message });
+        sendJson(res, err.status, { error: err.message, code: err.code });
         return;
       }
       if (err instanceof WorkspacePathError) {
-        sendJson(res, 403, { error: err.message });
+        sendJson(res, 403, { error: err.message, code: 'path_refused' });
         return;
       }
       const status =

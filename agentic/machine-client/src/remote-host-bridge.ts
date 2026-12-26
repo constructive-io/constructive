@@ -82,10 +82,13 @@ export interface RemoteHostBridgeOptions {
 
 export class RemoteBridgeError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** The host's own name for the refusal. An answer of the relay has none. */
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = 'RemoteBridgeError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -264,8 +267,11 @@ export class RemoteHostBridge implements HostBridge {
     });
 
     if (res.status === 401) this.failAuth('Your Constructive session expired — sign in again.', 401);
-    if (res.status === 403) this.failAuth('You do not have permission to access this machine.', 403);
     return res;
+  }
+
+  private failForbidden(): never {
+    return this.failAuth('You do not have permission to access this machine.', 403);
   }
 
   private async rpc<T>(method: string, routePath: string, body?: unknown): Promise<T> {
@@ -286,7 +292,10 @@ export class RemoteHostBridge implements HostBridge {
         typeof (parsed as { error?: unknown })?.error === 'string'
           ? (parsed as { error: string }).error
           : `Host request failed (HTTP ${res.status})`;
-      throw new RemoteBridgeError(res.status, message);
+      const code = (parsed as { code?: unknown })?.code;
+      // The machine keeps this caller; it only refused the path.
+      if (res.status === 403 && code !== 'path_refused') this.failForbidden();
+      throw new RemoteBridgeError(res.status, message, typeof code === 'string' ? code : undefined);
     }
     if (!text) throw new RemoteBridgeError(res.status, 'Host returned an empty response');
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -297,6 +306,7 @@ export class RemoteHostBridge implements HostBridge {
 
   async getStatus(): Promise<HostMachineStatus> {
     const res = await this.request(() => this.statusUrl(), 'GET');
+    if (res.status === 403) this.failForbidden();
     if (!res.ok) {
       throw new RemoteBridgeError(res.status, `Machine status failed (HTTP ${res.status})`);
     }

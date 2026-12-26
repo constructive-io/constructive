@@ -206,15 +206,21 @@ interface ParsedCli {
   cmd: string;
   flags: Record<string, string[]>;
   flagOrder: Array<{ key: string; value: string }>;
+  /** What stands after the command without a flag in front of it. */
+  words: string[];
 }
 
 function parseFlags(argv: string[]): ParsedCli {
   const cmd = argv[0] ?? 'help';
   const flags: Record<string, string[]> = {};
   const flagOrder: Array<{ key: string; value: string }> = [];
+  const words: string[] = [];
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
-    if (!arg.startsWith('--')) continue;
+    if (!arg.startsWith('--')) {
+      words.push(arg);
+      continue;
+    }
     const eqIdx = arg.indexOf('=');
     if (eqIdx !== -1) {
       const key = arg.slice(2, eqIdx);
@@ -239,7 +245,7 @@ function parseFlags(argv: string[]): ParsedCli {
       flagOrder.push({ key, value: '' });
     }
   }
-  return { cmd, flags, flagOrder };
+  return { cmd, flags, flagOrder, words };
 }
 
 function parseBooleanValue(raw: string): boolean | undefined {

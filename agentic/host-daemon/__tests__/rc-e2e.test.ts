@@ -619,7 +619,7 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
     assert.ok(committed.sha.length >= 7);
 
     // Path traversal & symlink escape MUST be rejected with 403!
-    await assert.rejects(() => clientPhone.fsRead('ws-demo', '../secret-outside.txt'), { status: 403 });
+    await assert.rejects(() => clientPhone.fsRead('ws-demo', '../secret-outside.txt'), { status: 403, code: 'path_refused' });
     await assert.rejects(() => clientPhone.fsRead('ws-demo', 'escape-link.txt'), { status: 403 });
 
     // 9. Verify Host A & Phone transcripts match byte-for-byte!

@@ -55,3 +55,25 @@ test('resolveApproval does not take a relay error code for a refusal code', asyn
     reason: 'machine is offline'
   });
 });
+
+test('a refused path is not a lost sign-in', async () => {
+  const bridge = bridgeFor(async () =>
+    Response.json({ error: 'outside the workspace', code: 'path_refused' }, { status: 403 })
+  );
+  await expect(bridge.fsRead('ws-1', '../x')).rejects.toMatchObject({
+    status: 403,
+    code: 'path_refused',
+    message: 'outside the workspace'
+  });
+  expect(bridge.connectionState.status).not.toBe('auth_error');
+});
+
+test.each([
+  ['JSON', JSON.stringify({ error: 'only the owner' })],
+  ['text', 'Forbidden'],
+  ['no body', null]
+])('any other 403 is a lost sign-in (%s)', async (_kind, body) => {
+  const bridge = bridgeFor(async () => new Response(body, { status: 403 }));
+  await expect(bridge.fsRead('ws-1', 'x')).rejects.toMatchObject({ status: 403 });
+  expect(bridge.connectionState.status).toBe('auth_error');
+});
