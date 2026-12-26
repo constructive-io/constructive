@@ -1,11 +1,10 @@
 // node-pty ships its darwin builds as prebuilt binaries in the npm tarball, and
 // the tarball does not carry the executable bit for anything outside `bin`: the
 // extracted `prebuilds/darwin-<arch>/spawn-helper` lands 0644, and the first
-// `pty.spawn()` then dies with EACCES — on the user's own laptop, which is the
-// only machine this daemon ever runs on. Restoring the bit is idempotent and
-// costs two stat calls, so the runner does it itself at startup instead of in a
-// postinstall script: `npm i -g` runs no lifecycle script of ours, and a
-// prebuild replaced by a later reinstall would lose the fix again.
+// `pty.spawn()` then dies with EACCES. Restoring the bit is idempotent and
+// costs two stat calls, so `loadPty` does it instead of a postinstall script:
+// an install may run no lifecycle script of ours, and a prebuild replaced by a
+// later reinstall would lose the fix again.
 
 import fs from 'fs';
 import path from 'path';
@@ -44,7 +43,7 @@ export function ensureSpawnHelperExecutable(packageRoot: string): string[] {
   return repaired;
 }
 
-/** Where the node-pty this runner will spawn through is installed. */
+/** Where the node-pty that shells are spawned through is installed. */
 export function nodePtyRoot(): string {
   return path.dirname(require.resolve('node-pty/package.json'));
 }

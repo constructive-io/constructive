@@ -185,8 +185,8 @@ test('the environment is the allowed part of ours and what the owner set', async
   expect(heard.text).toBe(`[yes]\n${fs.realpathSync(process.env.HOME!)}\n`);
 });
 
-/** This part runs inside the host, which must not load the daemon around it. */
-test('the terminal entry loads nothing but Node and, when needed, node-pty', () => {
+/** A machine without node-pty can still load this. */
+test('the package loads nothing but Node and, when needed, node-pty', () => {
   const src = path.join(__dirname, '../src');
   const seen = new Set<string>();
   const loaded = new Set<string>();
@@ -200,6 +200,6 @@ test('the terminal entry loads nothing but Node and, when needed, node-pty', () 
     }
   };
   walk('terminal');
-  expect([...seen].sort()).toEqual(['policy', 'spawn-helper', 'terminal']);
+  expect([...seen].sort()).toEqual(['spawn-helper', 'terminal']);
   expect([...loaded].sort()).toEqual(['child_process', 'events', 'fs', 'os', 'path']);
 });

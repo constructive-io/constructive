@@ -8,7 +8,6 @@ import os from 'os';
 import path from 'path';
 import type { Readable } from 'stream';
 
-import { DEFAULT_ENV_ALLOW } from './policy';
 import { ensureSpawnHelperExecutable, nodePtyRoot } from './spawn-helper';
 
 export interface TerminalPolicy {
@@ -18,6 +17,7 @@ export interface TerminalPolicy {
   commands?: Record<string, string>;
   /** Where everything starts. Default: the home directory. */
   cwd?: string;
+  /** Names of our variables that a program sees, and what is added to them. */
   env?: { allow?: string[]; set?: Record<string, string> };
 }
 
@@ -38,6 +38,8 @@ export interface TerminalProcess {
   end(): Promise<void>;
 }
 
+/** What a program cannot reasonably run without. */
+const DEFAULT_ENV_ALLOW = ['PATH', 'HOME', 'TERM', 'LANG', 'USER', 'SHELL'];
 const END_GRACE_MS = 2_000;
 /** After the last process of a session is gone, what it printed is still being read for this long. */
 const DRAIN_MS = 200;

@@ -1,7 +1,7 @@
 {
   "name": "@constructive-db/machine-runner",
   "version": "0.6.1",
-  "description": "The machine runner: a Node daemon installed on a user's own machine that dials out to a machine relay over WebSocket, spawns policy-checked processes in a pty, and streams their bytes back. No inbound port, ever.",
+  "description": "Runs the shells and stored commands that a machine's owner allows: a shell in a pty, a command line on pipes.",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -15,26 +15,21 @@
   },
   "keywords": [
     "pty",
-    "remote-control",
-    "terminal",
-    "websocket"
+    "shell",
+    "terminal"
   ],
-  "main": "index.js",
-  "module": "esm/index.js",
-  "types": "index.d.ts",
+  "main": "terminal.js",
+  "types": "terminal.d.ts",
   "exports": {
     ".": {
-      "types": "./index.d.ts",
-      "default": "./index.js"
+      "types": "./terminal.d.ts",
+      "default": "./terminal.js"
     },
     "./terminal": {
       "types": "./terminal.d.ts",
       "default": "./terminal.js"
     },
     "./package.json": "./package.json"
-  },
-  "bin": {
-    "machine-runner": "run.js"
   },
   "publishConfig": {
     "access": "public",
@@ -46,18 +41,9 @@
     "build:dev": "makage build --dev && cp LICENSE dist/LICENSE",
     "clean": "makage clean",
     "lint": "eslint . --fix",
-    "start": "node dist/run.js",
     "test": "jest"
-  },
-  "dependencies": {
-    "@constructive-db/machine-protocol": "workspace:*",
-    "@pgpmjs/logger": "workspace:^",
-    "ws": "^8.21.3"
   },
   "optionalDependencies": {
     "node-pty": "1.2.0-beta.19"
-  },
-  "devDependencies": {
-    "@types/ws": "^8.5.13"
   }
 }

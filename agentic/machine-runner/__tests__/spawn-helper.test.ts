@@ -56,7 +56,7 @@ describe('ensureSpawnHelperExecutable', () => {
     expect(ensureSpawnHelperExecutable(root)).toEqual([]);
   });
 
-  it('resolves the node-pty the runner will actually spawn through', () => {
+  it('resolves the node-pty that is actually spawned through', () => {
     const root = nodePtyRoot();
 
     expect(fs.existsSync(path.join(root, 'package.json'))).toBe(true);
