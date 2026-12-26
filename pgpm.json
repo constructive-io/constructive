@@ -3,10 +3,10 @@
     "testing/*"
   ],
   "dependencies": {
-    "@constructive-db/apps": "7.7.0",
-    "@constructive-db/catalog": "6.8.0",
-    "@constructive-db/routing": "8.9.0",
-    "@constructive-db/routing-platform": "7.8.0",
+    "@constructive-db/apps": "7.8.0",
+    "@constructive-db/catalog": "6.9.0",
+    "@constructive-db/routing": "8.10.0",
+    "@constructive-db/routing-platform": "7.9.0",
     "@pgpm/database-jobs": "0.47.7",
     "@pgpm/function-resolution": "0.47.11",
     "@pgpm/inflection-db": "0.47.7",
