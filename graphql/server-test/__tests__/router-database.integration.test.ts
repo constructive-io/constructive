@@ -39,12 +39,6 @@ describe.each([
         ...(routerSeed !== 'error' ? [seed.pgpm(workspace)] : []),
         ...(routerSeed === 'matching' ? [seed.sqlfile([routes])] : [])
       ]);
-      if (shadowRead && routerSeed === 'matching') {
-        // The fixture uses current_database(); a mirrored API names the served database.
-        await router.pg.query('UPDATE catalog_private.apis SET dbname = $1 WHERE dbname = current_database()', [
-          served.pg.config.database
-        ]);
-      }
       routerLogin = await createServerLogin(router.pg);
     }
     servedLogin = await createServerLogin(served.pg);
