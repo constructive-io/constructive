@@ -11,6 +11,7 @@ import {
 
 import { MetaSchemaPlugin } from '../src';
 import { allowedValuesForAttribute } from '../src/check-constraint-values';
+import { createMetaSchemaConfig } from '../src/graphql-meta-field';
 import { collectTablesMeta } from '../src/table-meta-builder';
 // conbin and pg_get_constraintdef() of CHECK constraints, captured from a
 // PostgreSQL 18 temp table with one column per variant.
@@ -46,6 +47,7 @@ const typeName = (name: string) =>
 function build(resources: Record<string, any>, overrides: Record<string, any> = {}) {
   return {
     input: { pgRegistry: { pgResources: resources } },
+    getTypeByName: () => new GraphQLObjectType({ name: 'MetaSchema', ...createMetaSchemaConfig() }),
     inflection: {
       tableType: (c: any) => typeName(c.name),
       _attributeName: ({ attributeName }: { attributeName: string }) =>

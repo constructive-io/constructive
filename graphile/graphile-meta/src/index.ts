@@ -9,13 +9,15 @@ import type { GraphileConfig } from 'graphile-config';
 
 import { isConstantDefault } from './column-defaults';
 import { buildScalarEncoding } from './encoding-meta-builders';
+import { MetaApisPlugin } from './meta-apis-plugin';
 import { getTablesMetaForSchema, MetaSchemaPlugin } from './plugin';
 import { buildFieldMeta, pgTypeToGqlType } from './type-mappings';
 
-export { getTablesMetaForSchema, MetaSchemaPlugin };
+export { getTablesMetaForSchema, MetaApisPlugin, MetaSchemaPlugin };
+export type { MetaApi } from './meta-apis-plugin';
 
 export const MetaSchemaPreset: GraphileConfig.Preset = {
-  plugins: [MetaSchemaPlugin],
+  plugins: [MetaSchemaPlugin, MetaApisPlugin],
 };
 
 export type {

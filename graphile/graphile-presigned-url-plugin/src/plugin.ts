@@ -33,7 +33,7 @@ import { buildFileProjection, type FileProjection } from './file-projection';
 import { assertBucketReconciled, resolveS3ForDatabase } from './physical-bucket';
 import { generatePresignedPutUrl, presignedPutHeaders } from './s3-signer';
 import { recordManagedFile } from './storage-file-recorder';
-import { getBucketConfig, loadAllStorageModules, resolveStorageConfigFromCodec } from './storage-module-cache';
+import { getBucketConfig, loadAllSiteSurfaceModules, loadAllStorageModules, resolveStorageConfigFromCodec } from './storage-module-cache';
 import type { BucketConfig,PresignedUrlPluginOptions, S3Config, StorageModuleConfig } from './types';
 
 const log = new Logger('graphile-presigned-url:plugin');
@@ -174,6 +174,10 @@ export function createPresignedUrlPlugin(
 
           if (planes.length === 0) return fields;
 
+          const sitePlanes = {
+            database: planes.filter((plane) => plane.hasDatabaseId),
+            platform: planes.filter((plane) => !plane.hasDatabaseId && !plane.hasOwnerId),
+          };
           const newFields: Record<string, any> = {};
 
           // --- File upload mutations (uploadAppFile, uploadDataRoomFile, etc.) ---
@@ -486,16 +490,9 @@ export function createPresignedUrlPlugin(
                 },
             );
 
-            for (const siteCodec of Object.values(registry.pgCodecs) as any[]) {
-              const scope = siteCodec.extensions?.tags?.siteUploads;
-              if (scope !== 'platform' && scope !== 'database') continue;
-              const refs = Object.values(registry.pgRelations[siteCodec.name] ?? {}) as any[];
-              if (!refs.some((ref) =>
-                !ref.isReferencee && ref.localAttributes.length === 1 &&
-                ref.localAttributes[0] === 'bucket_id' && ref.remoteResource?.codec === matchingBucketCodec,
-              )) continue;
-              const site = siteCodec.extensions.pg;
-              const sites = QuoteUtils.quoteQualifiedIdentifier(site.schemaName, site.name);
+            const scope = hasDatabaseId ? 'database' : 'platform';
+            const candidates = sitePlanes[scope];
+            if (candidates[0] === plane) {
               const stem = scope === 'platform' ? 'PlatformSiteFile' : 'SiteFile';
               const name = `upload${stem}s`;
               const SiteFilePayload = new GraphQLObjectType({
@@ -545,8 +542,15 @@ export function createPresignedUrlPlugin(
                     const databaseId = await resolveDatabaseId(txClient);
                     if (!databaseId) throw uploadInputError('DATABASE_NOT_FOUND');
                     const configs = await loadAllStorageModules(txClient, databaseId);
-                    const config = resolveStorageConfigFromCodec(capturedFilesCodec, configs);
-                    if (!config) throw new Error('STORAGE_MODULE_NOT_FOUND');
+                    const siteModules = await loadAllSiteSurfaceModules(txClient, databaseId);
+                    const siteModule = siteModules.find((module) =>
+                      module.database_id === databaseId && module.scope === scope,
+                    );
+                    const config = siteModule && candidates
+                      .map(({ filesCodec }) => resolveStorageConfigFromCodec(filesCodec, configs))
+                      .find((config) => config?.scope === scope && config.key === siteModule.storage_key);
+                    if (!siteModule || !config) throw uploadInputError('SITE_UPLOAD_NOT_AUTHORIZED');
+                    const sites = QuoteUtils.quoteQualifiedIdentifier(siteModule.sites_schema, siteModule.sites_table);
                     const { rows } = await txClient.query({
                       text: `SELECT b.id, b.key, b.type, b.is_public, b.allowed_mime_types,
                                     b.max_file_size, b.allow_custom_keys, b.physical_name
