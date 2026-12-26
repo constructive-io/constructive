@@ -72,9 +72,10 @@ async function loadSiteEndpoints(origin: string, options: SmokeDeployedSiteOptio
     for (const [name, target] of [['data', 'app'], ['auth', 'auth'], ['storage', 'storage']] as const) {
       const endpoint = config?.targets?.[target]?.endpoint;
       if (endpoint === undefined) continue;
-      if (typeof endpoint !== 'string' || !originOf(endpoint)) throw new Error(`Invalid ${target} endpoint URL`);
+      const endpointOrigin = typeof endpoint === 'string' ? originOf(endpoint) : null;
+      if (typeof endpoint !== 'string' || !endpointOrigin) throw new Error(`Invalid ${target} endpoint URL`);
       const { hostname } = new URL(endpoint);
-      if (!localSite && (isLoopback(hostname) || matchesAddress(hostname, privateAddresses))) {
+      if (endpointOrigin !== origin && !localSite && (isLoopback(hostname) || matchesAddress(hostname, privateAddresses))) {
         throw new Error(`The ${target} endpoint URL points to a local or private address (${hostname})`);
       }
       endpoints[name] = endpoint;

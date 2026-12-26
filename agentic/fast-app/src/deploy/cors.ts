@@ -37,20 +37,15 @@ export async function probeCorsPreflight(
       signal
     });
     const allowOrigin = res.headers.get('access-control-allow-origin');
-    const denied: string[] = [];
-    if (res.ok && (allowOrigin === '*' || allowOrigin === origin)) {
-      if (!allows(res.headers.get('access-control-allow-methods'), ['post'])) {
-        denied.push('Access-Control-Allow-Methods must allow POST');
-      }
-      if (!allows(res.headers.get('access-control-allow-headers'), ['content-type', 'authorization'])) {
-        denied.push('Access-Control-Allow-Headers must allow content-type and authorization');
-      }
-    }
+    const originAllowed = res.ok && (allowOrigin === '*' || allowOrigin === origin);
+    const error = originAllowed && !allows(res.headers.get('access-control-allow-headers'), ['content-type', 'authorization'])
+      ? 'Access-Control-Allow-Headers must allow content-type and authorization'
+      : undefined;
     await res.body?.cancel().catch(() => {});
     return {
       name, endpoint, origin, status: res.status, allowOrigin,
-      ok: res.ok && (allowOrigin === '*' || allowOrigin === origin) && !denied.length,
-      ...(denied.length ? { error: denied.join('; ') } : {})
+      ok: originAllowed && !error,
+      ...(error ? { error } : {})
     };
   } catch (err) {
     return {

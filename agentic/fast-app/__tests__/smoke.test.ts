@@ -58,8 +58,8 @@ describe('CORS preflights', () => {
   });
 
   it.each([
-    ['', '*', 'Access-Control-Allow-Methods'],
-    ['GET', '*', 'Access-Control-Allow-Methods'],
+    ['', 'Content-Type, Authorization', undefined],
+    ['GET', 'Content-Type, Authorization', undefined],
     ['*', '', 'Access-Control-Allow-Headers'],
     ['*', 'content-type', 'Access-Control-Allow-Headers'],
     ['*', '*', undefined]
@@ -150,5 +150,19 @@ describe('deployed site smoke', () => {
       .mockResolvedValueOnce(preflightResponse(204, siteUrl));
     const result = await smokeDeployedSite({ siteUrl, skipSignup: true, fetchImpl });
     expect(result).toMatchObject({ ok: true, corsChecks: [{ endpoint, ok: true }] });
+  });
+
+  it.each([false, true])('allows private-IP endpoints only on the same origin for a private-IP deployment (cross-origin = %s)', async (crossOrigin) => {
+    const siteUrl = 'http://192.168.0.1:3000';
+    const endpoint = crossOrigin ? 'http://192.168.0.1:5000/query' : `${siteUrl}/query`;
+    const fetchImpl = fakeFetch().mockResolvedValueOnce(new Response('<h1>Private site</h1>'))
+      .mockResolvedValueOnce(Response.json({ targets: { app: { endpoint } } }));
+    const result = await smokeDeployedSite({ siteUrl, skipSignup: true, fetchImpl });
+    if (crossOrigin) {
+      expect(result).toMatchObject({ ok: false, corsChecks: [], failures: [expect.stringContaining('local or private address')] });
+    } else {
+      expect(result).toMatchObject({ ok: true, corsChecks: [{ endpoint, ok: true, status: null }] });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });
