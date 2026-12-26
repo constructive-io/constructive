@@ -253,6 +253,13 @@ export async function executeWorkbookPlan(
     return { ...row, values, problems: [] };
   }
 
+  for (const { targetTable, values } of plan.rejectedRows) {
+    for (const keys of parentKeys.get(targetTable) ?? []) {
+      const cells = keys.columns.map((column) => values[column]);
+      if (cells.every(present)) keys.failed.add(keyOf(targetTable, keys.columns, cells));
+    }
+  }
+
   for (const stage of plan.stages) {
     const { targetTable, table, rows } = stage;
     const { entry, result } = states.get(targetTable)!;

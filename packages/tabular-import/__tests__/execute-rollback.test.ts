@@ -320,3 +320,27 @@ test('keeps a numeric reference that cannot hold the parent id', async () => {
   } }));
   expect(numbered.all('orders').map((row) => row.customer_id)).toEqual(['42', '42']);
 });
+
+test('does not stub a parent whose extracted row was rejected', async () => {
+  const parent = table('customers', text('code', true), { ...text('age'), kind: 'integer' });
+  const workbook = planNormalizedImport({
+    sheets: [{ name: 'orders', csv: readCsv('number,customer,age\n1,C1,old') }],
+    mappings: [{
+      sheetName: 'orders', targetTable: 'orders', table: orders,
+      choice: { table: 'orders', mapping: ['number', 'customerId', null], dateOrder: 'mdy' }
+    }],
+    tables: [parent],
+    extractions: [{
+      sourceSheet: 'orders', targetTable: 'customers', naturalKeyColumns: ['code'], columns: { code: 'customer', age: 'age' }
+    }],
+    foreignKeys: [{ fromTable: 'orders', fromColumn: 'customerId', toTable: 'customers', toColumn: 'code' }]
+  });
+  const db = database();
+  const result = await executeWorkbookPlan(workbook, db.transport, { createMissingParents: true });
+  expect(result.tables[1].failures).toEqual([expect.objectContaining({ reason: 'The parent customers “C1” was not imported.' })]);
+  expect(db.log).toEqual([]);
+
+  const existing = database({ customers: [{ code: 'C1' }] });
+  await executeWorkbookPlan(workbook, existing.transport, { createMissingParents: true });
+  expect(existing.all('orders')).toEqual([{ number: '1', customerId: 'customers-1' }]);
+});

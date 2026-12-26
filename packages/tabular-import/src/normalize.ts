@@ -79,6 +79,8 @@ export type NormalizedImportPlan = {
   stages: TableImportStage[];
   foreignKeys: ForeignKeyEdge[];
   issues: NormalizationIssue[];
+  /** Extracted rows that are in no stage, with the values that could be read. */
+  rejectedRows: Array<{ targetTable: string; values: Record<string, unknown> }>;
   ready: boolean;
   summary: {
     sheetCount: number;
@@ -121,6 +123,7 @@ type RowSource = { indexes: Map<string, number>; header: string[] };
 export function planNormalizedImport(input: NormalizedImportInput): NormalizedImportPlan {
   const { sheets, mappings, extractions = [], existingKeys, existingRows } = input;
   const issues: NormalizationIssue[] = [];
+  const rejectedRows: NormalizedImportPlan['rejectedRows'] = [];
   const summary: NormalizedImportPlan['summary'] = {
     sheetCount: sheets.length, tableCount: 0, rowCount: 0, readyRows: 0, invalidRows: 0, extractedRows: 0
   };
@@ -135,7 +138,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     order = topologicalSortTables(targets, edges);
   } catch (error) {
     issues.push({ kind: 'cycle', reason: (error as Error).message });
-    return { stages: [], foreignKeys: edges, issues, summary, ready: false };
+    return { stages: [], foreignKeys: edges, issues, rejectedRows, summary, ready: false };
   }
 
   const sourceSheets = new Map<string, CsvTable>();
@@ -276,11 +279,13 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
         for (const problem of row.problems) {
           issues.push({ kind: 'row', ...context, row: row.row, column: problem.column, reason: problem.reason });
         }
+        rejectedRows.push({ targetTable, values: row.values });
         continue;
       }
       const missing = naturalKeys.find((column) => !Object.hasOwn(row.values, column) || !present(row.values[column]));
       if (missing !== undefined) {
         issues.push({ kind: 'extraction', ...context, row: row.row, column: missing, reason: 'A natural-key value is missing.' });
+        rejectedRows.push({ targetTable, values: row.values });
         continue;
       }
       const key = JSON.stringify(naturalKeys.map((column) => comparable(row.values[column], findField(table, column))));
@@ -374,5 +379,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       else summary.readyRows += 1;
     }
   }
-  return { stages, foreignKeys: [...stageEdges.values()].flat(), issues, summary, ready: issues.length === 0 && summary.readyRows > 0 };
+  return {
+    stages, foreignKeys: [...stageEdges.values()].flat(), issues, rejectedRows, summary, ready: issues.length === 0 && summary.readyRows > 0
+  };
 }
