@@ -92,6 +92,27 @@ it('records a DNS answer and flushes and retries once on failure', async () => {
   expect(cache.get('RELAY.TEST')).toEqual({ ...ipv4, recordedAt: 100 });
 });
 
+it('returns all cached addresses to Happy Eyeballs in DNS order, filtered by requested family', async () => {
+  const ipv6 = { address: '::1', family: 6 };
+  const laterIpv4 = { address: '127.0.0.2', family: 4 };
+  const addresses = [ipv6, ipv4, laterIpv4];
+  const lookup = jest.fn<ReturnType<LookupFunction>, Parameters<LookupFunction>>()
+    .mockImplementationOnce((_host, _options, cb) => cb(null, addresses))
+    .mockImplementation((_host, _options, cb) => cb(failure, ''));
+  const resilient = createResilientLookup({ lookup, flush: async () => denied });
+
+  await expect(lookupAll(resilient, 'relay.test')).resolves.toEqual(addresses);
+  await expect(lookupAll(resilient, 'relay.test')).resolves.toEqual(addresses);
+  const v4Only = new Promise<LookupAddress[]>((resolve, reject) =>
+    resilient('relay.test', { all: true, family: 'IPv4' }, (err, records) => {
+      if (err) reject(err);
+      else resolve(records);
+    })
+  );
+  await expect(v4Only).resolves.toEqual([ipv4, laterIpv4]);
+  await expect(lookupOne(resilient, 'relay.test', 4)).resolves.toEqual(ipv4);
+});
+
 it('shares an in-flight flush, rate limits later failures, and uses only a fresh same-host, same-family fallback', async () => {
   let now = 100;
   const lookup: LookupFunction = (_host, _options, cb) => cb(failure, '');

@@ -77,7 +77,7 @@ export interface DnsFallbackCacheOptions {
 }
 
 export class DnsFallbackCache {
-  private readonly records = new Map<string, DnsFallbackRecord>();
+  private readonly records = new Map<string, DnsFallbackRecord[]>();
   private readonly ttlMs: number;
   private readonly now: () => number;
 
@@ -86,21 +86,29 @@ export class DnsFallbackCache {
     this.now = options.now ?? Date.now;
   }
 
-  record(hostname: string, { address, family }: LookupAddress): void {
-    if (family !== 4 && family !== 6 || isIP(address) !== family) return;
-    this.records.set(hostname.toLowerCase(), { address, family, recordedAt: this.now() });
+  record(hostname: string, addresses: LookupAddress | readonly LookupAddress[]): void {
+    const candidates: readonly LookupAddress[] = 'address' in addresses ? [addresses] : addresses;
+    const recordedAt = this.now();
+    const records = candidates
+      .filter(({ address, family }) => (family === 4 || family === 6) && isIP(address) === family)
+      .map(({ address, family }) => ({ address, family, recordedAt }));
+    if (records.length) this.records.set(hostname.toLowerCase(), records);
   }
 
   get(hostname: string): DnsFallbackRecord | undefined {
+    return this.getAll(hostname)[0];
+  }
+
+  getAll(hostname: string): DnsFallbackRecord[] {
     const key = hostname.toLowerCase();
-    const entry = this.records.get(key);
-    if (!entry) return undefined;
-    const ageMs = this.now() - entry.recordedAt;
+    const records = this.records.get(key);
+    if (!records) return [];
+    const ageMs = this.now() - records[0].recordedAt;
     if (ageMs < 0 || ageMs >= this.ttlMs) {
       this.records.delete(key);
-      return undefined;
+      return [];
     }
-    return { ...entry };
+    return records.map(record => ({ ...record }));
   }
 }
 
@@ -154,23 +162,23 @@ export function createResilientLookup(options: ResilientLookupOptions = {}): Res
 
   function resolve(hostname: string, lookupOptions: LookupOptions, callback: LookupCallback): void {
     const fallback = (error: NodeJS.ErrnoException, address: string | LookupAddress[], family?: number) => {
-      const record = cache.get(hostname);
       const requested = lookupOptions.family;
       const requestedFamily = requested === 'IPv4' ? 4 : requested === 'IPv6' ? 6 : requested;
-      if (!record || (requestedFamily && requestedFamily !== record.family)) {
+      const records = cache.getAll(hostname).filter(record => !requestedFamily || requestedFamily === record.family);
+      const [record] = records;
+      if (!record) {
         callback(error, address, family);
         return;
       }
       const { address: cachedAddress, family: cachedFamily } = record;
       onEvent?.({ type: 'fallback', hostname, record });
-      if (lookupOptions.all) callback(null, [{ address: cachedAddress, family: cachedFamily }]);
+      if (lookupOptions.all) callback(null, records.map(({ address, family }) => ({ address, family })));
       else callback(null, cachedAddress, cachedFamily);
     };
     const attempt = (retry: boolean) => {
       lookup(hostname, lookupOptions, (error, address, family) => {
         if (!error) {
-          const record = Array.isArray(address) ? address[0] : { address, family: family ?? 0 };
-          if (record) cache.record(hostname, record);
+          cache.record(hostname, Array.isArray(address) ? address : { address, family: family ?? 0 });
           callback(null, address, family);
           return;
         }
