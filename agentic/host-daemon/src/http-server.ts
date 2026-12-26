@@ -150,6 +150,7 @@ const CHAT_POST_ACTIONS = new Set([
   'model',
   'thinking',
   'permission-mode',
+  'content-sync',
 ]);
 const FS_POST_OPS = new Set(['list', 'read', 'write', 'search']);
 const GIT_POST_OPS = new Set(['status', 'diff', 'stage', 'unstage', 'commit', 'log']);
@@ -492,9 +493,19 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
           assertPermissionMode(body.permissionMode);
           permissionMode = body.permissionMode;
         }
+        const { id, contentSync } = body;
+        if (id !== undefined && typeof id !== 'string') throw new HttpError(400, 'id must be a uuid');
+        if (contentSync !== undefined && typeof contentSync !== 'boolean') {
+          throw new HttpError(400, 'contentSync must be true or false');
+        }
+        if (contentSync === false && !controller.setChatContentSync) {
+          throw new HttpError(501, 'this host cannot keep what is said in a chat to itself');
+        }
         const chat = await controller.createChat({
           workspaceId: body.workspaceId,
           title: typeof body.title === 'string' ? body.title : undefined,
+          ...(typeof id === 'string' ? { id } : {}),
+          ...(typeof contentSync === 'boolean' ? { contentSync } : {}),
           ...(permissionMode !== undefined ? { permissionMode } : {}),
         });
         sendJson(res, 200, { chat });
@@ -560,6 +571,13 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
         if (action === 'permission-mode') {
           assertPermissionMode(body.permissionMode);
           sendJson(res, 200, await controller.setChatPermissionMode(chatId, body.permissionMode));
+          return;
+        }
+        if (action === 'content-sync' && controller.setChatContentSync) {
+          if (typeof body.enabled !== 'boolean') {
+            throw new HttpError(400, 'enabled must be true or false');
+          }
+          sendJson(res, 200, { chat: await controller.setChatContentSync(chatId, body.enabled) });
           return;
         }
       }

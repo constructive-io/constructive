@@ -14,6 +14,7 @@ import type {
   HostApprovalRequest,
   HostChatSnapshot,
   HostChatSummary,
+  HostCreateChatInput,
   HostEvent,
   HostEventPayload,
   HostFacts,
@@ -38,6 +39,7 @@ export type {
   HostApprovalRequest,
   HostChatSnapshot,
   HostChatSummary,
+  HostCreateChatInput,
   HostEvent,
   HostEventPayload,
   HostFacts,
@@ -83,11 +85,7 @@ export interface HostController {
   removeWorkspace(id: string): Promise<boolean>;
 
   listChats(workspaceId?: string): Promise<HostChatSummary[]>;
-  createChat(input: {
-    workspaceId: string;
-    title?: string;
-    permissionMode?: PermissionMode;
-  }): Promise<HostChatSummary>;
+  createChat(input: HostCreateChatInput): Promise<HostChatSummary>;
   renameChat(chatId: string, title: string): Promise<HostChatSummary | null>;
   deleteChat(chatId: string): Promise<boolean>;
   getChatSnapshot(chatId: string): Promise<HostChatSnapshot | null>;
@@ -117,6 +115,8 @@ export interface HostController {
     chatId: string,
     mode: PermissionMode,
   ): Promise<{ permissionMode: PermissionMode }>;
+  /** Whether what is said and done in the chat may leave this machine, from now on. */
+  setChatContentSync?(chatId: string, enabled: boolean): Promise<HostChatSummary>;
 
   fsList(workspaceId: string, relPath?: string): Promise<FsDirEntry[]>;
   fsRead(workspaceId: string, relPath: string, maxBytes?: number): Promise<FsReadResult>;

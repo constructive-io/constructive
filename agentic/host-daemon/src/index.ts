@@ -94,6 +94,7 @@ export type {
   HostChatSnapshot,
   HostChatSummary,
   HostController,
+  HostCreateChatInput,
   HostEvent,
   HostEventLogLike,
   HostEventPayload,

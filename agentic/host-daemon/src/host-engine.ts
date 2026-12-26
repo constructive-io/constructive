@@ -60,6 +60,7 @@ import type {
   HostChatSnapshot,
   HostChatSummary,
   HostController,
+  HostCreateChatInput,
   HostFacts,
   HostKind,
   HostMessage,
@@ -150,6 +151,8 @@ const CLONE_URL = /^(?:(?:https|ssh):\/\/[^\s-]|\w[\w.-]*@[\w.-]+:)\S*$/;
 // eslint-disable-next-line no-control-regex
 const PROJECT_NAME = /^[^.\-/\\\x00-\x1f\x7f][^/\\\x00-\x1f\x7f]*$/;
 
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 /** The first run and two resumes. */
 const MAX_TURN_RUNS = 3;
 
@@ -216,6 +219,8 @@ interface ChatRecord {
   queue: Promise<void>;
   /** The running turn and those queued behind it, until each one ends. */
   pendingTurns: PendingTurn[];
+  /** How many of `messages` and `tools` came before content sync was last switched on. */
+  privateUntil?: { messages: number; tools: number };
 }
 
 function isChatTitleSource(value: unknown): value is ChatTitleSource {
@@ -595,6 +600,7 @@ export class HostEngine implements HostController {
           messages: HostMessage[];
           tools: HostToolCall[];
           pendingTurns?: PendingTurn[];
+          privateUntil?: ChatRecord['privateUntil'];
         }>;
       };
       if (isPermissionMode(raw.defaultPermissionMode)) {
@@ -650,6 +656,7 @@ export class HostEngine implements HostController {
           contextUsage: null,
           queue: Promise.resolve(),
           pendingTurns: c.pendingTurns ?? [],
+          ...(c.privateUntil ? { privateUntil: c.privateUntil } : {}),
         };
         this.syncChatHarnessSummary(record);
         this.chats.set(c.summary.id, record);
@@ -686,6 +693,7 @@ export class HostEngine implements HostController {
         messages: c.messages,
         tools: c.tools,
         ...(c.pendingTurns.length > 0 ? { pendingTurns: c.pendingTurns } : {}),
+        ...(c.privateUntil ? { privateUntil: c.privateUntil } : {}),
       })),
     };
     const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
@@ -709,9 +717,20 @@ export class HostEngine implements HostController {
     if (!record) return;
     const ws = this.workspaces.get(record.summary.workspaceId);
     if (!ws) return;
-    const snapshot = this.buildSnapshot(record);
     // Strictly fire-and-forget: Postgres outages never stall live turns.
-    void this.mirror.onSnapshotChanged(snapshot, ws).catch(() => {});
+    void this.mirror.onSnapshotChanged(this.buildMirrorSnapshot(record), ws).catch(() => {});
+  }
+
+  /** Without what was said and done while content sync was off, so the mirror cannot send it. */
+  private buildMirrorSnapshot(record: ChatRecord): HostChatSnapshot {
+    const snapshot = this.buildSnapshot(record);
+    if (record.summary.contentSync === false) return { ...snapshot, messages: [], tools: [] };
+    const { messages, tools } = record.privateUntil ?? { messages: 0, tools: 0 };
+    return {
+      ...snapshot,
+      messages: snapshot.messages.slice(messages),
+      tools: snapshot.tools.slice(tools),
+    };
   }
 
   private buildSnapshot(record: ChatRecord): HostChatSnapshot {
@@ -903,13 +922,20 @@ export class HostEngine implements HostController {
     return filtered.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  async createChat(input: {
-    workspaceId: string;
-    title?: string;
-    permissionMode?: PermissionMode;
-    harness?: HarnessId;
-  }): Promise<HostChatSummary> {
+  async createChat(input: HostCreateChatInput & { harness?: HarnessId }): Promise<HostChatSummary> {
     this.requireWorkspace(input.workspaceId);
+    if (input.id !== undefined && !UUID.test(input.id)) {
+      throw Object.assign(new Error('id must be a uuid'), { status: 400 });
+    }
+    const id = input.id?.toLowerCase() ?? crypto.randomUUID();
+    const existing = this.chats.get(id);
+    if (existing) {
+      if (existing.summary.workspaceId !== input.workspaceId) {
+        throw Object.assign(new Error('this chat is in another workspace'), { status: 409 });
+      }
+      if (input.contentSync === false) return this.setChatContentSync(id, false);
+      return { ...existing.summary };
+    }
     if (input.permissionMode !== undefined) {
       assertPermissionMode(input.permissionMode);
     }
@@ -919,7 +945,7 @@ export class HostEngine implements HostController {
     const explicitTitle = input.title?.trim();
     const titleSource: ChatTitleSource = explicitTitle ? 'user' : 'default';
     const summary: LocalChatSummary = {
-      id: `chat-${crypto.randomUUID()}`,
+      id,
       workspaceId: input.workspaceId,
       title: explicitTitle || 'New chat',
       status: 'idle',
@@ -927,6 +953,7 @@ export class HostEngine implements HostController {
       updatedAt: now,
       ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}),
       ...(initialHarness ? { harness: initialHarness } : {}),
+      ...(input.contentSync === false ? { contentSync: false as const } : {}),
     };
     const record: ChatRecord = {
       summary,
@@ -1654,6 +1681,29 @@ export class HostEngine implements HostController {
     this.events.append({ kind: 'permission_mode_changed', chatId, permissionMode: mode });
     this.scheduleMirror(chatId);
     return { permissionMode: mode };
+  }
+
+  async setChatContentSync(chatId: string, enabled: boolean): Promise<HostChatSummary> {
+    const record = this.requireChat(chatId);
+    if (enabled === (record.summary.contentSync !== false)) return { ...record.summary };
+    if (enabled) {
+      // The rest of a turn would tell what the first half was about.
+      if (record.activeTurnId || record.pendingTurns.length > 0) {
+        throw Object.assign(
+          new Error('wait for the turn to end before you switch content sync on'),
+          { status: 409 },
+        );
+      }
+      record.privateUntil = { messages: record.messages.length, tools: record.tools.length };
+      delete record.summary.contentSync;
+    } else {
+      record.summary.contentSync = false;
+    }
+    record.summary.updatedAt = Date.now();
+    this.saveState();
+    this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+    this.scheduleMirror(chatId);
+    return { ...record.summary };
   }
 
   async fsList(workspaceId: string, relPath = '') {
