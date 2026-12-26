@@ -6,6 +6,7 @@
  */
 
 import path from 'path';
+import type { PgTestClient } from 'pgsql-test/test-client';
 import type supertest from 'supertest';
 
 import { getConnections, seed } from '../src';
@@ -28,6 +29,8 @@ const metaSchemas = [
 const HOST = 'app.test.constructive.io';
 const ORIGIN = 'https://example.com';
 const SESSION = { Authorization: 'Bearer session-token' };
+const MFA_SESSION = { Authorization: 'Bearer mfa-user-session-token' };
+const MFA_USER_ID = 'bbbbbbbb-0000-4000-8000-000000000003';
 
 const codeOf = (res: { body: { errors?: Array<{ extensions?: { code?: string } }> } }) =>
   res.body.errors?.[0]?.extensions?.code;
@@ -45,6 +48,7 @@ const SIGN_IN_FINISH = `
   mutation ($response: JSON!, $challengeId: UUID!) {
     webauthnSignInFinish(input: { response: $response, challengeId: $challengeId }) {
       accessToken accessTokenExpiresAt userId
+      mfaRequired mfaChallengeToken
     }
   }
 `;
@@ -59,6 +63,8 @@ const STEP_UP_FINISH = `
 `;
 
 describe('WebAuthn over GraphQL', () => {
+  let pg: PgTestClient;
+  let db: PgTestClient;
   let request: supertest.Agent;
   let teardown: () => Promise<void>;
 
@@ -69,7 +75,7 @@ describe('WebAuthn over GraphQL', () => {
   };
 
   beforeAll(async () => {
-    ({ request, teardown } = await getConnections(
+    ({ pg, db, request, teardown } = await getConnections(
       {
         schemas,
         authRole: 'anonymous',
@@ -91,13 +97,23 @@ describe('WebAuthn over GraphQL', () => {
     await teardown();
   });
 
-  const register = async () => {
+  beforeEach(async () => {
+    await pg.beforeEach();
+    await db.beforeEach();
+  });
+
+  afterEach(async () => {
+    await db.afterEach();
+    await pg.afterEach();
+  });
+
+  const register = async (session = SESSION, userVerified = false) => {
     const authenticator = await createSoftwareAuthenticator();
-    const begin = await post(REGISTER_BEGIN, {}, SESSION);
+    const begin = await post(REGISTER_BEGIN, {}, session);
     expect(begin.body.errors).toBeUndefined();
     const { options, webauthnUserId } = begin.body.data.webauthnRegisterBegin;
-    const response = await authenticator.registration(options, ORIGIN);
-    const finish = await post(REGISTER_FINISH, { response, webauthnUserId }, SESSION);
+    const response = await authenticator.registration(options, ORIGIN, userVerified);
+    const finish = await post(REGISTER_FINISH, { response, webauthnUserId }, session);
     expect(finish.body.errors).toBeUndefined();
     return { authenticator, credentialId: finish.body.data.webauthnRegisterFinish.credentialId as string };
   };
@@ -134,6 +150,15 @@ describe('WebAuthn over GraphQL', () => {
     expect(codeOf(res)).toBe('UNAUTHENTICATED');
   });
 
+  it('persists user verification from the registration response', async () => {
+    const { credentialId } = await register(SESSION, true);
+    const { rows } = await pg.query(
+      'SELECT user_verified FROM "simple-pets-auth-private".webauthn_credentials WHERE id = $1',
+      [credentialId]
+    );
+    expect(rows).toEqual([{ user_verified: true }]);
+  });
+
   it('registers a passkey, then signs in anonymously and sets the session cookie', async () => {
     const { authenticator, credentialId } = await register();
     expect(credentialId).toEqual(expect.any(String));
@@ -158,6 +183,37 @@ describe('WebAuthn over GraphQL', () => {
     expect((await post(SIGN_IN_FINISH, { response, challengeId })).body.errors).toBeUndefined();
     const replay = await post(SIGN_IN_FINISH, { response, challengeId });
     expect(codeOf(replay)).toBe('WEBAUTHN_SIGN_IN_CHALLENGE_NOT_FOUND_OR_EXPIRED');
+  });
+
+  it('signs in an MFA-enrolled user directly with a user-verified assertion', async () => {
+    const { authenticator } = await register(MFA_SESSION);
+    const { options, challengeId } = await beginSignIn();
+    const response = await authenticator.assertion({ ...options, userVerification: 'required' }, ORIGIN, 1);
+    const finish = await post(SIGN_IN_FINISH, { response, challengeId });
+    expect(finish.body.errors).toBeUndefined();
+    expect(finish.body.data.webauthnSignInFinish).toMatchObject({
+      accessToken: 'mfa-user-session-token',
+      userId: MFA_USER_ID,
+      mfaRequired: false,
+      mfaChallengeToken: null
+    });
+  });
+
+  it('returns an MFA challenge, not a session, for an assertion without user verification', async () => {
+    const { authenticator } = await register(MFA_SESSION, true);
+    const { options, challengeId } = await beginSignIn();
+    const response = await authenticator.assertion(options, ORIGIN, 1);
+    const finish = await post(SIGN_IN_FINISH, { response, challengeId });
+    expect(finish.body.errors).toBeUndefined();
+    expect(finish.body.data.webauthnSignInFinish).toEqual({
+      accessToken: null,
+      accessTokenExpiresAt: null,
+      userId: MFA_USER_ID,
+      mfaRequired: true,
+      mfaChallengeToken: 'passkey-mfa-challenge'
+    });
+    const cookies = ([] as string[]).concat(finish.headers['set-cookie'] ?? []);
+    expect(cookies.some((c) => c.startsWith('constructive_session='))).toBe(false);
   });
 
   it('rejects an assertion from an origin outside the policy', async () => {
