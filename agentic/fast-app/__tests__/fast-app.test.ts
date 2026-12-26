@@ -216,6 +216,7 @@ describe('@agentic-kit/fast-app', () => {
 
       expect(plan.ok).toBe(true);
       if (!plan.ok) return;
+      expect(plan.blueprintDefinition.entity_types).toBeUndefined();
       const policy = expect.objectContaining({
         $type: 'AuthzEntityMembership',
         data: { entity_field: 'entity_id', entity_type: 'org' }
@@ -238,6 +239,42 @@ describe('@agentic-kit/fast-app', () => {
       ]);
     });
 
+    it('provisions one organization bucket for scoped uploads in a custom app', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Projects',
+        backend: {
+          kind: 'custom',
+          entities: ['projects', 'labels'].map((name) => ({
+            name,
+            access: { scope: 'org' },
+            fields: [{ name: 'attachment', type: 'file' }, { name: 'cover', type: 'image' }]
+          }))
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.tables).toEqual(['projects', 'labels'].map((table_name) => expect.objectContaining({
+        table_name,
+        nodes: expect.arrayContaining(['attachment', 'cover'].map((field) => ({
+          $type: 'DataFileRef',
+          data: { field, storage: { scope: 'org' }, bucket: 'org-files', is_public: false }
+        })))
+      })));
+      expect(plan.blueprintDefinition.entity_types).toEqual([{
+        prefix: 'org',
+        storage: [{
+          buckets: [{
+            name: 'org-files',
+            is_public: false,
+            tags: ['org-files', 'default'],
+            description: expect.any(String)
+          }]
+        }]
+      }]);
+    });
+
     it('plans organization access for a curated blueprint extension', async () => {
       const plan = await planAppSpec(tmp, {
         version: 1,
@@ -249,7 +286,7 @@ describe('@agentic-kit/fast-app', () => {
             entities: [{
               name: 'campaigns',
               access: { scope: 'org' },
-              fields: [{ name: 'title', type: 'text' }]
+              fields: [{ name: 'title', type: 'text' }, { name: 'attachment', type: 'file' }]
             }]
           }
         }
@@ -257,14 +294,46 @@ describe('@agentic-kit/fast-app', () => {
 
       expect(plan.ok).toBe(true);
       if (!plan.ok) return;
+      expect(plan.blueprintDefinition.entity_types).toBeUndefined();
       expect(plan.blueprintDefinition.tables).toContainEqual(expect.objectContaining({
         table_name: 'campaigns',
-        nodes: expect.arrayContaining([{ $type: 'DataOwnershipInEntity', data: { entity_field: 'entity_id' } }]),
+        nodes: expect.arrayContaining([
+          { $type: 'DataOwnershipInEntity', data: { entity_field: 'entity_id' } },
+          {
+            $type: 'DataFileRef',
+            data: { field: 'attachment', storage: { scope: 'org' }, bucket: 'attachments', is_public: false }
+          }
+        ]),
         policies: [expect.objectContaining({
           $type: 'AuthzEntityMembership',
           data: { entity_field: 'entity_id', entity_type: 'org' }
         })]
       }));
+    });
+
+    it('adds scoped upload storage alongside existing curated entity types', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Data Room',
+        backend: {
+          kind: 'blueprint',
+          slug: 'data_room',
+          extend: {
+            entities: [{
+              name: 'resources',
+              access: { scope: 'org' },
+              fields: [{ name: 'attachment', type: 'file' }]
+            }]
+          }
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.entity_types).toEqual([
+        ...CURATED_BLUEPRINTS.data_room.entity_types,
+        expect.objectContaining({ prefix: 'org' })
+      ]);
     });
 
     it.each([

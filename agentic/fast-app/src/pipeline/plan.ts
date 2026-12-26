@@ -6,11 +6,14 @@ import { type ModelTable, ownTables, type SpecModel, specModel } from '../app-sp
 import {
   accessOf,
   accessPlan,
+  APP_STORAGE,
   belongsToRelation,
   type BlueprintRelation,
   type BlueprintTable,
   entityTable,
-  linkTable
+  linkTable,
+  scopeBucket,
+  scopeStorageBlueprint
 } from '../app-spec/translate';
 import type { AppSpec } from '../app-spec/types';
 import {
@@ -19,7 +22,8 @@ import {
   validateAppSpec,
   type ValidateOptions
 } from '../app-spec/validate';
-import { CURATED_BLUEPRINTS, curatedTables } from '../blueprints/curated';
+import { isFileType } from '../app-spec/vocabulary';
+import { CURATED_BLUEPRINTS, type CuratedBlueprint, curatedDefaultBucket, curatedTables } from '../blueprints/curated';
 
 export type PlanAppResult =
   | {
@@ -56,11 +60,13 @@ export type PlanAppResult =
 function buildEntitiesAndLinks(
   model: SpecModel,
   scopes: readonly ScopeInfo[],
-  warnings: string[]
+  warnings: string[],
+  blueprint: CuratedBlueprint | undefined
 ) {
   const tables: BlueprintTable[] = [];
   const relations: BlueprintRelation[] = [];
   const errors: AppSpecError[] = [];
+  const entityTypes = new Map((blueprint?.entity_types ?? []).map((entry) => [entry.prefix, entry] as const));
   const columnOf = (table: ModelTable) => {
     if (!scopeOfAccess(table.access)) return null;
     const column = scopeColumn(model, table, scopes);
@@ -77,6 +83,16 @@ function buildEntitiesAndLinks(
         ? table.keys.get(column.via.field)
         : column?.kind === 'key' ? table.keys.get(column.field) : undefined;
       const plan = accessPlan(accessOf(table.entity), column, key?.required ?? true);
+      const { scope } = plan.storage;
+      if (scope !== APP_STORAGE && table.entity.fields.some((field) => isFileType(field.type))) {
+        const info = scopes.find((entry) => entry.scope === scope);
+        const bucket = !info?.files ? scopeBucket(scope) : blueprint && curatedDefaultBucket(blueprint, scope);
+        if (!info?.files) {
+          const [entry] = scopeStorageBlueprint(scope).entity_types;
+          entityTypes.set(scope, { ...entityTypes.get(scope), ...entry });
+        }
+        if (bucket) plan.storage = { scope, bucket };
+      }
       tables.push(entityTable(table.entity, warnings, plan));
       for (const { key, required } of table.keys.values()) {
         relations.push(belongsToRelation(table.name, key, required));
@@ -104,7 +120,7 @@ function buildEntitiesAndLinks(
     }
   }
 
-  return { tables, relations, errors };
+  return { tables, relations, errors, entityTypes: [...entityTypes.values()] };
 }
 
 export async function planAppSpec(
@@ -146,7 +162,7 @@ export async function planAppSpec(
     return { ok: false, schemaSource: loaded.source, errors, formattedErrors: formatAppSpecErrors(errors) };
   }
   const warnings: string[] = [];
-  const built = buildEntitiesAndLinks(model, scopes, warnings);
+  const built = buildEntitiesAndLinks(model, scopes, warnings, bp);
   if (built.errors.length > 0) {
     return { ok: false, schemaSource: loaded.source, errors: built.errors, formattedErrors: formatAppSpecErrors(built.errors) };
   }
@@ -173,7 +189,7 @@ export async function planAppSpec(
         tables: allTables,
         relations: allRelations,
         ...(bp.storage ? { storage: bp.storage } : {}),
-        ...(bp.entity_types ? { entity_types: bp.entity_types } : {})
+        ...(bp.entity_types || built.entityTypes.length > 0 ? { entity_types: built.entityTypes } : {})
       },
       summary: {
         name: spec.name,
@@ -198,7 +214,8 @@ export async function planAppSpec(
       display_name: spec.name,
       ...(spec.tagline ? { description: spec.tagline } : {}),
       tables: built.tables,
-      relations: built.relations
+      relations: built.relations,
+      ...(built.entityTypes.length > 0 ? { entity_types: built.entityTypes } : {})
     },
     summary: {
       name: spec.name,
