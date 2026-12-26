@@ -186,6 +186,109 @@ describe('@agentic-kit/fast-app', () => {
       expect(plan.summary.relationsCount).toBe(1);
       expect(plan.summary.seedRows).toBe(1);
       expect(plan.blueprintDefinition.tables).toHaveLength(2);
+      expect(plan.blueprintDefinition.tables).toEqual([
+        expect.objectContaining({
+          table_name: 'projects',
+          policies: [expect.objectContaining({ $type: 'AuthzAppMembership', data: {} })]
+        }),
+        expect.objectContaining({
+          table_name: 'tasks',
+          policies: [expect.objectContaining({ $type: 'AuthzAppMemberOwner', data: { owner_field: 'owner_id' } })]
+        })
+      ]);
+    });
+
+    it('plans organization access for custom tables and inherits it for their link table', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Projects',
+        backend: {
+          kind: 'custom',
+          entities: ['projects', 'labels'].map((name) => ({
+            name,
+            access: { scope: 'org' },
+            fields: [{ name: 'title', type: 'text' }]
+          })),
+          links: [{ name: 'project_labels', between: ['projects', 'labels'] }]
+        },
+        ui: { workspace: { scope: 'org' } }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      const policy = expect.objectContaining({
+        $type: 'AuthzEntityMembership',
+        data: { entity_field: 'entity_id', entity_type: 'org' }
+      });
+      expect(plan.blueprintDefinition.tables).toEqual([
+        ...['projects', 'labels'].map((table_name) => expect.objectContaining({
+          table_name,
+          nodes: expect.arrayContaining([{ $type: 'DataOwnershipInEntity', data: { entity_field: 'entity_id' } }]),
+          policies: [policy]
+        })),
+        expect.objectContaining({
+          table_name: 'project_labels',
+          nodes: expect.arrayContaining([{
+            $type: 'DataInheritFromParent',
+            data: { parent_fk_field: 'project_id', parent_table: 'projects', fields: ['entity_id'] }
+          }]),
+          fields: expect.arrayContaining([{ name: 'entity_id', type: 'uuid', is_required: true }]),
+          policies: [policy]
+        })
+      ]);
+    });
+
+    it('plans organization access for a curated blueprint extension', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team CRM',
+        backend: {
+          kind: 'blueprint',
+          slug: 'agentic_crm',
+          extend: {
+            entities: [{
+              name: 'campaigns',
+              access: { scope: 'org' },
+              fields: [{ name: 'title', type: 'text' }]
+            }]
+          }
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.tables).toContainEqual(expect.objectContaining({
+        table_name: 'campaigns',
+        nodes: expect.arrayContaining([{ $type: 'DataOwnershipInEntity', data: { entity_field: 'entity_id' } }]),
+        policies: [expect.objectContaining({
+          $type: 'AuthzEntityMembership',
+          data: { entity_field: 'entity_id', entity_type: 'org' }
+        })]
+      }));
+    });
+
+    it.each([
+      ['bad_scope', 'has no "bad_scope" scope'],
+      ['app', 'every app member is "shared" access, not a scope']
+    ])('refuses table access with scope %s', async (scope, message) => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Projects',
+        backend: {
+          kind: 'custom',
+          entities: [{
+            name: 'projects',
+            access: { scope },
+            fields: [{ name: 'title', type: 'text' }]
+          }]
+        }
+      });
+
+      expect(plan.ok).toBe(false);
+      if (!('errors' in plan)) return;
+      const accessPath = 'backend.entities[0].access';
+      expect(plan.errors).toEqual([{ path: accessPath, message: expect.stringContaining(message) }]);
+      expect(plan.formattedErrors).toContain(`- ${accessPath}:`);
     });
 
     it('refuses entities named like module tables in the app API before provisioning (constructive-planning#2666)', async () => {

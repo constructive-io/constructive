@@ -1,5 +1,8 @@
-import { snakeName } from '../app-spec/names';
-import { loadAppSpecSchemaWithSource, type LoadAppSpecSchemaOptions } from '../app-spec/schema-loader';
+import { linkKey, snakeName } from '../app-spec/names';
+import { type LoadAppSpecSchemaOptions, loadAppSpecSchemaWithSource } from '../app-spec/schema-loader';
+import { scopeAccessErrors, scopeColumn, scopeOfAccess } from '../app-spec/scope-access';
+import { plannedScopeTree, type ScopeInfo } from '../app-spec/scope-tree';
+import { type ModelTable, ownTables, type SpecModel, specModel } from '../app-spec/spec-model';
 import {
   accessOf,
   accessPlan,
@@ -7,10 +10,9 @@ import {
   type BlueprintRelation,
   type BlueprintTable,
   entityTable,
-  keyIsRequired,
   linkTable
 } from '../app-spec/translate';
-import type { AppSpec, SpecEntity, SpecLink } from '../app-spec/types';
+import type { AppSpec } from '../app-spec/types';
 import {
   type AppSpecError,
   formatAppSpecErrors,
@@ -52,30 +54,57 @@ export type PlanAppResult =
     };
 
 function buildEntitiesAndLinks(
-  entities: readonly SpecEntity[],
-  links: readonly SpecLink[] | undefined,
+  model: SpecModel,
+  scopes: readonly ScopeInfo[],
   warnings: string[]
-): { tables: BlueprintTable[]; relations: BlueprintRelation[] } {
+) {
   const tables: BlueprintTable[] = [];
   const relations: BlueprintRelation[] = [];
-  const byName = new Map<string, SpecEntity>();
+  const errors: AppSpecError[] = [];
+  const columnOf = (table: ModelTable) => {
+    if (!scopeOfAccess(table.access)) return null;
+    const column = scopeColumn(model, table, scopes);
+    if (!('problem' in column)) return column;
+    errors.push({ path: `${table.path}.access`, message: column.problem });
+    return undefined;
+  };
 
-  for (const entity of entities) {
-    byName.set(entity.name, entity);
-    const plan = accessPlan(accessOf(entity), null, true);
-    tables.push(entityTable(entity, warnings, plan));
-    for (const ref of entity.belongsTo ?? []) {
-      relations.push(belongsToRelation(entity.name, ref, keyIsRequired(entity, ref)));
+  for (const table of ownTables(model)) {
+    if (table.entity) {
+      const column = columnOf(table);
+      if (column === undefined) continue;
+      const key = column?.kind === 'inherited'
+        ? table.keys.get(column.via.field)
+        : column?.kind === 'key' ? table.keys.get(column.field) : undefined;
+      const plan = accessPlan(accessOf(table.entity), column, key?.required ?? true);
+      tables.push(entityTable(table.entity, warnings, plan));
+      for (const { key, required } of table.keys.values()) {
+        relations.push(belongsToRelation(table.name, key, required));
+      }
+    } else if (table.link) {
+      const sides = table.link.between.map((side) => model.tables.get(side));
+      const scopedSide = table.access === 'private'
+        ? undefined
+        : sides.find((side) => side && scopeOfAccess(side.access));
+      const sideColumn = scopedSide ? columnOf(scopedSide) : null;
+      if (sideColumn === undefined) continue;
+      const scoped = scopedSide && sideColumn
+        ? accessPlan(scopedSide.access, {
+          kind: 'inherited',
+          scope: sideColumn.scope,
+          field: sideColumn.field,
+          via: { field: linkKey(scopedSide.name), to: scopedSide.name, onDelete: 'cascade' },
+          parent: scopedSide.name,
+          ...(sideColumn.kind !== 'workspace' && { membershipType: sideColumn.membershipType })
+        })
+        : undefined;
+      const built = linkTable(table.link, (side) => model.tables.get(side)?.access ?? 'shared', scoped);
+      tables.push(built.table);
+      relations.push(...built.relations);
     }
   }
 
-  for (const link of links ?? []) {
-    const built = linkTable(link, (table) => accessOf(byName.get(table)));
-    tables.push(built.table);
-    relations.push(...built.relations);
-  }
-
-  return { tables, relations };
+  return { tables, relations, errors };
 }
 
 export async function planAppSpec(
@@ -98,36 +127,38 @@ export async function planAppSpec(
   }
 
   const spec = checked.spec;
+  const bp = spec.backend.kind === 'blueprint' ? CURATED_BLUEPRINTS[spec.backend.slug] : undefined;
+  if (spec.backend.kind === 'blueprint' && !bp) {
+    const errors: AppSpecError[] = [
+      { path: 'backend.slug', message: `Unknown curated blueprint "${spec.backend.slug}".` }
+    ];
+    return {
+      ok: false,
+      schemaSource: loaded.source,
+      errors,
+      formattedErrors: formatAppSpecErrors(errors)
+    };
+  }
+  const scopes = plannedScopeTree(bp);
+  const model = specModel(spec);
+  const errors = scopeAccessErrors(model, scopes);
+  if (errors.length > 0) {
+    return { ok: false, schemaSource: loaded.source, errors, formattedErrors: formatAppSpecErrors(errors) };
+  }
   const warnings: string[] = [];
+  const built = buildEntitiesAndLinks(model, scopes, warnings);
+  if (built.errors.length > 0) {
+    return { ok: false, schemaSource: loaded.source, errors: built.errors, formattedErrors: formatAppSpecErrors(built.errors) };
+  }
   const seedRows = Object.values(spec.seed ?? {}).reduce(
     (sum, rows) => sum + (Array.isArray(rows) ? rows.length : 0),
     0
   );
 
   if (spec.backend.kind === 'blueprint') {
-    const bp = CURATED_BLUEPRINTS[spec.backend.slug];
-    if (!bp) {
-      const errors: AppSpecError[] = [
-        { path: 'backend.slug', message: `Unknown curated blueprint "${spec.backend.slug}".` }
-      ];
-      return {
-        ok: false,
-        schemaSource: loaded.source,
-        errors,
-        formattedErrors: formatAppSpecErrors(errors)
-      };
-    }
     const baseTables = [...curatedTables(bp).keys()];
-    const extended = spec.backend.extend
-      ? buildEntitiesAndLinks(
-          spec.backend.extend.entities ?? [],
-          spec.backend.extend.links,
-          warnings
-        )
-      : { tables: [], relations: [] };
-
-    const allTables = [...(bp.tables ?? []), ...extended.tables];
-    const allRelations = [...(bp.relations ?? []), ...extended.relations];
+    const allTables = [...(bp.tables ?? []), ...built.tables];
+    const allRelations = [...(bp.relations ?? []), ...built.relations];
     const extraTableNames = (spec.backend.extend?.entities ?? []).map((e) => e.name);
 
     return {
@@ -156,7 +187,6 @@ export async function planAppSpec(
     };
   }
 
-  const built = buildEntitiesAndLinks(spec.backend.entities, spec.backend.links, warnings);
   const slug = snakeName(spec.name) || 'app';
   return {
     ok: true,
