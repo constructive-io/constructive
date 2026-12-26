@@ -1,7 +1,7 @@
 {
   "name": "@constructive-db/machine-protocol",
   "version": "0.7.1",
-  "description": "Wire protocol shared by the machine relay and the machine runner: the JSON frames a session is made of, and the codec that refuses malformed ones.",
+  "description": "The wire protocol between a machine host, the relay it connects to, and the clients that reach it through that relay.",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",
   "homepage": "https://github.com/constructive-io/constructive",

@@ -1,7 +1,7 @@
 /**
  * How an enrollment token is stored and compared.
  *
- * The `machine` row keeps a hash, never the token: the runner holds the only
+ * The `machine` row keeps a hash, never the token: the machine holds the only
  * copy of the secret, and a database dump of the machines table hands out no
  * shells. Enrollment hashes the token it generated with this function, and the
  * relay hashes what a socket presented and compares the two — in constant time,

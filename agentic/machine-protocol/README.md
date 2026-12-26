@@ -1,31 +1,43 @@
 # @constructive-db/machine-protocol
 
-The wire protocol shared by the machine relay and the machine runner
-(`agentic/machine-runner`): the JSON frames a remote
-session is made of — `open`, `input`, `resize`, `close` from the client side;
-`output`, `exit`, `error` from the runner side; `attached` from the relay — and
-the codec that encodes them and refuses malformed ones.
+The wire protocol of a machine that is reached through a relay. The host on the
+machine dials out and keeps one WebSocket open; clients send HTTP requests and
+open event streams at the relay, which passes them through that socket. This
+package holds the paths, the headers, the frames, and the codec that refuses
+malformed ones. It carries requests and knows nothing about what they ask for.
 
-The relay never interprets terminal bytes: `input` flows client → runner and
-`output` flows runner → client as opaque UTF-8 strings. Everything else is
-session lifecycle. The package has no dependencies so the relay can carry it
-into the functions image without dragging the runner's native pty bindings
-along.
+It has no dependencies, and its main entry runs in browsers as well as in Node.js.
 
-## Two legs, two vocabularies
+## Paths
 
-The runner leg — what a runner sends and receives — is the generic subset:
-`open` (`command`, `args`, `interactive`, `cols`, `rows`, `cwd`), `input`,
-`resize`, `signal`, `detach`, `reattach`, `close` in; `output` (with an
-optional `stream: 'stdout' | 'stderr'` for a process on pipes), `exit`,
-`error`, `scrollback` out; plus enrollment and credential exchange. A runner
-never sees anything else, and never parses `output`.
+| Who | Path |
+| --- | --- |
+| Host | `TUNNEL_HOST_CONNECT_PATH`, with `HEADER_MACHINE_ID` and `HEADER_MACHINE_DATABASE` |
+| Client request | `tunnelRpcPath(databaseId, machineId, routePath)` |
+| Client event stream | `tunnelStreamPath(databaseId, machineId, { after, topic })` |
+| Client status check | `tunnelStatusPath(databaseId, machineId)` |
 
-The agent vocabulary is the client leg's, spoken between a client and the
-relay: an `open` may carry a binding (`runId`, `agentMode`, `cliSessionId`,
-resolved by `agentBinding`), and the relay turns a bound program's stdout
-lines into `agent_event` frames (`assertAgentEvent`). An approval decision is
-not a frame at all on the runner side: the relay writes it to the program's
-stdin as one JSON line (`encodeApprovalDecisionLine` /
-`parseApprovalDecisionLine`), which `constructive-agent-cli` reads. The runner
-carried bytes.
+A credential travels as a bearer token. A browser cannot set headers on a
+WebSocket, so there it goes into the subprotocol list (`tunnelSubprotocols`),
+which keeps it out of the URL. The ids in a path or a header say which machine is
+meant; they grant nothing.
+
+## Frames
+
+`encodeTunnelFrame` and `decodeTunnelFrame` turn a `TunnelFrame` into JSON text
+and back; both throw on a frame that breaks the rules.
+
+- Relay to host: `enrolled`, `stream_open`, `stream_cancel`, `ping`, `error`.
+- Host to relay: `host_facts`, `res_head`, `stream_data`, `stream_end`,
+  `stream_reset`, `pong`.
+
+Many streams share one socket and are told apart by their `streamId`.
+`sanitizeTunnelHeaders` keeps credentials and hop-by-hop headers out of the
+tunnel. `MAX_TUNNEL_CHUNK_BYTES`, `MAX_TUNNEL_STREAMS_PER_HOST` and
+`MAX_HOST_FACTS_BYTES` are the limits.
+
+## Tokens
+
+`@constructive-db/machine-protocol/token` needs Node.js. `hashMachineToken` gives
+the hash that is stored for a machine's token, and `machineTokenHashMatches`
+compares two hashes in constant time.
