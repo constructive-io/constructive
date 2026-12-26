@@ -418,6 +418,7 @@ test('Full End-to-End RC E2E Test: HostDaemon + /v2/ Tunnel + 2 Simultaneous Cli
   });
 
   const engine = new HostEngine({
+    defaultPermissionMode: 'ask',
     hostId: MACHINE_ID,
     kind: 'desktop',
     hostname: 'dev-laptop',

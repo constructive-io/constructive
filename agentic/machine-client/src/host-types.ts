@@ -91,6 +91,17 @@ export interface HostApprovalRequest {
   message: string;
   input?: unknown;
   reason?: string;
+  /**
+   * What `allow_always` allows from then on in this chat: every command that starts with
+   * these words, exactly this command, or files below this folder. Absent when the host
+   * does not say, or when even that answer counts for this call only.
+   */
+  always?: {
+    kind: 'prefix' | 'exact' | 'path';
+    text: string;
+    /** `script-unchecked`: the command runs a script the agent may change afterwards. */
+    caveat?: 'script-unchecked';
+  };
   /** True for step-up / interactive Desktop-only cards (e.g. plan_app, render_variants). */
   desktopOnly?: boolean;
   createdAt: number;

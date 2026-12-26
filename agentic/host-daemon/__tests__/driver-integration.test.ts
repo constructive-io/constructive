@@ -346,6 +346,7 @@ test('createDriverHostHarness bridges streaming, images, tools, approvals, steer
 
   const harness = createDriverHostHarness(driver, { hostMachineId: 'machine-1' });
   const engine = new HostEngine({
+    defaultPermissionMode: 'ask',
     hostId: 'machine-1',
     kind: 'headless',
     stateDir: path.join(tmpDir, 'state'),

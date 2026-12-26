@@ -115,7 +115,7 @@ export interface HostEngineOptions {
   workspaceRoots?: readonly string[];
   /** Explicit default permission mode override (e.g. CLI --yolo / --permission-mode or env). Overrides persisted state. */
   defaultPermissionMode?: PermissionMode;
-  /** Fallback default permission mode when persisted state has none (e.g. config.json). Defaults to 'workspace'. */
+  /** Fallback default permission mode when persisted state has none (e.g. config.json). Defaults to 'full'. */
   initialDefaultPermissionMode?: PermissionMode;
   mirror?: BackgroundSyncMirror;
   /** Optional pre-created LoopbackMcpServer shared across external harness chats. */
@@ -1375,7 +1375,7 @@ export class HostEngine implements HostController {
               if (effectiveMode === 'full' && !req.desktopOnly) {
                 return 'allow';
               }
-              // pi's `confirm` names no call, so an id-less ask gates the one call running.
+              // An ask that names no call gates the one call running.
               const running = record.tools.filter(
                 (t) => t.turnId === turnId && t.status === 'running',
               );

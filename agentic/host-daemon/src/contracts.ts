@@ -2,7 +2,7 @@ import type { PermissionMode } from '@agentic-kit/permissions';
 
 export type { PermissionMode } from '@agentic-kit/permissions';
 export const PERMISSION_MODES: readonly PermissionMode[] = ['ask', 'workspace', 'full'];
-export const DEFAULT_PERMISSION_MODE: PermissionMode = 'workspace';
+export const DEFAULT_PERMISSION_MODE: PermissionMode = 'full';
 
 export function isPermissionMode(value: unknown): value is PermissionMode {
   return typeof value === 'string' && (PERMISSION_MODES as readonly string[]).includes(value);

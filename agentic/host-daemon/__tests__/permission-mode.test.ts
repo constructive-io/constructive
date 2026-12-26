@@ -100,7 +100,7 @@ async function openSseReader(url: string, token: string) {
 }
 
 test('resolveHeadlessPermissionMode enforces precedence, boolean overrides, and conflict errors', () => {
-  assert.deepEqual(resolveHeadlessPermissionMode({ env: {} }), { effective: 'workspace' });
+  assert.deepEqual(resolveHeadlessPermissionMode({ env: {} }), { effective: 'full' });
   assert.deepEqual(resolveHeadlessPermissionMode({ env: {}, configMode: 'ask' }), {
     effective: 'ask',
     initial: 'ask',
@@ -427,6 +427,7 @@ test('HostEngine auto-approves regular tools in full mode but still blocks deskt
 test('HTTP server validates permission endpoints, guards bad URLs/unknown POSTs, and emits :gap after restart', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-http-perm-'));
   const engine = new HostEngine({
+    defaultPermissionMode: 'workspace',
     hostId: 'h-http',
     harness: createScriptedHarness(),
     initialWorkspaces: [{ id: 'ws-1', name: 'repo', cwd: dir }],
@@ -545,6 +546,7 @@ test('RemoteHostBridge drives real HostHttpServer + HostEngine mid-turn permissi
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-bridge-e2e-perm-'));
   let approvalsSeen = 0;
   const engine = new HostEngine({
+    defaultPermissionMode: 'workspace',
     hostId: 'h-bridge-e2e',
     harness: createScriptedHarness(async ({ callbacks }) => {
       for (const step of ['1', '2']) {

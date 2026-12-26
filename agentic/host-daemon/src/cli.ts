@@ -118,9 +118,12 @@ export async function resolveCliHarness(
   }
 
   if (normalized === 'pi') {
+    const token = loadHeadlessConfig(opts.dir)?.enrollmentToken;
     const harness = await createPiHostHarness({
       agentDir: path.join(opts.dir, 'agent'),
       sessionsDir: path.join(opts.dir, 'sessions'),
+      denyPaths: opts.extraDenyPaths,
+      ...(token ? { secrets: { MACHINE_ENROLLMENT_TOKEN: token } } : {}),
     });
     return {
       harness,

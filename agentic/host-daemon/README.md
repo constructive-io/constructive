@@ -25,6 +25,21 @@ workspace outside the allowed folders is hidden, with its chats kept, until its
 folder is allowed again. This limits the Control API, not the agent: in the
 `full` permission mode the agent can use the whole account.
 
+The permission mode says when the agent asks: `ask` before every command and file
+change, `workspace` only for a risky one or one that leaves the workspace, `full`
+never. The default is `full`; `--permission-mode` sets another for the machine,
+and a client can change it, also for one chat. The answer "always" can cover more
+than the call it is given for; an approval says in `always` what that is. In every
+mode the agent is kept away from credential stores such as `~/.ssh` and from the
+daemon's own files, as far as that can be seen in a command.
+
+For Pi the check covers its own tools only, so extensions and MCP servers set up
+for Pi are not loaded, nor anything from a workspace's `.pi` folder. An `AGENTS.md`
+or `CLAUDE.md` that is a link out of its folder, or to a file such as `.env`, is
+left out. Commands run without the variables of the daemon's environment that look
+like secrets, and the model sees a placeholder where a result holds such a value or
+the token of the machine.
+
 The git commands behind the Control API run no hook, so a commit made there skips
 your `pre-commit` hook. Of the other programs a repository's config can name they
 run two: filters, which Git LFS needs, and gpg for signed commits. A clone brings

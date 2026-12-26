@@ -35,6 +35,7 @@ test('the live approval path mirrors waiting before a decision and running after
     } as never,
   });
   const engine = new HostEngine({
+    defaultPermissionMode: 'ask',
     hostId: 'h1',
     kind: 'headless',
     harness: createScriptedHarness(async ({ callbacks }) => {
@@ -71,6 +72,7 @@ async function runTurn(
 ) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-approval-'));
   const engine = new HostEngine({
+    defaultPermissionMode: 'ask',
     hostId: 'h1',
     kind: 'headless',
     harness: createScriptedHarness(async ({ callbacks }) => {
@@ -135,6 +137,7 @@ test('an ask that names no call is left alone when several calls run', async () 
 async function toolResults(stop: boolean) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-abort-'));
   const engine = new HostEngine({
+    defaultPermissionMode: 'ask',
     hostId: 'h1',
     kind: 'headless',
     harness: createScriptedHarness(async ({ callbacks }) => {
@@ -180,6 +183,7 @@ async function snapshotAfter(
 ) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-settle-'));
   const engine = new HostEngine({
+    defaultPermissionMode: 'ask',
     hostId: 'h1',
     kind: 'headless',
     harness: createScriptedHarness(async ({ callbacks, signal }) => {
