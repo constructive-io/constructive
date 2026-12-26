@@ -60,7 +60,11 @@ describe('deployStaticApp live verification', () => {
       previewUrl: null,
       unchanged
     });
-    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<h1>Demo</h1>'));
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      init?.method === 'OPTIONS'
+        ? new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } })
+        : new Response('<h1>Demo</h1>')
+    );
 
     const result = await deployStaticApp({
       outDir,
@@ -82,8 +86,9 @@ describe('deployStaticApp live verification', () => {
       api: clients.mock.results[0].value.api,
       uploadApi: clients.mock.results[0].value.storage
     }));
-    expect(fetch).toHaveBeenCalledTimes(verify ? 1 : 0);
+    expect(fetch).toHaveBeenCalledTimes(verify ? 3 : 0);
     expect(result.liveCheck).toEqual(verify ? { url: 'https://demo.example.test', ok: true, status: 200 } : undefined);
+    expect(result.corsChecks?.map(({ ok }) => ok)).toEqual(verify ? [true, true] : undefined);
   });
 
   function makeOriginsBackend() {
@@ -133,7 +138,9 @@ describe('deployStaticApp live verification', () => {
     mockPublishedDeploy();
     const redirected = new Response('<h1>Demo</h1>', { status: 200 });
     Object.defineProperty(redirected, 'url', { value: 'https://demo.example.test/' });
-    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(redirected);
+    jest.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(redirected)
+      .mockImplementation(async () => new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } }));
     const { backend, writtenApi, writtenStorage } = makeOriginsBackend();
 
     const result = await deployStaticApp({
@@ -147,7 +154,7 @@ describe('deployStaticApp live verification', () => {
     });
 
     expect(result.site.siteUrl).toBe('https://demo.example.test');
-    expect(result.liveCheck).toEqual({ url: 'https://demo.example.test', ok: true, status: 200 });
+    expect(result.liveCheck).toEqual({ url: 'https://demo.example.test', finalOrigin: 'https://demo.example.test', ok: true, status: 200 });
     expect(writtenApi).toEqual([['https://demo.example.test']]);
     expect(writtenStorage).toEqual([['https://demo.example.test']]);
   });
@@ -214,7 +221,9 @@ describe('deployStaticApp live verification', () => {
     mockPublishedDeploy();
     const plainHttp = new Response('<h1>Staging</h1>', { status: 200 });
     Object.defineProperty(plainHttp, 'url', { value: 'http://staging.internal/' });
-    jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(plainHttp);
+    jest.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(plainHttp)
+      .mockImplementation(async () => new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } }));
     const stagingOrigins = makeOriginsBackend();
 
     const stagingResult = await deployStaticApp({
@@ -229,5 +238,40 @@ describe('deployStaticApp live verification', () => {
 
     expect(stagingResult.site.siteUrl).toBe('http://staging.internal');
     expect(stagingOrigins.writtenApi).toEqual([['http://staging.internal']]);
+  });
+
+  it('syncs an off-host final origin before probing data, auth and storage, including refused endpoints', async () => {
+    mockPublishedDeploy();
+    const finalOrigin = 'https://custom.example.test';
+    const redirected = new Response('<h1>Demo</h1>');
+    Object.defineProperty(redirected, 'url', { value: `${finalOrigin}/welcome` });
+    const { backend, writtenApi, writtenStorage } = makeOriginsBackend();
+    const storageEndpoint = 'https://uploads.example.test/tickets';
+    const fetchImpl = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockResolvedValueOnce(redirected).mockImplementation(async (url, init) => {
+      expect(writtenApi).toEqual([[finalOrigin]]);
+      expect(writtenStorage).toEqual([[finalOrigin]]);
+      expect(init).toMatchObject({ method: 'OPTIONS', headers: { Origin: finalOrigin } });
+      return url === storageEndpoint
+        ? new Response(null, { status: 405 })
+        : new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': finalOrigin, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } });
+    });
+    const result = await deployStaticApp({
+      outDir,
+      databaseId: 'db-1',
+      databaseName: 'demo',
+      dataEndpoint: 'https://api.example.test/graphql',
+      authEndpoint: 'https://auth.example.test/graphql',
+      storageEndpoint,
+      ownerBearer: 'test',
+      originsBackend: backend,
+      fetchImpl
+    });
+    expect(result.site.siteUrl).toBe(finalOrigin);
+    expect(result.originMismatch).toEqual({ reported: 'https://demo.example.test', final: finalOrigin });
+    expect(result.corsChecks).toMatchObject([
+      { name: 'data', origin: finalOrigin, ok: true, status: 204 },
+      { name: 'auth', origin: finalOrigin, ok: true, status: 204 },
+      { name: 'storage', origin: finalOrigin, ok: false, status: 405, allowOrigin: null }
+    ]);
   });
 });
