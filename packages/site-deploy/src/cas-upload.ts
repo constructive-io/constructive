@@ -10,28 +10,18 @@
 
 import { putToPresignedUrl } from '@constructive-io/upload-client';
 
-import { buildBulkUploadMutation } from './documents';
+import type { SiteDeployStorageClient } from './client';
+import { requestSiteUploads, uploadMutationName } from './client';
 import type { HashedFile } from './manifest';
 import { CAS_PREFIX } from './manifest';
-import type { GraphQLExecutor, PutObject } from './types';
+import type { PutObject, SiteDeployScope } from './types';
 import { DeployError } from './types';
 
-/** One entry of the bulk mutation's payload. */
-interface BulkFilePayload {
-  uploadUrl: string | null;
-  uploadHeaders: Record<string, string> | null;
-  fileId: string;
-  key: string | null;
-  logicalKey: string;
-  deduplicated: boolean;
-  pending?: boolean | null;
-}
-
 export interface UploadCasOptions {
-  /** Executor for the storage target. */
-  storage: GraphQLExecutor;
-  /** Bulk upload mutation field name, e.g. `uploadSiteFiles`. */
-  mutation: string;
+  /** Generated client for the storage endpoint. */
+  storage: SiteDeployStorageClient;
+  /** Which generated upload mutation to call. */
+  scope: SiteDeployScope;
   /** Site whose backing bucket receives the files. */
   siteId: string;
   /** Files per mutation call. */
@@ -72,7 +62,7 @@ export async function diffCas(
   options: UploadCasOptions,
   checkOnly = false,
 ): Promise<CasDiff> {
-  const mutation = buildBulkUploadMutation(options.mutation);
+  const mutation = uploadMutationName(options.scope);
   const missing: CasDiff['missing'] = [];
   const deduplicated: HashedFile[] = [];
   const pending: HashedFile[] = [];
@@ -81,25 +71,20 @@ export async function diffCas(
   for (let offset = 0; offset < files.length; offset += options.batchSize) {
     throwIfAborted(options.signal);
     const batch = files.slice(offset, offset + options.batchSize);
-    const data = await options.storage(mutation, {
-      input: {
-        siteId: options.siteId,
-        ...(checkOnly ? { checkOnly } : {}),
-        files: batch.map((file) => ({
-          contentHash: file.hash,
-          contentType: file.contentType,
-          size: file.size,
-          filename: file.path.slice(file.path.lastIndexOf('/') + 1),
-        })),
-      },
+    const results = await requestSiteUploads(options.storage, options.scope, {
+      siteId: options.siteId,
+      ...(checkOnly ? { checkOnly } : {}),
+      files: batch.map((file) => ({
+        contentHash: file.hash,
+        contentType: file.contentType,
+        size: file.size,
+        filename: file.path.slice(file.path.lastIndexOf('/') + 1),
+      })),
     });
-
-    const payload = (data[options.mutation] ?? null) as { files?: BulkFilePayload[] } | null;
-    const results = payload?.files;
     if (!results || results.length !== batch.length) {
       throw new DeployError(
         'UPLOAD_FAILED',
-        `${options.mutation} returned ${results?.length ?? 0} results for ${batch.length} files`,
+        `${mutation} returned ${results?.length ?? 0} results for ${batch.length} files`,
       );
     }
 
@@ -130,7 +115,9 @@ export async function diffCas(
           `No upload URL or upload headers for "${file.path}" and deduplicated=false`,
         );
       }
-      missing.push({ file, physicalKey: result.key, uploadUrl: result.uploadUrl, uploadHeaders: result.uploadHeaders });
+      missing.push({ file, physicalKey: result.key, uploadUrl: result.uploadUrl,
+        uploadHeaders: result.uploadHeaders as Record<string, string>,
+      });
     });
   }
 

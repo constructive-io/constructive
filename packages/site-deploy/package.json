@@ -29,6 +29,7 @@
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "@constructive-io/sdk": "workspace:^",
     "@constructive-io/upload-client": "workspace:^",
     "@decryption/hashes": "^0.4.0"
   },

@@ -1,7 +1,7 @@
-import { deployNames, deploySite, publishCommit } from '../src';
-import type { DeployProgress, GraphQLExecutor, PutObject } from '../src/types';
+import { deploySite, publishCommit } from '../src';
+import type { DeployProgress, PutObject } from '../src/types';
 import { DeployError } from '../src/types';
-import { createMockServer, failingPut, file, hashOf } from './mock-api';
+import { apiClient, createMockServer, failingPut, file, hashOf, storageClient } from './mock-api';
 
 const base = {
   siteId: 'site-1',
@@ -22,7 +22,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
     });
@@ -53,7 +53,7 @@ describe('deploySite', () => {
 
   it('requests content-addressed uploads for the site without physical keys', async () => {
     const server = createMockServer();
-    await deploySite({ ...base, api: server.api, uploadApi: server.api, putObject: server.putObject, source: build });
+    await deploySite({ ...base, api: server.api, uploadApi: server.uploadApi, putObject: server.putObject, source: build });
 
     const upload = server.firstCall('uploadSiteFiles') as any;
     expect(upload.input).toEqual({
@@ -77,7 +77,7 @@ describe('deploySite', () => {
   it('uses the supplied upload API for tickets and confirmation without sending release writes there', async () => {
     const storage = createMockServer();
     const site = createMockServer();
-    await deploySite({ ...base, api: site.api, uploadApi: storage.api, putObject: storage.putObject, source: build });
+    await deploySite({ ...base, api: site.api, uploadApi: storage.uploadApi, putObject: storage.putObject, source: build });
 
     expect(storage.countOf('uploadSiteFiles')).toBeGreaterThan(1);
     expect(storage.countOf('createSiteRelease')).toBe(0);
@@ -97,7 +97,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
     });
@@ -116,7 +116,7 @@ describe('deploySite', () => {
         ...base,
         databaseId: undefined,
         api: server.api,
-        uploadApi: server.api,
+        uploadApi: server.uploadApi,
         putObject: server.putObject,
         source: build,
       }),
@@ -129,7 +129,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
     });
@@ -141,14 +141,14 @@ describe('deploySite', () => {
 
   it('re-uploads only the changed file when one file changes', async () => {
     const server = createMockServer();
-    await deploySite({ ...base, api: server.api, uploadApi: server.api, putObject: server.putObject, source: build });
+    await deploySite({ ...base, api: server.api, uploadApi: server.uploadApi, putObject: server.putObject, source: build });
     const afterFirst = server.puts.length;
 
     const changed = [file('index.html', '<h1>home v2</h1>'), build[1]];
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: changed,
     });
@@ -164,7 +164,7 @@ describe('deploySite', () => {
     await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: many,
       batchSize: 10,
@@ -180,7 +180,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
       publish: true,
@@ -203,19 +203,19 @@ describe('deploySite', () => {
     const firstPreviewed = deferred();
     const resumeFirst = deferred();
     const firstEvents: DeployProgress[] = [];
-    const firstApi: GraphQLExecutor = async (query, variables) => {
-      const data = await server.api(query, variables);
+    const firstApi = apiClient(async (query, variables) => {
+      const data = await server.execute(query, variables);
       if (data.setSitePreview) {
         firstPreviewed.resolve();
         await resumeFirst.promise;
       }
       return data;
-    };
+    });
     const options = { ...base, putObject: server.putObject, publish: true };
     const first = deploySite({
       ...options,
       api: firstApi,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       source: build,
       preview: 'staging',
       onProgress: (event) => firstEvents.push(event),
@@ -226,7 +226,7 @@ describe('deploySite', () => {
       const second = await deploySite({
         ...options,
         api: server.api,
-        uploadApi: server.api,
+        uploadApi: server.uploadApi,
         source: [file('index.html', '<h1>new home</h1>')],
       });
       expect(second).toMatchObject({ commitId: 'commit-2', published: true });
@@ -245,16 +245,16 @@ describe('deploySite', () => {
     const server = createMockServer();
     const updating = deferred();
     const resume = deferred();
-    const options = { ...base, api: server.api, uploadApi: server.api, putObject: server.putObject };
+    const options = { ...base, api: server.api, uploadApi: server.uploadApi, putObject: server.putObject };
     const first = await deploySite({ ...options, source: build });
-    const api: GraphQLExecutor = async (query, variables) => {
-      if (query.includes('mutation PublishSiteRelease')) {
+    const api = apiClient(async (query, variables) => {
+      if (query.includes('updateSite(')) {
         updating.resolve();
         await resume.promise;
       }
-      return server.api(query, variables);
-    };
-    const publish = publishCommit(api, deployNames(), base.siteId, first.commitId, { onlyIfLatest: true });
+      return server.execute(query, variables);
+    });
+    const publish = publishCommit(api, base.siteId, first.commitId, { onlyIfLatest: true });
     await updating.promise;
     const preview = deploySite({
       ...options,
@@ -277,7 +277,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
       preview: 'pr-42',
@@ -294,7 +294,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
       preview: 'staging',
@@ -311,7 +311,7 @@ describe('deploySite', () => {
       deploySite({
         ...base,
         api: server.api,
-        uploadApi: server.api,
+        uploadApi: server.uploadApi,
         putObject: server.putObject,
         source: build,
         preview: 'Feature/One',
@@ -323,7 +323,7 @@ describe('deploySite', () => {
   it('never writes a manifest after an upload failure', async () => {
     const server = createMockServer();
     await expect(
-      deploySite({ ...base, api: server.api, uploadApi: server.api, putObject: failingPut, source: build, retries: 0 }),
+      deploySite({ ...base, api: server.api, uploadApi: server.uploadApi, putObject: failingPut, source: build, retries: 0 }),
     ).rejects.toMatchObject({ code: 'UPLOAD_FAILED' });
 
     expect(server.countOf('createSiteRelease')).toBe(0);
@@ -333,11 +333,11 @@ describe('deploySite', () => {
 
   it('refuses to upload a file the server returned no signed headers for', async () => {
     const server = createMockServer();
-    const unsigned: GraphQLExecutor = async (query, variables) => {
-      const data = await server.api(query, variables);
+    const unsigned = storageClient(async (query, variables) => {
+      const data = await server.execute(query, variables);
       for (const result of (data.uploadSiteFiles as any)?.files ?? []) result.uploadHeaders = null;
       return data;
-    };
+    });
     await expect(
       deploySite({ ...base, api: server.api, uploadApi: unsigned, putObject: server.putObject, source: build }),
     ).rejects.toMatchObject({ code: 'UPLOAD_FAILED' });
@@ -357,7 +357,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: flaky,
       source: [build[0]],
       retries: 2,
@@ -370,7 +370,7 @@ describe('deploySite', () => {
   it('fails before uploading when the server returns a fixed CAS object key', async () => {
     const server = createMockServer({ corruptKeyFor: 'index.html' });
     await expect(
-      deploySite({ ...base, api: server.api, uploadApi: server.api, putObject: server.putObject, source: build }),
+      deploySite({ ...base, api: server.api, uploadApi: server.uploadApi, putObject: server.putObject, source: build }),
     ).rejects.toMatchObject({ code: 'KEY_MISMATCH' });
 
     expect(server.puts).toHaveLength(0);
@@ -383,7 +383,7 @@ describe('deploySite', () => {
       deploySite({
         ...base,
         api: server.api,
-        uploadApi: server.api,
+        uploadApi: server.uploadApi,
         putObject: server.putObject,
         source: build,
         publish: true,
@@ -397,16 +397,16 @@ describe('deploySite', () => {
 
   it('surfaces a release row that came back without versioning', async () => {
     const server = createMockServer();
-    const api = async (query: string, variables: Record<string, unknown>) => {
-      const data = await server.api(query, variables);
+    const api = apiClient(async (query, variables) => {
+      const data = await server.execute(query, variables);
       if (data.createSiteRelease) {
         return { createSiteRelease: { siteRelease: { id: 'release-1' } } };
       }
       return data;
-    };
+    });
 
     await expect(
-      deploySite({ ...base, api, uploadApi: server.api, putObject: server.putObject, source: build }),
+      deploySite({ ...base, api, uploadApi: server.uploadApi, putObject: server.putObject, source: build }),
     ).rejects.toMatchObject({ code: 'RELEASE_NOT_VERSIONED' });
   });
 
@@ -415,7 +415,7 @@ describe('deploySite', () => {
     const first = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
     });
@@ -423,7 +423,7 @@ describe('deploySite', () => {
     const second = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
       skipIfUnchanged: true,
@@ -441,11 +441,11 @@ describe('deploySite', () => {
 
   it('commits again when the tree changed even with skipIfUnchanged', async () => {
     const server = createMockServer();
-    await deploySite({ ...base, api: server.api, uploadApi: server.api, putObject: server.putObject, source: build });
+    await deploySite({ ...base, api: server.api, uploadApi: server.uploadApi, putObject: server.putObject, source: build });
     const second = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: [file('index.html', 'changed'), build[1]],
       skipIfUnchanged: true,
@@ -460,7 +460,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
       dryRun: true,
@@ -477,7 +477,7 @@ describe('deploySite', () => {
     const result = await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: [...build, file('stats.json', '{}')],
       ignore: (path) => path === 'stats.json',
@@ -492,7 +492,7 @@ describe('deploySite', () => {
     await deploySite({
       ...base,
       api: server.api,
-      uploadApi: server.api,
+      uploadApi: server.uploadApi,
       putObject: server.putObject,
       source: build,
       publish: true,
@@ -522,7 +522,7 @@ describe('deploySite', () => {
       deploySite({
         ...base,
         api: server.api,
-        uploadApi: server.api,
+        uploadApi: server.uploadApi,
         putObject: server.putObject,
         source: build,
         signal: controller.signal,
@@ -534,13 +534,13 @@ describe('deploySite', () => {
   it('does not write the manifest when aborted during the final status request', async () => {
     const server = createMockServer();
     const controller = new AbortController();
-    const api: GraphQLExecutor = async (query, variables) => {
-      const response = await server.api(query, variables);
+    const api = storageClient(async (query, variables) => {
+      const response = await server.execute(query, variables);
       if ((variables.input as { checkOnly?: boolean } | undefined)?.checkOnly) {
         controller.abort();
       }
       return response;
-    };
+    });
 
     await expect(deploySite({
       ...base, api: server.api, uploadApi: api, putObject: server.putObject, source: build, signal: controller.signal, publish: true,
@@ -553,14 +553,14 @@ describe('deploySite', () => {
   it('does not activate the release when aborted during the latest-release check', async () => {
     const server = createMockServer();
     const controller = new AbortController();
-    const api: GraphQLExecutor = async (query, variables) => {
-      const response = await server.api(query, variables);
+    const api = apiClient(async (query, variables) => {
+      const response = await server.execute(query, variables);
       if (response.siteReleases && server.release) controller.abort();
       return response;
-    };
+    });
 
     await expect(deploySite({
-      ...base, api, uploadApi: server.api, putObject: server.putObject, source: build, signal: controller.signal, publish: true,
+      ...base, api, uploadApi: server.uploadApi, putObject: server.putObject, source: build, signal: controller.signal, publish: true,
     })).rejects.toMatchObject({ name: 'DeployError', code: 'ABORTED' });
     expect(server.release?.commitId).toBe('commit-1');
     expect(server.countOf('updateSite')).toBe(0);
@@ -570,16 +570,16 @@ describe('deploySite', () => {
   it('talks to the platform surface when asked', async () => {
     const server = createMockServer();
     const seen: string[] = [];
-    const api = async (query: string) => {
+    const api = apiClient(async (query) => {
       seen.push(query);
       throw new Error('stop');
-    };
+    });
 
     await expect(
       deploySite({
         ...base,
         api,
-        uploadApi: server.api,
+        uploadApi: server.uploadApi,
         putObject: server.putObject,
         source: build,
         scope: 'platform',
@@ -590,11 +590,10 @@ describe('deploySite', () => {
 });
 
 describe('publishCommit', () => {
-  const names = deployNames();
 
   it('skips a stale commit in latest-only mode but allows explicit rollback', async () => {
     const server = createMockServer();
-    const options = { ...base, api: server.api, uploadApi: server.api, putObject: server.putObject };
+    const options = { ...base, api: server.api, uploadApi: server.uploadApi, putObject: server.putObject };
     const first = await deploySite({ ...options, source: build });
     const second = await deploySite({
       ...options,
@@ -602,12 +601,12 @@ describe('publishCommit', () => {
       publish: true,
     });
 
-    await expect(publishCommit(server.api, names, base.siteId, first.commitId, { onlyIfLatest: true }))
+    await expect(publishCommit(server.api, base.siteId, first.commitId, { onlyIfLatest: true }))
       .resolves.toBeUndefined();
     expect(server.activeCommitId).toBe(second.commitId);
     expect(server.countOf('updateSite')).toBe(1);
 
-    await expect(publishCommit(server.api, names, base.siteId, first.commitId)).resolves.toBeUndefined();
+    await expect(publishCommit(server.api, base.siteId, first.commitId)).resolves.toBeUndefined();
     expect(server.activeCommitId).toBe(first.commitId);
   });
 
@@ -615,16 +614,16 @@ describe('publishCommit', () => {
     const server = createMockServer();
     const updating = deferred();
     const resume = deferred();
-    const api: GraphQLExecutor = async (query, variables) => {
-      if (query.includes('mutation PublishSiteRelease')) {
+    const api = apiClient(async (query, variables) => {
+      if (query.includes('updateSite(')) {
         updating.resolve();
         await resume.promise;
       }
-      return server.api(query, variables);
-    };
-    const first = publishCommit(api, names, base.siteId, 'commit-1', { onlyIfLatest: true });
+      return server.execute(query, variables);
+    });
+    const first = publishCommit(api, base.siteId, 'commit-1', { onlyIfLatest: true });
     await updating.promise;
-    const second = publishCommit(server.api, names, base.siteId, 'commit-2', { onlyIfLatest: true });
+    const second = publishCommit(server.api, base.siteId, 'commit-2', { onlyIfLatest: true });
 
     await new Promise<void>((resolve) => setImmediate(resolve));
     resume.resolve();
@@ -643,12 +642,90 @@ describe('publishCommit', () => {
     const failure = new Error('permission denied');
     const server = createMockServer({ failOn: { siteReleases: failure } });
     const options = { onlyIfLatest: true };
-    const first = publishCommit(server.api, names, base.siteId, 'commit-1', options);
-    const retry = publishCommit(server.api, names, base.siteId, 'commit-2', options);
+    const first = publishCommit(server.api, base.siteId, 'commit-1', options);
+    const retry = publishCommit(server.api, base.siteId, 'commit-2', options);
 
     await expect(first).rejects.toMatchObject({ code: 'PUBLISH_FAILED', cause: failure });
     await expect(retry).resolves.toBeUndefined();
     expect(server.countOf('updateSite')).toBe(1);
     expect(server.activeCommitId).toBe('commit-2');
+  });
+});
+
+describe('platform scope', () => {
+  it('deploys, previews and publishes through the platform-prefixed operations', async () => {
+    const storage = createMockServer();
+    const site = createMockServer();
+    const result = await deploySite({
+      ...base,
+      scope: 'platform',
+      api: site.api,
+      uploadApi: storage.uploadApi,
+      putObject: storage.putObject,
+      source: build,
+      publish: true,
+      preview: 'staging',
+      previewApex: 'example.com',
+    });
+
+    expect(result).toMatchObject({ published: true, previewUrl: 'https://staging--docs.example.com' });
+    expect(new Set(storage.calls.map((call) => call.operation))).toEqual(new Set(['uploadPlatformSiteFiles']));
+    expect(site.calls.map((call) => call.operation)).toEqual([
+      'platformSiteReleases',
+      'createPlatformSiteRelease',
+      'platformProvisionSitePreview',
+      'platformDomains',
+      'platformSiteReleases',
+      'updatePlatformSite',
+    ]);
+    expect(site.activeCommitId).toBe(result.commitId);
+
+    await deploySite({
+      ...base,
+      scope: 'platform',
+      api: site.api,
+      uploadApi: storage.uploadApi,
+      putObject: storage.putObject,
+      source: [file('index.html', '<h1>next</h1>')],
+      preview: 'staging',
+    });
+    expect(site.countOf('updatePlatformSiteRelease')).toBe(1);
+    expect(site.countOf('platformSetSitePreview')).toBe(1);
+  });
+
+  it('rolls back through updatePlatformSite', async () => {
+    const server = createMockServer();
+    await publishCommit(server.api, base.siteId, 'commit-1', { scope: 'platform' });
+    expect(server.calls.map((call) => call.operation)).toEqual(['updatePlatformSite']);
+    expect(server.firstCall('updatePlatformSite')).toEqual({
+      input: { id: base.siteId, platformSitePatch: { activeCommitId: 'commit-1' } },
+    });
+  });
+});
+
+describe('generated documents', () => {
+  it('sends typed input variables and selects only what the deploy reads', async () => {
+    const documents: Record<string, string> = {};
+    const server = createMockServer();
+    const record = (query: string, variables: Record<string, unknown>) => {
+      documents[query.match(/\{\s*(\w+)\(/)[1]] = query;
+      return server.execute(query, variables);
+    };
+    await deploySite({
+      ...base,
+      api: apiClient(record),
+      uploadApi: storageClient(record),
+      putObject: server.putObject,
+      source: build,
+      publish: true,
+    });
+
+    expect(documents.uploadSiteFiles).toContain('$input: UploadSiteFileBulkInput!');
+    expect(documents.uploadSiteFiles).toContain('uploadHeaders');
+    expect(documents.createSiteRelease).toContain('$input: CreateSiteReleaseInput!');
+    expect(documents.updateSite).toContain('$input: UpdateSiteInput!');
+    expect(server.firstCall('createSiteRelease')).toMatchObject({
+      input: { siteRelease: { siteId: base.siteId, databaseId: base.databaseId } },
+    });
   });
 });

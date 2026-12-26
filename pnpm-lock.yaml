@@ -3271,6 +3271,9 @@ importers:
 
   packages/site-deploy:
     dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
       '@constructive-io/upload-client':
         specifier: workspace:^
         version: link:../upload-client/dist
