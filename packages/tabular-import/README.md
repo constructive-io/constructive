@@ -154,7 +154,8 @@ const undo = await rollbackImportRun(run.manifest, (table) => transports[table])
   deleting created rows. If a table cannot be fully undone it leaves the parent
   tables alone; retry with `remaining`. Restoring overwrites later edits to the
   same columns. Writes counted as `unconfirmed` have no known id and must be
-  checked by hand, so `complete` stays false.
+  checked by hand, so `complete` stays false and their parents are kept. After
+  checking, set `unconfirmed` to 0 in `remaining` and retry.
 
 ## Preview duplicate handling
 

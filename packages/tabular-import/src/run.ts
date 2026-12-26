@@ -104,8 +104,9 @@ export type RollbackResult = {
 /**
  * Undo a run, children first: restore updated columns, then delete created rows.
  * A table that cannot be fully undone leaves its parents untouched, so that a
- * cascading delete cannot remove rows that still point at them. Restoring
- * overwrites edits made to those columns after the import.
+ * cascading delete cannot remove rows that still point at them. That includes
+ * `unconfirmed` writes: check for them, then set the count to 0 and retry.
+ * Restoring overwrites edits made to those columns after the import.
  */
 export async function rollbackImportRun(
   manifest: ImportRunManifest,
@@ -176,7 +177,7 @@ export async function rollbackImportRun(
       failures.push(...retried);
       await restore();
     }
-    if (entry.updated.length || entry.created.length) break;
+    if (entry.updated.length || entry.created.length || entry.unconfirmed) break;
   }
 
   const pending = remaining.filter((entry) => entry.created.length || entry.updated.length || entry.unconfirmed);

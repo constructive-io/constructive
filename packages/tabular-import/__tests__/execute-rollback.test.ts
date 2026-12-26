@@ -277,3 +277,34 @@ test('retries a restore after deleting the created row that held its unique valu
   }));
   expect(result).toMatchObject({ complete: true, deleted: 1, restored: 1, failures: [] });
 });
+
+test('an unconfirmed child insert keeps its parents until it has been checked', async () => {
+  const db = database();
+  const { manifest } = await executeWorkbookPlan(plan('code\nC1', 'number,customer\n1,C1'), (name) => ({
+    ...db.transport(name),
+    ...(name === 'orders' ? { createOne: async () => { throw Object.assign(new Error('Bad gateway'), { status: 502 }); } } : {})
+  }));
+  const first = await rollbackImportRun(manifest, db.transport);
+  expect(first).toMatchObject({ complete: false, deleted: 0 });
+  expect(first.remaining.tables.map((entry) => entry.table)).toEqual(['customers', 'orders']);
+  expect(db.all('customers')).toHaveLength(1);
+
+  first.remaining.tables[1].unconfirmed = 0;
+  expect(await rollbackImportRun(first.remaining, db.transport)).toMatchObject({ complete: true, deleted: 1 });
+});
+
+test('keeps a numeric reference that cannot hold the parent id', async () => {
+  const sheet = (name: string, csv: string) => ({ name, csv: readCsv(csv) });
+  const workbook = planWorkbookImport([sheet('Orders', 'id,customer_id\n100,7\n101,7'), sheet('Customers', 'id,name\n7,Ada')]);
+  const db = database();
+  const result = await executeWorkbookPlan(workbook, db.transport);
+  expect(result.tables[1]).toMatchObject({ added: 2, failures: [] });
+  expect(db.all('orders').map((row) => row.customer_id)).toEqual([7, 7]);
+
+  const numbered = database();
+  await executeWorkbookPlan(workbook, (name) => ({ ...numbered.transport(name), createOne: async (values) => {
+    await numbered.transport(name).createOne(values);
+    return '42';
+  } }));
+  expect(numbered.all('orders').map((row) => row.customer_id)).toEqual([42, 42]);
+});
