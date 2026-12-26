@@ -57,6 +57,7 @@ import {
 } from './service.js';
 import { TERM_CAPABILITY, TerminalModule } from './term.js';
 import { changeTerminalPolicy, describeTerminalPolicy } from './term-policy.js';
+import { createTerminalReceipts } from './terminal-receipts.js';
 import { ConstructiveTunnelTransport } from './tunnel-transport.js';
 import { overlaps, prepareRoots } from './workspace-roots.js';
 
@@ -746,20 +747,24 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       };
     }
 
-    const terminals =
-      cfg.terminal &&
-      (await TerminalModule.create(cfg.terminal).catch((err: Error): undefined => {
-        console.warn(`[constructive-host] terminals cannot run on this machine: ${err.message}`);
-      }));
-
     const stateDir = path.join(dir, 'state');
-    const runLog = createRunLogSync({
+    const platform = {
       apiUrl: cfg.apiUrl,
       machineId: cfg.machineId,
       secret: cfg.enrollmentToken,
       stateDir,
+      log: (message: string) => console.warn(`[constructive-host] ${message}`),
+    };
+    const receipts = createTerminalReceipts(platform);
+    const terminals =
+      cfg.terminal &&
+      (await TerminalModule.create(cfg.terminal, { onStarted: receipts.add }).catch((err: Error): undefined => {
+        console.warn(`[constructive-host] terminals cannot run on this machine: ${err.message}`);
+      }));
+
+    const runLog = createRunLogSync({
+      ...platform,
       interrupt: (chatId) => engine.interrupt(chatId).catch(() => {}),
-      log: (message) => console.warn(`[constructive-host] ${message}`),
     });
 
     let transport: ConstructiveTunnelTransport | null = null;
@@ -828,6 +833,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       if (status === 'online') {
         engine.resumeWork();
         runLog.resume();
+        void receipts.flush();
       }
     });
     if (terminals) {
@@ -848,6 +854,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
           .then(() => terminals?.stopWork())
           .then(() => httpServer.close())
           .then(() => engine.dispose())
+          .then(() => receipts.close())
           .then(() => runLog.close())
           .then(() => resolved.dispose().catch(() => {}))
           .then(() => mcpServer?.close().catch(() => {}))

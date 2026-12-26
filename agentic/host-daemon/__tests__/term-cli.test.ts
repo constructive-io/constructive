@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { loadHeadlessConfig, runCli, saveHeadlessConfig } from '../src/cli';
+import { startRunLogPlatform } from './run-log-platform';
 import { startRelay, until } from './test-helpers';
 
 let dir: string;
@@ -97,6 +98,25 @@ test('nobody but the owner gets near a terminal', async () => {
   expect((await relay.call('stranger', 'GET', stream, { kind: 'sse' })).status).toBe(403);
   expect((await call('GET', '/term')).body.sessions).toEqual([]);
   expect(fs.existsSync(`${dir}/started`)).toBe(false);
+});
+
+test('each terminal is reported to the platform, at the latest after the next start', async () => {
+  await terminal('on');
+  await terminal('add', 'mark', 'true');
+  await start();
+  const wanted = { viewer: randomUUID(), cols: 80, rows: 24, command: 'mark' };
+  const { session } = (await call('POST', '/term/sessions', wanted)).body;
+  process.emit('SIGTERM');
+  await running;
+
+  const platform = await startRunLogPlatform();
+  Object.assign(platform.machine, { id: 'm', secret: 't' });
+  const config = loadHeadlessConfig(dir)!;
+  saveHeadlessConfig({ ...config, apiUrl: platform.url }, dir);
+  printed.length = 0;
+  await start();
+  await until(async () => platform.receipts.has(session.id));
+  await platform.close();
 });
 
 test.each([[4003, 'revoked'], [4409, 'replaced']])(

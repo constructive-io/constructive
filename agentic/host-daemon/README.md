@@ -159,5 +159,7 @@ with `allow` (which of the daemon's variables a program sees) and `set`.
 - When the daemon itself is killed, its shells end, but stored commands go on and no
   list shows them any more. A service manager that ends the whole group, as systemd
   does, ends them too.
+- The daemon tells the platform that a terminal was opened and when, never what is
+  typed or shown. What the platform misses is sent later.
 - Terminals need `node-pty`, an optional dependency. Without it the daemon says so
   once and does everything else.
