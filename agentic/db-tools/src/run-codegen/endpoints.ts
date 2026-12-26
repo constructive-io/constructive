@@ -1,12 +1,21 @@
+import type { ApiClient } from '../context';
 import type { ProjectApi, ProjectApiEndpoint } from '../project-store';
 
 /** One endpoint of an app: what speaks at the URL, and tags a reader filters by. */
 export type EndpointTarget = { endpoint: string; kind: string; tags: string[] };
 
 export type EndpointTargetName = 'app' | 'auth' | 'admin' | 'storage';
-export type EndpointTargets = Record<EndpointTargetName, EndpointTarget>;
+export type EndpointTargets = Record<EndpointTargetName, EndpointTarget> & Partial<Record<string, EndpointTarget>>;
 
 export const ENDPOINT_TARGET_NAMES = ['app', 'auth', 'admin', 'storage'] as const;
+
+const TARGET_TAGS: Partial<Record<string, string[]>> = {
+  app: ['role:data', 'sdk:app'],
+  auth: ['role:auth', 'sdk:auth'],
+  admin: ['role:admin', 'sdk:admin'],
+  storage: ['role:storage'],
+  usage: ['role:usage'],
+};
 
 /** The step that restores an app entry a resolution needs, in words a failure can carry. */
 export const endpointMissingHint = 'Bind the directory to the database again.';
@@ -38,52 +47,66 @@ export function contextNameError(name: string): string | null {
   return `${JSON.stringify(name)} is not a valid context name: it must not be empty, "." or "..", and must not contain "/", "\\" or NUL.`;
 }
 
-/**
- * The target map of one database, derived locally from the control api endpoint: swap its first host label for the
- * per-database vhost of each plane (api.example.com becomes admin-<db>.example.com). No request is made: the app is
- * decoupled from the backend, and the entry provisioning stores is all it reads. The data plane is `api-<db>`, not
- * `app-<db>`. Throws when the api endpoint is not a URL.
- */
-export function derivePlaneEndpoints(apiEndpoint: string, databaseName: string): EndpointTargets {
-  const control = new URL(apiEndpoint);
-  const derive = (label: string, tags: string[]): EndpointTarget => {
-    const url = new URL(control.toString());
-    const labels = url.hostname.split('.');
-    const first = labels[0];
-    labels[0] = `${label}-${databaseName}`;
-    url.hostname = labels.join('.');
-    // A host that takes no vhost (an IP literal, for one) leaves the assignment unchanged: every plane would be
-    // the control endpoint, which is not a plane. Refuse it instead of writing an entry that sends app
-    // traffic to the platform API.
-    if (url.hostname === control.hostname && labels[0] !== first) {
-      throw new Error(
-        `Cannot derive the ${label} endpoint from ${apiEndpoint}: its host takes no per-database vhost. Use a hostname such as api.example.com.`,
-      );
-    }
-    // A stored endpoint never carries credentials or one-off state: userinfo,
-    // query and fragment of the control endpoint do not belong to any plane.
-    url.username = '';
-    url.password = '';
-    url.search = '';
-    url.hash = '';
-    return { endpoint: url.toString(), kind: 'graphql', tags };
-  };
-  return {
-    app: derive('api', ['role:data', 'sdk:app']),
-    auth: derive('auth', ['role:auth', 'sdk:auth']),
-    admin: derive('admin', ['role:admin', 'sdk:admin']),
-    storage: derive('storage', ['role:storage']),
-  };
+export function safeEndpointUrl(candidate: string): string | undefined {
+  const authority = /^https?:\/\/([^/?#\\]+)(?:[/?#]|$)/i.exec(candidate)?.[1];
+  if (!authority || authority.includes('@') || /[\t\n\r\\]/.test(candidate)) return undefined;
+  try {
+    const url = new URL(candidate);
+    if (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      !url.username && !url.password && !url.hostname.endsWith('.') &&
+      !url.href.includes('?') && !url.href.includes('#')
+    ) return url.href;
+  } catch {
+    return undefined;
+  }
 }
 
-/** The embedded endpoints of a database, from the plane targets derived for it. */
+export function endpointsFromApiRows(
+  rows: readonly { name?: string | null; serviceUrl?: string | null }[],
+  databaseName: string,
+): EndpointTargets {
+  const targets = new Map<string, EndpointTarget | undefined>();
+  for (const row of rows) {
+    const apiName = row?.name;
+    if (!apiName) continue;
+    const target = apiName === 'api' ? 'app' : apiName;
+    if (targets.has(apiName)) throw new Error(`The database ${databaseName} has multiple published ${apiName} APIs.`);
+    const endpoint = row.serviceUrl;
+    if (endpoint && !safeEndpointUrl(endpoint)) {
+      throw new Error(`The database ${databaseName} has an unsafe serviceUrl for its ${apiName} API.`);
+    }
+    const tags = Object.hasOwn(TARGET_TAGS, target) ? TARGET_TAGS[target] ?? [] : [];
+    targets.set(apiName, endpoint ? { endpoint, kind: 'graphql', tags: [...tags] } : undefined);
+  }
+  const api = targets.get('api');
+  if (api) targets.set('app', api);
+  targets.delete('api');
+  const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets.get(target));
+  if (missing.length) throw new Error(`The database ${databaseName} has no published ${missing.join(', ')} endpoint.`);
+  const ordered = new Set([...ENDPOINT_TARGET_NAMES, ...Array.from(targets.keys()).sort()]);
+  return Object.fromEntries(Array.from(ordered, (name) => [name, targets.get(name)]).filter(([, target]) => target)) as EndpointTargets;
+}
+
+export async function fetchDatabaseEndpoints(client: ApiClient, databaseId: string, databaseName: string): Promise<EndpointTargets> {
+  const result = await client.api.findMany({
+    select: { name: true, serviceUrl: true },
+    where: { databaseId: { equalTo: databaseId }, isPublished: { equalTo: true } },
+  }).unwrap();
+  return endpointsFromApiRows(result.apis?.nodes ?? [], databaseName);
+}
+
+/** The embedded endpoints of a database, from its published API targets. */
 export function projectApiEndpoints(targets: EndpointTargets): ProjectApiEndpoint[] {
-  return ENDPOINT_TARGET_NAMES.map((name) => ({
-    name,
-    kind: targets[name].kind,
-    url: targets[name].endpoint,
-    tags: targets[name].tags,
-  }));
+  return Object.keys(targets).flatMap((name) => {
+    const target = targets[name];
+    return target ? [{
+      name,
+      kind: target.kind,
+      url: target.endpoint,
+      tags: target.tags,
+    }] : [];
+  });
 }
 
 /** The apis entry of a database on a network, with its endpoints, as provisioning stores it. */
@@ -93,14 +116,13 @@ export function projectApiEntry(network: string, app: string, name: string, targ
 
 /** The app's endpoints as the target map an app builds from. */
 export function endpointContextFromApi(api: ProjectApi, name = api.network): EndpointContext {
-  const targets = {} as Record<string, EndpointTarget>;
-  for (const endpoint of api.endpoints) {
-    targets[endpoint.name] = {
+  const targets = Object.fromEntries(api.endpoints.map((endpoint) => [
+    endpoint.name, {
       endpoint: endpoint.url,
       kind: endpoint.kind ?? 'graphql',
       tags: endpoint.tags ?? [],
-    };
-  }
+    },
+  ]));
   const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets[target]?.endpoint);
   if (missing.length) {
     throw new Error(`The database ${api.name} has no ${missing.join(', ')} endpoint.`);

@@ -255,7 +255,6 @@ export type {
   VerifyAppResult
 } from './pipeline';
 export {
-  APP_ENV_RELATIVE,
   APP_META_RELATIVE,
   APP_SPEC_RELATIVE,
   appDirOf,
@@ -274,7 +273,6 @@ export {
   schemaExpectations,
   verifyApp,
   withProjectLock,
-  writeAppEnvLocal,
   writeAppSpecFile,
   writeBuildRecord
 } from './pipeline';

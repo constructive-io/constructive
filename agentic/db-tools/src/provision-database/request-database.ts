@@ -16,6 +16,7 @@
 import { api, modules } from '@constructive-io/sdk';
 
 import { answersSignedOut, type GraphQLError, NoAnswerError, pauseInRun, statusAdapter, thrownText, transportFailure } from '../graphql-http';
+import { fetchDatabaseEndpoints } from '../run-codegen/endpoints';
 import type { ProvisionModule } from './presets';
 
 /**
@@ -153,11 +154,12 @@ export function createProvisionExecutor(args: {
   apiEndpoint: string;
   modulesEndpoint: string;
   bearer: string;
-}): ProvisionRequestExecutor {
+}): ProvisionRequestExecutor & { databaseEndpoints(databaseId: string, databaseName: string): ReturnType<typeof fetchDatabaseEndpoints> } {
   const headers = { Authorization: `Bearer ${args.bearer}` };
   const apiClient = api.createClient({ adapter: statusAdapter(args.apiEndpoint, headers) });
   const modulesClient = modules.createClient({ adapter: statusAdapter(args.modulesEndpoint, headers) });
   return {
+    databaseEndpoints: (databaseId, databaseName) => fetchDatabaseEndpoints(apiClient, databaseId, databaseName),
     async request(input) {
       const requestInput: RequestDatabaseInput = {
         databaseName: input.databaseName,

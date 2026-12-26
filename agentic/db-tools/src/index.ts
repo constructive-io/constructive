@@ -110,7 +110,6 @@ export {
   CONTEXT_ENV_PREFIX,
   type ContextEnvKey,
   type ContextSource,
-  deriveSubdomainEndpoint,
   fromEnvironment,
   type ModulesClient,
   type ProjectContext,
@@ -220,15 +219,16 @@ export { checkSelector, ONE_SELECTOR } from './records/delete-selection';
 export { type RecordsDetails } from './records/rows';
 export {
   contextNameError,
-  derivePlaneEndpoints,
   type EndpointContext,
   endpointContextFromApi,
   endpointMissingHint,
   type EndpointsCache,
   endpointsCacheFromApi,
+  endpointsFromApiRows,
   type EndpointTarget,
   type EndpointTargetName,
   type EndpointTargets,
+  fetchDatabaseEndpoints,
   projectApiEndpoints,
   projectApiEntry,
 } from './run-codegen/endpoints';
@@ -255,9 +255,9 @@ export { type AddRelationDetails } from './tools/add-relation';
 export { type CreateApiKeyDetails } from './tools/create-api-key';
 export { type DescribeSchemaDetails } from './tools/describe-schema';
 export { type EntityTypesDetails, type EntityTypeSummary } from './tools/entity-types';
-export { TABLE_NODE_TYPES } from './tools/node-types';
 export { checkRowsOrWhere, type ListRecordsDetails, ROWS_OR_WHERE } from './tools/list-records';
 export { type MutationDetails } from './tools/mutations';
+export { TABLE_NODE_TYPES } from './tools/node-types';
 export { type ProvisionBlueprintDetails } from './tools/provision-blueprint';
 export { type RunCodegenDetails, type RunCodegenTimings } from './tools/run-codegen';
 export { type CreateTemplateDetails, createTemplatePreviewTables, type ListTemplatesDetails, type TemplateDetails } from './tools/templates';

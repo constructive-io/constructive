@@ -136,7 +136,7 @@ type Api {
     """
     where: RouteFilter
   ): RouteConnection!
-  serviceHostname: String
+  serviceUrl: String
   updatedAt: Datetime
 }
 
@@ -19894,7 +19894,7 @@ type PlatformApi {
 
   """Authenticated role the API executes as"""
   roleName: String
-  serviceHostname: String
+  serviceUrl: String
   updatedAt: Datetime
 }
 

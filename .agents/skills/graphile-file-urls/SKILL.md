@@ -9,6 +9,8 @@ metadata:
 
 # File-reference column URLs
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 Source: `graphile/graphile-presigned-url-plugin/src/file-ref-urls.ts`
 (`createFileRefUrlsPlugin`, installed by `PresignedUrlPreset`).
 

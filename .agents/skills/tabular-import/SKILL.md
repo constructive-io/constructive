@@ -9,6 +9,8 @@ metadata:
 
 # Tabular import
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 Source and full API: [`packages/tabular-import`](../../../packages/tabular-import/README.md).
 
 The package is headless with no runtime dependencies. It plans and batches; the

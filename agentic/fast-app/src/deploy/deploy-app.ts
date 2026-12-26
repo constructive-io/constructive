@@ -23,8 +23,10 @@ export type DeployStaticAppOptions = {
   databaseId: string;
   /** Tenant database name. */
   databaseName: string;
-  /** Tenant app data GraphQL endpoint (`api-<db>.<domain>/graphql`). */
+  /** Published tenant app data GraphQL endpoint. */
   dataEndpoint: string;
+  /** Published tenant storage GraphQL endpoint. */
+  storageEndpoint: string;
   /** Tenant app owner bearer token (from `constructive app login`). */
   ownerBearer: string;
   /** Project name used for initial site slug if no site is bound yet. */
@@ -184,6 +186,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
   });
 
   const apiExecutor = createGraphQLExecutor(options.dataEndpoint, options.ownerBearer);
+  const uploadApi = createGraphQLExecutor(options.storageEndpoint, options.ownerBearer);
   const ignore = (logicalPath: string) =>
     logicalPath === '.well-known' || logicalPath.startsWith('.well-known/');
 
@@ -197,6 +200,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
       try {
         deploy = await deploySite({
           api: apiExecutor,
+          uploadApi,
           siteId: site.siteId,
           databaseId: options.databaseId,
           source: resolvedOut,
@@ -222,7 +226,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
       throw new Error('Preview releases require CAS site releases (SiteRelease.commitId) on the target backend.');
     }
     deploy = await deploySiteByRoute({
-      api: apiExecutor,
+      api: uploadApi,
       siteId: site.siteId,
       outDir: resolvedOut,
       dryRun: options.dryRun,

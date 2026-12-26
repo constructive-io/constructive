@@ -7,11 +7,13 @@ import path from 'node:path';
 const mockRequestDatabase = jest.fn();
 const mockFindTicket = jest.fn();
 const mockListOwn = jest.fn();
+const mockFindApis = jest.fn();
 
 jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
     createClient: () => ({
+      api: { findMany: (args: unknown) => ({ unwrap: () => mockFindApis(args) }) },
       mutation: { requestDatabase: (...args: unknown[]) => ({ unwrap: () => mockRequestDatabase(...args) }) },
     }),
   },
@@ -40,7 +42,10 @@ import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { provisionDatabase, provisionDatabaseReady, type ProvisionInput } from '../src/provision-database/provision';
 import { createProvisionDatabaseTool, createReplaceDatabaseTool } from '../src/tools/provision-database';
-import { memoryProjectStore, writeBinding } from './fake-backend';
+import {
+  memoryProjectStore, PUBLISHED_ADMIN_ENDPOINT, PUBLISHED_AUTH_ENDPOINT, PUBLISHED_DATA_ENDPOINT,
+  PUBLISHED_STORAGE_ENDPOINT, publishedApiRows, writeBinding,
+} from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
@@ -106,6 +111,8 @@ beforeEach(() => {
   mockFindTicket.mockReset();
   mockListOwn.mockReset();
   mockListOwn.mockResolvedValue(listed());
+  mockFindApis.mockReset();
+  mockFindApis.mockResolvedValue({ apis: { nodes: publishedApiRows() } });
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
   mockAwaitDataPlane.mockReset();
@@ -664,24 +671,46 @@ describe('the database entry of a binding', () => {
   const storedApi = () => (binding().id ? memoryProjectStore().getProject(binding().id!)?.apis.find((api) => api.network === 'localnet') : undefined);
   const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
 
-  it('stores the four endpoints derived from the control endpoint when a database is provisioned', async () => {
+  it('reads and stores the required and optional published service URLs when a database is provisioned', async () => {
+    const usage = 'https://metering.example.test/query';
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    mockFindApis.mockResolvedValue({ apis: { nodes: [...publishedApiRows(), { name: 'usage', serviceUrl: usage }] } });
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true });
+    expect(mockFindApis).toHaveBeenCalledWith({
+      select: { name: true, serviceUrl: true },
+      where: {
+        databaseId: { equalTo: 'd0000000-0000-4000-8000-000000000001' },
+        isPublished: { equalTo: true },
+      },
+    });
+    expect(mockAwaitDataPlane).toHaveBeenCalledWith(PUBLISHED_DATA_ENDPOINT, expect.any(Object));
     expect(storedApi()).toEqual({
       network: 'localnet',
       app: 'd0000000-0000-4000-8000-000000000001',
       name: 'myapp',
       endpoints: [
-        { name: 'app', kind: 'graphql', url: 'http://api-myapp.localhost:3000/graphql', tags: ['role:data', 'sdk:app'] },
-        { name: 'auth', kind: 'graphql', url: 'http://auth-myapp.localhost:3000/graphql', tags: ['role:auth', 'sdk:auth'] },
-        { name: 'admin', kind: 'graphql', url: 'http://admin-myapp.localhost:3000/graphql', tags: ['role:admin', 'sdk:admin'] },
-        { name: 'storage', kind: 'graphql', url: 'http://storage-myapp.localhost:3000/graphql', tags: ['role:storage'] },
+        { name: 'app', kind: 'graphql', url: PUBLISHED_DATA_ENDPOINT, tags: ['role:data', 'sdk:app'] },
+        { name: 'auth', kind: 'graphql', url: PUBLISHED_AUTH_ENDPOINT, tags: ['role:auth', 'sdk:auth'] },
+        { name: 'admin', kind: 'graphql', url: PUBLISHED_ADMIN_ENDPOINT, tags: ['role:admin', 'sdk:admin'] },
+        { name: 'storage', kind: 'graphql', url: PUBLISHED_STORAGE_ENDPOINT, tags: ['role:storage'] },
+        { name: 'usage', kind: 'graphql', url: usage, tags: ['role:usage'] },
       ],
     });
     expect(existsSync(endpointsPath())).toBe(false);
+  });
+
+  it('leaves the binding untouched when the required APIs have not been published', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    mockFindApis.mockResolvedValue({ apis: { nodes: publishedApiRows().filter((api) => api.name !== 'storage') } });
+
+    const result = await provision('myapp');
+
+    expect(result.failure).toMatchObject({ code: 'binding-not-saved', message: expect.stringContaining('has no published storage endpoint') });
+    expect(storedApi()).toBeUndefined();
+    expect(mockAwaitDataPlane).not.toHaveBeenCalled();
   });
 
   it('refreshes the endpoints when a live binding is kept', async () => {
@@ -690,7 +719,7 @@ describe('the database entry of a binding', () => {
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: true, skipped: true });
-    expect(storedApi()?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('http://api-myapp.localhost:3000/graphql');
+    expect(storedApi()?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe(PUBLISHED_DATA_ENDPOINT);
   });
 
   it('stores one entry for a new database', async () => {
@@ -737,17 +766,17 @@ describe('the database entry of a binding', () => {
     expect(storedApi()?.network).toBe('localnet');
   });
 
-  it('leaves no half binding when the endpoints cannot be derived from the backend host', async () => {
+  it('leaves no half binding when the backend rejects published endpoint lookup', async () => {
     useHost({ backendConfig: () => ({ apiEndpoint: 'http://127.0.0.1:3000/graphql', modulesEndpoint: 'http://127.0.0.1:3000/modules' }) });
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    mockFindApis.mockRejectedValue(new Error('API rows unavailable'));
     const before = memoryProjectStore().listProjects().length;
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: false, code: 'binding-not-saved' });
-    expect(result.details.message).toContain('takes no per-database vhost');
+    expect(result.details.message).toContain('API rows unavailable');
     expect(binding()).not.toHaveProperty('id');
     expect(memoryProjectStore().listProjects()).toHaveLength(before);
   });
 });
-

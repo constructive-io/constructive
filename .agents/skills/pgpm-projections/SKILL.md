@@ -9,6 +9,8 @@ metadata:
 
 # pgpm projections
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 One canonical semantic model, many representations. pgpm normalizes any schema
 source to an **identity-keyed object set** (objects keyed by kind/schema/name,
 ASTs canonicalized — whitespace, statement order, constraint placement, and

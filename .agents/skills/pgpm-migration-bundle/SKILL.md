@@ -9,6 +9,8 @@ metadata:
 
 # PGPM Migration Bundle
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 A **migration bundle** is a portable, content-addressed artifact that fully describes a
 PGPM migration — the change plan, the deploy/revert/verify SQL, and a tamper-evident
 fingerprint — as a single serializable value. It is the "shipping container" that lets a

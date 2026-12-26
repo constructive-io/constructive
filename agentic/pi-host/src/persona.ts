@@ -184,7 +184,7 @@ export function selectPersona(input: SelectPersonaInput): PersonaSelection {
   if (!model) throw new PersonaModelUnresolvedError(persona?.slug ?? '(none)');
 
   const base = persona?.systemPrompt?.trim() || defaultSystemPrompt;
-  const systemPrompt = [base, ...skills.map((skill) => `## ${skill.title}\n\n${skill.body.trim()}`)]
+  const systemPrompt = [base, ENDPOINT_GUIDANCE, ...skills.map((skill) => `## ${skill.title}\n\n${skill.body.trim()}`)]
     .filter(Boolean)
     .join('\n\n');
 
@@ -198,3 +198,10 @@ export function selectPersona(input: SelectPersonaInput): PersonaSelection {
     skills
   };
 }
+
+const ENDPOINT_GUIDANCE = [
+  'For Constructive API work, configure one platform entry URL per environment and discover database and platform URLs via Api.serviceUrl and PlatformApi.serviceUrl in the typed SDK, or _meta.apis (name, url, kind, tags) on a platform-returned tenant URL.',
+  'Never infer endpoint hosts or prefixes, append /graphql, or bake endpoint URLs into .env files, public endpoint variables, or source.',
+  'Use codegen EndpointContext: loadEndpoints() reads /.well-known/constructive/config.json from the site origin (gateway in production, CLI context plugin locally); SSR calls defineEndpoints(context) with the projected infrastructure config value.',
+  'All bucket, object, and site file uploads use storage, not api. Site metadata, releases, previews, and routes use api / routing_public. The static gateway serves public sites, and published site origins join cors_settings in the server CORS policy. Use Authorization bearer tokens cross-origin, or first-party auth routes for cookies.'
+].join(' ');

@@ -8,7 +8,7 @@ import * as path from 'path';
 import { openStore, saveSession, storeDirs } from '../src/account-store';
 import { appAuthEndpoint, appEndpoint, appSignIn, appSignOut } from '../src/app-session';
 import { SignInError } from '../src/auth-error';
-import { addBackend, type BackendConfig, backendFromEndpoints, EndpointError, selectBackend } from '../src/backend-store';
+import { addBackend, backendFromEndpoints, EndpointError, selectBackend } from '../src/backend-store';
 import { sessionToolsHost } from '../src/tools-host';
 
 const DATABASE = { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' };
@@ -21,7 +21,7 @@ let store: ConfigStore;
 let server: http.Server;
 let calls: Call[];
 let password: string;
-let backend: BackendConfig;
+let authEndpoint: string;
 
 beforeEach(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'session-app-'));
@@ -44,7 +44,8 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => server.listen(0, '::', resolve));
   const port = (server.address() as AddressInfo).port;
   const at = (plane: string) => `http://${plane}.localhost:${port}/graphql`;
-  backend = backendFromEndpoints({ api: at('api'), auth: at('auth'), modules: at('modules'), agent: at('agent'), compute: at('compute') });
+  authEndpoint = `http://auth-shop.localhost:${port}/identity`;
+  const backend = backendFromEndpoints({ api: at('api'), auth: at('auth'), modules: at('modules'), agent: at('agent'), compute: at('compute') });
   addBackend(store, backend, 'local');
   selectBackend(store, 'local');
   saveSession(store, { userId: 'person-1', email: 'dev@example.com', accessToken: 'person-token', signedInAt: 1, issuedFor: backend }, 'local');
@@ -60,7 +61,7 @@ const host = () => sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIV
 
 describe('an app sign-in', () => {
   it("signs in to the database's own auth plane, keeps the sign-in only for its owner, and gives its token for that database only", async () => {
-    const session = await appSignIn({ store, context: 'local', backend, database: DATABASE, email: ' buyer@example.com ', password });
+    const session = await appSignIn({ store, context: 'local', authEndpoint, database: DATABASE, email: ' buyer@example.com ', password });
 
     expect(calls).toEqual([{ host: 'auth-shop.localhost', op: 'signIn', bearer: undefined }]);
     expect(session).toMatchObject({ databaseId: DATABASE.id, userId: 'app-user-1', email: 'buyer@example.com' });
@@ -76,24 +77,24 @@ describe('an app sign-in', () => {
   });
 
   it("ends the app's session on its server when it signs out, and then no token is given", async () => {
-    await appSignIn({ store, context: 'local', backend, database: DATABASE, email: 'buyer@example.com', password });
+    await appSignIn({ store, context: 'local', authEndpoint, database: DATABASE, email: 'buyer@example.com', password });
 
-    expect(await appSignOut({ store, context: 'local', backend, databaseId: DATABASE.id })).toBe(true);
+    expect(await appSignOut({ store, context: 'local', authEndpoint, databaseId: DATABASE.id })).toBe(true);
 
     expect(calls.at(-1)).toEqual({ host: 'auth-shop.localhost', op: 'signOut', bearer: 'app-token' });
     expect(await host().previewToken({ databaseId: DATABASE.id, databaseName: DATABASE.name })).toBeNull();
-    expect(await appSignOut({ store, context: 'local', backend, databaseId: DATABASE.id })).toBe(false);
+    expect(await appSignOut({ store, context: 'local', authEndpoint, databaseId: DATABASE.id })).toBe(false);
   });
 
   it('never lends the person app sign-in to an agent host (--as)', async () => {
-    await appSignIn({ store, context: 'local', backend, database: DATABASE, email: 'buyer@example.com', password: 'app-pw' });
+    await appSignIn({ store, context: 'local', authEndpoint, database: DATABASE, email: 'buyer@example.com', password: 'app-pw' });
     const agentHost = sessionToolsHost({ signInHint: 'sign in', context: 'local', env: { CONSTRUCTIVE_STASH_DIR: home } as never, agent: 'helper' });
     expect(await agentHost.previewToken!({ databaseId: DATABASE.id, databaseName: DATABASE.name })).toBeNull();
   });
 
   it('stores nothing when the app refuses the email or the password', async () => {
     password = 'other';
-    await expect(appSignIn({ store, context: 'local', backend, database: DATABASE, email: 'buyer@example.com', password: 'app-pw' })).rejects.toMatchObject({
+    await expect(appSignIn({ store, context: 'local', authEndpoint, database: DATABASE, email: 'buyer@example.com', password: 'app-pw' })).rejects.toMatchObject({
       kind: 'invalid-credentials'
     } satisfies Partial<SignInError>);
     expect(await host().previewToken({ databaseId: DATABASE.id, databaseName: DATABASE.name })).toBeNull();
@@ -101,22 +102,23 @@ describe('an app sign-in', () => {
 });
 
 describe('the endpoints of an app', () => {
-  it('keep the query string of the auth endpoint on the auth plane of the app', () => {
-    const configured = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://auth.example.com/graphql?tenant=a' });
-    expect(appAuthEndpoint(configured, 'shop')).toBe('https://auth-shop.example.com/graphql?tenant=a');
-    expect(appEndpoint(configured, 'shop', 'admin')).toBe('https://admin-shop.example.com/graphql');
+  it('uses the published URLs unchanged', () => {
+    const app = {
+      name: 'shop',
+      endpoints: [
+        { name: 'auth', url: 'https://identity.example.test/tenant/sign-in', kind: 'graphql' },
+        { name: 'admin', url: 'https://accounts.example.test/manage', kind: 'graphql' }
+      ]
+    };
+    expect(appAuthEndpoint(app)).toBe('https://identity.example.test/tenant/sign-in');
+    expect(appEndpoint(app, 'admin')).toBe('https://accounts.example.test/manage');
   });
 
-  it.each(['api', 'auth', 'admin', 'usage', 'storage'] as const)('refuse the %s plane of a backend on bare localhost, whose derived host is not this machine', (plane) => {
-    const bare = 'http://localhost:3000/graphql';
-    const local = backendFromEndpoints({ api: bare, auth: bare, modules: bare, agent: bare, compute: bare });
-    expect(() => appEndpoint(local, 'shop', plane)).toThrow(EndpointError);
+  it.each(['app', 'auth', 'admin', 'usage', 'storage'] as const)('does not guess a missing %s endpoint', (plane) => {
+    expect(() => appEndpoint({ name: 'shop', endpoints: [] }, plane)).toThrow(EndpointError);
   });
 
-  it('refuse a backend on an IP address, which has no host label to replace', () => {
-    const ip = 'http://127.0.0.1:3000/graphql';
-    const local = backendFromEndpoints({ api: ip, auth: ip, modules: ip, agent: ip, compute: ip });
-    expect(() => appEndpoint(local, 'shop', 'api')).toThrow(EndpointError);
-    expect(() => appAuthEndpoint(local, 'shop')).toThrow(EndpointError);
+  it('rejects an unsafe published URL', () => {
+    expect(() => appAuthEndpoint({ name: 'shop', endpoints: [{ name: 'auth', kind: 'graphql', url: 'ftp://example.test' }] })).toThrow(EndpointError);
   });
 });

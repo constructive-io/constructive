@@ -5,6 +5,8 @@ description: SDK guide for the plan cascade system — how to configure plans, l
 
 # Plan Cascade: SDK & Configuration Guide
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 When an entity subscribes to a plan, a database trigger atomically cascades
 the plan's configuration into three subsystems: **limits**, **billing quotas**,
 and **feature flags**. This document covers how to configure and use this

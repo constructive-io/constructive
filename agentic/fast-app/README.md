@@ -11,6 +11,14 @@ Host-neutral fast-app kit shared across the Constructive CLI (`@constructive-io/
 
 ## App builder phases
 
+Use the host's published API records, never a hostname pattern. Static
+apps call generated `loadEndpoints()` to load the same-origin gateway config
+at `/.well-known/constructive/config.json`; the dev plugin serves that path
+from the CLI context. SSR calls `defineEndpoints(context)` with the projected
+`EndpointContext`. Do not write endpoints into app env files or source. Send
+object, bucket, and site file uploads to `storage`, not to the site metadata
+and release API. See the [endpoint and CORS rules](../../.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 - **Plan:** Use `planAppSpec` for a new app or `planAppUpdate` with a rendered view and the current live model for an existing app. `resolveAppPlan` selects only the destructive changes explicitly approved by the caller and preserves declined removals in the resulting spec.
 - **Build:** Pass the resolved spec and approved calls to `generateApp` using its `schema` option, or use `applyAppSchema` separately. The host supplies the authenticated mutation and metadata readers. Calls run once, in order, and generation waits for the API to expose their changes. Database bindings, approval UI, and credentials stay with the host.
 - **Verify:** Use `verifyApp` with its own ephemeral server or supply `devServer` for an existing preview. If the host supplies a restart callback, verification retries only the routes that returned 404, after one restart. The host still owns the preview lifecycle.

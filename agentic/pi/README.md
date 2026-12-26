@@ -107,9 +107,10 @@ Injected variables carry a `CONSTRUCTIVE_` prefix; the bare names are also accep
 | --- | --- | --- |
 | `CONSTRUCTIVE_ACCESS_TOKEN` | injected contexts only | project data-plane key |
 | `CONSTRUCTIVE_DATABASE_ID` | yes | bound database |
-| `CONSTRUCTIVE_DATABASE_NAME` | no | derives the per-db data endpoint |
-| `CONSTRUCTIVE_API_ENDPOINT` | no | data-plane api pin |
-| `CONSTRUCTIVE_MODULES_ENDPOINT` | no | data-plane modules pin |
+| `CONSTRUCTIVE_DATABASE_NAME` | no | database name if not supplied by the backend |
+| `CONSTRUCTIVE_DATA_ENDPOINT` | injected contexts only | exact published tenant app URL |
+| `CONSTRUCTIVE_API_ENDPOINT` | no | exact platform entry URL, supplied by the host |
+| `CONSTRUCTIVE_MODULES_ENDPOINT` | no | exact published platform modules URL |
 | `CONSTRUCTIVE_OWNER_ID` | no | owner fallback when the probe omits it |
 
 Endpoint pins from an injected source apply to the **data plane only**. The control plane (binding probe, schema resolution, blueprint/schema tools) always uses the host's `backendConfig()` and the account bearer, and a project folder has no pins at all, so an untrusted cloned project cannot redirect either plane.
@@ -131,6 +132,10 @@ For local development, the cold path and the warm pool depend on the backend's j
 | `dataAuthBroker?` | remembers per-database end-user tokens across calls |
 | `previewToken?()` | harvest an end-user token from the host's app preview |
 | `dataTokenSkewMs?` | treat tokens expiring within this window as expired |
+
+## Endpoint discovery
+
+Use the configured platform entry URL and the generated SDK to read `Api.serviceUrl` and `PlatformApi.serviceUrl`. Use published URLs as-is; a tenant app or script can read `_meta.apis` from an already published tenant URL. Apps consume the generated `EndpointContext` rather than writing endpoints into env files or code. See the [endpoint, storage, and CORS rules](../../.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
 ## Related
 

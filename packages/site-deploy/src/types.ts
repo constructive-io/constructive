@@ -114,8 +114,10 @@ export type PutObject = (
 ) => Promise<void>;
 
 export interface DeploySiteOptions {
-  /** Executor for the site API target (site uploads, releases, and previews). */
+  /** Executor for site releases and previews. */
   api: GraphQLExecutor;
+  /** Executor for upload tickets and confirmation on the published storage API. */
+  uploadApi: GraphQLExecutor;
   /** The site to deploy to. */
   siteId: string;
   /**

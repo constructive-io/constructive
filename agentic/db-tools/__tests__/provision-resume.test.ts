@@ -12,6 +12,7 @@ jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
     createClient: () => ({
+      api: { findMany: () => ({ unwrap: async () => ({ apis: { nodes: publishedApiRows() } }) }) },
       mutation: { requestDatabase: (...args: unknown[]) => ({ unwrap: () => mockRequestDatabase(...args) }) },
     }),
   },
@@ -35,7 +36,7 @@ import { awaitDataPlane, probeDatabase } from '../src/db-probe';
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { createProvisionDatabaseTool, createReplaceDatabaseTool } from '../src/tools/provision-database';
-import { memoryProjectStore, testEndpointHost } from './fake-backend';
+import { memoryProjectStore, publishedApiRows, testEndpointHost } from './fake-backend';
 import { writeBinding } from './fake-backend';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;

@@ -570,10 +570,10 @@ describe('signOut', () => {
     expect(auth.calls).toEqual([]);
   });
 
-  it('says nothing is signed in where only CONSTRUCTIVE_API_ENDPOINT names another backend, and keeps the stored session', async () => {
+  it('rejects an incomplete endpoint override and keeps the stored session', async () => {
     selectBackend(store, addBackend(store, auth.backend()).name);
     saveSession(store, session());
-    await expect(out({ CONSTRUCTIVE_API_ENDPOINT: 'https://api.example.com/graphql' })).resolves.toEqual({ kind: 'not-signed-in', context: null });
+    await expect(out({ CONSTRUCTIVE_API_ENDPOINT: 'https://api.example.com/graphql' })).rejects.toThrow('CONSTRUCTIVE_AUTH_ENDPOINT');
     expect(store.getCredentials(auth.context())).not.toBeNull();
     expect(auth.calls).toEqual([]);
   });
@@ -581,7 +581,15 @@ describe('signOut', () => {
   it('removes nothing for a session from the environment, and leaves the stored one alone', async () => {
     selectBackend(store, addBackend(store, auth.backend()).name);
     saveSession(store, session());
-    const env = { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: 'https://api.example.com/graphql' };
+    const env = {
+      CONSTRUCTIVE_USER_ID: 'env-user',
+      CONSTRUCTIVE_ACCESS_TOKEN: 'env-token',
+      CONSTRUCTIVE_API_ENDPOINT: 'https://records.example.com/api',
+      CONSTRUCTIVE_AUTH_ENDPOINT: 'https://identity.example.com/auth',
+      CONSTRUCTIVE_MODULES_ENDPOINT: 'https://services.example.com/modules',
+      CONSTRUCTIVE_AGENT_ENDPOINT: 'https://services.example.com/agent',
+      CONSTRUCTIVE_COMPUTE_ENDPOINT: 'https://services.example.com/compute'
+    };
     await expect(out(env)).resolves.toEqual({ kind: 'from-environment' });
     expect(store.getCredentials(auth.context())).not.toBeNull();
     expect(auth.calls).toEqual([]);

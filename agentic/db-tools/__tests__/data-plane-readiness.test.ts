@@ -10,6 +10,7 @@ jest.mock('@constructive-io/sdk', () => ({
   api: {
     FetchAdapter: jest.fn(),
     createClient: (config: unknown) => ({
+      api: { findMany: () => ({ unwrap: async () => ({ apis: { nodes: publishedApiRows() } }) }) },
       database: jest.requireActual('@constructive-io/sdk').api.createClient(config).database,
       mutation: {
         requestDatabase: (...args: unknown[]) => ({ unwrap: () => mockRequestDatabase(...args) }),
@@ -46,7 +47,7 @@ import { type HttpGraphQLResponse, NoAnswerError, postGraphQL, withRequestSignal
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { provisionFromTool } from '../src/provision-database/provision';
-import { memoryProjectStore, testEndpointHost } from './fake-backend';
+import { memoryProjectStore, publishedApiRows, testEndpointHost } from './fake-backend';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
 

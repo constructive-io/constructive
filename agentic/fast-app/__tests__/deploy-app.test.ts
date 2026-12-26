@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { deploySite, type GraphQLExecutor } from '@constructive-io/site-deploy';
+import { deploySite } from '@constructive-io/site-deploy';
 
 import type { AuthSite } from '../src/deploy/auth-site';
 import { deployStaticApp } from '../src/deploy/deploy-app';
+import { createGraphQLExecutor } from '../src/graphql';
 
 jest.mock('@constructive-io/site-deploy', () => ({ deploySite: jest.fn() }));
 jest.mock('../src/deploy/auth-site-gql', () => ({ authSiteApi: jest.fn() }));
@@ -19,13 +20,14 @@ jest.mock('../src/deploy/auth-site', () => ({
   })
 }));
 jest.mock('../src/graphql', () => ({
-  createGraphQLExecutor: (): GraphQLExecutor => async () => ({ __type: { fields: [{ name: 'commitId' }] } })
+  createGraphQLExecutor: jest.fn(() => async () => ({ __type: { fields: [{ name: 'commitId' }] } }))
 }));
 
 describe('deployStaticApp live verification', () => {
   let outDir: string;
 
   beforeEach(() => {
+    jest.clearAllMocks();
     outDir = mkdtempSync(path.join(os.tmpdir(), 'fast-app-deploy-'));
     writeFileSync(path.join(outDir, 'index.html'), '<h1>Demo</h1>');
   });
@@ -60,9 +62,19 @@ describe('deployStaticApp live verification', () => {
       databaseId: 'db-1',
       databaseName: 'demo',
       dataEndpoint: 'https://api.example.test/graphql',
+      storageEndpoint: 'https://uploads.example.test/tickets',
       ownerBearer: 'test'
     });
 
+    const executors = jest.mocked(createGraphQLExecutor);
+    expect(executors.mock.calls).toEqual([
+      ['https://api.example.test/graphql', 'test'],
+      ['https://uploads.example.test/tickets', 'test']
+    ]);
+    expect(deploySite).toHaveBeenCalledWith(expect.objectContaining({
+      api: executors.mock.results[0].value,
+      uploadApi: executors.mock.results[1].value
+    }));
     expect(fetch).toHaveBeenCalledTimes(verify ? 1 : 0);
     expect(result.liveCheck).toEqual(verify ? { url: 'https://demo.example.test', ok: true, status: 200 } : undefined);
   });

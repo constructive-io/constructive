@@ -19,7 +19,6 @@ import {
   agentSession,
   type AgentUnusableReason,
   type BackendConfig,
-  backendFromEndpoints,
   checkAgentName,
   checkContextName,
   clearSignInChallenge,
@@ -41,6 +40,7 @@ import {
   type PersonSession,
   type Plane,
   PLANES,
+  OPTIONAL_PLATFORM_PLANES,
   resendConfirmation,
   type ResolvedAgentSession,
   resolveSession,
@@ -374,7 +374,7 @@ const PLANE_FLAG: Record<Exclude<Plane, 'api'>, string> = {
 
 /**
  * The step that makes an incomplete or invalid context usable: `context add` under the same name, keeping every plane
- * it has but the `invalid` one, and a placeholder for that plane and for each plane the api host cannot derive.
+ * it has but the `invalid` one, and a placeholder for each missing endpoint.
  * Without a stored api endpoint, removing it is the only fix.
  */
 export function repairStep(store: ConfigStore, name: string, next: NextBuilder, invalid?: Plane): NextStep {
@@ -382,21 +382,13 @@ export function repairStep(store: ConfigStore, name: string, next: NextBuilder, 
   const api = targets?.api?.endpoint;
   if (!api) return next(['context', 'remove', name], 'The context has no api endpoint to repair it from');
   const why = invalid ? `The ${invalid} endpoint of the context cannot be used; this rewrites every plane` : 'The context lacks a plane; this rewrites them all';
-  if (invalid === 'api') return next(['context', 'add', placeholder('url'), '--name', name], why);
-  let derived: BackendConfig | null = null;
-  try {
-    derived = backendFromEndpoints({ api });
-  } catch {
-    derived = null;
-  }
   const flags = PLANES.filter((plane): plane is Exclude<Plane, 'api'> => plane !== 'api').flatMap((plane): NextWord[] => {
     if (plane === invalid) return [PLANE_FLAG[plane], placeholder('url')];
-    const derivedValue = derived?.[`${plane}Endpoint` as keyof BackendConfig];
-    const stored = targets?.[plane]?.endpoint;
-    if (stored && stored !== derivedValue) return [PLANE_FLAG[plane], stored];
-    return !stored && !derivedValue ? [PLANE_FLAG[plane], placeholder('url')] : [];
+    return [PLANE_FLAG[plane], targets?.[plane]?.endpoint ?? placeholder('url')];
   });
-  return next(['context', 'add', api, '--name', name, ...flags], why);
+  for (const plane of OPTIONAL_PLATFORM_PLANES) if (targets?.[plane]?.endpoint) flags.push(`--${plane}-endpoint`, targets[plane].endpoint);
+  if (targets?.site?.endpoint) flags.push('--site-origin', targets.site.endpoint);
+  return next(['context', 'add', invalid === 'api' ? placeholder('url') : api, '--name', name, ...flags], why);
 }
 
 /** What happened to the API key of a removed session, in words. */
@@ -531,8 +523,8 @@ export function planAccount(session: Session): PlanAccount {
   };
 }
 
-const LOGIN_TO_BACKEND = (next: NextBuilder, interactive: boolean): NextStep =>
-  next(['login', '--api-endpoint', placeholder('url'), '--email', placeholder('email'), ...passwordWords(interactive)], 'Choose a backend and sign in');
+const CONFIGURE_BACKEND = (next: NextBuilder): NextStep =>
+  next(['context', 'add', '--help'], 'Configure a backend with its exact published endpoint URLs');
 
 /**
  * The steps that give the session a usable credential. Under `--as` they act
@@ -557,9 +549,8 @@ export function signInSteps(session: Session): NextStep[] {
     return [repairStep(session.store, state.context, session.next, state.plane)];
   case 'no-backend':
     return [
-      LOGIN_TO_BACKEND(session.next, session.interactive),
-      session.next(['login', '--api-endpoint', placeholder('url'), '--browser'], 'Or sign in through your browser (for example with Google)', AS_PERSON),
-      session.next(['env', 'set', placeholder('domain-or-name')], 'Or set a default environment once so subsequent commands need no --api-endpoint')
+      CONFIGURE_BACKEND(session.next),
+      session.next(['env', 'set', placeholder('name')], 'Or select a configured backend environment')
     ];
   case 'issuer-mismatch':
   case 'signed-out':
@@ -1058,7 +1049,7 @@ export const FAILURE_NEXT: Record<ToolFailureCode, (ctx: CommandContext, failure
   'step-up-required': signIn('Sign in again: this change needs a fresh sign-in'),
   'app-signed-out': (ctx) => appSignInSteps(ctx, undefined, "Sign in to the app with the person's own email and password, for a database they created"),
   'not-bound': steps(DB_USE, DB_LIST),
-  'no-backend': (ctx) => [LOGIN_TO_BACKEND((words, why) => ctx.next(words, why), ctx.interactive)],
+  'no-backend': (ctx) => [CONFIGURE_BACKEND((words, why) => ctx.next(words, why))],
   'missing-credentials': steps(DB_USE, DB_LIST),
   'backend-unreachable': steps(STATUS),
   'backend-error': steps(),
@@ -1224,8 +1215,8 @@ export function signInFailed(
     hint = 'Pass a valid provider slug with --provider <slug>, or omit --provider to use the default browser provider.';
   } else if (isBrowser && error.kind === 'invalid-credentials') {
     hint = 'The browser sign-in handoff expired or was rejected. Retry the browser sign-in command in your terminal.';
-  } else if (isBrowser && error.kind === 'refused' && /hosted web origin|api\.<domain>|standard Constructive/i.test(error.message)) {
-    hint = 'Browser sign-in requires a standard Constructive backend (api.<domain>). For a custom endpoint, sign in with --email and --password-stdin.';
+  } else if (isBrowser && error.kind === 'refused' && /configured sign-in site origin/i.test(error.message)) {
+    hint = 'Configure the sign-in site origin or sign in with --email and --password-stdin.';
   } else if (forgotten) {
     hint = `${failure.hint} ${forgotten.hint}`;
   } else {

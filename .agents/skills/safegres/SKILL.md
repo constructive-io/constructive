@@ -9,6 +9,8 @@ metadata:
 
 # safegres — Postgres RLS Security Scanner
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 safegres is a **scanner**. Point it at a live PostgreSQL database and it reports on grants, RLS enforcement, policy coverage, and risky SQL policy patterns, then rolls the findings into a config-driven 0–100 score (with a letter grade) scoped to the API surface the app actually exposes.
 
 **Package:** `safegres` ([npm](https://www.npmjs.com/package/safegres)) — source at `packages/safegres` in this monorepo.

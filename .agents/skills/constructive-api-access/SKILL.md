@@ -11,6 +11,35 @@ metadata:
 Every call to a Constructive GraphQL API goes through one of two lanes.
 **Anything in between is not allowed.**
 
+## Endpoint discovery and storage
+
+- Configure one platform entry URL per environment. From that entry, platform
+  tooling uses the generated typed SDK to read `Api.serviceUrl` for database
+  APIs and `PlatformApi.serviceUrl` for platform APIs. Use the returned URLs
+  unchanged. Never pattern-match or construct hostnames (including `api-`,
+  `auth-`, `admin-`, or `storage-` prefixes), guess a URL, or append
+  `/graphql`. Treat missing required endpoints as configuration errors.
+- A running app or script with one tenant URL already returned by the platform
+  can discover its other APIs through `_meta { apis { name url kind tags } }`
+  on that URL, using the supported metadata client rather than a custom query.
+- Codegen's `EndpointContext` is the single client contract. Static apps call
+  generated `loadEndpoints()` to fetch `/.well-known/constructive/config.json`
+  from their own origin. The static gateway serves it from database rows with
+  `ETag` and `Cache-Control: no-cache`. SSR receives a single projected
+  `EndpointContext` environment value from the infrastructure config store and
+  passes it to generated `defineEndpoints(context)`. A local-dev plugin serves
+  the same path from the CLI context. Never bake API URLs into `.env*`,
+  `NEXT_PUBLIC_*ENDPOINT`, `VITE_*ENDPOINT`, or source files.
+- All object storage, bucket management, and file uploads, including
+  `uploadSiteFiles`, go to the dedicated `storage` API. Keep
+  `constructive_storage_public` off the main `api`. Site metadata, releases,
+  previews, and routes belong to the site control plane (`api` /
+  `routing_public`); the static gateway serves public site hosts.
+- The server computes allowed `corsOrigins` as the union of `cors_settings`
+  and the origins of the database's published sites. Cross-origin static apps
+  send bearer tokens in `Authorization`; use first-party auth routes if
+  cookies are needed.
+
 ## Pick the lane
 
 Ask: **are the tables and fields known when the code is written?**

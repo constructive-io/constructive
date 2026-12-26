@@ -24,7 +24,7 @@ export const DEFAULT_PROVISION_PRESET = PresetB2bStorage.name;
 
 /**
  * Provision overlay that enables tenant-side static site hosting (`sitesProvisionStaticSite`
- * and immutable CAS releases on `api-<db>`). Keeps default `db create` on the fast `b2b:storage`
+ * and immutable CAS releases). Keeps default `db create` on the fast `b2b:storage`
  * warm pool unless `--with-site` or an app workflow requests site hosting.
  */
 export const SITE_HOSTING_MODULES: ProvisionModule[] = [

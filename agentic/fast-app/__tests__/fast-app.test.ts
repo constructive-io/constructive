@@ -22,6 +22,7 @@ import {
   doctorReport,
   ensureAppOrigins,
   ensureAuthSite,
+  generateApp,
   initAppProject,
   listAppFrameworks,
   listCuratedBlueprints,
@@ -39,7 +40,6 @@ import {
   tryDownloadReleaseArchive,
   unpackTemplateTarball,
   withProjectLock,
-  writeAppEnvLocal,
   writeBuildRecord
 } from '../src';
 
@@ -356,22 +356,13 @@ describe('@agentic-kit/fast-app', () => {
     });
   });
 
-  describe('project state, locking, env, and route discovery', () => {
-    it('persists build checkpoints, writes .env.local without secrets, discovers routes, and enforces project lock', async () => {
+  describe('project state, locking, and route discovery', () => {
+    it('persists build checkpoints, discovers routes, and enforces project lock', async () => {
       writeBuildRecord(tmp, { databaseName: 'mydb', steps: { init: 'done' } });
       writeBuildRecord(tmp, { siteUrl: 'http://app.localhost', steps: { deploy: 'done' } });
       const rec = readBuildRecord(tmp);
       expect(rec?.databaseName).toBe('mydb');
       expect(rec?.steps).toEqual({ init: 'done', deploy: 'done' });
-
-      const envFile = writeAppEnvLocal(tmp, {
-        databaseName: 'mydb',
-        appEndpoint: 'http://api-mydb.localhost/graphql',
-        authEndpoint: 'http://auth-mydb.localhost/graphql'
-      });
-      const envText = readFileSync(envFile, 'utf8');
-      expect(envText).toContain('NEXT_PUBLIC_APP_ENDPOINT=http://api-mydb.localhost/graphql');
-      expect(envText).not.toContain('Bearer');
 
       mkdirSync(path.join(tmp, 'packages', 'app', 'src', 'app', '(app)', 'tasks', '[id]'), { recursive: true });
       mkdirSync(path.join(tmp, 'packages', 'app', 'src', 'app', 'sign-in'), { recursive: true });
@@ -934,7 +925,7 @@ describe('@agentic-kit/fast-app', () => {
       expect(detectAppOutDir(tanstackDir)).toBe('dist');
     });
 
-    it('writes VITE_ env vars and discovers STATIC_ROUTES for Vite/TanStack apps', () => {
+    it('does not write .env.local during generation and discovers STATIC_ROUTES for Vite/TanStack apps', async () => {
       const appDir = path.join(tmp, 'packages', 'app');
       mkdirSync(path.join(appDir, 'src'), { recursive: true });
       writeFileSync(
@@ -946,15 +937,17 @@ describe('@agentic-kit/fast-app', () => {
         'export const STATIC_ROUTES: readonly string[] = [\n  \'/\',\n  \'/deals\',\n  \'/deals/view\',\n  \'/sign-in\'\n];\n'
       );
 
-      const envFile = writeAppEnvLocal(tmp, {
-        databaseName: 'crm',
-        appEndpoint: 'http://api-crm.localhost/graphql',
-        authEndpoint: 'http://auth-crm.localhost/graphql'
+      await generateApp(tmp, {
+        endpoints: {
+          databaseName: 'crm',
+          appEndpoint: 'https://records.example.test/query',
+          authEndpoint: 'https://identity.example.test/query'
+        },
+        skipMetaFetch: true,
+        skipCodegen: true,
+        skipResources: true
       });
-      const envText = readFileSync(envFile, 'utf8');
-      expect(envText).toContain('VITE_APP_ENDPOINT=http://api-crm.localhost/graphql');
-      expect(envText).toContain('VITE_AUTH_ENDPOINT=http://auth-crm.localhost/graphql');
-      expect(envText).not.toContain('NEXT_PUBLIC_');
+      expect(existsSync(path.join(appDir, '.env.local'))).toBe(false);
 
       const routes = discoverAppRoutes(tmp);
       expect(routes).toEqual(expect.arrayContaining(['/', '/deals', '/deals/view', '/sign-in', '/access', '/account']));

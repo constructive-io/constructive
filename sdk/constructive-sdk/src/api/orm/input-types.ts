@@ -252,7 +252,7 @@ export interface Api {
   name?: string | null;
   /** Authenticated role the API executes as */
   roleName?: string | null;
-  serviceHostname?: string | null;
+  serviceUrl?: string | null;
   updatedAt?: string | null;
 }
 /** Join table linking API surfaces to the metaschema schemas they expose */
@@ -948,7 +948,7 @@ export interface PlatformApi {
   name?: string | null;
   /** Authenticated role the API executes as */
   roleName?: string | null;
-  serviceHostname?: string | null;
+  serviceUrl?: string | null;
   updatedAt?: string | null;
 }
 /** Join table linking API surfaces to the metaschema schemas they expose */
@@ -2618,7 +2618,7 @@ export type ApiSelect = {
   isPublished?: boolean;
   name?: boolean;
   roleName?: boolean;
-  serviceHostname?: boolean;
+  serviceUrl?: boolean;
   updatedAt?: boolean;
   apiSetting?: {
     select: ApiSettingSelect;
@@ -3699,7 +3699,7 @@ export type PlatformApiSelect = {
   isPublished?: boolean;
   name?: boolean;
   roleName?: boolean;
-  serviceHostname?: boolean;
+  serviceUrl?: boolean;
   updatedAt?: boolean;
   platformApiSettingByApiId?: {
     select: PlatformApiSettingSelect;

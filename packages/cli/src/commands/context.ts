@@ -14,6 +14,8 @@ import {
   listBackends,
   listEnvironmentProfiles,
   OVERRIDE_ENV_VARS,
+  OPTIONAL_PLATFORM_PLANES,
+  type OptionalPlatformPlane,
   type Plane,
   readBackend,
   removeBackend,
@@ -108,7 +110,7 @@ function unknownContext(store: ConfigStore, name: string, ctx: CommandContext): 
   return new CliError<CliCode>({
     code: 'not-found',
     message: `There is no backend context named "${safeName}". Known contexts: ${known.join(', ') || '(none)'}.`,
-    hint: `Pass a stored context name, a domain (for example example.com), or an API/app URL.${available}`,
+    hint: `Pass a stored context or profile name.${available}`,
     next: [ctx.next(['env'], 'List stored contexts and available environments', { drop: ['--context'] })]
   });
 }
@@ -131,7 +133,8 @@ const TARGET_USE_INPUT = z.object({
   name: z
     .string()
     .regex(/\S/, 'must not be blank')
-    .describe('Stored context name, localnet, environments.json profile, bare domain (example.com), or API/app URL')
+    .refine((value) => !/^\.{1,2}(?:[/\\]|$)/.test(value.trim()), 'must be a valid context name')
+    .describe('Stored context name or configured environments.json profile')
 });
 
 const contextList: ReadCommand<InputSchema, ContextRow[]> = {
@@ -160,7 +163,7 @@ const contextList: ReadCommand<InputSchema, ContextRow[]> = {
 export const ENDPOINT = { format: 'uri', pattern: '^\\s*[Hh][Tt][Tt][Pp][Ss]?://[^\\s/?#]' };
 
 const PLANE_INPUT = (plane: Plane) =>
-  z.string().optional().meta({ ...ENDPOINT, description: `The ${plane} GraphQL endpoint. Default: derived from an api endpoint whose host starts with "api." (api.example.com gives ${plane}.example.com)` });
+  z.string().optional().meta({ ...ENDPOINT, description: `The published ${plane} GraphQL URL` });
 
 /** Why an endpoint cannot be one, in words that do not repeat it. */
 const ENDPOINT_WORDS: Record<EndpointProblem, string> = {
@@ -168,7 +171,8 @@ const ENDPOINT_WORDS: Record<EndpointProblem, string> = {
   scheme: 'must be an http or https URL',
   insecure: 'must use https; plain http is accepted only for this machine (localhost)',
   userinfo: 'must not hold a user name or password; sign in with email and password instead',
-  'not-derivable': 'give every plane endpoint (--auth-endpoint, --modules-endpoint, --agent-endpoint and --compute-endpoint): they are derived only from an api endpoint whose host starts with "api."'
+  'unsafe-url': 'must not use a trailing-dot hostname, query string, or fragment',
+  'missing-endpoint': 'give the exact published endpoint URL'
 };
 
 /** Refuses the input, on the flag of the plane, when `check`, an endpoint check of the session package, throws. */
@@ -186,20 +190,22 @@ const OTHER_PLANES = ['auth_endpoint', 'modules_endpoint', 'agent_endpoint', 'co
 const ContextAddInput = z
   .object({
     api_endpoint: z.string().meta({ ...ENDPOINT, description: 'The api GraphQL endpoint, for example https://api.example.com/graphql. https, or http for localhost' }),
-    name: contextNameInput().optional().describe('Name of the context. Default: the api host without its leading "api."'),
+    name: contextNameInput().optional().describe('Name of the context. Default: the api host'),
     use: z.boolean().optional().describe('Also make this context active right away'),
     auth_endpoint: PLANE_INPUT('auth'),
     modules_endpoint: PLANE_INPUT('modules'),
     agent_endpoint: PLANE_INPUT('agent'),
-    compute_endpoint: PLANE_INPUT('compute')
+    compute_endpoint: PLANE_INPUT('compute'),
+    ...Object.fromEntries(OPTIONAL_PLATFORM_PLANES.map((plane) => [`${plane}_endpoint`, z.string().optional().describe(`The published ${plane} GraphQL URL`)])) as Record<`${OptionalPlatformPlane}_endpoint`, z.ZodOptional<z.ZodString>>,
+    site_origin: z.string().optional().describe('The hosted sign-in site origin for browser login')
   })
   .superRefine((input, ctx) => refuseEndpoints(ctx, () => backendOf(input)))
-  .meta({ anyOf: [{ properties: { api_endpoint: { pattern: '^\\s*[Hh][Tt][Tt][Pp][Ss]?://[Aa][Pp][Ii]\\.' } } }, { required: [...OTHER_PLANES] }] });
+  .meta({ required: ['api_endpoint', ...OTHER_PLANES] });
 
-type ContextAddValues = { api_endpoint: string } & Partial<Record<(typeof OTHER_PLANES)[number], string>>;
+type ContextAddValues = { api_endpoint: string } & Partial<Record<(typeof OTHER_PLANES)[number] | `${OptionalPlatformPlane}_endpoint` | 'site_origin', string>>;
 
 const backendOf = (input: ContextAddValues) =>
-  backendFromEndpoints({ api: input.api_endpoint, auth: input.auth_endpoint, modules: input.modules_endpoint, agent: input.agent_endpoint, compute: input.compute_endpoint });
+  backendFromEndpoints({ ...Object.fromEntries(OPTIONAL_PLATFORM_PLANES.map((plane) => [plane, input[`${plane}_endpoint`]])), api: input.api_endpoint, auth: input.auth_endpoint, modules: input.modules_endpoint, agent: input.agent_endpoint, compute: input.compute_endpoint, siteOrigin: input.site_origin });
 
 /** The steps that delete each agent of a context, as the person: deleting one needs the sign-in, so they come first. */
 const agentDeleteSteps = (context: string, agents: string[], ctx: CommandContext) =>
@@ -237,22 +243,19 @@ const contextAdd: ImmediateCommand<typeof ContextAddInput, ContextRow> = {
   name: 'context add',
   summary: 'Add a backend context',
   description:
-    'Stores the backend under the name of its domain (api.example.com is "example.com"), or under --name. ' +
-    'The auth, modules, agent and compute endpoints are derived from an api endpoint whose host starts with "api."; for any other host, give each with its flag. ' +
+    'Stores the backend under the name of its API host, or under --name. Supply the exact URL of each required plane. ' +
     'A context of the same name is replaced and keeps its session; a context that holds a session other endpoints issued is left as it is, until you sign out of it. ' +
-    'It does not make the context active unless --use is given (or use login --api-endpoint <url> to add, activate, and sign in in one step).',
+    'It does not make the context active unless --use is given.',
   effect: 'write',
   immediate: true,
   input: ContextAddInput,
   positionals: ['api_endpoint'],
   examples: [
-    { command: `${CLI_NAME} context add https://api.example.com/graphql` },
-    { command: `${CLI_NAME} context add https://api.example.com/graphql --use`, description: 'Add the backend and make it active in one step' },
     {
       command:
         `${CLI_NAME} context add https://example.com/api/graphql --name dev --auth-endpoint https://example.com/auth/graphql ` +
         '--modules-endpoint https://example.com/modules/graphql --agent-endpoint https://example.com/agent/graphql --compute-endpoint https://example.com/compute/graphql',
-      description: 'A backend whose host cannot derive the other planes'
+      description: 'Store explicit endpoints for the backend'
     }
   ],
   run(input, ctx) {
@@ -293,7 +296,7 @@ function activateEnvironmentTarget(
       throw new CliError<CliCode>({
         code: 'invalid-input',
         message: error.message,
-        hint: 'Pass a stored context name, a domain (for example example.com), localnet, or an API/app URL.',
+        hint: 'Pass a stored context or profile name.',
         exitCode: ExitCode.usage,
         details: { flag }
       });
@@ -347,7 +350,7 @@ const contextUse: ImmediateCommand<typeof TARGET_USE_INPUT, ContextRow> = {
   name: 'context use',
   summary: 'Switch the active context',
   description:
-    'Switches the active backend context in your store. Accepts a stored context name, localnet, a profile from environments.json, a domain (example.com expands to https://api.example.com/graphql and stores it automatically), or an API/app URL.',
+    'Switches the active backend context in your store. Accepts a stored context name or an explicit profile from environments.json.',
   effect: 'write',
   immediate: true,
   input: TARGET_USE_INPUT,
@@ -383,7 +386,7 @@ export interface EnvListEntry {
   stored: boolean;
   signedIn: boolean;
   apiEndpoint?: string;
-  source: 'context' | 'environments-file' | 'well-known';
+  source: 'context' | 'environments-file';
   status?: ContextRow['status'];
 }
 
@@ -410,7 +413,7 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
   effect: 'read',
   examples: [
     { command: `${CLI_NAME} env` },
-    { command: `${CLI_NAME} env set example.com`, description: 'Switch to https://api.example.com/graphql once for all subsequent commands' }
+    { command: `${CLI_NAME} env set example.com`, description: 'Select the example.com profile for subsequent commands' }
   ],
   run(_input, ctx) {
     personOnly(ctx, 'env');
@@ -489,7 +492,7 @@ const envShow: ReadCommand<InputSchema, EnvStatusData> = {
       : '';
     const dropContext = { drop: ['--context'] };
     const next: NextStep[] = active.source === 'none'
-      ? [ctx.next(['env', 'set', { placeholder: 'domain-or-name' }], 'Choose a backend environment once so subsequent commands need no --api-endpoint', dropContext)]
+      ? [ctx.next(['env', 'set', { placeholder: 'name' }], 'Choose a configured backend environment', dropContext)]
       : !active.signedIn && active.source === 'context' && currentRow
         ? nextFor(store, currentRow, ctx)
         : !active.signedIn
@@ -510,7 +513,7 @@ const EnvSetInput = z.object({
   target: z
     .string()
     .min(1)
-    .describe('Environment name, domain, or URL (for example example.com, https://app.example.com, https://api.example.com/graphql, localnet, or a stored context name)'),
+    .describe('Stored context or environment profile name'),
   name: contextNameInput().optional().describe('Optional alias name to save this environment under (for example staging)')
 });
 
@@ -519,14 +522,13 @@ const envSet: ImmediateCommand<typeof EnvSetInput, ContextRow> = {
   summary: 'Set the active backend environment',
   description:
     'Sets the active backend environment in your shared store so subsequent commands (login, status, db, app) need no --api-endpoint flag. ' +
-    'Accepts a stored context name, a profile from environments.json, localnet, a bare domain (example.com -> https://api.example.com/graphql), ' +
-    'an app web URL (https://app.example.com), or a full API GraphQL URL. Pass --name to save it under a short alias.',
+    'Accepts a stored context or explicit profile from environments.json. Pass --name to save it under a short alias.',
   effect: 'write',
   immediate: true,
   input: EnvSetInput,
   positionals: ['target'],
   examples: [
-    { command: `${CLI_NAME} env set example.com`, description: 'Use https://api.example.com/graphql for all commands' },
+    { command: `${CLI_NAME} env set example.com`, description: 'Select the example.com profile' },
     { command: `${CLI_NAME} env set example.com --name staging`, description: 'Save under a short alias and activate it' },
     { command: `${CLI_NAME} env set localnet`, description: 'Switch to localnet' }
   ],

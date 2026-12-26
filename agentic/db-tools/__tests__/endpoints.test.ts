@@ -6,69 +6,82 @@ import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectApi } from '../src/project-store';
 import {
   contextNameError,
-  derivePlaneEndpoints,
   endpointContextFromApi,
   endpointsCacheFromApi,
+  endpointsFromApiRows,
   projectApiEntry,
 } from '../src/run-codegen/endpoints';
 import { getEndpointsTool } from '../src/tools/get-endpoints';
-import { clearProjects, DATABASE_ID, memoryProjectStore, storedApi, writeBinding, writeEndpointsFile } from './fake-backend';
+import {
+  clearProjects, DATABASE_ID, memoryProjectStore, PUBLISHED_ADMIN_ENDPOINT, PUBLISHED_AUTH_ENDPOINT,
+  PUBLISHED_DATA_ENDPOINT, PUBLISHED_STORAGE_ENDPOINT, publishedApiRows, storedApi, writeBinding, writeEndpointsFile,
+} from './fake-backend';
 
-describe('derivePlaneEndpoints', () => {
-  it('swaps the first host label for the per-database vhost of each plane, with no request', () => {
-    expect(derivePlaneEndpoints('http://api.localhost/graphql', 'myapp')).toEqual({
-      app: { endpoint: 'http://api-myapp.localhost/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] },
-      auth: { endpoint: 'http://auth-myapp.localhost/graphql', kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
-      admin: { endpoint: 'http://admin-myapp.localhost/graphql', kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
-      storage: { endpoint: 'http://storage-myapp.localhost/graphql', kind: 'graphql', tags: ['role:storage'] },
+describe('endpointsFromApiRows', () => {
+  it('maps published API names to app targets without changing the service URLs', () => {
+    expect(endpointsFromApiRows(publishedApiRows(), 'myapp')).toEqual({
+      app: { endpoint: PUBLISHED_DATA_ENDPOINT, kind: 'graphql', tags: ['role:data', 'sdk:app'] },
+      auth: { endpoint: PUBLISHED_AUTH_ENDPOINT, kind: 'graphql', tags: ['role:auth', 'sdk:auth'] },
+      admin: { endpoint: PUBLISHED_ADMIN_ENDPOINT, kind: 'graphql', tags: ['role:admin', 'sdk:admin'] },
+      storage: { endpoint: PUBLISHED_STORAGE_ENDPOINT, kind: 'graphql', tags: ['role:storage'] },
     });
   });
 
-  it('keeps the protocol, the port, and the path of the control endpoint', () => {
-    const targets = derivePlaneEndpoints('https://api.example.com:8443/graphql', 'myapp');
-
-    expect(targets.app.endpoint).toBe('https://api-myapp.example.com:8443/graphql');
-    expect(targets.storage.endpoint).toBe('https://storage-myapp.example.com:8443/graphql');
+  it('names all required endpoints when none are published', () => {
+    expect(() => endpointsFromApiRows([], 'myapp')).toThrow('myapp has no published app, auth, admin, storage endpoint');
   });
 
-  it('never copies userinfo, query or fragment of the control endpoint into a target', () => {
-    const targets = derivePlaneEndpoints('http://user:secret@api.example.com/graphql?token=abc#frag', 'myapp');
-
-    for (const target of Object.values(targets)) {
-      expect(target.endpoint).not.toContain('user');
-      expect(target.endpoint).not.toContain('secret');
-      expect(target.endpoint).not.toContain('token');
-      expect(target.endpoint).not.toContain('#');
-    }
-    expect(targets.app.endpoint).toBe('http://api-myapp.example.com/graphql');
+  it('refuses an unsafe serviceUrl instead of rewriting it', () => {
+    expect(() => endpointsFromApiRows(publishedApiRows('http://user:secret@example.test/query?token=abc#frag'), 'myapp'))
+      .toThrow('unsafe serviceUrl for its api API');
   });
 
-  it('throws when the api endpoint is not a URL', () => {
-    expect(() => derivePlaneEndpoints('not a url', 'myapp')).toThrow();
+  it('refuses ambiguous published API rows', () => {
+    const rows = publishedApiRows();
+    expect(() => endpointsFromApiRows([...rows, rows[0]], 'myapp')).toThrow('multiple published api APIs');
   });
 
-  it('refuses a host that takes no per-database vhost instead of returning the control endpoint as a plane', () => {
-    expect(() => derivePlaneEndpoints('http://127.0.0.1:3000/graphql', 'myapp')).toThrow(/takes no per-database vhost/);
+  it('prefers api to app when both are published, regardless of row ordering', () => {
+    const app = { name: 'app', serviceUrl: 'https://app.example.test/data' };
+    const rows = publishedApiRows();
+    expect(endpointsFromApiRows([app, ...rows], 'myapp').app.endpoint).toBe(PUBLISHED_DATA_ENDPOINT);
+    expect(endpointsFromApiRows([...rows, app], 'myapp').app.endpoint).toBe(PUBLISHED_DATA_ENDPOINT);
+    expect(endpointsFromApiRows([app, ...rows.slice(1)], 'myapp').app.endpoint).toBe(app.serviceUrl);
+    expect(() => endpointsFromApiRows([...rows, app, app], 'myapp')).toThrow('multiple published app APIs');
   });
 
-  it('keeps a control endpoint that already carries the database vhost', () => {
-    expect(derivePlaneEndpoints('http://api-myapp.localhost/graphql', 'myapp').app.endpoint).toBe('http://api-myapp.localhost/graphql');
+  it('retains other named service URLs without requiring optional URLs that are not published yet', () => {
+    const reports = 'https://billing.example.test/reports';
+    const targets = endpointsFromApiRows([
+      ...publishedApiRows(),
+      { name: 'reports', serviceUrl: reports },
+      { name: 'usage', serviceUrl: null },
+    ], 'myapp');
+    const api = projectApiEntry('localnet', DATABASE_ID, 'myapp', targets);
+
+    expect(endpointContextFromApi(api).targets.reports?.endpoint).toBe(reports);
+    expect(api.endpoints.some(({ name }) => name === 'usage')).toBe(false);
+  });
+
+  it('refuses an unsafe URL on an optional published API', () => {
+    expect(() => endpointsFromApiRows([...publishedApiRows(), { name: 'usage', serviceUrl: 'file:///tmp/usage' }], 'myapp'))
+      .toThrow('unsafe serviceUrl for its usage API');
   });
 });
 
 describe('the entry a database is stored as', () => {
-  it('carries the four endpoints derived from the control endpoint', () => {
-    const api = projectApiEntry('localnet', DATABASE_ID, 'myapp', derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+  it('carries the four published endpoints', () => {
+    const api = projectApiEntry('localnet', DATABASE_ID, 'myapp', endpointsFromApiRows(publishedApiRows(), 'myapp'));
 
     expect(api).toEqual({
       network: 'localnet',
       app: DATABASE_ID,
       name: 'myapp',
       endpoints: [
-        { name: 'app', kind: 'graphql', url: 'http://api-myapp.localhost/graphql', tags: ['role:data', 'sdk:app'] },
-        { name: 'auth', kind: 'graphql', url: 'http://auth-myapp.localhost/graphql', tags: ['role:auth', 'sdk:auth'] },
-        { name: 'admin', kind: 'graphql', url: 'http://admin-myapp.localhost/graphql', tags: ['role:admin', 'sdk:admin'] },
-        { name: 'storage', kind: 'graphql', url: 'http://storage-myapp.localhost/graphql', tags: ['role:storage'] },
+        { name: 'app', kind: 'graphql', url: PUBLISHED_DATA_ENDPOINT, tags: ['role:data', 'sdk:app'] },
+        { name: 'auth', kind: 'graphql', url: PUBLISHED_AUTH_ENDPOINT, tags: ['role:auth', 'sdk:auth'] },
+        { name: 'admin', kind: 'graphql', url: PUBLISHED_ADMIN_ENDPOINT, tags: ['role:admin', 'sdk:admin'] },
+        { name: 'storage', kind: 'graphql', url: PUBLISHED_STORAGE_ENDPOINT, tags: ['role:storage'] },
       ],
     });
   });
@@ -239,14 +252,14 @@ describe('get_endpoints', () => {
 });
 
 describe('endpointContextFromApi', () => {
-  const api: ProjectApi = projectApiEntry('localnet', DATABASE_ID, 'myapp', derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+  const api: ProjectApi = projectApiEntry('localnet', DATABASE_ID, 'myapp', endpointsFromApiRows(publishedApiRows(), 'myapp'));
 
   it('builds the target map a build reads, named for the network', () => {
     const context = endpointContextFromApi(api, 'localnet');
 
     expect(context.name).toBe('localnet');
     expect(context.metadata).toEqual({ databaseName: 'myapp' });
-    expect(context.targets.auth.endpoint).toBe('http://auth-myapp.localhost/graphql');
+    expect(context.targets.auth.endpoint).toBe(PUBLISHED_AUTH_ENDPOINT);
   });
 
   it('refuses an entry that lacks a target the app reads', () => {
@@ -267,13 +280,13 @@ describe('contextNameError', () => {
 });
 
 describe('endpointsCacheFromApi', () => {
-  const api: ProjectApi = projectApiEntry('localnet', DATABASE_ID, 'myapp', derivePlaneEndpoints('http://api.localhost/graphql', 'myapp'));
+  const api: ProjectApi = projectApiEntry('localnet', DATABASE_ID, 'myapp', endpointsFromApiRows(publishedApiRows(), 'myapp'));
 
   it('writes the binding metadata the template cache reader accepts', () => {
     const cache = endpointsCacheFromApi(api, 'localnet');
 
     expect(cache.name).toBe('localnet');
-    expect(cache.endpoint).toBe('http://api-myapp.localhost/graphql');
+    expect(cache.endpoint).toBe(PUBLISHED_DATA_ENDPOINT);
     expect(cache.metadata).toEqual({ databaseId: DATABASE_ID, network: 'localnet' });
     expect(Object.keys(cache.targets).sort()).toEqual(['admin', 'app', 'auth', 'storage']);
   });

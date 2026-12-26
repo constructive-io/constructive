@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
+import { publishedApiRows } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createConstructiveCli } from '../src/cli';
 import { jsonArgv } from '../test-utils/argv';
 import { readBinding, writeBinding } from '../test-utils/binding';
@@ -45,13 +46,15 @@ beforeEach(async () => {
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       const { query = '', variables } = JSON.parse(body || '{}');
-      const op = /(databases|getMfaStatus|verifyPassword|sendStepUpCode|verifyStepUpCode|verifyTotp|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
+      const op = /(databases|apis|getMfaStatus|verifyPassword|sendStepUpCode|verifyStepUpCode|verifyTotp|deleteDatabase|currentUser)/.exec(query)?.[1] ?? 'other';
       ops.push(op);
       const answer = (data: unknown) => res.end(JSON.stringify(data));
       res.setHeader('content-type', 'application/json');
       switch (op) {
       case 'databases':
         return answer({ data: { databases: { nodes: deleted ? [] : [{ ...DATABASE, createdAt: '2026-12-01T00:00:00Z' }] } } });
+      case 'apis':
+        return answer({ data: { apis: { nodes: publishedApiRows(endpoint) } } });
       case 'getMfaStatus':
         return answer({ data: { getMfaStatus: { emailMfaEnabled: codesOn, totpEnabled: totpOn } } });
       case 'verifyPassword':

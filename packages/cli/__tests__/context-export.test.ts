@@ -1,4 +1,3 @@
-import { derivePlaneEndpoints, projectApiEntry } from '@agentic-kit/db-tools';
 import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -7,7 +6,7 @@ import { PassThrough, Writable } from 'stream';
 
 import { createConstructiveCli } from '../src/cli';
 import { jsonArgv } from '../test-utils/argv';
-import { readBinding, writeBinding } from '../test-utils/binding';
+import { publishedShopEndpoints, readBinding, writeBinding } from '../test-utils/binding';
 
 let stash: string;
 let project: string;
@@ -22,7 +21,7 @@ beforeEach(() => {
   project = fs.mkdtempSync(path.join(os.tmpdir(), 'cnc-export-project-'));
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
-  writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } });
+  writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' }, endpoints: publishedShopEndpoints(3000) });
 });
 
 afterEach(() => {
@@ -83,20 +82,20 @@ function writeNetwork(name = 'localnet', endpoint = API) {
     endpoint,
     targets: {
       api: { endpoint },
-      auth: { endpoint: endpoint.replace('api.', 'auth.') },
-      modules: { endpoint: endpoint.replace('api.', 'modules.') },
-      agent: { endpoint: endpoint.replace('api.', 'agent.') },
-      compute: { endpoint: endpoint.replace('api.', 'compute.') }
+      auth: { endpoint: 'http://localhost:3000/identity' },
+      modules: { endpoint: 'http://localhost:3000/modules' },
+      agent: { endpoint: 'http://localhost:3000/agents' },
+      compute: { endpoint: 'http://localhost:3000/compute' }
     }
   });
   store.setCurrentContext(name);
   return store;
 }
 
-function writeApp(store: ReturnType<typeof openStore>, network = 'localnet', databaseName = 'shop', id = DATABASE_ID) {
+function writeApp(store: ReturnType<typeof openStore>, network = 'localnet', databaseName = 'shop', id = DATABASE_ID, endpoints = publishedShopEndpoints(3000)) {
   const projectId = readBinding(project)?.id as string;
   const existing = store.getProject(projectId);
-  const api = projectApiEntry(network, id, databaseName, derivePlaneEndpoints(API, databaseName));
+  const api = { network, app: id, name: databaseName, endpoints };
   store.upsertProject(projectId, {
     name: existing?.name ?? databaseName,
     apis: [...(existing?.apis ?? []).filter((entry) => entry.network !== network), api],
@@ -133,7 +132,7 @@ describe('context export', () => {
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
-    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
+    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' }, endpoints: publishedShopEndpoints(3000) }, 'devnet');
 
     const result = await run(['context', 'export', '--network', 'devnet']);
 
@@ -147,7 +146,7 @@ describe('context export', () => {
     writeApp(store, 'localnet');
     writeApp(store, 'devnet');
     store.setCurrentContext('localnet');
-    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
+    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' }, endpoints: publishedShopEndpoints(3000) }, 'devnet');
 
     const result = await run(['context', 'export', '--context', 'devnet']);
 
@@ -234,16 +233,18 @@ describe('context export', () => {
     const store = writeNetwork();
     writeNetwork('devnet', 'https://api.launchql.dev/graphql');
     writeApp(store, 'localnet');
-    writeApp(store, 'devnet');
+    writeApp(store, 'devnet', 'shop', DATABASE_ID, [
+      ...publishedShopEndpoints(3000).filter(({ name }) => name !== 'app'),
+      { name: 'app', url: 'https://records.devnet.test/query', kind: 'graphql', tags: ['role:data', 'sdk:app'] }
+    ]);
     store.setCurrentContext('localnet');
-    writeBinding(project, { database: { id: DATABASE_ID, name: 'shop' } }, 'devnet');
 
     const result = await run(['endpoints', '--network', 'devnet', '--tag', 'role:data']);
 
     expect(result.code).toBe(0);
     expect(result.json.data.network).toBe('devnet');
     expect(result.json.data.endpoints).toEqual([
-      { name: 'app', endpoint: 'https://api-shop.launchql.dev/graphql', kind: 'graphql', tags: ['role:data', 'sdk:app'] }
+      { name: 'app', endpoint: 'https://records.devnet.test/query', kind: 'graphql', tags: ['role:data', 'sdk:app'] }
     ]);
   });
 

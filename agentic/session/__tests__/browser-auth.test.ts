@@ -11,7 +11,7 @@ import * as path from 'path';
 import { loadSession, openStore } from '../src/account-store';
 import { loadAppSession } from '../src/app-session';
 import { SignInError, signInFailure } from '../src/auth-error';
-import { BackendConfig, backendFromEndpoints, Endpoint, hostedPagesOrigin } from '../src/backend-store';
+import { BackendConfig, backendFromEndpoints, Endpoint } from '../src/backend-store';
 import {
   appBrowserSignIn,
   browserLaunchSpec,
@@ -166,14 +166,9 @@ describe('browser-auth', () => {
     expect(challenge).toBe(createHash('sha256').update(verifier).digest('base64url'));
   });
 
-  it('derives hostedPagesOrigin for standard plane grids and returns null otherwise', () => {
-    expect(hostedPagesOrigin(backendFromEndpoints({ api: 'https://api.example.com/graphql' }))).toBe(
-      'https://app.example.com'
-    );
-    expect(hostedPagesOrigin(backendFromEndpoints({ api: 'http://api.localhost/graphql' }))).toBe(
-      'http://app.localhost'
-    );
-    expect(hostedPagesOrigin(fake.backend())).toBeNull();
+  it('requires a sign-in site origin even when the API hostname has an api prefix', async () => {
+    await expect(browserSignIn({ store, backend: { ...fake.backend(), apiEndpoint: 'https://api.example.com/graphql' as Endpoint }, context: 'demo' }))
+      .rejects.toThrow('configured sign-in site origin');
   });
 
   it('builds /auth/start URL with provider, native_redirect_uri, and code_challenge', () => {

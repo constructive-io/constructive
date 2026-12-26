@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { AppSpec } from '../app-spec/types';
 import { runSubcommand } from '../headless/process';
 import { type LiveMetaTable, parseLiveMetaTables } from '../meta/live-meta';
-import { detectAppFramework, detectAppOutDir, frameworkDescriptor } from '../template/frameworks';
+import { detectAppFramework, detectAppOutDir } from '../template/frameworks';
 import { assertToolchain } from '../template/toolchain';
 import {
   APP_META_RELATIVE,
@@ -14,7 +14,6 @@ import {
   fetchAndSaveLiveMeta,
   saveLiveMeta,
   withProjectLock,
-  writeAppEnvLocal,
   writeAppSpecFile,
   writeBuildRecord
 } from './project';
@@ -39,7 +38,6 @@ export type GenerateAppOptions = {
 
 export type GenerateAppResult = {
   appDir: string;
-  envFile?: string;
   metaFile?: string;
   specFile?: string;
   tablesDiscovered?: number;
@@ -73,11 +71,6 @@ export async function generateApp(
     const settled = options.schema
       ? await applyAppSchema({ ...options.schema, signal: options.signal })
       : undefined;
-    let envFile: string | undefined;
-    if (options.endpoints) {
-      envFile = writeAppEnvLocal(resolvedProject, options.endpoints);
-    }
-
     let specFile: string | undefined;
     if (options.spec) {
       specFile = writeAppSpecFile(resolvedProject, options.spec);
@@ -107,25 +100,11 @@ export async function generateApp(
 
     const framework = detectAppFramework(appDir);
     const outDir = detectAppOutDir(appDir);
-    const envPrefix = frameworkDescriptor(framework).envPrefix;
-    const codegenEnv: NodeJS.ProcessEnv = {
-      ...env,
-      ...(options.endpoints
-        ? {
-          CODEGEN_APP_ENDPOINT: options.endpoints.appEndpoint,
-          CODEGEN_AUTH_ENDPOINT: options.endpoints.authEndpoint,
-          [`${envPrefix}DB_NAME`]: options.endpoints.databaseName,
-          [`${envPrefix}APP_ENDPOINT`]: options.endpoints.appEndpoint,
-          [`${envPrefix}AUTH_ENDPOINT`]: options.endpoints.authEndpoint
-        }
-        : {})
-    };
-
     let codegenRan = false;
     if (!options.skipCodegen) {
       const codegen = await runSubcommand('pnpm', ['run', 'codegen'], {
         cwd: appDir,
-        env: codegenEnv,
+        env,
         timeoutMs: 120_000,
         signal: options.signal
       });
@@ -153,7 +132,7 @@ export async function generateApp(
       }
       const gen = await runSubcommand('pnpm', args, {
         cwd: appDir,
-        env: codegenEnv,
+        env,
         timeoutMs: 120_000,
         signal: options.signal
       });
@@ -177,7 +156,6 @@ export async function generateApp(
 
     return {
       appDir,
-      ...(envFile ? { envFile } : {}),
       ...(metaFile ? { metaFile } : {}),
       ...(specFile ? { specFile } : {}),
       ...(tablesDiscovered !== undefined ? { tablesDiscovered } : {}),

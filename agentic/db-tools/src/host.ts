@@ -33,7 +33,7 @@ export type HostAccount = {
 
 export type HostBackendConfig = {
   apiEndpoint?: string;
-  /** The auth plane, when the host knows it; without it, it is derived only from an `api.` host. */
+  /** The host-configured platform auth endpoint. */
   authEndpoint?: string;
   modulesEndpoint?: string;
   agentEndpoint?: string;
@@ -106,13 +106,12 @@ export type SecretDelivery = {
 };
 
 /**
- * Context for a host-side step-up: enough to derive the per-database auth
- * endpoint and look up the app session without re-resolving the project.
+ * Context for a host-side step-up using the database's published auth endpoint.
  */
 export type StepUpRequest = {
   databaseId: string;
   databaseName: string;
-  apiEndpoint: string;
+  authEndpoint: string;
 };
 
 export interface ToolsHost {
@@ -162,7 +161,7 @@ export interface ToolsHost {
   provisionPollDeadlineMs?: number;
   /**
    * How long a fresh provision waits for the tenant data-plane endpoint
-   * (`api-<db>`) to stop returning 404 after provisioning completes. Default 90s.
+   * to stop returning 404 after provisioning completes. Default 90s.
    */
   dataPlaneDeadlineMs?: number;
   /**

@@ -10,7 +10,6 @@ import { Kind, type OperationDefinitionNode, parse } from 'graphql';
 import type { ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import type { HostProjectStore, ProjectApi, StoredProject } from '../src/project-store';
-import { derivePlaneEndpoints, projectApiEntry } from '../src/run-codegen/endpoints';
 
 /** A GraphQL answer, sent with HTTP 200 unless it gives another `status`. */
 export type GraphQLAnswer = { data?: unknown; errors?: unknown[]; status?: number };
@@ -58,7 +57,9 @@ export async function startFakeBackend(answer: (request: SeenRequest) => GraphQL
       // The liveness probe every bound app answers, so a fake that models the data plane does not read as a phantom.
       const answered = /^\s*\{\s*__typename\s*\}\s*$/.test(request.query)
         ? { data: { __typename: 'Query' } }
-        : answer(request);
+        : /\bapis\(/.test(request.query) && /\bserviceUrl\b/.test(request.query)
+          ? { data: { apis: { nodes: publishedApis.get((request.variables.where as { databaseId?: { equalTo?: string } })?.databaseId?.equalTo) ?? [] } } }
+          : answer(request);
       const { status, ...sent } = answered;
       res.statusCode = status ?? 200;
       res.setHeader('content-type', 'application/json');
@@ -120,6 +121,21 @@ export const OWNER_ID = 'ME';
 export const NETWORK = 'localnet';
 
 const storedProjects = new Map<string, StoredProject>();
+const publishedApis = new Map<string, ReturnType<typeof publishedApiRows>>();
+
+export const PUBLISHED_DATA_ENDPOINT = 'http://records.localhost:3000/query';
+export const PUBLISHED_AUTH_ENDPOINT = 'https://identity.example.test/sign-in';
+export const PUBLISHED_ADMIN_ENDPOINT = 'https://management.example.test/query';
+export const PUBLISHED_STORAGE_ENDPOINT = 'https://objects.example.test/operations';
+
+export function publishedApiRows(appEndpoint = PUBLISHED_DATA_ENDPOINT) {
+  return [
+    { name: 'api', serviceUrl: appEndpoint },
+    { name: 'auth', serviceUrl: PUBLISHED_AUTH_ENDPOINT },
+    { name: 'admin', serviceUrl: PUBLISHED_ADMIN_ENDPOINT },
+    { name: 'storage', serviceUrl: PUBLISHED_STORAGE_ENDPOINT },
+  ];
+}
 
 const emptyProject = (id: string): StoredProject => ({
   id,
@@ -147,14 +163,22 @@ export function memoryProjectStore(projects = storedProjects): HostProjectStore 
 /** Forget every project link, for a test of a folder whose project has none. */
 export function clearProjects(): void {
   storedProjects.clear();
+  publishedApis.clear();
 }
 
 /** The database entry provisioning stores, with its data plane on the fake backend. */
 export function storedApi(appEndpoint: string, databaseName = 'mydb', id = DATABASE_ID, network = NETWORK): ProjectApi {
-  const control = appEndpoint.replace(/^(https?:\/\/)[^.]+\./, '$1api.');
-  const targets = derivePlaneEndpoints(control, databaseName);
-  targets.app.endpoint = appEndpoint;
-  return projectApiEntry(network, id, databaseName, targets);
+  return {
+    app: id,
+    name: databaseName,
+    network,
+    endpoints: [
+      { name: 'app', kind: 'graphql', url: appEndpoint, tags: ['role:data', 'sdk:app'] },
+      { name: 'auth', kind: 'graphql', url: PUBLISHED_AUTH_ENDPOINT, tags: ['role:auth', 'sdk:auth'] },
+      { name: 'admin', kind: 'graphql', url: PUBLISHED_ADMIN_ENDPOINT, tags: ['role:admin', 'sdk:admin'] },
+      { name: 'storage', kind: 'graphql', url: PUBLISHED_STORAGE_ENDPOINT, tags: ['role:storage'] },
+    ],
+  };
 }
 
 /** The project id of the folder binding, if any. */
@@ -203,6 +227,7 @@ export function writeEndpointsFile(cwd: string, appEndpoint: string, databaseNam
   const store = memoryProjectStore();
   const existing = store.getProject(projectId);
   const api = storedApi(appEndpoint, databaseName, databaseId);
+  publishedApis.set(databaseId, publishedApiRows(appEndpoint));
   store.upsertProject(projectId, {
     name: existing?.name ?? databaseName,
     apis: [...(existing?.apis ?? []).filter((entry) => entry.network !== NETWORK), api],

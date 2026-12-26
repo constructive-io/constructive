@@ -70,6 +70,11 @@ jobs:
       - name: Validate release notification gate
         run: node --test .github/scripts/wait-for-npm-packages.test.cjs .github/scripts/paired-change-gate.test.cjs
 
+      - name: Check endpoint guardrail
+        run: |
+          node --test scripts/check-endpoint-guardrail.test.cjs
+          pnpm run check:endpoints
+
       - name: Install dependencies
         run: pnpm install
 

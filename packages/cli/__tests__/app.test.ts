@@ -14,7 +14,7 @@ import { accessEntries } from '../src/commands/access';
 import { tableAddNext } from '../src/commands/tools';
 import { configureTools } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
-import { writeBinding } from '../test-utils/binding';
+import { publishedShopEndpoints, writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
@@ -104,6 +104,11 @@ beforeEach(async () => {
         return req.socket.destroy();
       }
       res.setHeader('content-type', 'application/json');
+      if (query.includes('serviceUrl')) {
+        const nodes = publishedShopEndpoints((server.address() as AddressInfo).port)
+          .map(({ name, url }) => ({ name: name === 'app' ? 'api' : name, serviceUrl: url }));
+        return res.end(JSON.stringify({ data: { apis: { nodes } } }));
+      }
       // The liveness probe of the app endpoint, which every bound app answers.
       if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return res.end(JSON.stringify({ data: { __typename: 'Query' } }));
       // Both planes have currentUser, and refuse a field User does not have as the backend does.
@@ -182,7 +187,7 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   at = (plane) => `http://${plane}.localhost:${port}/graphql`;
-  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
+  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) });
 });
 
 afterEach(async () => {
@@ -218,7 +223,7 @@ async function run(argv: string[], input?: string) {
 const addContext = async () => {
   await run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]);
   await run(['context', 'use', 'dev']);
-  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'dev');
+  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) }, 'dev');
 };
 
 describe('the app of this directory', () => {
@@ -829,7 +834,8 @@ describe('signup', () => {
   it('asks the auth plane of the backend --api-endpoint names for an account, stores nothing, and gives the login step to that backend', async () => {
     const before = await run(['status']);
     expect(before.json.data.backend).toBeNull();
-    expect(before.json.meta.next[0].argv.slice(1, 4)).toEqual(['login', '--api-endpoint', '<url>']);
+    expect(before.json.meta.next[0].argv.slice(1, 4)).toEqual(['context', 'add', '--help']);
+    await addContext();
 
     const signup = await run(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--password-stdin'], 'new-pw');
     expect(signup.code).toBe(0);
@@ -846,10 +852,10 @@ describe('signup', () => {
     expect(refused.json.meta.next[0].argv.slice(1, 7)).toEqual(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--resend']);
   });
 
-  it('needs --api-endpoint when no backend is chosen, and never takes the password as a flag', async () => {
+  it('needs a configured backend when none is chosen, and never takes the password as a flag', async () => {
     const none = await run(['signup', '--email', 'new@example.com', '--password-stdin'], 'new-pw');
     expect(none.code).toBe(2);
-    expect(none.json.error).toMatchObject({ code: 'missing-input', message: expect.stringContaining('"constructive signup" needs --api-endpoint'), details: { flag: '--api-endpoint' } });
+    expect(none.json.error).toMatchObject({ code: 'missing-input', message: expect.stringContaining('"constructive signup" needs a configured backend') });
     expect(seen).toEqual([]);
   });
 });

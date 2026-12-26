@@ -2,7 +2,8 @@
  * Builds the example site and deploys it as a release.
  *
  * ```bash
- * CONSTRUCTIVE_API_URL=https://api.example.com/graphql \
+ * CONSTRUCTIVE_API_URL=$PUBLISHED_API_URL \
+ * CONSTRUCTIVE_STORAGE_URL=$PUBLISHED_STORAGE_URL \
  * CONSTRUCTIVE_TOKEN=$TOKEN \
  * SITE_ID=... DATABASE_ID=... \
  * PREVIEW=play pnpm deploy
@@ -79,8 +80,10 @@ async function main(): Promise<void> {
   console.log(`built ${files.length} files into ${dist}`);
 
   const api = fetchExecutor(required('CONSTRUCTIVE_API_URL'), process.env.CONSTRUCTIVE_TOKEN);
+  const uploadApi = fetchExecutor(required('CONSTRUCTIVE_STORAGE_URL'), process.env.CONSTRUCTIVE_TOKEN);
   const result = await deploySite({
     api,
+    uploadApi,
     siteId: required('SITE_ID'),
     databaseId: process.env.DATABASE_ID,
     source: dist,

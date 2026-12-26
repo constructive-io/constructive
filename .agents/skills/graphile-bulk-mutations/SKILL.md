@@ -9,6 +9,8 @@ metadata:
 
 # Bulk mutations (`graphile-bulk-mutations`)
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 Source: `graphile/graphile-bulk-mutations/src/` (`BulkMutationPreset`).
 
 ## Opt-in requirements (off by default)

@@ -9,6 +9,8 @@ metadata:
 
 # Graphile Search — Unified Search Plugin
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 A single PostGraphile v5 plugin that consolidates tsvector full-text search, BM25 ranked search, pg_trgm fuzzy matching, and pgvector similarity search behind a pluggable adapter architecture.
 
 **Package:** `graphile-search` ([npm](https://www.npmjs.com/package/graphile-search))

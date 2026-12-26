@@ -6,10 +6,10 @@ import { createHash, randomBytes } from 'crypto';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 
-import { appAuthEndpoint, type AppSession, loadAppDeviceToken, saveAppDeviceToken, saveAppSession } from './app-session';
+import { type AppSession, loadAppDeviceToken, saveAppDeviceToken, saveAppSession } from './app-session';
 import { endSignIn, type PasswordSignIn, type SignInResult, signInWithOperation } from './auth';
 import { SignInError, type SignInErrorKind, signInFailure, trackedFetch } from './auth-error';
-import { type BackendConfig, backendConflict, contextNameFor, type Endpoint, hostedPagesOrigin } from './backend-store';
+import { type BackendConfig, backendConflict, checkedEndpoint, contextNameFor, type Endpoint } from './backend-store';
 import { afterStop, OperationStoppedError } from './operation';
 
 const LOOPBACK_HOST = '127.0.0.1';
@@ -473,7 +473,7 @@ export interface BrowserSignInOptions {
   context?: string;
   /** Identity provider slug (for example `google`). Default: the provider enabled by the backend. */
   provider?: string;
-  /** Override the hosted pages origin (defaults to `hostedPagesOrigin(backend)`). */
+  /** Explicit hosted sign-in site origin, overriding the context's site origin. */
   siteOrigin?: string;
   /** Timeout while waiting for the browser callback in milliseconds (default: 5 minutes). */
   timeoutMs?: number;
@@ -597,11 +597,11 @@ export async function browserSignIn({
 }: BrowserSignInOptions): Promise<SignInResult> {
   const conflict = backendConflict(store, backend, context, { replacing: true });
   if (conflict) throw conflict;
-  const origin = siteOrigin ?? hostedPagesOrigin(backend);
+  const origin = siteOrigin ?? backend.siteOrigin;
   if (!origin) {
     throw browserSignInError(
       'refused',
-      `Browser sign-in requires a backend on a standard host grid (api.<domain> -> app.<domain>), which ${backend.apiEndpoint} does not use. Sign in with --email and password instead.`
+      'Browser sign-in requires a configured sign-in site origin. Configure it or sign in with --email and password instead.'
     );
   }
   if (signal?.aborted) throw stoppedBrowserSignIn('browser sign-in');
@@ -764,8 +764,8 @@ export interface AppBrowserSignInOptions {
   database: { id: string; name: string };
   provider?: string;
   siteOrigin?: string;
-  /** Override tenant auth endpoint (defaults to `appAuthEndpoint(backend, database.name)`). */
-  tenantAuthEndpoint?: Endpoint;
+  /** Published tenant auth endpoint. */
+  tenantAuthEndpoint: Endpoint;
   timeoutMs?: number;
   signal?: AbortSignal;
   onUrl?: BrowserSignInOptions['onUrl'];
@@ -773,7 +773,7 @@ export interface AppBrowserSignInOptions {
 }
 
 /**
- * Signs the database owner into the tenant app (`auth-<db>`) through browser SSO without a password:
+ * Signs the database owner into the tenant app through browser SSO without a password:
  * completes platform browser SSO to record fresh sign-in evidence, invokes `mintTenantOwnerHandoff`,
  * exchanges the tenant handoff code + PKCE verifier for a tenant refresh token, mints a tenant access
  * token, stores the `AppSession` under `context`, and ends the temporary platform session.
@@ -791,14 +791,14 @@ export async function appBrowserSignIn({
   onUrl,
   openBrowser = openSystemBrowser
 }: AppBrowserSignInOptions): Promise<AppSession> {
-  const origin = siteOrigin ?? hostedPagesOrigin(backend);
+  const origin = siteOrigin ?? backend.siteOrigin;
   if (!origin) {
     throw browserSignInError(
       'refused',
-      `Browser app sign-in requires a backend on a standard host grid (api.<domain> -> app.<domain>), which ${backend.apiEndpoint} does not use. Sign in with --email and password instead.`
+      'Browser app sign-in requires a configured sign-in site origin. Configure it or sign in with --email and password instead.'
     );
   }
-  const tenantAuth = tenantAuthEndpoint ?? appAuthEndpoint(backend, database.name);
+  const tenantAuth = checkedEndpoint('auth', tenantAuthEndpoint);
   if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
 
   let freshPlatform: PasswordSignIn;

@@ -109,10 +109,10 @@ describe('resolveOrgName', () => {
     expect(backend.requests).toEqual([]);
   });
 
-  it('sends the bearer nowhere when the host names no auth endpoint and the api host gives none to derive', async () => {
+  it('sends the bearer nowhere when the host names no auth endpoint', async () => {
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
-      backendConfig: () => ({ apiEndpoint: backend.endpoint('graphql.localhost') }),
+      backendConfig: () => ({ apiEndpoint: backend.endpoint('api.localhost') }),
     });
     expect(await resolveOrgName('owner-1')).toBeUndefined();
     expect(backend.requests).toEqual([]);
