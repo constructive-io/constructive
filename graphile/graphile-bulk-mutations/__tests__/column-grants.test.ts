@@ -100,6 +100,38 @@ it('upserts when some columns have no INSERT, UPDATE, or SELECT grant', async ()
   ]);
 });
 
+const notes = async () => {
+  const result = await query<{ allNotes: { nodes: { email: string; title: string; note: string | null }[] } }>({
+    query: '{ allNotes(orderBy: EMAIL_ASC) { nodes { email title note } } }'
+  });
+  return result.data?.allNotes.nodes;
+};
+
+it('keeps a column that a row omits while another row provides it', async () => {
+  await insert('{ email: "a@example.com", title: "v1", note: "keep me" }');
+
+  const result = await upsert(
+    '{ email: "a@example.com", title: "v2" }, { email: "b@example.com", title: "new", note: "fresh" }, { email: "c@example.com", title: "bare" }'
+  );
+  expect(result.errors).toBeUndefined();
+  expect(result.data?.bulkUpsertNotes.affectedCount).toBe(3);
+  expect(await notes()).toEqual([
+    { email: 'a@example.com', title: 'v2', note: 'keep me' },
+    { email: 'b@example.com', title: 'new', note: 'fresh' },
+    { email: 'c@example.com', title: 'bare', note: null }
+  ]);
+});
+
+it('writes nothing when a later row of a mixed-shape upsert fails', async () => {
+  await insert('{ email: "a@example.com", title: "v1" }');
+
+  const result = await upsert(
+    '{ email: "a@example.com", title: "v2" }, { email: "b@example.com", title: "x", note: "1" }, { email: "b@example.com", title: "y", note: "2" }'
+  );
+  expect(result.errors?.[0]?.message).toMatch(/cannot affect row a second time/);
+  expect(await notes()).toEqual([{ email: 'a@example.com', title: 'v1', note: null }]);
+});
+
 it('respects explicit updateColumns on granted columns', async () => {
   await insert('{ email: "a@example.com", title: "v1", body: "orig" }');
   const result = await upsert(
