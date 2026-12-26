@@ -62,7 +62,7 @@ describe('deployStaticApp live verification', () => {
     });
     const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
       init?.method === 'OPTIONS'
-        ? new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } })
+        ? new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } })
         : new Response('<h1>Demo</h1>')
     );
 
@@ -140,7 +140,7 @@ describe('deployStaticApp live verification', () => {
     Object.defineProperty(redirected, 'url', { value: 'https://demo.example.test/' });
     jest.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(redirected)
-      .mockImplementation(async () => new Response(null, { headers: { 'Access-Control-Allow-Origin': '*' } }));
+      .mockImplementation(async () => new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } }));
     const { backend, writtenApi, writtenStorage } = makeOriginsBackend();
 
     const result = await deployStaticApp({
@@ -223,7 +223,7 @@ describe('deployStaticApp live verification', () => {
     Object.defineProperty(plainHttp, 'url', { value: 'http://staging.internal/' });
     jest.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(plainHttp)
-      .mockImplementation(async () => new Response(null, { headers: { 'Access-Control-Allow-Origin': '*' } }));
+      .mockImplementation(async () => new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } }));
     const stagingOrigins = makeOriginsBackend();
 
     const stagingResult = await deployStaticApp({
@@ -253,7 +253,7 @@ describe('deployStaticApp live verification', () => {
       expect(init).toMatchObject({ method: 'OPTIONS', headers: { Origin: finalOrigin } });
       return url === storageEndpoint
         ? new Response(null, { status: 405 })
-        : new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': finalOrigin } });
+        : new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': finalOrigin, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } });
     });
     const result = await deployStaticApp({
       outDir,

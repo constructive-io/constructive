@@ -361,7 +361,7 @@ describe('headless fast-app CLI commands', () => {
       if (init?.method === 'OPTIONS') {
         return fail
           ? new Response(null, { status: 405 })
-          : new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+          : new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } });
       }
       return String(url).endsWith('/.well-known/constructive/config.json')
         ? Response.json({ targets: { app: { endpoint: 'https://data.example.test/query' } } })
@@ -381,17 +381,32 @@ describe('headless fast-app CLI commands', () => {
     }
   });
 
-  it('uses the last recorded site and the bound database APIs for app smoke', async () => {
+  it.each([undefined, 'https://demo.example.test/path'])('uses the bound APIs for the recorded site (%s)', async (site) => {
     const fake = await startFakeControlPlane(() => ({ data: {} }));
     try {
       const fetch = mockSmokeRequests();
       const dbId = 'd0000000-0000-4000-8000-000000000010';
       bindDatabase(dbId, 'demoapp', fake.ep);
       writeBuildRecord(project, { siteUrl: 'https://demo.example.test' });
-      const res = await run(['app', 'smoke', '--skip-signup']);
+      const res = await run(['app', 'smoke', '--skip-signup', ...(site ? ['--site', site] : [])]);
       expect(res.code).toBe(0);
-      expect(res.json.data).toMatchObject({ requestedUrl: 'https://demo.example.test', corsChecks: [{ name: 'data', endpoint: fake.ep }, { name: 'auth' }, { name: 'storage' }] });
+      expect(res.json.data).toMatchObject({ requestedUrl: site ?? 'https://demo.example.test', corsChecks: [{ name: 'data', endpoint: fake.ep }, { name: 'auth' }, { name: 'storage' }] });
       expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/.well-known/constructive/config.json'))).toBe(false);
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('discovers the explicit site’s APIs instead of using the bound database for another origin', async () => {
+    const fake = await startFakeControlPlane(() => ({ data: {} }));
+    try {
+      const fetch = mockSmokeRequests();
+      bindDatabase('d0000000-0000-4000-8000-000000000010', 'demoapp', fake.ep);
+      writeBuildRecord(project, { siteUrl: 'https://demo.example.test' });
+      const res = await run(['app', 'smoke', '--site', 'https://other.example.test', '--skip-signup']);
+      expect(res.code).toBe(0);
+      expect(res.json.data.corsChecks).toEqual([expect.objectContaining({ endpoint: 'https://data.example.test/query', ok: true })]);
+      expect(fetch).toHaveBeenCalledWith('https://other.example.test/.well-known/constructive/config.json', expect.anything());
     } finally {
       await fake.close();
     }
@@ -403,10 +418,10 @@ describe('headless fast-app CLI commands', () => {
     expect(res.json.error).toMatchObject({ code: 'missing-input' });
   });
 
-  it('exposes the smoke_app read tool and checks the deployed site', async () => {
+  it('exposes the smoke_app write tool and checks the deployed site', async () => {
     mockSmokeRequests();
     const tool = fastAppMcpTools.find(({ name }) => name === 'smoke_app');
-    expect(tool?.effect).toBe('read');
+    expect(tool?.effect).toBe('write');
     const result = await tool?.execute({ site: 'https://demo.example.test', skip_signup: true }, { cwd: project });
     expect(result).toMatchObject({ details: { ok: true, finalOrigin: 'https://demo.example.test' } });
   });

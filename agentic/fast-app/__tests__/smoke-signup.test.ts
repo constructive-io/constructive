@@ -10,7 +10,7 @@ jest.mock('../src/headless/chromium', () => ({
 const origin = 'https://app.example.test';
 const auth = 'https://auth.example.test/query';
 
-function mockBrowser(outcome: 'ok' | 'cors' | 'error-boundary') {
+function mockBrowser(outcome: 'ok' | 'cors' | 'error-boundary' | 'graphql-errors') {
   const navigated: string[] = [];
   let submitted: string | undefined;
   let receive: (message: string) => void;
@@ -31,6 +31,10 @@ function mockBrowser(outcome: 'ok' | 'cors' | 'error-boundary') {
         navigated.push(params.url);
         reply();
         return event('Page.loadEventFired');
+      case 'Network.getResponseBody': {
+        const body = JSON.stringify(outcome === 'graphql-errors' ? { errors: [{ message: 'Signup rejected' }] } : { data: {}, errors: [] });
+        return reply({ body: Buffer.from(body).toString('base64'), base64Encoded: true });
+      }
       case 'Runtime.evaluate':
         if (params.expression.includes('const setValue')) {
           submitted = params.expression;
@@ -38,6 +42,7 @@ function mockBrowser(outcome: 'ok' | 'cors' | 'error-boundary') {
           if (outcome === 'cors') {
             event('Network.loadingFailed', { requestId: 'signup', corsErrorStatus: { corsError: 'MissingAllowOriginHeader' } });
           } else {
+            event('Network.responseReceived', { requestId: 'signup', response: { status: 200 } });
             event('Network.loadingFinished', { requestId: 'signup' });
           }
           return reply({ result: { value: true } });
@@ -68,6 +73,7 @@ describe('deployed browser signup', () => {
 
   it.each([
     ['cors', `${auth}: CORS failure`],
+    ['graphql-errors', `${auth}: HTTP 200 with GraphQL errors`],
     ['error-boundary', 'Rendered an app error boundary']
   ] as const)('reports %s when the signup cannot finish', async (outcome, error) => {
     const browser = mockBrowser(outcome);

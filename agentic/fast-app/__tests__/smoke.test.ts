@@ -17,7 +17,11 @@ function liveResponse() {
 }
 
 function preflightResponse(status: number, allowOrigin?: string) {
-  return new Response(null, { status, headers: allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {} });
+  return new Response(null, { status, headers: allowOrigin ? {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, post',
+    'Access-Control-Allow-Headers': 'Content-Type, AUTHORIZATION'
+  } : {} });
 }
 
 describe('CORS preflights', () => {
@@ -51,6 +55,33 @@ describe('CORS preflights', () => {
       { name: 'data', endpoint: data, origin: finalOrigin, ok: false, status: null, allowOrigin: null, error: 'connection closed' }
     ]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['', '*', 'Access-Control-Allow-Methods'],
+    ['GET', '*', 'Access-Control-Allow-Methods'],
+    ['*', '', 'Access-Control-Allow-Headers'],
+    ['*', 'content-type', 'Access-Control-Allow-Headers'],
+    ['*', '*', undefined]
+  ])('checks allowed methods %s and headers %s', async (methods, headers, denied) => {
+    const response = preflightResponse(204, finalOrigin);
+    for (const [name, value] of [['Access-Control-Allow-Methods', methods], ['Access-Control-Allow-Headers', headers]]) {
+      if (value) response.headers.set(name, value);
+      else response.headers.delete(name);
+    }
+    const fetchImpl = fakeFetch().mockResolvedValue(response);
+    const result = await probeCorsPreflight('data', data, finalOrigin, { fetchImpl });
+    expect(result.ok).toBe(!denied);
+    if (denied) expect(result.error).toContain(denied);
+  });
+
+  it('skips preflight for same-origin endpoints', async () => {
+    const fetchImpl = fakeFetch();
+    const endpoint = `${finalOrigin}/query`;
+    await expect(probeCorsPreflights({ data: endpoint }, finalOrigin, { fetchImpl })).resolves.toEqual([
+      { name: 'data', endpoint, origin: finalOrigin, ok: true, status: null, allowOrigin: finalOrigin }
+    ]);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 
@@ -94,5 +125,30 @@ describe('deployed site smoke', () => {
     const fetchImpl = fakeFetch().mockResolvedValueOnce(liveResponse()).mockResolvedValueOnce(new Response(null, { status: 404 }));
     const result = await smokeDeployedSite({ siteUrl: requestedUrl, skipSignup: true, fetchImpl });
     expect(result.failures).toEqual([`GET ${finalOrigin}/.well-known/constructive/config.json: HTTP 404`]);
+  });
+
+  it.each([
+    'http://localhost/query', 'http://app.localhost./query', 'http://127.3.4.5/query',
+    'http://0.0.0.0/query', 'http://[::1]/query', 'http://169.254.1.2/query',
+    'http://[fe80::1]/query', 'http://10.0.0.1/query', 'http://172.31.0.1/query',
+    'http://192.168.0.1/query', 'http://[fc00::1]/query', 'http://[fd12::1]/query',
+    'http://[::ffff:127.0.0.1]/query', 'ftp://api.example.test/query'
+  ])('rejects the discovered endpoint %s for a public deployment', async (endpoint) => {
+    const fetchImpl = fakeFetch().mockResolvedValueOnce(liveResponse())
+      .mockResolvedValueOnce(Response.json({ targets: { app: { endpoint } } }));
+    const result = await smokeDeployedSite({ siteUrl: requestedUrl, fetchImpl });
+    expect(result).toMatchObject({ ok: false, corsChecks: [], failures: [expect.stringContaining('app endpoint URL')] });
+    expect(result.signupCheck).toBeUndefined();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('supports discovered local endpoints for a loopback deployment', async () => {
+    const siteUrl = 'http://localhost:3000';
+    const endpoint = 'http://127.0.0.1:5000/query';
+    const fetchImpl = fakeFetch().mockResolvedValueOnce(new Response('<h1>Local</h1>'))
+      .mockResolvedValueOnce(Response.json({ targets: { app: { endpoint } } }))
+      .mockResolvedValueOnce(preflightResponse(204, siteUrl));
+    const result = await smokeDeployedSite({ siteUrl, skipSignup: true, fetchImpl });
+    expect(result).toMatchObject({ ok: true, corsChecks: [{ endpoint, ok: true }] });
   });
 });

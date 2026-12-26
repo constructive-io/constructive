@@ -54,7 +54,9 @@ import {
   type AnyHarnessTool,
   defineHarnessTool,
   failureText,
+  type GateDecision,
   type HarnessToolResult,
+  requireApproval,
   type ToolFailure
 } from '@agentic-kit/harness';
 import { appEndpoint, loadAppSession } from '@agentic-kit/session';
@@ -1549,7 +1551,8 @@ function smokeSiteUrl(input: z.output<typeof AppSmokeInput>, cwd: string): strin
   return siteUrl;
 }
 
-async function smokeEndpoints(ctx: CommandContext) {
+async function smokeEndpoints(ctx: CommandContext, site: string | undefined) {
+  if (site !== undefined && originOf(site) !== originOf(readBuildRecord(ctx.cwd)?.siteUrl)) return undefined;
   const database = await readBoundDatabase(ctx).catch((err): undefined => {
     if (isCliError(err) && err.code === 'not-bound') return undefined;
     throw err;
@@ -1571,7 +1574,7 @@ const appSmokeCommand: ReadCommand<typeof AppSmokeInput, SmokeDeployedSiteResult
   async run(input, ctx) {
     const res = await smokeDeployedSite({
       siteUrl: smokeSiteUrl(input, ctx.cwd),
-      endpoints: await smokeEndpoints(ctx),
+      endpoints: await smokeEndpoints(ctx, input.site),
       skipSignup: input.skip_signup,
       email: input.email,
       env: ctx.env,
@@ -1759,17 +1762,17 @@ const verifyAppTool = defineHarnessTool({
 });
 
 function createSmokeAppTool(ctx?: CommandContext) {
-  return defineHarnessTool({
+  return requireApproval(defineHarnessTool({
     name: 'smoke_app',
     label: 'Smoke Test Deployed App',
     description: 'Checks a deployed site and CORS from its final origin. Submits a disposable signup unless signup is skipped or no browser or signup form is available.',
-    effect: 'read',
+    effect: 'write',
     parameters: AppSmokeInput,
     async execute(params, context) {
       try {
         const res = await smokeDeployedSite({
           siteUrl: smokeSiteUrl(params, context.cwd),
-          endpoints: ctx ? await smokeEndpoints(ctx) : undefined,
+          endpoints: ctx ? await smokeEndpoints(ctx, params.site) : undefined,
           skipSignup: params.skip_signup,
           email: params.email,
           env: ctx?.env,
@@ -1786,10 +1789,31 @@ function createSmokeAppTool(ctx?: CommandContext) {
         });
       }
     }
-  });
+  }));
 }
 
-const smokeAppTool = createSmokeAppTool();
+export const smokeAppTool = createSmokeAppTool();
+
+export function resolveSmokeAppPrompt(input: unknown, cwd: string): GateDecision {
+  try {
+    const params = AppSmokeInput.parse(input ?? {});
+    const site = smokeSiteUrl(params, cwd);
+    return {
+      kind: 'ask',
+      prompt: {
+        title: 'Check a deployed app',
+        target: { kind: 'workspace', cwd },
+        message: [
+          `= Check the live page and API access for ${site}`,
+          ...(params.skip_signup ? [] : ['+ Submit a disposable signup if the site has a signup form'])
+        ].join('\n')
+      },
+      input: { ...params, site }
+    };
+  } catch (err) {
+    return { kind: 'blocked', failure: { code: 'invalid-input', message: err instanceof Error ? err.message : String(err) } };
+  }
+}
 
 export const fastAppMcpTools: AnyHarnessTool[] = [
   getAppSpecSchemaTool,

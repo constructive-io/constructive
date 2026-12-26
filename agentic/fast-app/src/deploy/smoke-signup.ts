@@ -62,7 +62,8 @@ export async function smokeSignup(
       return result.result.value as T;
     };
 
-    const requests = new Map<unknown, { endpoint: string; signup: boolean }>();
+    const requests = new Map<unknown, { endpoint: string; signup: boolean; inspectBody: boolean; status?: number }>();
+    const responseChecks = new Set<Promise<void>>();
     let submitted = false;
     let completed = false;
     let networkError: string | undefined;
@@ -73,7 +74,7 @@ export async function smokeSignup(
         const request = params.request as { url: string; method: string };
         if (type === 'Fetch' || type === 'XHR' || (submitted && type === 'Document' && request.method === 'POST')) {
           const signup = requests.get(requestId)?.signup ?? (submitted && !/^(GET|HEAD|OPTIONS)$/.test(request.method));
-          requests.set(requestId, { endpoint: request.url, signup });
+          requests.set(requestId, { endpoint: request.url, signup, inspectBody: signup && (type === 'Fetch' || type === 'XHR') });
         }
       }
       const request = requests.get(requestId);
@@ -85,10 +86,29 @@ export async function smokeSignup(
         }
       } else if (method === 'Network.responseReceived') {
         const { status } = params.response as { status: number };
+        request.status = status;
         if (status >= 400) networkError ??= `${request.endpoint}: HTTP ${status}`;
       } else if (method === 'Network.loadingFinished') {
         requests.delete(requestId);
         if (request.signup) completed = true;
+        if (request.inspectBody && request.status === 200) {
+          const check = send<{ body: string; base64Encoded?: boolean }>('Network.getResponseBody', { requestId })
+            .then(({ body, base64Encoded }) => {
+              const text = base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
+              let payload: { errors?: unknown } | null;
+              try {
+                payload = JSON.parse(text);
+              } catch {
+                return;
+              }
+              if (Array.isArray(payload?.errors) && payload.errors.length) {
+                networkError ??= `${request.endpoint}: HTTP 200 with GraphQL errors`;
+              }
+            })
+            .catch(() => { networkError ??= `${request.endpoint}: Could not inspect the signup response`; })
+            .finally(() => { responseChecks.delete(check); });
+          responseChecks.add(check);
+        }
       }
     });
     await send('Page.enable');
@@ -142,7 +162,7 @@ export async function smokeSignup(
       let settledAt: number | undefined;
       do {
         if (networkError) throw new Error(networkError);
-        if (completed && requests.size === 0) {
+        if (completed && requests.size === 0 && responseChecks.size === 0) {
           settledAt ??= Date.now();
           if (Date.now() - settledAt >= 1_000) {
             const error = networkError ?? await evaluate<string | null>(pageError);
