@@ -69,7 +69,7 @@ describe('deploySite', () => {
     const api = jest.fn();
     const options = { ...base, api, source: build };
 
-    await expect(deploySite(options as Parameters<typeof deploySite>[0]))
+    await expect(Reflect.apply(deploySite, undefined, [options]))
       .rejects.toThrow('deploySite requires uploadApi for the published storage endpoint.');
     expect(api).not.toHaveBeenCalled();
   });
