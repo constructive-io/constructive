@@ -1,4 +1,5 @@
 import type { PlannedRow } from './plan';
+import { delay, sendWithRetry } from './retry';
 import type { DuplicateMode, FailedRow, ImportTable, MatchKeySpec } from './types';
 
 type Values = Record<string, unknown>;
@@ -30,6 +31,18 @@ export type WriteResult = {
   stopReason: string | null;
 };
 
+/** Receives what a run wrote, so that it can be undone. */
+export type WriteJournal = {
+  /** Return an existing row by id, keyed like the values that `updateOne` accepts. */
+  readRow?: (id: string) => Promise<Values | null>;
+  created(id: string, row?: PlannedRow): void;
+  updated(id: string, before: Values, columns: string[], row: PlannedRow): void;
+  /** An existing row was kept for this file row. */
+  matched(id: string, row: PlannedRow): void;
+  /** Writes that may have committed without a known id. */
+  unconfirmed(rows: number): void;
+};
+
 export type WriteProgress = Pick<WriteResult, 'added' | 'updated' | 'skipped'> & {
   done: number;
   total: number;
@@ -57,6 +70,7 @@ export type WriteOptions = {
 const BATCH_ROWS = 200;
 const BATCH_BYTES = 900_000;
 const UNCONFIRMED = 'The server did not confirm this row. Check the table before you import it again.';
+const UNTRACKED = 'The transport did not return the id of every new row, so this import cannot be fully rolled back.';
 const DUPLICATE = /duplicate key|violates unique constraint|\b(?:UNIQUE_VIOLATION|23505)\b/i;
 
 function errorParts(error: unknown): Values[] {
@@ -158,27 +172,14 @@ export function buildBatches(
   return batches(rows, (row) => row.values, options);
 }
 
-function delay(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(finish, ms);
-    function finish() {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', finish);
-      resolve();
-    }
-    if (signal?.aborted) finish();
-    else signal?.addEventListener('abort', finish, { once: true });
-  });
-}
-
 type PreparedRow = { row: PlannedRow; values: Values; key: Values | null; columns: string[] };
-type Attempt<T> = { ok: true; value: T } | { ok: false; error: ClassifiedError; cause: unknown };
 
 export async function writeRows(
   transport: BulkWriteTransport,
   table: ImportTable,
   rows: readonly PlannedRow[],
-  options: WriteOptions = {}
+  options: WriteOptions = {},
+  journal?: WriteJournal
 ): Promise<WriteResult> {
   const {
     duplicateMode = 'fail', matchKey, updateColumns, ownerValues = {}, concurrency, signal,
@@ -201,8 +202,9 @@ export async function writeRows(
     ...table.fields.filter((field) => field.primaryKey).map((field) => field.name),
     ...table.uniqueConstraints?.filter((candidate) => candidate.isPrimary).flatMap((candidate) => candidate.columns) ?? []
   ]);
-  const canFallbackUpsert = Boolean(transport.findByMatchKey && transport.updateOne);
-  const canBulkUpsert = Boolean(transport.bulkUpsert && constraint);
+  const canFallbackUpsert = Boolean(transport.findByMatchKey && transport.updateOne && (!journal || journal.readRow));
+  // A bulk upsert reports neither new ids nor previous values, so tracked runs update row by row.
+  const canBulkUpsert = Boolean(!journal && transport.bulkUpsert && constraint);
   const canBulkIgnore = Boolean(transport.bulkCreate && constraint);
   const halted = () => stopped || signal?.aborted;
   const done = () => added + updated + skipped + failures.length;
@@ -212,27 +214,18 @@ export async function writeRows(
     stopped = true;
     stopReason ??= reason;
   };
-
-  async function attempt<T>(send: () => Promise<T>): Promise<Attempt<T>> {
-    for (let retry = 0; !halted(); retry += 1) {
-      try {
-        return { ok: true, value: await send() };
-      } catch (cause) {
-        const error = classifyError(cause);
-        if (error.kind !== 'rate_limit' || retry >= maxRateLimitRetries) return { ok: false, error, cause };
-        if (halted()) break;
-        const backoff = Math.min(maxBackoffMs, baseBackoffMs * 2 ** retry);
-        const wait = Math.max(0, backoff, error.retryAfterMs ?? 0);
-        onRateLimitWait?.(wait);
-        try {
-          if (!halted()) await sleep(wait, signal);
-        } catch (cause) {
-          if (!halted()) throw cause;
-        }
-      }
-    }
-    return { ok: false, error: { kind: 'not_sent', message: '' }, cause: null };
-  }
+  const attempt = <T>(send: () => Promise<T>) => sendWithRetry(send, {
+    maxRateLimitRetries, baseBackoffMs, maxBackoffMs, sleep, classifyError, onRateLimitWait, halted, signal
+  });
+  const track = (id: unknown, row?: PlannedRow) => {
+    if (typeof id !== 'string' || !id) return false;
+    journal!.created(id, row);
+    return true;
+  };
+  const untracked = (count: number) => {
+    journal!.unconfirmed(count);
+    stop(UNTRACKED);
+  };
 
   function failAttempt(group: readonly PreparedRow[], error: ClassifiedError) {
     if (error.kind === 'not_sent') {
@@ -252,7 +245,18 @@ export async function writeRows(
     const lookup = transport.findByMatchKey && key ? () => transport.findByMatchKey!(key) : null;
     const update = async (id: string) => {
       const patch = Object.fromEntries(columns.map((column) => [column, values[column]]));
+      let before: Values | null = null;
+      if (journal) {
+        const read = await attempt(() => journal.readRow!(id));
+        if (read.ok === false) return failAttempt(group, read.error);
+        before = read.value;
+        if (!before || !columns.every((column) => Object.hasOwn(before!, column) && before![column] !== undefined)) {
+          fail(row, 'The current values of this record could not be read, so it was not updated.');
+          return;
+        }
+      }
       const result = await attempt(() => transport.updateOne!(id, patch));
+      if (before && (result.ok === true || result.error.kind === 'unconfirmed')) journal!.updated(id, before, columns, row);
       if (result.ok === false) failAttempt(group, result.error);
       else updated += 1;
     };
@@ -264,14 +268,17 @@ export async function writeRows(
       const found = await attempt(lookup);
       if (found.ok === false) return failAttempt(group, found.error);
       if (found.value !== null) {
-        if (insertOrIgnore) skipped += 1;
-        else await update(found.value);
+        if (insertOrIgnore) {
+          skipped += 1;
+          journal?.matched(found.value, row);
+        } else await update(found.value);
         return;
       }
     }
     const created = await attempt(() => transport.createOne(values));
     if (created.ok === true) {
       added += 1;
+      if (journal && !track(created.value, row)) untracked(1);
       return;
     }
     if (created.error.kind === 'row_error' && duplicateError(created.cause, created.error.message)) {
@@ -285,6 +292,7 @@ export async function writeRows(
         if (found.value !== null) return update(found.value);
       }
     }
+    if (created.error.kind === 'unconfirmed') journal?.unconfirmed(1);
     failAttempt(group, created.error);
   }
 
@@ -314,11 +322,16 @@ export async function writeRows(
     );
     if (result.ok === false) {
       if (result.error.kind === 'row_error') return individually(group);
+      if (result.error.kind === 'unconfirmed') journal?.unconfirmed(group.length);
       return failAttempt(group, result.error);
     }
 
     const count = result.value.affectedCount ?? (ignore ? Number.NaN : group.length);
+    const ids = journal ? (result.value as { ids?: unknown }).ids : undefined;
+    const newIds: unknown[] = Array.isArray(ids) ? ids : [];
     if (!Number.isInteger(count) || count < 0 || count > group.length || (!ignore && count !== group.length)) {
+      const tracked = newIds.filter((id) => track(id)).length;
+      journal?.unconfirmed(Math.max(0, group.length - tracked));
       return failAttempt(group, { kind: 'unconfirmed', message: UNCONFIRMED });
     }
     if (upsert) {
@@ -335,6 +348,12 @@ export async function writeRows(
     } else {
       added += count;
       if (ignore) skipped += group.length - count;
+      if (journal) {
+        // Ids follow request order; skipped rows leave no way to pair them.
+        const paired = newIds.length === group.length;
+        const tracked = newIds.filter((id, index) => track(id, paired ? group[index].row : undefined)).length;
+        if (tracked !== count) untracked(Math.max(0, count - tracked));
+      }
     }
     report();
   }

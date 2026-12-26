@@ -71,6 +71,7 @@ export type NormalizationIssue = {
 
 export type NormalizedImportPlan = {
   stages: TableImportStage[];
+  foreignKeys: ForeignKeyEdge[];
   issues: NormalizationIssue[];
   ready: boolean;
   summary: {
@@ -128,7 +129,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     order = topologicalSortTables(targets, edges);
   } catch (error) {
     issues.push({ kind: 'cycle', reason: (error as Error).message });
-    return { stages: [], issues, summary, ready: false };
+    return { stages: [], foreignKeys: edges, issues, summary, ready: false };
   }
 
   const sourceSheets = new Map<string, CsvTable>();
@@ -360,5 +361,5 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       else summary.readyRows += 1;
     }
   }
-  return { stages, issues, summary, ready: issues.length === 0 && summary.readyRows > 0 };
+  return { stages, foreignKeys: [...stageEdges.values()].flat(), issues, summary, ready: issues.length === 0 && summary.readyRows > 0 };
 }
