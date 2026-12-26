@@ -208,6 +208,20 @@ describe('resolveSession with environment overrides', () => {
     expect(resolve(endpointEnv(REMOTE))).toMatchObject({ kind: 'signed-in', source: 'store', context: 'api.example.com' });
   });
 
+  it.each([undefined, 'https://stored.example.com'])('uses the environment site origin on a matching backend with stored origin %s', (siteOrigin) => {
+    signInStored({ ...REMOTE, siteOrigin });
+    expect(resolve({ ...endpointEnv(REMOTE), CONSTRUCTIVE_SITE_ORIGIN: 'https://sign-in.example.com/' })).toMatchObject({
+      kind: 'signed-in',
+      source: 'store',
+      context: 'api.example.com',
+      backend: { ...REMOTE, siteOrigin: 'https://sign-in.example.com' },
+      account: { accessToken: stored.accessToken }
+    });
+    const withoutOverride = resolve(endpointEnv(REMOTE));
+    expect(withoutOverride).toMatchObject({ kind: 'signed-in', backend: { ...REMOTE, ...(siteOrigin ? { siteOrigin } : {}) } });
+    if (withoutOverride.kind === 'signed-in') expect(withoutOverride.backend.siteOrigin).toBe(siteOrigin);
+  });
+
   it('uses a complete credential override with the backend it names', () => {
     signInStored();
     const env = { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', ...OTHER_ENV };

@@ -269,8 +269,11 @@ export function resolveSession({ context, env = getConstructiveEnv(), store }: R
 
   const stored = storedSession(opened, context);
   if (backend.kind === 'none') return stored;
-  const storedBackend = stored.kind === 'signed-in' || stored.kind === 'signed-out' || stored.kind === 'issuer-mismatch' ? stored.backend : null;
-  if (storedBackend && sameBackend(storedBackend, backend.backend)) return stored;
+  if ((stored.kind === 'signed-in' || stored.kind === 'signed-out' || stored.kind === 'issuer-mismatch') &&
+      sameBackend(stored.backend, backend.backend)) {
+    const { siteOrigin } = backend.backend;
+    return siteOrigin ? { ...stored, backend: { ...stored.backend, siteOrigin } } : stored;
+  }
   if (context !== undefined) return conflict(context, 'CONSTRUCTIVE_API_ENDPOINT', backend.backend, 'backend');
   return { kind: 'signed-out', source: 'env', context: null, backend: backend.backend };
 }
