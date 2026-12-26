@@ -101,6 +101,49 @@ function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<boolean> {
   });
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'localhost' ||
+    lower.endsWith('.localhost') ||
+    lower === '127.0.0.1' ||
+    lower === '::1' ||
+    lower === '[::1]'
+  );
+}
+
+function resolveUpgradedSiteUrl(requestedUrl: string, finalUrl: string | undefined): string {
+  if (!finalUrl) return requestedUrl;
+  try {
+    const req = new URL(requestedUrl);
+    const res = new URL(finalUrl);
+    if (req.protocol === 'http:' && res.protocol === 'https:' && req.hostname === res.hostname) {
+      return res.origin;
+    }
+  } catch {
+    // Keep requestedUrl when either URL cannot be parsed.
+  }
+  return requestedUrl;
+}
+
+function upgradeSchemeForHttpsBackend(siteUrl: string, dataEndpoint: string): string {
+  try {
+    const api = new URL(dataEndpoint);
+    const site = new URL(siteUrl);
+    if (
+      api.protocol === 'https:' &&
+      site.protocol === 'http:' &&
+      !site.port &&
+      !isLoopbackHost(site.hostname)
+    ) {
+      return `https://${site.hostname}`;
+    }
+  } catch {
+    // Keep siteUrl when either URL cannot be parsed.
+  }
+  return siteUrl;
+}
+
 export async function probeLiveSite(
   url: string,
   signal?: AbortSignal,
@@ -132,7 +175,7 @@ export async function probeLiveSite(
           return { url, ok: false, status: null, error: 'aborted' };
         }
         if (body.trim().length > 0) {
-          return { url, ok: true, status: res.status };
+          return { url: resolveUpgradedSiteUrl(url, res.url), ok: true, status: res.status };
         }
         lastError = 'empty response body';
       } else {
@@ -233,23 +276,29 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     });
   }
 
-  let originFindings: OriginFinding[] | undefined;
-  if (options.originsBackend && !options.dryRun) {
-    const appOrigins: AppOrigins = {
-      preview: originOf(options.origins?.preview ?? null),
-      site: originOf(site.siteUrl),
-      dashboard: originOf(options.origins?.dashboard ?? null)
-    };
-    originFindings = await ensureAppOrigins(options.originsBackend, appOrigins);
-  }
-
   const liveCheck =
     options.verifyLive !== false && !options.dryRun && options.publish !== false && (deploy.published || deploy.unchanged)
       ? await probeLiveSite(site.siteUrl, options.signal)
       : undefined;
 
+  const effectiveSiteUrl = liveCheck?.ok
+    ? liveCheck.url
+    : upgradeSchemeForHttpsBackend(site.siteUrl, options.dataEndpoint);
+  const resolvedSite: AuthSite =
+    effectiveSiteUrl !== site.siteUrl ? { ...site, siteUrl: effectiveSiteUrl } : site;
+
+  let originFindings: OriginFinding[] | undefined;
+  if (options.originsBackend && !options.dryRun) {
+    const appOrigins: AppOrigins = {
+      preview: originOf(options.origins?.preview ?? null),
+      site: originOf(resolvedSite.siteUrl),
+      dashboard: originOf(options.origins?.dashboard ?? null)
+    };
+    originFindings = await ensureAppOrigins(options.originsBackend, appOrigins);
+  }
+
   return {
-    site,
+    site: resolvedSite,
     deploy,
     mode,
     ...(originFindings ? { origins: originFindings } : {}),

@@ -396,6 +396,209 @@ describe('@agentic-kit/fast-app', () => {
       expect(plan.errors.length).toBeGreaterThan(0);
       expect(plan.formattedErrors.length).toBeGreaterThan(0);
     });
+
+    it('wires DataOwnershipInEntity and AuthzEntityMembership for org-scoped entities and links (constructive-planning#2753 2.1)', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Chat',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'channels',
+              access: { scope: 'org' },
+              fields: [
+                { name: 'name', type: 'text', required: true },
+                { name: 'avatar', type: 'image' }
+              ]
+            },
+            {
+              name: 'members',
+              access: { scope: 'org' },
+              fields: [{ name: 'display_name', type: 'text', required: true }]
+            }
+          ],
+          links: [{ between: ['channels', 'members'] }]
+        },
+        ui: {
+          workspace: { scope: 'org' }
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      const tables = plan.blueprintDefinition.tables as Array<{
+        table_name: string;
+        nodes: unknown[];
+        policies: Array<{ $type: string; data?: Record<string, unknown> }>;
+      }>;
+      const channels = tables.find((t) => t.table_name === 'channels');
+      expect(channels).toBeDefined();
+      expect(channels!.nodes).toContainEqual({
+        $type: 'DataOwnershipInEntity',
+        data: { entity_field: 'entity_id' }
+      });
+      expect(channels!.nodes).toContainEqual({
+        $type: 'DataFileRef',
+        data: {
+          field: 'avatar',
+          storage: { scope: 'org' },
+          bucket: 'org-files',
+          is_public: false
+        }
+      });
+      expect(channels!.policies).toEqual([
+        {
+          $type: 'AuthzEntityMembership',
+          data: { entity_field: 'entity_id', entity_type: 'org' },
+          permissive: true,
+          policy_role: 'authenticated',
+          privileges: ['select', 'insert', 'update', 'delete']
+        }
+      ]);
+
+      const link = tables.find((t) => t.table_name === 'channel_members');
+      expect(link).toBeDefined();
+      expect(link!.policies).toEqual([
+        {
+          $type: 'AuthzEntityMembership',
+          data: { entity_field: 'entity_id', entity_type: 'org' },
+          permissive: true,
+          policy_role: 'authenticated',
+          privileges: ['select', 'insert', 'update', 'delete']
+        }
+      ]);
+      expect(plan.blueprintDefinition.entity_types).toEqual([
+        expect.objectContaining({
+          prefix: 'org',
+          storage: [
+            expect.objectContaining({
+              buckets: [expect.objectContaining({ name: 'org-files', is_public: false })]
+            })
+          ]
+        })
+      ]);
+    });
+
+    it('rejects unsupported access scopes, workspace scopes, and entity_id clashes loudly (constructive-planning#2753 2.1)', async () => {
+      const badScope = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Bad Scope',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'notes',
+              access: { scope: 'app' },
+              fields: [{ name: 'body', type: 'text' }]
+            },
+            {
+              name: 'items',
+              access: { scope: 'unknown_scope' },
+              fields: [{ name: 'title', type: 'text' }]
+            },
+            {
+              name: 'channels',
+              access: { scope: 'org' },
+              fields: [
+                { name: 'entity_id', type: 'uuid' },
+                { name: 'name', type: 'text' }
+              ]
+            }
+          ]
+        },
+        ui: {
+          workspace: { scope: 'app' }
+        }
+      });
+
+      expect(badScope.ok).toBe(false);
+      if (!('errors' in badScope)) return;
+      const paths = badScope.errors.map((e) => e.path);
+      expect(paths).toContain('backend.entities[0].access');
+      expect(paths).toContain('backend.entities[1].access');
+      expect(paths).toContain('backend.entities[2].access');
+      expect(paths).toContain('ui.workspace.scope');
+    });
+
+    it('supports explicit optional belongsTo with onDelete cascade for self-references (constructive-planning#2753 2.2)', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Threaded Chat',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'channels',
+              fields: [{ name: 'name', type: 'text', required: true }]
+            },
+            {
+              name: 'messages',
+              fields: [{ name: 'body', type: 'text', required: true }],
+              belongsTo: [
+                { field: 'channel_id', to: 'channels', onDelete: 'cascade' },
+                { field: 'thread_root_id', to: 'messages', onDelete: 'cascade', required: false }
+              ]
+            }
+          ]
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      const relations = plan.blueprintDefinition.relations as Array<{
+        field_name: string;
+        target_table: string;
+        delete_action: string;
+        is_required: boolean;
+      }>;
+      expect(relations).toEqual([
+        expect.objectContaining({
+          field_name: 'channel_id',
+          target_table: 'channels',
+          delete_action: 'c',
+          is_required: true
+        }),
+        expect.objectContaining({
+          field_name: 'thread_root_id',
+          target_table: 'messages',
+          delete_action: 'c',
+          is_required: false
+        })
+      ]);
+    });
+
+    it('rejects set_null with required: true and contradictory belongsTo/fields required flags (constructive-planning#2753 2.2)', async () => {
+      const bad = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Bad Keys',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'messages',
+              fields: [
+                { name: 'body', type: 'text', required: true },
+                { name: 'reply_to_id', type: 'uuid', required: true }
+              ],
+              belongsTo: [
+                { field: 'parent_id', to: 'messages', onDelete: 'set_null', required: true },
+                { field: 'reply_to_id', to: 'messages', onDelete: 'cascade', required: false }
+              ]
+            }
+          ]
+        }
+      });
+
+      expect(bad.ok).toBe(false);
+      if (!('errors' in bad)) return;
+      expect(bad.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: 'backend.entities[0].belongsTo[0].required' }),
+          expect.objectContaining({ path: 'backend.entities[0].belongsTo[1].required' })
+        ])
+      );
+    });
   });
 
   describe('Option B template tarball unpacker', () => {

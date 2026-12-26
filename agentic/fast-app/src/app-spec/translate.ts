@@ -227,8 +227,9 @@ export function accessPlan(
 
 export const accessOf = (entity: SpecEntity | undefined): AccessMode => entity?.access ?? 'shared';
 
-/** A foreign key is NOT NULL unless it's set to null on delete or listed as optional. */
+/** A foreign key is NOT NULL unless explicitly optional, set to null on delete, or listed as optional in fields. */
 export function keyIsRequired(entity: SpecEntity, key: SpecBelongsTo): boolean {
+  if (key.required !== undefined) return key.required;
   if (key.onDelete === 'set_null') return false;
   const listed = entity.fields.find((field) => field.name === key.field);
   return listed ? listed.required === true : true;
