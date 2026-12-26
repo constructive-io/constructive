@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.27.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.26.1...@agentic-kit/cli@0.27.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+
 ## [0.26.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/cli@0.26.0...@agentic-kit/cli@0.26.1) (2026-12-25)
 
 **Note:** Version bump only for package @agentic-kit/cli

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/constructive/compare/@constructive-io/tabular-import@0.3.0...@constructive-io/tabular-import@0.4.0) (2026-12-26)
+
+### Features
+
+- **tabular-import:** add multi-sheet joins, normalization inference, and dry-run previews ([#2282](https://github.com/constructive-io/constructive/issues/2282)) ([84debfb](https://github.com/constructive-io/constructive/commit/84debfb0c00ac3255a9d4869936777269589538f))
+- **tabular-import:** add multi-table workbook execution and import rollback ([#2301](https://github.com/constructive-io/constructive/issues/2301)) ([d5529cb](https://github.com/constructive-io/constructive/commit/d5529cb20a8e934389cba0ea404ed6d1f81b48a0))
+
 # [0.3.0](https://github.com/constructive-io/constructive/compare/@constructive-io/tabular-import@0.2.0...@constructive-io/tabular-import@0.3.0) (2026-12-25)
 
 ### Features

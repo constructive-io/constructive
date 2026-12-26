@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.34.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.33.1...@constructive-io/graphql-codegen@5.34.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+
 ## [5.33.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.33.0...@constructive-io/graphql-codegen@5.33.1) (2026-12-25)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.3.1...@constructive-db/host-daemon@0.4.0) (2026-12-26)
+
+### Features
+
+- **agentic:** add thread status helper, approval waiting writers, and chat route status ([#2278](https://github.com/constructive-io/constructive/issues/2278)) ([a81a7e3](https://github.com/constructive-io/constructive/commit/a81a7e3b86e8ff0579b2e6d2b97ec4b8a3196dfe))
+
 ## [0.3.1](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.3.0...@constructive-db/host-daemon@0.3.1) (2026-12-25)
 
 **Note:** Version bump only for package @constructive-db/host-daemon

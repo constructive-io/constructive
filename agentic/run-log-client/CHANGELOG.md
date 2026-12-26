@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.8.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log-client@0.7.1...@agentic-kit/run-log-client@0.8.0) (2026-12-26)
+
+### Features
+
+- **agentic:** add thread status helper, approval waiting writers, and chat route status ([#2278](https://github.com/constructive-io/constructive/issues/2278)) ([a81a7e3](https://github.com/constructive-io/constructive/commit/a81a7e3b86e8ff0579b2e6d2b97ec4b8a3196dfe))
+- **run-log-client:** migrate tenant run-log documents and realtime to typed AST builders ([#2287](https://github.com/constructive-io/constructive/issues/2287)) ([e3f71a0](https://github.com/constructive-io/constructive/commit/e3f71a0009f23de2fc0453b5f37642841c2d790f))
+
 ## [0.7.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log-client@0.7.0...@agentic-kit/run-log-client@0.7.1) (2026-12-25)
 
 **Note:** Version bump only for package @agentic-kit/run-log-client

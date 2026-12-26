@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.14.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.13.1...@constructive-io/cli@10.14.0) (2026-12-26)
+
+### Features
+
+- **fast-app:** add final-origin CORS preflight and deployed-site smoke checks ([#2305](https://github.com/constructive-io/constructive/issues/2305)) ([c488d8e](https://github.com/constructive-io/constructive/commit/c488d8e59da1972acacf04f3c36bf606b91f0a1f))
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
 ## [10.13.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.13.0...@constructive-io/cli@10.13.1) (2026-12-25)
 
 **Note:** Version bump only for package @constructive-io/cli

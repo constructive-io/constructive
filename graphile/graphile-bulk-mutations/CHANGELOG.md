@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.22.2](https://github.com/constructive-io/constructive/compare/graphile-bulk-mutations@1.22.1...graphile-bulk-mutations@1.22.2) (2026-12-26)
+
+### Bug Fixes
+
+- **bulk-mutations:** keep omitted columns in mixed-shape bulk upsert ([#2300](https://github.com/constructive-io/constructive/issues/2300)) ([a28a764](https://github.com/constructive-io/constructive/commit/a28a76419e5989d83cd8b4c38c25191449242e53))
+
 ## [1.22.1](https://github.com/constructive-io/constructive/compare/graphile-bulk-mutations@1.22.0...graphile-bulk-mutations@1.22.1) (2026-12-25)
 
 **Note:** Version bump only for package graphile-bulk-mutations

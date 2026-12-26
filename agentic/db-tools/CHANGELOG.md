@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.25.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.24.1...@agentic-kit/db-tools@0.25.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+
 ## [0.24.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.24.0...@agentic-kit/db-tools@0.24.1) (2026-12-25)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

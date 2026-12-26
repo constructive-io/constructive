@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.8.1...@agentic-kit/fast-app@0.9.0) (2026-12-26)
+
+### Bug Fixes
+
+- **fast-app:** enforce scoped table access during first-build planning ([#2302](https://github.com/constructive-io/constructive/issues/2302)) ([5c5cda6](https://github.com/constructive-io/constructive/commit/5c5cda61f7ea2bba8cf18925c22a3df0fa5615da))
+- **fast-app:** wire org-scoped planning, optional belongsTo, and HTTPS site origins ([#2303](https://github.com/constructive-io/constructive/issues/2303)) ([f44c2b2](https://github.com/constructive-io/constructive/commit/f44c2b229c06975b6dac8580cbc43805a8e1469d))
+
+### Features
+
+- **fast-app:** add final-origin CORS preflight and deployed-site smoke checks ([#2305](https://github.com/constructive-io/constructive/issues/2305)) ([c488d8e](https://github.com/constructive-io/constructive/commit/c488d8e59da1972acacf04f3c36bf606b91f0a1f))
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
 ## [0.8.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.8.0...@agentic-kit/fast-app@0.8.1) (2026-12-25)
 
 **Note:** Version bump only for package @agentic-kit/fast-app

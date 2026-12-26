@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.54.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.53.1...graphql-server-test@3.54.0) (2026-12-26)
+
+### Features
+
+- **agentic:** add thread status helper, approval waiting writers, and chat route status ([#2278](https://github.com/constructive-io/constructive/issues/2278)) ([a81a7e3](https://github.com/constructive-io/constructive/commit/a81a7e3b86e8ff0579b2e6d2b97ec4b8a3196dfe))
+- **auth:** forward passkey user verification and MFA challenges ([#2296](https://github.com/constructive-io/constructive/issues/2296)) ([75a1cb3](https://github.com/constructive-io/constructive/commit/75a1cb3d8ad3ba458cb745949f1e40276bae0ec9))
+- **graphile:** move site uploads to storage, reserve config path, add _meta.apis ([#2293](https://github.com/constructive-io/constructive/issues/2293)) ([d088c76](https://github.com/constructive-io/constructive/commit/d088c76a42d03dad118d9800828c1d1a6ff3f3b0))
+
 ## [3.53.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.53.0...graphql-server-test@3.53.1) (2026-12-25)
 
 ### Bug Fixes

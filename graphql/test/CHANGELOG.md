@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.31.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.30.1...@constructive-io/graphql-test@5.31.0) (2026-12-26)
+
+### Features
+
+- **graphile:** move site uploads to storage, reserve config path, add _meta.apis ([#2293](https://github.com/constructive-io/constructive/issues/2293)) ([d088c76](https://github.com/constructive-io/constructive/commit/d088c76a42d03dad118d9800828c1d1a6ff3f3b0))
+
 ## [5.30.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.30.0...@constructive-io/graphql-test@5.30.1) (2026-12-25)
 
 **Note:** Version bump only for package @constructive-io/graphql-test
