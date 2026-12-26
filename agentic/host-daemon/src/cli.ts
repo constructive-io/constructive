@@ -605,6 +605,8 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     }
     if (inService) return installService(opts.program, dir);
     if (!foreground.value) console.log('No systemd here: this machine is online only while this program runs.');
+    // The list of processes would show this command, with the code in it, as long as the host runs.
+    process.title = 'constructive-host';
     return runCli(['start', '--dir', dir], opts);
   }
 

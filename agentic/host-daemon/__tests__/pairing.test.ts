@@ -280,6 +280,7 @@ test.each([
   const relay = await startRelay();
   const running = pair('--relay', relay.url.replace('http', 'ws'), '--harness', 'scripted', ...(systemd ? [flag] : []));
   await until(async () => relay.facts);
+  expect(process.title).toBe('constructive-host');
   expect(relay.dials).toEqual([loadHeadlessConfig(dir)!.enrollmentToken]);
   expect(installService).not.toHaveBeenCalled();
   expect(printed.join('\n').includes('No systemd here')).toBe(!systemd);
