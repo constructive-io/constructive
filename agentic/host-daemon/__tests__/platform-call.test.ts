@@ -50,6 +50,8 @@ test.each([
   ['a refusal', refusal('PAIRING_REFUSED', 'PAIRING_REFUSED'), 'PAIRING_REFUSED', false],
   ['a database without the function', refusal('Cannot query field "machinesHostPair" on type "Mutation".'), 'DATABASE_TOO_OLD', false],
   ['a database without its input type', refusal('Unknown type "MachinesHostPairInput".'), 'DATABASE_TOO_OLD', false],
+  ['an error inside the platform', json({ errors: [{ message: 'no', extensions: { code: 'INTERNAL_SERVER_ERROR', class: 'internal' } }] }), 'INTERNAL_SERVER_ERROR', true],
+  ['a lost database connection', json({ errors: [{ message: 'no', extensions: { code: 'MUTATION_OUTCOME_UNKNOWN', class: 'public' } }] }), 'MUTATION_OUTCOME_UNKNOWN', true],
   ['an unknown host', { status: 404, body: '<html></html>' }, 'UNREACHABLE', true],
   ['a rate limit', json({ error: 'slow down' }, 429), 'UNREACHABLE', true],
   ['a refusal with an error status', json({ errors: [{ message: 'no', extensions: { code: 'SUSPENDED' } }] }, 403), 'SUSPENDED', true],
