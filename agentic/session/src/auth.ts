@@ -11,7 +11,6 @@ import { BackendStatusError, BackendUnreachableError, describeAuthError, errorCo
 import {
   BackendConfig,
   backendConflict,
-  backendFromEndpoints,
   checkedEndpoint,
   contextNameFor,
   Endpoint,
@@ -621,8 +620,8 @@ export function clearSignInChallenge(store: ConfigStore, context: string, authEn
 
 /** Where a sign-in goes: a backend and the context to file it under (null: its default name), or why there is none. */
 export type SignInTarget =
-  | { kind: 'target'; backend: BackendConfig; context: string | null; from: 'api-endpoint' | 'environment' | 'context' }
-  /** No backend is chosen and none was given: ask for an api endpoint, or say to pass one. */
+  | { kind: 'target'; backend: BackendConfig; context: string | null; from: 'environment' | 'context' }
+  /** No configured backend is chosen. */
   | { kind: 'no-backend' }
   /** The session names a backend that cannot be used; `sessionProblem(session)` says why and what to do. */
   | { kind: 'unusable'; session: Extract<PersonSession, { kind: 'incomplete-backend' | 'invalid-backend' | 'invalid-override' | 'conflict' }> };
@@ -630,7 +629,7 @@ export type SignInTarget =
 interface TargetOptions {
   /** An api endpoint the person gave. */
   api?: string;
-  /** The context to file the sign-in under: its backend is the target unless `api` names another. */
+  /** The configured context to sign in to. */
   context?: string;
   env?: ConstructiveEnv;
   store?: ConfigStore;
@@ -638,8 +637,7 @@ interface TargetOptions {
 
 /**
  * The one choice of where a sign-in goes, for every binary. The backend the session resolves to (the environment's,
- * else the context's) is the target with all its planes, also when `api` names its api endpoint. Another `api` is a
- * new backend whose planes are derived (`backendFromEndpoints`, which throws `EndpointError`), filed under `context`.
+ * else the context's) is the target with all its explicit planes, also when `api` names its API endpoint.
  */
 export function signInTarget(options: TargetOptions & { api: string }): Extract<SignInTarget, { kind: 'target' }>;
 export function signInTarget(options: TargetOptions): SignInTarget;
@@ -667,7 +665,8 @@ export function signInTarget({ api, context, env, store }: TargetOptions): SignI
     throw new Error(`Unknown session state ${JSON.stringify(unknown)}.`);
   }
   }
-  return { kind: 'target', backend: backendFromEndpoints({ api }), context: context ?? null, from: 'api-endpoint' };
+  checkedEndpoint('api', api!);
+  throw new EndpointError('missing-endpoint', 'auth', 'No configured backend matches this API endpoint. Add a context with its explicit endpoint URLs before signing in.');
 }
 
 export type SignOutResult =

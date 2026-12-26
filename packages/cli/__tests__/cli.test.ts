@@ -7,6 +7,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
+import { publishedApiRows } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { commands, createConstructiveCli } from '../src/cli';
 import { OWNER_ONLY_RULE } from '../src/commands/access';
 import { versionRequest } from '../src/commands/account';
@@ -224,7 +225,7 @@ describe('context names and the steps built from them', () => {
     [['context', 'remove', 'PROD'], '<name>']
   ])('refuses the path-like name of %j (review H2) with a usage error, and writes or deletes no file', async (argv, flag) => {
     const store = openStore(stash);
-    selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'http://api.localhost/graphql' })).name);
+    selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'http://api.localhost/graphql', auth: 'http://api.localhost/graphql', modules: 'http://api.localhost/graphql', agent: 'http://api.localhost/graphql', compute: 'http://api.localhost/graphql' })).name);
     storeSignedIn(store);
     fs.writeFileSync(path.join(stash, 'victim.json'), '{"kept":true}');
     const before = snapshot();
@@ -232,23 +233,24 @@ describe('context names and the steps built from them', () => {
     const { code, json } = await run(argv);
     expect(code).toBe(2);
     expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag } });
-    expect(json.error.message).toMatch(/letters, digits|valid context name, domain, or URL/);
+    expect(json.error.message).toMatch(/letters, digits|valid context name/);
     expect(snapshot()).toEqual(before);
   });
 
   it('refuses to rewrite a context over a session other endpoints issued, keeps the session, and gives the sign-out step first', async () => {
     const store = openStore(stash);
-    const b = backendFromEndpoints({ api: 'http://api.b.localhost/graphql' });
+    const b = backendFromEndpoints({ api: 'http://api.b.localhost/graphql', auth: 'http://api.b.localhost/graphql', modules: 'http://api.b.localhost/graphql', agent: 'http://api.b.localhost/graphql', compute: 'http://api.b.localhost/graphql' });
     store.createContext('custom', {
       endpoint: b.apiEndpoint,
       targets: { api: { endpoint: b.apiEndpoint }, auth: { endpoint: b.authEndpoint }, modules: { endpoint: b.modulesEndpoint }, agent: { endpoint: b.agentEndpoint } }
     });
     store.setCurrentContext('custom');
-    const a = backendFromEndpoints({ api: 'http://api.a.localhost/graphql' });
+    const a = backendFromEndpoints({ api: 'http://api.a.localhost/graphql', auth: 'http://api.a.localhost/graphql', modules: 'http://api.a.localhost/graphql', agent: 'http://api.a.localhost/graphql', compute: 'http://api.a.localhost/graphql' });
     saveSession(store, { userId: 'u1', email: 'dev@example.com', accessToken: 'token-issued-by-a', signedInAt: 1, issuedFor: a }, 'custom');
 
     const status = await run(['status']);
-    const repair = status.json.meta.next[0];
+    const proposed = status.json.meta.next[0];
+    const repair = { ...proposed, argv: proposed.argv.map((word: string) => word === '<url>' ? b.computeEndpoint : word) };
     const refused = await run(repair.argv.slice(1));
     expect(refused.code).toBe(1);
     expect(refused.json.error).toMatchObject({ code: 'context-in-use', cause: expect.stringContaining('other endpoints'), details: { context: 'custom' } });
@@ -263,7 +265,7 @@ describe('context names and the steps built from them', () => {
 
   it('leaves prod and its session untouched on context remove PROD, which names another file on a disk that ignores case', async () => {
     const store = openStore(stash);
-    addBackend(store, backendFromEndpoints({ api: 'http://api.prod.localhost/graphql' }), 'prod');
+    addBackend(store, backendFromEndpoints({ api: 'http://api.prod.localhost/graphql', auth: 'http://api.prod.localhost/graphql', modules: 'http://api.prod.localhost/graphql', agent: 'http://api.prod.localhost/graphql', compute: 'http://api.prod.localhost/graphql' }), 'prod');
     storeSignedIn(store, 'prod');
     const { code, json } = await run(['context', 'remove', 'PROD']);
     expect(code).toBe(2);
@@ -274,7 +276,7 @@ describe('context names and the steps built from them', () => {
 
   it('lists a context stored under a name that does not pass the check with its reason, no repair, and how to remove it', async () => {
     const store = openStore(stash);
-    addBackend(store, backendFromEndpoints({ api: 'http://api.localhost/graphql' }), 'local');
+    addBackend(store, backendFromEndpoints({ api: 'http://api.localhost/graphql', auth: 'http://api.localhost/graphql', modules: 'http://api.localhost/graphql', agent: 'http://api.localhost/graphql', compute: 'http://api.localhost/graphql' }), 'local');
     const contexts = path.join(stash, '.constructive', 'config', 'contexts');
     // As another program writes it: the context names itself in its file.
     const stored = JSON.parse(fs.readFileSync(path.join(contexts, 'local.json'), 'utf8'));
@@ -289,7 +291,7 @@ describe('context names and the steps built from them', () => {
   });
 
   it('gives the context use, sign-in and repair steps as argv words', async () => {
-    const added = await run(['context', 'add', 'http://api.localhost/graphql', '--name', 'team.ctx']);
+    const added = await run(['context', 'add', 'http://api.localhost/graphql', '--name', 'team.ctx', ...planeFlags('http://api.localhost/graphql')]);
     expect(added.json.meta.next[0].argv).toEqual(['constructive', 'context', 'use', 'team.ctx']);
 
     const status = await run(['status', '--context', 'team.ctx']);
@@ -299,7 +301,7 @@ describe('context names and the steps built from them', () => {
     openStore(stash).createContext('half.test', { endpoint: 'https://api.half.test/graphql', targets: { api: { endpoint: 'https://api.half.test/graphql' } } });
     const list = await run(['context', 'list']);
     const half = list.json.data.find((row: { name: string }) => row.name === 'half.test');
-    expect(half.repair.argv).toEqual(['constructive', 'context', 'add', 'https://api.half.test/graphql', '--name', 'half.test']);
+    expect(half.repair.argv).toEqual(['constructive', 'context', 'add', 'https://api.half.test/graphql', '--name', 'half.test', ...planeFlags('<url>')]);
   });
 });
 
@@ -312,7 +314,7 @@ describe('the session a command acts on', () => {
   it('refuses --context when an environment override decides the session, and names both', async () => {
     const store = openStore(stash);
     addBackend(store, closedBackend(), 'dev');
-    process.env.CONSTRUCTIVE_API_ENDPOINT = 'https://api.other.example/graphql';
+    Object.assign(process.env, endpointEnv('https://api.other.example/graphql'));
     const { code, json } = await run(['status', '--context', 'dev']);
     expect(code).toBe(2);
     expect(json.error.code).toBe('context-conflict');
@@ -325,7 +327,7 @@ describe('the session a command acts on', () => {
     const backend = closedBackend();
     selectBackend(store, addBackend(store, backend, 'dev').name);
     storeSignedIn(store);
-    Object.assign(process.env, { CONSTRUCTIVE_API_ENDPOINT: 'https://api.other.example/graphql', CONSTRUCTIVE_USER_ID: 'u9', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token' });
+    Object.assign(process.env, { ...endpointEnv('https://api.other.example/graphql'), CONSTRUCTIVE_USER_ID: 'u9', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token' });
     const { code, json } = await run(['logout']);
     expect(code).toBe(0);
     expect(json.data).toEqual({ context: null, signedOut: false, key: null });
@@ -364,11 +366,11 @@ describe('a run with nobody signed in', () => {
     [['api', 'query', '{ __typename }']],
     [['agent', 'grant', 'helper', '--schema-changes']],
     [['agent', 'revoke', 'helper', '--schema-changes']]
-  ])('stops %j with exit 4 and, first, the step that chooses a backend and signs in', async (argv) => {
+  ])('stops %j with exit 4 and, first, the step that configures a backend', async (argv) => {
     const { code, json } = await run(argv);
     expect(code).toBe(4);
     expect(json.error).toMatchObject({ code: 'signed-out', userActionRequired: true });
-    expect(json.meta.next[0].argv.slice(1, 4)).toEqual(['login', '--api-endpoint', '<url>']);
+    expect(json.meta.next[0].argv.slice(1, 4)).toEqual(['context', 'add', '--help']);
   });
 });
 
@@ -377,18 +379,18 @@ describe('status, whoami and contexts', () => {
     const status = await run(['status']);
     expect(status.code).toBe(0);
     expect(status.json.data).toMatchObject({ context: null, backend: null, signedIn: false, account: null, database: { status: 'unbound' } });
-    expect(status.json.meta.next[0].command).toBe('constructive login --api-endpoint <url> --email <email> --password-stdin');
+    expect(status.json.meta.next[0].command).toBe('constructive context add --help');
 
     const whoami = await run(['whoami']);
     expect(whoami.code).toBe(4);
     expect(whoami.json.error.code).toBe('signed-out');
-    expect(whoami.json.meta.next[0].command).toMatch(/^constructive login/);
+    expect(whoami.json.meta.next[0].command).toBe('constructive context add --help');
   });
 
   it('adds, lists, uses and removes a context', async () => {
     expect((await run(['context', 'list'])).json.data).toEqual([]);
 
-    const added = await run(['context', 'add', 'http://api.localhost/graphql']);
+    const added = await run(['context', 'add', 'http://api.localhost/graphql', '--name', 'localnet', ...planeFlags('http://api.localhost/graphql')]);
     expect(added.code).toBe(0);
     expect(added.json.data).toMatchObject({ name: 'localnet', current: false, status: 'complete', apiEndpoint: 'http://api.localhost/graphql' });
     expect(added.json.meta.next[0].command).toBe('constructive context use localnet');
@@ -397,7 +399,7 @@ describe('status, whoami and contexts', () => {
     const status = await run(['status']);
     expect(status.json.data).toMatchObject({
       context: 'localnet',
-      backend: { source: 'context', apiEndpoint: 'http://api.localhost/graphql', authEndpoint: 'http://auth.localhost/graphql' },
+      backend: { source: 'context', apiEndpoint: 'http://api.localhost/graphql', authEndpoint: 'http://api.localhost/graphql' },
       signedIn: false
     });
     expect(status.json.meta.next[0].command).toBe('constructive login --email <email> --password-stdin');
@@ -417,7 +419,7 @@ describe('status, whoami and contexts', () => {
     });
     store.setCurrentContext('broken.test');
 
-    const repair = 'constructive context add https://api.broken.test/graphql --name broken.test';
+    const repair = 'constructive context add https://api.broken.test/graphql --name broken.test ' + planeFlags('<url>').join(' ');
     const list = await run(['context', 'list']);
     expect(list.json.data).toEqual([
       { name: 'broken.test', current: true, status: 'incomplete', apiEndpoint: 'https://api.broken.test/graphql', missing: ['auth', 'modules', 'agent', 'compute'], repair: expect.objectContaining({ command: repair }) }
@@ -430,7 +432,7 @@ describe('status, whoami and contexts', () => {
 
   it('names the plane a Desktop context lacks in status, whoami and tool commands, and repairs it once the session Desktop stored is signed out', async () => {
     const store = openStore(stash);
-    const local = backendFromEndpoints({ api: 'http://api.localhost/graphql' });
+    const local = backendFromEndpoints({ api: 'http://api.localhost/graphql', auth: 'http://api.localhost/graphql', modules: 'http://api.localhost/graphql', agent: 'http://api.localhost/graphql', compute: 'http://api.localhost/graphql' });
     store.createContext('localnet', {
       endpoint: local.apiEndpoint,
       targets: { api: { endpoint: local.apiEndpoint }, auth: { endpoint: local.authEndpoint }, modules: { endpoint: local.modulesEndpoint }, agent: { endpoint: local.agentEndpoint } }
@@ -438,7 +440,8 @@ describe('status, whoami and contexts', () => {
     store.setCurrentContext('localnet');
     // Desktop records only the auth endpoint, so the session cannot show the five endpoints it belongs to.
     saveSession(store, { userId: 'u1', email: 'dev@example.com', accessToken: 'token', signedInAt: 1, authEndpoint: local.authEndpoint });
-    const repair = 'constructive context add http://api.localhost/graphql --name localnet';
+    const repair = 'constructive context add http://api.localhost/graphql --name localnet --auth-endpoint http://api.localhost/graphql --modules-endpoint http://api.localhost/graphql --agent-endpoint http://api.localhost/graphql --compute-endpoint <url>';
+    const filledRepair = repair.replace('<url>', local.computeEndpoint);
 
     const status = await run(['status']);
     expect(status.json.data).toMatchObject({ missingPlanes: ['compute'], signedIn: false });
@@ -451,20 +454,20 @@ describe('status, whoami and contexts', () => {
       expect(json.meta.next[0].command).toBe(repair);
     }
 
-    const refused = await run(repair.split(' ').slice(1));
+    const refused = await run(filledRepair.split(' ').slice(1));
     expect(refused.json.error.code).toBe('context-in-use');
-    expect(refused.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive logout --context localnet', `${repair} --json`]);
+    expect(refused.json.meta.next.map((step: { command: string }) => step.command)).toEqual(['constructive logout --context localnet', `${filledRepair} --json`]);
     expect((await run(refused.json.meta.next[0].argv.slice(1))).code).toBe(0);
     expect(openStore(stash).getCredentials('localnet')).toBeNull();
-    expect((await run(repair.split(' ').slice(1))).code).toBe(0);
+    expect((await run(filledRepair.split(' ').slice(1))).code).toBe(0);
     expect((await run(['context', 'list'])).json.data).toEqual([expect.objectContaining({ name: 'localnet', status: 'complete' })]);
   });
 
-  it('adds a backend whose host cannot derive the planes only when every plane is given', async () => {
+  it('adds a backend only when every required plane is given', async () => {
     const api = 'http://127.0.0.1:3000/graphql';
     const refused = await run(['context', 'add', api]);
     expect(refused.code).toBe(2);
-    expect(refused.json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('every plane'), details: { flag: '--auth-endpoint' } });
+    expect(refused.json.error).toMatchObject({ code: 'missing-input', details: { missing: expect.arrayContaining(['--auth-endpoint', '--compute-endpoint']) } });
     expect(refused.json.error.message).toContain('--compute-endpoint');
 
     const planes = ['--auth-endpoint', '--modules-endpoint', '--agent-endpoint', '--compute-endpoint'].flatMap((flag, i) => [flag, `http://127.0.0.1:300${i + 1}/graphql`]);
@@ -561,7 +564,7 @@ describe('status, whoami and contexts', () => {
     expect(before.code).toBe(0);
     expect(before.json.data.check).toMatchObject({ kind: 'unchecked' });
 
-    process.env.CONSTRUCTIVE_API_ENDPOINT = 'https://api.other.example/graphql';
+    Object.assign(process.env, endpointEnv('https://api.other.example/graphql'));
     const status = await run(['status']);
     expect(status.json.data).toMatchObject({ context: null, backend: { source: 'environment', apiEndpoint: 'https://api.other.example/graphql' }, signedIn: false });
     const whoami = await run(['whoami']);
@@ -598,7 +601,7 @@ describe('status, whoami and contexts', () => {
   });
 
   it('names a damaged credentials.json in login and in logout, with no parser text, and the step signs in again', async () => {
-    await run(['context', 'add', 'http://api.localhost/graphql']);
+    await run(['context', 'add', 'http://api.localhost/graphql', '--name', 'localnet', ...planeFlags('http://api.localhost/graphql')]);
     const file = path.join(stash, '.constructive', 'config', 'credentials.json');
     fs.writeFileSync(file, '{"tokens": {');
     for (const [argv, input] of [[['login', '--email', 'dev@example.com', '--password-stdin'], 'pw'], [['logout'], undefined]] as const) {
@@ -611,8 +614,8 @@ describe('status, whoami and contexts', () => {
   });
 
   it('acts on the context --context names, not on the active one', async () => {
-    await run(['context', 'add', 'http://api.localhost/graphql']);
-    await run(['context', 'add', 'https://api.example.com/graphql']);
+    await run(['context', 'add', 'http://api.localhost/graphql', '--name', 'localnet', ...planeFlags('http://api.localhost/graphql')]);
+    await run(['context', 'add', 'https://api.example.com/graphql', '--name', 'example.com', ...planeFlags('https://api.example.com/graphql')]);
     await run(['context', 'use', 'localnet']);
     const { json } = await run(['status', '--context', 'example.com']);
     expect(json.data).toMatchObject({ context: 'example.com', backend: { apiEndpoint: 'https://api.example.com/graphql' }, server: { status: 'unknown', reason: 'unreachable' } });
@@ -620,7 +623,7 @@ describe('status, whoami and contexts', () => {
   });
 
   it('rejects an unknown --context instead of falling back to the active one', async () => {
-    await run(['context', 'add', 'http://api.localhost/graphql']);
+    await run(['context', 'add', 'http://api.localhost/graphql', '--name', 'localnet', ...planeFlags('http://api.localhost/graphql')]);
     const { code, json } = await run(['status', '--context', 'nowhere.test']);
     expect(code).toBe(2);
     expect(json.error.code).toBe('unknown-context');
@@ -671,13 +674,13 @@ async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unkno
 }
 
 /** A backend on one endpoint for every plane that answers each GraphQL query with the body `reply` gives, as the stored, signed-in context. */
-async function fakeBackend(reply: (query: string) => unknown, host = '127.0.0.1') {
+async function fakeBackend(reply: (query: string, endpoint: string) => unknown, host = '127.0.0.1') {
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(reply(JSON.parse(body || '{}').query ?? '')));
+      res.end(JSON.stringify(reply(JSON.parse(body || '{}').query ?? '', endpoint)));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -687,6 +690,10 @@ async function fakeBackend(reply: (query: string) => unknown, host = '127.0.0.1'
   storeSignedIn(store);
   return { close: () => new Promise((resolve) => server.close(resolve)) };
 }
+
+const endpointEnv = (endpoint: string) => Object.fromEntries(
+  ['API', 'AUTH', 'MODULES', 'AGENT', 'COMPUTE'].map((plane) => [`CONSTRUCTIVE_${plane}_ENDPOINT`, endpoint])
+);
 
 const planeFlags = (endpoint: string) => ['--auth-endpoint', '--modules-endpoint', '--agent-endpoint', '--compute-endpoint'].flatMap((flag) => [flag, endpoint]);
 
@@ -759,6 +766,9 @@ describe('login', () => {
     const authPlane = `http://127.0.0.1:${auth.port}/graphql`;
     process.env.CONSTRUCTIVE_API_ENDPOINT = api;
     process.env.CONSTRUCTIVE_AUTH_ENDPOINT = authPlane;
+    process.env.CONSTRUCTIVE_MODULES_ENDPOINT = api;
+    process.env.CONSTRUCTIVE_AGENT_ENDPOINT = api;
+    process.env.CONSTRUCTIVE_COMPUTE_ENDPOINT = api;
     try {
       expect((await run(['login', '--api-endpoint', api, '--email', 'dev@example.com', '--password-stdin'], 'pw')).code).toBe(0);
       const store = openStore(stash);
@@ -776,6 +786,7 @@ describe('login', () => {
     const auth = await fakeAuth(signedIn);
     try {
       const api = `http://api.localhost:${auth.port}/graphql`;
+      await run(['context', 'add', api, '--name', 'team-a', ...planeFlags(api)]);
       const { code, json } = await run(['login', '--api-endpoint', api, '--context', 'team-a', '--email', 'dev@example.com', '--password-stdin'], 'pw');
       expect(code).toBe(0);
       expect(json.data).toMatchObject({ context: 'team-a', apiEndpoint: api });
@@ -785,13 +796,14 @@ describe('login', () => {
     }
   });
 
-  it('gives the steps for an api endpoint whose planes it cannot derive, the sign-in with --password-stdin', async () => {
+  it('gives the steps for an API endpoint without a configured backend', async () => {
     const { code, json } = await run(['login', '--api-endpoint', 'https://graph.example.com/graphql', '--email', 'dev@example.com']);
     expect(code).toBe(2);
     expect(json.meta.next[1].argv).toEqual(['constructive', 'login', '--context', '<name>', '--email', '<email>', '--password-stdin']);
   });
 
   it('says which backend it signs in to, and why that one, when it cannot ask for the password', async () => {
+    await run(['context', 'add', 'http://api.localhost/graphql', '--use', ...planeFlags('http://api.localhost/graphql')]);
     const { code, json } = await run(['login', '--email', 'dev@example.com', '--api-endpoint', 'http://api.localhost/graphql']);
     expect(code).toBe(2);
     expect(json.error.cause).toContain('Signing in to http://api.localhost/graphql (from --api-endpoint).');
@@ -956,6 +968,7 @@ describe('login', () => {
   });
 
   it('refuses --password-stdin with a terminal on stdin before it reads, so a secret is never typed with echo on', async () => {
+    await run(['context', 'add', 'http://api.localhost:9/graphql', '--use', ...planeFlags('http://api.localhost:9/graphql')]);
     const terminal = Object.assign(new PassThrough(), { isTTY: true });
     const stdout = sink();
     const argv = ['login', '--api-endpoint', 'http://api.localhost:9/graphql', '--email', 'dev@example.com', '--password-stdin', '--json'];
@@ -987,8 +1000,11 @@ describe('login', () => {
 
   it.each([
     [['--email', 'dev@example.com', '--api-endpoint', 'http://api.localhost/graphql'], '--password-stdin'],
-    [['--email', 'dev@example.com', '--password-stdin'], '--api-endpoint']
+    [['--email', 'dev@example.com', '--password-stdin'], 'configured backend']
   ])('fails with missing-input, without waiting on stdin, when %j has no %s', async (flags, missing) => {
+    if (missing === '--password-stdin') {
+      await run(['context', 'add', 'http://api.localhost/graphql', '--use', ...planeFlags('http://api.localhost/graphql')]);
+    }
     const { code, json } = await run(['login', ...flags]);
     expect(code).toBe(2);
     expect(json.error.code).toBe('missing-input');
@@ -1043,15 +1059,15 @@ describe('a context change without a terminal', () => {
   };
 
   it('puts the name of the context context add made alone on stdout, so a script keeps it', async () => {
-    const { code, out, err } = await textRun(['context', 'add', 'https://api.example.test/graphql']);
+    const { code, out, err } = await textRun(['context', 'add', 'https://api.example.test/graphql', '--name', 'example.test', ...planeFlags('https://api.example.test/graphql')]);
     expect(code).toBe(0);
     expect(out).toBe('example.test\n');
     expect(err).toContain('Added context example.test');
   });
 
   it('context list in a pipe gives its header line, then one tab-separated row per context, with no padding', async () => {
-    await textRun(['context', 'add', 'https://api.example.test/graphql']);
-    await textRun(['context', 'add', 'https://api.other.test/graphql']);
+    await textRun(['context', 'add', 'https://api.example.test/graphql', '--name', 'example.test', ...planeFlags('https://api.example.test/graphql')]);
+    await textRun(['context', 'add', 'https://api.other.test/graphql', '--name', 'other.test', ...planeFlags('https://api.other.test/graphql')]);
     const { code, out } = await textRun(['context', 'list']);
     expect(code).toBe(0);
     const [header, ...rows] = out.split('\n').slice(0, -1).map((row) => row.split('\t'));
@@ -1066,8 +1082,8 @@ describe('a context change without a terminal', () => {
   });
 
   it.each([[['context', 'use', 'example.test']], [['context', 'remove', 'example.test']]])('%j puts the name of the context alone on stdout', async (argv) => {
-    await textRun(['context', 'add', 'https://api.example.test/graphql']);
-    await textRun(['context', 'add', 'https://api.other.test/graphql']);
+    await textRun(['context', 'add', 'https://api.example.test/graphql', '--name', 'example.test', ...planeFlags('https://api.example.test/graphql')]);
+    await textRun(['context', 'add', 'https://api.other.test/graphql', '--name', 'other.test', ...planeFlags('https://api.other.test/graphql')]);
     const { code, out } = await textRun(argv);
     expect(code).toBe(0);
     expect(out).toBe('example.test\n');
@@ -1079,7 +1095,8 @@ describe('db create while the backend provisions', () => {
     const ticket = { id: 'a0000000-0000-4000-8000-000000000001', status: 'pending', bootstrapStatus: 'pending', databaseId: null as string | null, errorMessage: null as string | null, bootstrapError: null as string | null };
     const done = { ...ticket, status: 'completed', bootstrapStatus: 'completed', databaseId: 'd0000000-0000-4000-8000-000000000001' };
     let requested = false;
-    const backend = await fakeBackend((query) => {
+    const backend = await fakeBackend((query, endpoint) => {
+      if (query.includes('serviceUrl')) return { data: { apis: { nodes: publishedApiRows(endpoint) } } };
       if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return { data: { __typename: 'Query' } };
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       if (query.includes('requestDatabase')) {

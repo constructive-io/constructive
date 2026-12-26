@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Generated typed SDK for schemas known at build time; `_meta` through `@constructive-io/data` for dynamic or user-defined schemas; nothing in between (no hand-written GraphQL). See `.agents/skills/constructive-api-access/SKILL.md`, and `.agents/skills/tabular-import/SKILL.md` for imports.
 
+Configure one platform entry URL per environment. Discover URLs through the typed SDK (`Api.serviceUrl` / `PlatformApi.serviceUrl`) or `_meta.apis` on a platform-returned tenant URL. Use codegen's `EndpointContext`: browsers call `loadEndpoints()` for same-origin `/.well-known/constructive/config.json`; SSR calls `defineEndpoints(context)` with the projected value. Never construct or guess endpoint hosts or prefixes, append `/graphql`, or bake URLs into `.env*`, public endpoint variables, or source.
+
+All buckets, objects, and file uploads, including `uploadSiteFiles`, belong on `storage`; keep `constructive_storage_public` off `api`. Site metadata, releases, previews, and routes belong on `api` / `routing_public`; the static gateway serves public sites. CORS includes the database's published site origins as well as `cors_settings`; cross-origin requests use bearer auth, or first-party auth routes when cookies are needed.
+
 ## Build & Development Commands
 
 ```bash

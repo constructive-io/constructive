@@ -110,7 +110,6 @@ export {
   createTemplatePreviewTables,
   type DataAuthBroker,
   DEFAULT_PROVISION_PRESET,
-  deriveSubdomainEndpoint,
   fromEnvironment,
   getHost,
   type HostAccount,

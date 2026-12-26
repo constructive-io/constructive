@@ -7,6 +7,8 @@ description: ORM client for the usage API — provides typed CRUD operations for
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
+Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 ORM client for the usage API — provides typed CRUD operations for 70 tables and 12 custom operations
 
 ## Usage

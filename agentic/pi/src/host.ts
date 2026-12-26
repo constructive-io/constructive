@@ -9,7 +9,7 @@ export {
   configureHost,
   type DataAuthBroker,
   DEFAULT_DATA_TOKEN_SKEW_MS,
-  derivePlaneEndpoints,
+  fetchDatabaseEndpoints,
   getHost,
   type HostAccount,
   type HostBackendConfig,

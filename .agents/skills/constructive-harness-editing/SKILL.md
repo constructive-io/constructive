@@ -5,6 +5,8 @@ description: "How to edit and update the Constructive coding-agent harness itsel
 
 # Editing the Constructive Harness
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 The Constructive app-builder harness is split across **four layers** (it is not all in one directory). Use this map to find the right files before making a change.
 
 ## 1. Shared Harness Packages (`constructive-io/constructive`)

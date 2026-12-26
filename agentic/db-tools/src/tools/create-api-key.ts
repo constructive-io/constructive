@@ -2,7 +2,7 @@ import { type HarnessTool, type HarnessToolResult, idParam, strictObject,textPar
 import { auth } from '@constructive-io/sdk';
 import { z } from 'zod';
 
-import { deriveSubdomainEndpoint, type ProjectContext } from '../context';
+import type { ProjectContext } from '../context';
 import { failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, passwordMeetsStepUp, type Result, stepUpWords, suggest } from '../failure';
 import { classifyBackendErrors, type GraphQLError, statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
@@ -112,13 +112,13 @@ export async function createApiKeyReady(params: Params, cwd: string): Promise<Re
 
   const ready = await projectReady(cwd, 'data');
   if (ready.kind === 'failed') return ready;
-  const { databaseName, apiEndpoint } = ready.value;
-  if (!databaseName) {
+  const { authEndpoint } = ready.value;
+  if (!authEndpoint) {
     return {
       kind: 'failed',
       failure: {
         code: 'missing-credentials',
-        message: 'Cannot resolve the app auth endpoint (the project binding names no database).',
+        message: 'The project binding has no published app auth endpoint.',
         hint: 'Bind this directory to its database again (the person approves it), then retry.',
       },
     };
@@ -138,10 +138,6 @@ export async function createApiKeyReady(params: Params, cwd: string): Promise<Re
   const session = await appSessionReady(ready.value);
   if (session.kind === 'failed') return session;
 
-  const authEndpoint = deriveSubdomainEndpoint(apiEndpoint, `auth-${databaseName}`);
-  if (!authEndpoint) {
-    return { kind: 'failed', failure: { code: 'failed', message: `Cannot derive the app auth endpoint from ${apiEndpoint}.` } };
-  }
   return { kind: 'ok', value: { context: ready.value, keyName, token: session.value.token, authEndpoint } };
 }
 
@@ -160,7 +156,7 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
       return fail(ready.failure, ready.failure.code === 'app-signed-out' ? { needsAuth: true } : {});
     }
     const { context, keyName, token, authEndpoint } = ready.value;
-    const { databaseId, databaseName, apiEndpoint } = context;
+    const { databaseId, databaseName } = context;
     const host = getHost();
 
     const scoped = Boolean(params.entity_ids?.length) || params.read_only === true;
@@ -272,7 +268,7 @@ export const createApiKeyTool: HarnessTool<typeof CreateApiKeyZod, CreateApiKeyD
             hint: 'Sign in again in the app (verify your password), then retry.',
           });
         }
-        const verified = await host.requestStepUp({ databaseId, databaseName, apiEndpoint });
+        const verified = await host.requestStepUp({ databaseId, databaseName, authEndpoint });
         if (!verified) {
           return fail({
             code: 'failed',

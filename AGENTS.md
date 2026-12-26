@@ -18,6 +18,10 @@ Call Constructive GraphQL APIs in one of two ways. Anything in between is not al
 
 No hand-written GraphQL, custom fetch wrappers or home-grown introspection. Read the [`constructive-api-access`](.agents/skills/constructive-api-access/SKILL.md) skill before writing API code, and [`tabular-import`](.agents/skills/tabular-import/SKILL.md) before writing any import or bulk-load flow.
 
+**Endpoint discovery is mandatory.** Configure one platform entry URL per environment. Use the typed SDK to read `Api.serviceUrl` / `PlatformApi.serviceUrl`, or read `_meta.apis` from a tenant endpoint the platform already returned. Use codegen's `EndpointContext`: `loadEndpoints()` reads same-origin `/.well-known/constructive/config.json`; SSR calls `defineEndpoints(context)` with the projected value. Never infer hosts or prefixes, append `/graphql`, or bake URLs into `.env*`, public endpoint variables, or source.
+
+**Storage boundary.** All buckets, objects, and file uploads (including `uploadSiteFiles`) use `storage`; keep `constructive_storage_public` off `api`. Site metadata, releases, previews, and routes use `api` / `routing_public`; public sites are served by the static gateway. The server's allowed CORS origins are the union of `cors_settings` and published site origins; use bearer auth cross-origin or first-party auth routes for cookies.
+
 ## Quick Start
 
 **Most important packages to know first:**

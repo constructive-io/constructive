@@ -9,6 +9,8 @@ metadata:
 
 # Graphile Meta — the `_meta` Introspection Plugin
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 A single PostGraphile v5 plugin that adds a `_meta` root query exposing the
 database's structural metadata (tables, fields, indexes, constraints, relations)
 plus Constructive-specific feature metadata derived from smart tags (storage,

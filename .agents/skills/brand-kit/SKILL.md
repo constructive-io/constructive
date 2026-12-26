@@ -5,6 +5,8 @@ description: Constructive logo, mark, lockup, favicon, app icon, and CSS-mask SV
 
 # Constructive Brand Kit
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 `constructive-io/brand-kit` is the single source of truth for all Constructive logos, cube marks, lockups, favicons, app icons, and CSS-mask silhouettes.
 
 **Never redraw, trace, or hand-edit Constructive logo SVGs.** Always copy from `brand-kit`'s generated exports or generate a custom size via `brand-kit`'s CLI / `@constructive-io/brand-logo`.

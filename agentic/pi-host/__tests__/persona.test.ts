@@ -153,9 +153,11 @@ describe('selectPersona', () => {
     expect(selection).toMatchObject({
       personaId: null,
       model: 'gpt-5',
-      systemPrompt: 'You are a coding agent.',
       toolNames: available
     });
+    expect(selection.systemPrompt).toMatch(/^You are a coding agent\./);
+    expect(selection.systemPrompt).toContain('Api.serviceUrl and PlatformApi.serviceUrl');
+    expect(selection.systemPrompt).toContain('All bucket, object, and site file uploads use storage');
   });
 
   it('takes model, temperature, tools and prompt from the persona, and appends its skills', () => {
@@ -169,9 +171,8 @@ describe('selectPersona', () => {
     expect(selection.model).toBe('gpt-5-codex');
     expect(selection.temperature).toBe(0.2);
     expect(selection.toolNames).toEqual(['read_file', 'edit_file']);
-    expect(selection.systemPrompt).toBe(
-      'You change code.\n\n## House style\n\nTwo spaces. No trailing commas.'
-    );
+    expect(selection.systemPrompt).toMatch(/^You change code\.\n\nFor Constructive API work/);
+    expect(selection.systemPrompt).toMatch(/\n\n## House style\n\nTwo spaces\. No trailing commas\.$/);
   });
 
   it('applies excludeTools after tools', () => {

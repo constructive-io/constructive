@@ -8,6 +8,8 @@ metadata:
 
 # @constructive-io/query-builder
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 AST-backed PostgreSQL query builder located at `postgres/query-builder/`. Uses `pg-ast` node constructors + `pgsql-deparser` to generate parameterized SQL from typed AST nodes.
 
 ## When to Apply

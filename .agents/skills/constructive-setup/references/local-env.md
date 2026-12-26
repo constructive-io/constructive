@@ -77,14 +77,8 @@ PGDATABASE=myapp pnpm dev
 
 Set `PGDATABASE` to match the database name you deployed to.
 
-The server starts with subdomain-based routing:
-
-| Target | Endpoint |
-|--------|----------|
-| Public | `http://api.localhost:3000/graphql` |
-| Auth | `http://auth.localhost:3000/graphql` |
-| Objects | `http://objects.localhost:3000/graphql` |
-| Admin | `http://admin.localhost:3000/graphql` |
+Use the configured platform entry URL and the backend's published API records,
+not a host or path convention. See [local endpoint setup](local-dev-setup.md).
 
 ## Environment Variables
 
@@ -102,4 +96,4 @@ The server starts with subdomain-based routing:
 |-------|-----|
 | "security_invoker" error | Need PostgreSQL 18+. Use `pgpm docker start --image docker.io/constructiveio/postgres-plus:18` |
 | "permission denied for schema" | Token not set or expired. Re-authenticate |
-| Server not responding | Verify with `curl -s http://api.localhost:3000/graphql -H 'Content-Type: application/json' -d '{"query":"{ __typename }"}'` |
+| Server not responding | Run `constructive api query '{ __typename }'` with the configured CLI context |

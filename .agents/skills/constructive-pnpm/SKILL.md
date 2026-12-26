@@ -8,6 +8,8 @@ metadata:
 
 # Constructive PNPM
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 PNPM workspace management, package publishing, and monorepo best practices for Constructive projects.
 
 ## When to Apply

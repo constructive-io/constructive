@@ -12,7 +12,6 @@ import {
   contextNameFor,
   type CredentialCheck,
   EndpointError,
-  hostedPagesOrigin,
   keyEndsSoon,
   type KeyRevocation,
   listAgents,
@@ -91,7 +90,7 @@ export const LoginInput = z
       .optional()
       .meta({
         ...ENDPOINT,
-        description: 'The api GraphQL endpoint of the backend, for example https://api.example.com/graphql. https, or http for localhost. Default: the backend CONSTRUCTIVE_API_ENDPOINT names, else the backend of the context'
+        description: 'Exact published API URL of the configured backend. Default: the backend from the environment or context'
       }),
     ...PASSWORD_STDIN,
     ...CODE_STDIN
@@ -239,7 +238,7 @@ export interface LoginTarget {
 
 /** An api endpoint that names no backend, as the usage error that says what to pass, or how to add the backend first. */
 function endpointProblem(error: EndpointError, endpoint: string, ctx: CommandContext): CliError {
-  if (error.reason !== 'not-derivable') {
+  if (error.reason !== 'missing-endpoint') {
     return usageError('invalid-input', error.message, { hint: 'Pass the api GraphQL endpoint, for example --api-endpoint https://api.example.com/graphql.', flag: '--api-endpoint' });
   }
   // The layer repeats a --context of this run in every step, so a named context is not written twice.
@@ -267,18 +266,16 @@ function contextToFile(ctx: CommandContext): string | null {
 }
 
 /**
- * Where `login` signs in, as every binary chooses it (`signInTarget`): the backend the session resolves to
- * (CONSTRUCTIVE_API_ENDPOINT, else the context), also when --api-endpoint names its api endpoint; another
- * --api-endpoint is a new backend filed under --context when given; with neither, a prompt.
+ * The session backend. An explicit --api-endpoint must match its published API URL.
  */
 export async function loginTarget(input: { api_endpoint?: string }, ctx: CommandContext, command: 'login' | 'signup' | 'password reset' = 'login'): Promise<LoginTarget> {
   const store = openCliStore(ctx);
   const context = contextToFile(ctx) ?? undefined;
-  const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed: string): LoginTarget => ({
+  const asTarget = (target: Extract<SignInTarget, { kind: 'target' }>, typed?: string): LoginTarget => ({
     backend: target.backend,
     context: target.context,
-    named: target.from === 'api-endpoint',
-    from: target.from === 'api-endpoint' ? typed : target.from === 'environment' ? 'CONSTRUCTIVE_API_ENDPOINT' : `the context "${target.context}"`
+    named: typed !== undefined,
+    from: typed ?? (target.from === 'environment' ? 'CONSTRUCTIVE_API_ENDPOINT' : `the context "${target.context}"`)
   });
   const typedTarget = (api: string, typed: string): LoginTarget => {
     try {
@@ -292,7 +289,7 @@ export async function loginTarget(input: { api_endpoint?: string }, ctx: Command
   const resolved = signInTarget({ store, env: ctx.env, context });
   switch (resolved.kind) {
   case 'target':
-    return asTarget(resolved, '--api-endpoint');
+    return asTarget(resolved);
   case 'unusable':
     // The person's session says why, in the CLI's words: a wrong variable, a conflict, or a context to repair.
     throw signedOutError(openPersonSession(ctx));
@@ -303,17 +300,11 @@ export async function loginTarget(input: { api_endpoint?: string }, ctx: Command
     throw new Error(`Unknown sign-in target ${JSON.stringify(unknown)}.`);
   }
   }
-  if (!ctx.interactive) {
-    throw usageError('missing-input', `"${CLI_NAME} ${command}" needs --api-endpoint, because no backend is chosen yet.`, {
-      cause: `There is no active context and CONSTRUCTIVE_API_ENDPOINT is not set, and ${NO_PROMPT_CAUSE}.`,
-      hint: 'Pass the api GraphQL endpoint of the backend, for example --api-endpoint https://api.example.com/graphql.',
-      flag: '--api-endpoint'
-    });
-  }
-  const answers = await ctx.prompter.prompt<{ api_endpoint?: string }>({}, [
-    { type: 'text', name: 'api_endpoint', message: 'API GraphQL endpoint (for example https://api.example.com/graphql)', required: true }
-  ]);
-  return typedTarget(String(answers.api_endpoint ?? ''), 'the prompt');
+  throw usageError('missing-input', `"${CLI_NAME} ${command}" needs a configured backend.`, {
+    hint: 'Add a context with the exact published endpoint URLs or select a configured environment first.',
+    flag: '--context',
+    next: [ctx.next(['context', 'add', '--help'], 'Configure a backend with its published endpoint URLs')]
+  });
 }
 
 const targetLine = (target: LoginTarget): string => `Signing in to ${target.backend.apiEndpoint} (from ${target.from}).`;
@@ -375,7 +366,7 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
   summary: 'Sign in with email and password or through your browser',
   description:
     'Signs in, makes an API key that lasts 30 days, stores it in your store, and makes the backend the active context. ' +
-    'Passing --api-endpoint creates or selects that context in one step. ' +
+    'Pass --api-endpoint only to confirm the exact URL of the configured backend. ' +
     'Use --browser to sign in through your system browser (for example with Google), or pass --email for email and password sign-in. ' +
     'For password sign-in, the password comes from a prompt on a terminal, or from stdin with --password-stdin, never from a flag. ' +
     'An account with a second factor then needs its code: a terminal asks for it, and a script gives it on the run after, with --code-stdin.',
@@ -426,12 +417,12 @@ const login: ImmediateCommand<typeof LoginInput, WhoamiData> = {
     }
     if (input.browser && input.api_endpoint !== undefined) {
       const checked = await loginTarget(input, ctx);
-      if (!hostedPagesOrigin(checked.backend)) {
+      if (!checked.backend.siteOrigin) {
         throw usageError(
           'invalid-input',
-          `Browser sign-in requires a standard Constructive backend (api.<domain>), so "${checked.backend.apiEndpoint}" cannot open a hosted sign-in page.`,
+          'Browser sign-in requires an explicitly configured sign-in site origin.',
           {
-            hint: `Use --email and --password-stdin for a custom endpoint, or pass a standard api.<domain> endpoint.`,
+            hint: 'Configure the sign-in site origin, or use --email and --password-stdin.',
             flag: '--api-endpoint'
           }
         );

@@ -18,9 +18,17 @@ import {
 import { resolveSession, sessionProblem } from '../src/session';
 import { sessionToolsHost } from '../src/tools-host';
 
-const LOCAL = backendFromEndpoints({ api: 'http://api.localhost/graphql' });
-const REMOTE = backendFromEndpoints({ api: 'https://api.example.com/graphql' });
+const LOCAL = backendFromEndpoints({ api: 'http://api.localhost/graphql', auth: 'http://auth.localhost/graphql', modules: 'http://modules.localhost/graphql', agent: 'http://agent.localhost/graphql', compute: 'http://compute.localhost/graphql' });
+const REMOTE = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://auth.example.com/graphql', modules: 'https://modules.example.com/graphql', agent: 'https://agent.example.com/graphql', compute: 'https://compute.example.com/graphql' });
 const OTHER = 'https://api.other-backend.example/graphql';
+const endpointEnv = (backend: BackendConfig) => ({
+  CONSTRUCTIVE_API_ENDPOINT: backend.apiEndpoint,
+  CONSTRUCTIVE_AUTH_ENDPOINT: backend.authEndpoint,
+  CONSTRUCTIVE_MODULES_ENDPOINT: backend.modulesEndpoint,
+  CONSTRUCTIVE_AGENT_ENDPOINT: backend.agentEndpoint,
+  CONSTRUCTIVE_COMPUTE_ENDPOINT: backend.computeEndpoint
+});
+const OTHER_ENV = endpointEnv(backendFromEndpoints({ api: OTHER, auth: OTHER, modules: OTHER, agent: OTHER, compute: OTHER }));
 
 let home: string;
 let store: ConfigStore;
@@ -73,23 +81,18 @@ describe('the store an injected environment names', () => {
 const resolve = (env: NodeJS.ProcessEnv = {}, context?: string) => resolveSession({ env, store, context });
 
 describe('backendFromEndpoints', () => {
-  it.each([
-    ['https://api.example.com/graphql', 'https://auth.example.com/graphql'],
-    ['http://api.localhost/graphql', 'http://auth.localhost/graphql'],
-    ['http://api.localhost:3000/graphql', 'http://auth.localhost:3000/graphql'],
-    ['https://api.example.co.uk/graphql', 'https://auth.example.co.uk/graphql']
-  ])('derives the planes of %s', (api, auth) => {
-    expect(backendFromEndpoints({ api }).authEndpoint).toBe(auth);
+  it('does not fill in the missing planes of an API host', () => {
+    expect(() => backendFromEndpoints({ api: 'https://api.example.com/graphql' })).toThrow(expect.objectContaining({ reason: 'missing-endpoint', plane: 'auth' }));
   });
 
   it.each([
-    ['https://example.com/graphql', 'not-derivable'],
-    ['https://constructive.example.com/graphql', 'not-derivable'],
-    ['https://api-demo.example.com/graphql', 'not-derivable'],
-    ['http://localhost:3000/graphql', 'not-derivable'],
-    ['https://api/graphql', 'not-derivable'],
-    ['https://[::1]:3000/graphql', 'not-derivable'],
-    ['http://127.0.0.1:3000/graphql', 'not-derivable'],
+    ['https://example.com/graphql', 'missing-endpoint'],
+    ['https://constructive.example.com/graphql', 'missing-endpoint'],
+    ['https://api-demo.example.com/graphql', 'missing-endpoint'],
+    ['http://localhost:3000/graphql', 'missing-endpoint'],
+    ['https://api/graphql', 'missing-endpoint'],
+    ['https://[::1]:3000/graphql', 'missing-endpoint'],
+    ['http://127.0.0.1:3000/graphql', 'missing-endpoint'],
     ['https://user:pw@api.example.com/graphql', 'userinfo'],
     ['ftp://api.example.com/x', 'scheme'],
     ['http://api.example.com/graphql', 'insecure'],
@@ -104,7 +107,7 @@ describe('backendFromEndpoints', () => {
     }
     expect(error?.reason).toBe(reason);
     expect(error.message).not.toContain('pw@');
-    if (reason === 'not-derivable') expect(error.message).toContain('every plane');
+    if (reason === 'missing-endpoint') expect(error.message).toContain('exact URL');
   });
 
   it('takes every plane explicitly when the api host cannot derive them', () => {
@@ -146,7 +149,7 @@ describe('resolveSession from the store', () => {
     expect(resolve()).toMatchObject({
       kind: 'signed-in',
       source: 'store',
-      context: 'example.com',
+      context: 'api.example.com',
       backend: REMOTE,
       account: { userId: 'stored-user', accessToken: 'stored-token', key: { kind: 'active', apiKey: 'stored-key', keyId: 'stored-key-id' } }
     });
@@ -155,13 +158,13 @@ describe('resolveSession from the store', () => {
   it('reads the context it is given, not the active one', () => {
     signInStored();
     selectBackend(store, addBackend(store, LOCAL).name);
-    expect(resolve()).toMatchObject({ kind: 'signed-out', context: 'localnet' });
-    expect(resolve({}, 'example.com')).toMatchObject({ kind: 'signed-in', context: 'example.com', backend: REMOTE });
+    expect(resolve()).toMatchObject({ kind: 'signed-out', context: 'api.localhost' });
+    expect(resolve({}, 'api.example.com')).toMatchObject({ kind: 'signed-in', context: 'api.example.com', backend: REMOTE });
   });
 
   it('is signed-out for a complete context with no session', () => {
     selectBackend(store, addBackend(store, LOCAL).name);
-    expect(resolve()).toEqual({ kind: 'signed-out', source: 'store', context: 'localnet', backend: LOCAL });
+    expect(resolve()).toEqual({ kind: 'signed-out', source: 'store', context: 'api.localhost', backend: LOCAL });
   });
 
   it('names the missing planes of a context another app wrote, and never fills them in', () => {
@@ -182,13 +185,13 @@ describe('resolveSession from the store', () => {
 describe('resolveSession with environment overrides', () => {
   it('never sends the stored token to a backend that CONSTRUCTIVE_API_ENDPOINT names', () => {
     signInStored();
-    expect(resolve({ CONSTRUCTIVE_API_ENDPOINT: OTHER })).toEqual({
+    expect(resolve(OTHER_ENV)).toEqual({
       kind: 'signed-out',
       source: 'env',
       context: null,
-      backend: backendFromEndpoints({ api: OTHER })
+      backend: backendFromEndpoints({ api: OTHER, auth: OTHER, modules: OTHER, agent: OTHER, compute: OTHER })
     });
-    expect(resolve({ CONSTRUCTIVE_MODULES_ENDPOINT: 'https://modules.other.example/graphql', CONSTRUCTIVE_API_ENDPOINT: REMOTE.apiEndpoint }))
+    expect(resolve({ ...endpointEnv(REMOTE), CONSTRUCTIVE_MODULES_ENDPOINT: 'https://modules.other.example/graphql' }))
       .toMatchObject({ kind: 'signed-out', source: 'env' });
   });
 
@@ -202,12 +205,12 @@ describe('resolveSession with environment overrides', () => {
 
   it('keeps the stored session when the override names the backend of its context', () => {
     signInStored();
-    expect(resolve({ CONSTRUCTIVE_API_ENDPOINT: REMOTE.apiEndpoint })).toMatchObject({ kind: 'signed-in', source: 'store', context: 'example.com' });
+    expect(resolve(endpointEnv(REMOTE))).toMatchObject({ kind: 'signed-in', source: 'store', context: 'api.example.com' });
   });
 
   it('uses a complete credential override with the backend it names', () => {
     signInStored();
-    const env = { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: OTHER };
+    const env = { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', ...OTHER_ENV };
     expect(resolve(env)).toMatchObject({
       kind: 'signed-in',
       source: 'env',
@@ -223,7 +226,7 @@ describe('resolveSession with environment overrides', () => {
     [{ CONSTRUCTIVE_USER_ID: 'u' }, 'CONSTRUCTIVE_ACCESS_TOKEN'],
     [{ CONSTRUCTIVE_USER_ID: 'u', CONSTRUCTIVE_ACCESS_TOKEN: 't' }, 'CONSTRUCTIVE_API_ENDPOINT'],
     [{ CONSTRUCTIVE_MODULES_ENDPOINT: 'https://modules.example.com/graphql' }, 'CONSTRUCTIVE_API_ENDPOINT'],
-    [{ CONSTRUCTIVE_API_ENDPOINT: 'https://example.com/graphql' }, 'CONSTRUCTIVE_API_ENDPOINT'],
+    [{ CONSTRUCTIVE_API_ENDPOINT: 'https://example.com/graphql' }, 'CONSTRUCTIVE_AUTH_ENDPOINT'],
     [{ CONSTRUCTIVE_API_ENDPOINT: '' }, 'CONSTRUCTIVE_API_ENDPOINT'],
     [{ CONSTRUCTIVE_STASH_DIR: '' }, 'CONSTRUCTIVE_STASH_DIR']
   ])('makes the incomplete or wrong override %j invalid-override, naming %s', (env: NodeJS.ProcessEnv, variable) => {
@@ -256,11 +259,11 @@ describe('the stash directory', () => {
 describe('addBackend', () => {
   it('keeps the session of a context when the endpoints are equal, and refuses to replace them while it is filed there', () => {
     // Same context name as REMOTE, other endpoints: the auth plane is elsewhere.
-    const stored = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://identity.example.net/graphql' });
+    const stored = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://identity.example.net/graphql', modules: 'https://modules.example.com/graphql', agent: 'https://agent.example.com/graphql', compute: 'https://compute.example.com/graphql' });
     signInStored(stored);
-    expect(addBackend(store, stored)).toEqual({ name: 'example.com' });
+    expect(addBackend(store, stored)).toEqual({ name: 'api.example.com' });
     expect(() => addBackend(store, REMOTE)).toThrow(ContextInUseError);
-    expect(store.getCredentials('example.com')).not.toBeNull();
+    expect(store.getCredentials('api.example.com')).not.toBeNull();
   });
 });
 
@@ -289,13 +292,13 @@ describe('sessionToolsHost', () => {
   it.each<[string, () => NodeJS.ProcessEnv, unknown, unknown]>([
     ['no-backend', () => ({}), null, undefined],
     ['signed-out (store)', () => (selectBackend(store, addBackend(store, LOCAL).name), {}), null, hostConfig(LOCAL)],
-    ['signed-out (env backend)', () => (signInStored(), { CONSTRUCTIVE_API_ENDPOINT: OTHER }), null, hostConfig(backendFromEndpoints({ api: OTHER }))],
+    ['signed-out (env backend)', () => (signInStored(), OTHER_ENV), null, hostConfig(backendFromEndpoints({ api: OTHER, auth: OTHER, modules: OTHER, agent: OTHER, compute: OTHER }))],
     ['signed-in', () => (signInStored(), {}), { userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', apiKey: 'stored-key', backend: hostConfig(REMOTE) }, hostConfig(REMOTE)],
     [
       'signed-in (environment, no email)',
-      () => ({ CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: OTHER }),
-      { userId: 'env-user', accessToken: 'env-token', backend: hostConfig(backendFromEndpoints({ api: OTHER })) },
-      hostConfig(backendFromEndpoints({ api: OTHER }))
+      () => ({ CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', ...OTHER_ENV }),
+      { userId: 'env-user', accessToken: 'env-token', backend: hostConfig(backendFromEndpoints({ api: OTHER, auth: OTHER, modules: OTHER, agent: OTHER, compute: OTHER })) },
+      hostConfig(backendFromEndpoints({ api: OTHER, auth: OTHER, modules: OTHER, agent: OTHER, compute: OTHER }))
     ],
     [
       'invalid-override (credential without an api endpoint)',
@@ -311,14 +314,14 @@ describe('sessionToolsHost', () => {
     ],
     [
       'issuer-mismatch (a recorded foreign issuer)',
-      () => (signInStored(), saveSession(store, { ...stored, issuedFor: backendFromEndpoints({ api: 'http://api.a.localhost/graphql' }) }), {}),
-      { threw: expect.stringMatching(/"example\.com" was issued for another backend: the api endpoint is https:\/\/api\.example\.com\/graphql, but the session was issued for http:\/\/api\.a\.localhost\/graphql.*sign-in replaces it/) },
+      () => (signInStored(), saveSession(store, { ...stored, issuedFor: backendFromEndpoints({ api: 'http://api.a.localhost/graphql', auth: 'http://api.a.localhost/graphql', modules: 'http://api.a.localhost/graphql', agent: 'http://api.a.localhost/graphql', compute: 'http://api.a.localhost/graphql' }) }), {}),
+      { threw: expect.stringMatching(/"api\.example\.com" was issued for another backend: the api endpoint is https:\/\/api\.example\.com\/graphql, but the session was issued for http:\/\/api\.a\.localhost\/graphql.*sign-in replaces it/) },
       hostConfig(REMOTE)
     ],
     [
       'issuer-mismatch (no issuer recorded)',
       () => (signInStored(), saveSession(store, stored), {}),
-      { threw: expect.stringMatching(/"example\.com" does not record the backend it was issued for.*sign-in replaces it/) },
+      { threw: expect.stringMatching(/"api\.example\.com" does not record the backend it was issued for.*sign-in replaces it/) },
       hostConfig(REMOTE)
     ],
     [
@@ -356,7 +359,7 @@ describe('sessionToolsHost', () => {
       apiEndpoint: REMOTE.apiEndpoint, authEndpoint: REMOTE.authEndpoint, modulesEndpoint: REMOTE.modulesEndpoint, agentEndpoint: REMOTE.agentEndpoint, computeEndpoint: REMOTE.computeEndpoint
     });
 
-    const elsewhere = sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home, CONSTRUCTIVE_API_ENDPOINT: OTHER } });
+    const elsewhere = sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home, ...OTHER_ENV } });
     expect(elsewhere.account()).toBeNull();
     expect(elsewhere.backendConfig()).toMatchObject({ apiEndpoint: OTHER });
   });
@@ -399,12 +402,12 @@ describe('context names', () => {
   );
 
   it.each([
-    ['http://api.localhost/graphql', 'localnet'],
-    ['https://api.launchql.dev/graphql', 'devnet'],
-    ['http://api.localhost:3000/graphql', 'localhost-3000'],
-    ['https://api.example.com/graphql', 'example.com'],
+    ['http://api.localhost/graphql', 'api.localhost'],
+    ['https://api.launchql.dev/graphql', 'api.launchql.dev'],
+    ['http://api.localhost:3000/graphql', 'api.localhost-3000'],
+    ['https://api.example.com/graphql', 'api.example.com'],
   ])('names the backend grid of %s %s', (api, expected) => {
-    expect(contextNameFor(backendFromEndpoints({ api }))).toBe(expected);
+    expect(contextNameFor(backendFromEndpoints({ api: api, auth: api, modules: api, agent: api, compute: api }))).toBe(expected);
   });
 
   it.each([
@@ -423,18 +426,18 @@ describe('context names', () => {
 });
 
 describe('the issuer of a stored session', () => {
-  const A = backendFromEndpoints({ api: 'http://api.a.localhost/graphql' });
-  const B = backendFromEndpoints({ api: 'http://api.b.localhost/graphql' });
+  const A = backendFromEndpoints({ api: 'http://api.a.localhost/graphql', auth: 'http://api.a.localhost/graphql', modules: 'http://api.a.localhost/graphql', agent: 'http://api.a.localhost/graphql', compute: 'http://api.a.localhost/graphql' });
+  const B = backendFromEndpoints({ api: 'http://api.b.localhost/graphql', auth: 'http://api.b.localhost/graphql', modules: 'http://api.b.localhost/graphql', agent: 'http://api.b.localhost/graphql', compute: 'http://api.b.localhost/graphql' });
 
   it('uses a stored session only when it was issued for the backend of its context', () => {
     signInStored(B);
-    expect(resolve()).toMatchObject({ kind: 'signed-in', context: 'b.localhost' });
+    expect(resolve()).toMatchObject({ kind: 'signed-in', context: 'api.b.localhost' });
 
     saveSession(store, { ...stored, issuedFor: A });
-    expect(resolve()).toEqual({ kind: 'issuer-mismatch', source: 'store', context: 'b.localhost', backend: B, issuedFor: A, differs: ['api', 'auth', 'modules', 'agent', 'compute'] });
+    expect(resolve()).toEqual({ kind: 'issuer-mismatch', source: 'store', context: 'api.b.localhost', backend: B, issuedFor: A, differs: ['api', 'auth', 'modules', 'agent', 'compute'] });
 
     saveSession(store, stored);
-    expect(resolve()).toEqual({ kind: 'issuer-mismatch', source: 'store', context: 'b.localhost', backend: B, issuedFor: null, differs: [] });
+    expect(resolve()).toEqual({ kind: 'issuer-mismatch', source: 'store', context: 'api.b.localhost', backend: B, issuedFor: null, differs: [] });
     const host = sessionToolsHost({ signInHint: 'Sign in.', env: { CONSTRUCTIVE_STASH_DIR: home } });
     expect(() => host.account()).toThrow('does not record the backend it was issued for');
     expect(host.backendConfig()).toMatchObject({ apiEndpoint: B.apiEndpoint });
@@ -464,15 +467,15 @@ describe('the issuer of a stored session', () => {
 
 describe('a named context and the environment', () => {
   it.each<[string, NodeJS.ProcessEnv, string]>([
-    ['a credential', { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: OTHER }, 'CONSTRUCTIVE_USER_ID'],
-    ['an endpoint for another backend', { CONSTRUCTIVE_API_ENDPOINT: OTHER }, 'CONSTRUCTIVE_API_ENDPOINT']
+    ['a credential', { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', ...OTHER_ENV }, 'CONSTRUCTIVE_USER_ID'],
+    ['an endpoint for another backend', OTHER_ENV, 'CONSTRUCTIVE_API_ENDPOINT']
   ])('is a conflict when %s in the environment would decide the session', (_name, env, variable) => {
     signInStored();
     selectBackend(store, addBackend(store, LOCAL).name);
-    const session = resolve(env, 'example.com');
-    expect(session).toMatchObject({ kind: 'conflict', context: 'example.com', variable });
+    const session = resolve(env, 'api.example.com');
+    expect(session).toMatchObject({ kind: 'conflict', context: 'api.example.com', variable });
     if (session.kind === 'conflict') {
-      expect(session.problem).toContain('"example.com"');
+      expect(session.problem).toContain('"api.example.com"');
       expect(session.fix).toContain(variable);
     }
     expect(resolve(env)).toMatchObject({ source: 'env' });
@@ -480,7 +483,7 @@ describe('a named context and the environment', () => {
 
   it('is no conflict when the environment names the backend of the named context', () => {
     signInStored();
-    expect(resolve({ CONSTRUCTIVE_API_ENDPOINT: REMOTE.apiEndpoint }, 'example.com')).toMatchObject({ kind: 'signed-in', source: 'store', context: 'example.com' });
+    expect(resolve(endpointEnv(REMOTE), 'api.example.com')).toMatchObject({ kind: 'signed-in', source: 'store', context: 'api.example.com' });
   });
 });
 
@@ -525,7 +528,7 @@ describe('stored context names', () => {
     const dir = path.join(home, '.constructive', 'config', 'contexts');
     fs.writeFileSync(path.join(dir, 'odd.json'), JSON.stringify({ name: '../credentials', endpoint: LOCAL.apiEndpoint, targets: {} }));
     const rows = listBackends(store);
-    expect(rows).toContainEqual(expect.objectContaining({ name: 'example.com', status: 'complete' }));
+    expect(rows).toContainEqual(expect.objectContaining({ name: 'api.example.com', status: 'complete' }));
     expect(rows).toContainEqual({ name: '../credentials', current: false, status: 'invalid-name', reason: expect.stringContaining('not a valid context name') });
   });
 

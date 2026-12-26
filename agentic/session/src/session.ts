@@ -3,7 +3,7 @@ import { ConfigStore } from 'appstash';
 
 import { checkContextName, currentContextName, loadSession, openStore, stashBaseDir } from './account-store';
 import { type AgentRecord, AgentRecordUnreadable, checkAgentName, readAgent } from './agent-store';
-import { BackendConfig, BackendEndpoints, backendFromEndpoints, differingPlanes, EndpointError, EndpointProblem, Plane, planeEndpoint, PLANES, readBackend } from './backend-store';
+import { BackendConfig, BackendEndpoints, backendFromEndpoints, differingPlanes, EndpointError, EndpointProblem, Plane, planeEndpoint, PLATFORM_PLANES, PlatformPlane, readBackend } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv, STASH_DIR_ENV } from './env';
 
 export type SessionSource = 'env' | 'store';
@@ -50,7 +50,7 @@ export type PersonSession =
    * it was issued for (`issuedFor: null`, `differs: []`). It is never used or
    * sent; a new sign-in replaces it.
    */
-  | { kind: 'issuer-mismatch'; source: 'store'; context: string; backend: BackendConfig; issuedFor: BackendEndpoints | null; differs: Plane[] }
+  | { kind: 'issuer-mismatch'; source: 'store'; context: string; backend: BackendConfig; issuedFor: BackendEndpoints | null; differs: PlatformPlane[] }
   | { kind: 'signed-out'; source: SessionSource; context: string | null; backend: BackendConfig }
   | { kind: 'signed-in'; source: SessionSource; context: string | null; backend: BackendConfig; account: SessionAccount };
 
@@ -94,8 +94,9 @@ export type AgentUnusableReason = 'not-found' | 'issuer-mismatch' | 'set-up-agai
 const CREDENTIAL_VARS = ['CONSTRUCTIVE_USER_ID', 'CONSTRUCTIVE_ACCESS_TOKEN', 'CONSTRUCTIVE_API_KEY'] as const;
 const REQUIRED_CREDENTIAL_VARS = ['CONSTRUCTIVE_USER_ID', 'CONSTRUCTIVE_ACCESS_TOKEN'] as const;
 
-const endpointVar = (plane: Plane) => `CONSTRUCTIVE_${plane.toUpperCase()}_ENDPOINT`;
-const ENDPOINT_VARS = PLANES.map(endpointVar);
+const endpointVar = (plane: (typeof PLATFORM_PLANES)[number]) => `CONSTRUCTIVE_${plane.toUpperCase()}_ENDPOINT`;
+const SITE_ORIGIN_VAR = 'CONSTRUCTIVE_SITE_ORIGIN';
+const ENDPOINT_VARS = [...PLATFORM_PLANES.map(endpointVar), SITE_ORIGIN_VAR];
 
 /** Every environment variable `resolveSession` reads, besides `CONSTRUCTIVE_STASH_DIR`. */
 export const OVERRIDE_ENV_VARS = [...CREDENTIAL_VARS, ...ENDPOINT_VARS] as readonly string[];
@@ -119,13 +120,13 @@ function envBackend(env: ConstructiveEnv): EnvBackend {
     };
   }
   const given = Object.fromEntries(
-    PLANES.filter((plane) => plane !== 'api' && isSet(env, endpointVar(plane))).map((plane) => [plane, env[endpointVar(plane)]])
+    PLATFORM_PLANES.filter((plane) => plane !== 'api' && isSet(env, endpointVar(plane))).map((plane) => [plane, env[endpointVar(plane)]])
   );
   try {
-    return { kind: 'backend', backend: backendFromEndpoints({ api, ...given }) };
+    return { kind: 'backend', backend: backendFromEndpoints({ api, ...given, siteOrigin: env[SITE_ORIGIN_VAR] }) };
   } catch (err) {
     if (!(err instanceof EndpointError)) throw err;
-    const variable = err.reason === 'not-derivable' ? 'CONSTRUCTIVE_API_ENDPOINT' : endpointVar(err.plane);
+    const variable = endpointVar(err.plane);
     return { kind: 'invalid-override', variable, problem: err.message, fix: ENDPOINT_FIX[err.reason](endpointVar(err.plane), env) };
   }
 }
@@ -136,7 +137,8 @@ const ENDPOINT_FIX: Record<EndpointProblem, (variable: string, env: Constructive
   scheme: (variable) => `Set ${variable} to an https URL, or unset it.`,
   insecure: (variable) => `Set ${variable} to its https URL, or unset it; plain http is accepted only for this machine.`,
   userinfo: (variable) => `Set ${variable} to the URL with no user name or password in it, or unset it.`,
-  'not-derivable': (_variable, env) => `Set every plane explicitly: ${ENDPOINT_VARS.filter((name) => !isSet(env, name)).join(', ')}.`
+  'missing-endpoint': (variable) => `Set ${variable} to its exact URL.`,
+  'unsafe-url': (variable) => `Set ${variable} to a URL without a trailing-dot hostname, query string, or fragment.`
 };
 
 type EnvAccount = { kind: 'none' } | { kind: 'account'; account: SessionAccount } | Extract<Session, { kind: 'invalid-override' }>;

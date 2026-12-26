@@ -24,8 +24,15 @@ import {
 import { login, logout, whoami } from '../src/commands';
 import { AgentCliConfig, loadConfig } from '../src/config';
 
-const LOCAL = backendFromEndpoints({ api: 'http://api.localhost:3000/graphql' });
-const REMOTE = backendFromEndpoints({ api: 'https://api.example.com/graphql' });
+const LOCAL = backendFromEndpoints({ api: 'http://api.localhost:3000/graphql', auth: 'http://api.localhost:3000/graphql', modules: 'http://api.localhost:3000/graphql', agent: 'http://api.localhost:3000/graphql', compute: 'http://api.localhost:3000/graphql' });
+const REMOTE = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://api.example.com/graphql', modules: 'https://api.example.com/graphql', agent: 'https://api.example.com/graphql', compute: 'https://api.example.com/graphql' });
+const remoteEnvironment = {
+  CONSTRUCTIVE_API_ENDPOINT: REMOTE.apiEndpoint,
+  CONSTRUCTIVE_AUTH_ENDPOINT: REMOTE.authEndpoint,
+  CONSTRUCTIVE_MODULES_ENDPOINT: REMOTE.modulesEndpoint,
+  CONSTRUCTIVE_AGENT_ENDPOINT: REMOTE.agentEndpoint,
+  CONSTRUCTIVE_COMPUTE_ENDPOINT: REMOTE.computeEndpoint
+};
 
 const useBackend = (config: AgentCliConfig) => selectBackend(config.store, addBackend(config.store, LOCAL).name);
 
@@ -71,29 +78,32 @@ afterEach(() => {
 const output = () => logs.join('\n');
 
 describe('login', () => {
-  it('signs in against the backend derived from the named API endpoint', async () => {
-    signInMock.mockResolvedValue({ session, context: 'example.com', previousKey: { kind: 'absent' } });
+  it('signs in against the configured backend matching the named API endpoint', async () => {
+    selectBackend(config.store, addBackend(config.store, REMOTE, 'api.example.com').name);
+    signInMock.mockResolvedValue({ session, context: 'api.example.com', previousKey: { kind: 'absent' } });
 
     await login(config, { apiUrl: REMOTE.apiEndpoint, email: 'dev@example.com', password: 'pw' });
 
     expect(signInMock).toHaveBeenCalledWith({
       store: config.store,
       backend: REMOTE,
+      context: 'api.example.com',
       email: 'dev@example.com',
       password: 'pw'
     });
     expect(output()).toContain('signed in as dev@example.com');
     expect(output()).toContain('cnc_li...abcd');
-    expect(output()).toContain('session stored in context example.com');
+    expect(output()).toContain('session stored in context api.example.com');
   });
 
   it('asks for the code of a second factor after the password, and finishes the same sign-in with it', async () => {
+    selectBackend(config.store, addBackend(config.store, REMOTE, 'api.example.com').name);
     const challenge = { authEndpoint: REMOTE.authEndpoint, email: 'dev@example.com', userId: 'user-1', token: 'challenge-1', method: 'email' as const };
-    signInMock.mockRejectedValueOnce(new SecondFactorRequired(challenge)).mockResolvedValueOnce({ session, context: 'example.com', previousKey: { kind: 'absent' } });
+    signInMock.mockRejectedValueOnce(new SecondFactorRequired(challenge)).mockResolvedValueOnce({ session, context: 'api.example.com', previousKey: { kind: 'absent' } });
 
     await login(config, { apiUrl: REMOTE.apiEndpoint, email: 'dev@example.com', password: 'pw', code: '123456' });
 
-    expect(signInMock).toHaveBeenLastCalledWith({ store: config.store, backend: REMOTE, email: 'dev@example.com', challenge, code: '123456' });
+    expect(signInMock).toHaveBeenLastCalledWith({ store: config.store, backend: REMOTE, context: 'api.example.com', email: 'dev@example.com', challenge, code: '123456' });
     expect(output()).toContain('signed in as dev@example.com');
   });
 
@@ -114,20 +124,16 @@ describe('login', () => {
   });
 
   it('signs in with the planes CONSTRUCTIVE_* names when the API endpoint is the one CONSTRUCTIVE_API_ENDPOINT names', async () => {
-    const saved = { api: process.env.CONSTRUCTIVE_API_ENDPOINT, auth: process.env.CONSTRUCTIVE_AUTH_ENDPOINT };
-    process.env.CONSTRUCTIVE_API_ENDPOINT = REMOTE.apiEndpoint;
-    process.env.CONSTRUCTIVE_AUTH_ENDPOINT = 'https://identity.example.net/graphql';
+    const saved = { ...process.env };
+    Object.assign(process.env, remoteEnvironment, { CONSTRUCTIVE_AUTH_ENDPOINT: 'https://identity.example.net/graphql' });
     try {
-      signInMock.mockResolvedValue({ session, context: 'example.com', previousKey: { kind: 'absent' } });
+      signInMock.mockResolvedValue({ session, context: 'api.example.com', previousKey: { kind: 'absent' } });
       await login(config, { apiUrl: REMOTE.apiEndpoint, email: 'dev@example.com', password: 'pw' });
       expect(signInMock).toHaveBeenCalledWith(
         expect.objectContaining({ backend: expect.objectContaining({ apiEndpoint: REMOTE.apiEndpoint, authEndpoint: 'https://identity.example.net/graphql' }) })
       );
     } finally {
-      for (const [name, value] of [['CONSTRUCTIVE_API_ENDPOINT', saved.api], ['CONSTRUCTIVE_AUTH_ENDPOINT', saved.auth]] as const) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
+      process.env = saved;
     }
   });
 
@@ -146,6 +152,7 @@ describe('login', () => {
   });
 
   it('warns when the replaced key could not be revoked', async () => {
+    selectBackend(config.store, addBackend(config.store, LOCAL, 'localhost-3000').name);
     signInMock.mockResolvedValue({ session, context: 'localhost-3000', previousKey: { kind: 'failed', keyId: 'key-0', reason: 'offline' } });
 
     await login(config, { apiUrl: LOCAL.apiEndpoint, email: 'dev@example.com', password: 'pw' });
@@ -166,7 +173,7 @@ describe('logout', () => {
 
   it('signs out of the session the environment gives, and says nothing stored was removed', async () => {
     const saved = { ...process.env };
-    Object.assign(process.env, { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: REMOTE.apiEndpoint });
+    Object.assign(process.env, { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', ...remoteEnvironment });
     try {
       signOutMock.mockResolvedValue({ kind: 'from-environment' });
       await logout(config);

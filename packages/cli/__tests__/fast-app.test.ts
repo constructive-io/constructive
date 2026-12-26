@@ -1,7 +1,6 @@
 import { deployStaticApp, type LiveMetaTable, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
 import {
   addBackend,
-  appEndpoint,
   backendFromEndpoints,
   openStore,
   OVERRIDE_ENV_VARS,
@@ -17,7 +16,7 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 import { gzipSync } from 'zlib';
 
-import { tenantMetaAnswer } from '../../../agentic/db-tools/__tests__/fake-backend';
+import { publishedApiRows, tenantMetaAnswer } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createConstructiveCli } from '../src/cli';
 import { signInFailed } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
@@ -31,11 +30,6 @@ jest.mock('@agentic-kit/fast-app', () => {
     deployStaticApp: jest.fn(actual.deployStaticApp),
     runSubcommand: jest.fn(actual.runSubcommand)
   };
-});
-
-jest.mock('@agentic-kit/session', () => {
-  const actual = jest.requireActual<typeof import('@agentic-kit/session')>('@agentic-kit/session');
-  return { ...actual, appEndpoint: jest.fn(actual.appEndpoint) };
 });
 
 function makeTarEntry(name: string, content: Buffer): Buffer {
@@ -223,8 +217,13 @@ describe('headless fast-app CLI commands', () => {
     };
   }
 
-  function bindDatabase(id: string, name: string) {
-    writeBinding(project, { database: { id, name } }, 'fake.test', stash);
+  function bindDatabase(id: string, name: string, endpoint = 'https://records.example.test/query') {
+    const endpoints = publishedApiRows(endpoint).map(({ name, serviceUrl }) => ({
+      name: name === 'api' ? 'app' : name,
+      kind: 'graphql',
+      url: serviceUrl
+    }));
+    writeBinding(project, { database: { id, name }, endpoints }, 'fake.test', stash);
   }
 
   function saveAppOwnerSession(store: ReturnType<typeof openStore>, id: string, name: string, expiresAt?: string) {
@@ -248,12 +247,9 @@ describe('headless fast-app CLI commands', () => {
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
     });
-    const endpoint = jest.mocked(appEndpoint);
-    const originalEndpoint = endpoint.getMockImplementation();
-    endpoint.mockReturnValue(fake.ep as ReturnType<typeof appEndpoint>);
     try {
       const dbId = 'd0000000-0000-4000-8000-000000000010';
-      bindDatabase(dbId, 'demoapp');
+      bindDatabase(dbId, 'demoapp', fake.ep);
       saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
       const generated = writeBuildRecord(project, { steps: { generate: 'done' } });
       const previousReceipt = writeBuildRecord(project, {
@@ -286,7 +282,6 @@ describe('headless fast-app CLI commands', () => {
       expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({ publish }));
       return { receipt: readBuildRecord(project), previousReceipt, warnings: res.json.meta.warnings };
     } finally {
-      endpoint.mockImplementation(originalEndpoint);
       await fake.close();
     }
   }
@@ -352,12 +347,9 @@ describe('headless fast-app CLI commands', () => {
       if (/\bsites\b/.test(query)) return { data: { sites: { nodes: hasAppSite ? [accountSite, appSite] : [accountSite] } } };
       return { data: {} };
     });
-    const endpoint = jest.mocked(appEndpoint);
-    const originalEndpoint = endpoint.getMockImplementation();
-    endpoint.mockReturnValue(fake.ep as ReturnType<typeof appEndpoint>);
     try {
       const dbId = 'd0000000-0000-4000-8000-000000000010';
-      bindDatabase(dbId, 'demoapp');
+      bindDatabase(dbId, 'demoapp', fake.ep);
       saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
       const outDir = path.join(project, 'site');
       fs.mkdirSync(outDir, { recursive: true });
@@ -370,7 +362,6 @@ describe('headless fast-app CLI commands', () => {
       expect(provisioned).toHaveLength(hasAppSite ? 0 : 1);
       expect(readBuildRecord(project)).toMatchObject({ siteId: deployedSiteId });
     } finally {
-      endpoint.mockImplementation(originalEndpoint);
       await fake.close();
     }
   });
@@ -464,7 +455,7 @@ describe('headless fast-app CLI commands', () => {
   });
 
   it('supports context add --use to add and activate a context in one step', async () => {
-    const res = await run(['context', 'add', 'https://api.example.test/graphql', '--use']);
+    const res = await run(['context', 'add', 'https://api.example.test/graphql', '--name', 'example.test', '--use', '--auth-endpoint', 'https://id.example.test/sign-in', '--modules-endpoint', 'https://services.example.test/modules', '--agent-endpoint', 'https://services.example.test/agent', '--compute-endpoint', 'https://services.example.test/compute']);
     expect(res.code).toBe(0);
     expect(res.json.data).toMatchObject({ name: 'example.test', current: true });
     expect(res.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
@@ -475,32 +466,23 @@ describe('headless fast-app CLI commands', () => {
     fs.writeFileSync(
       envFile,
       JSON.stringify({
-        environments: [{ name: 'preview', label: 'Preview', scheme: 'https', hostSuffix: 'preview.example.test' }]
+        environments: [{ name: 'preview', label: 'Preview', endpoints: { api: 'https://api.preview.example.test/graphql', auth: 'https://id.example.test/sign-in', modules: 'https://services.example.test/modules', agent: 'https://services.example.test/agent', compute: 'https://services.example.test/compute' } }]
       })
     );
 
     const before = await run(['env'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(before.code).toBe(0);
     expect(before.json.data.active).toMatchObject({ source: 'none', name: null, apiEndpoint: null });
-    expect(before.json.data.environments.map((e: { name: string }) => e.name)).toEqual(['preview', 'localnet']);
+    expect(before.json.data.environments.map((e: { name: string }) => e.name)).toEqual(['preview']);
 
     const setDomain = await run(['env', 'set', 'example.test']);
-    expect(setDomain.code).toBe(0);
-    expect(setDomain.json.data).toMatchObject({
-      name: 'example.test',
-      current: true,
-      apiEndpoint: 'https://api.example.test/graphql'
-    });
-    expect(setDomain.json.meta.next[0].argv).not.toContain('--api-endpoint');
-    expect(setDomain.json.meta.next[1].argv).toEqual(['constructive', 'login', '--browser']);
+    expect(setDomain.code).toBe(1);
+    expect(setDomain.json.error.code).toBe('not-found');
 
-    const setAlias = await run(['env', 'set', 'https://app.staging.example.test/signup', '--name', 'staging']);
+    const setAlias = await run(['env', 'set', 'preview', '--name', 'staging'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(setAlias.code).toBe(0);
-    expect(setAlias.json.data).toMatchObject({
-      name: 'staging',
-      current: true,
-      apiEndpoint: 'https://api.staging.example.test/graphql'
-    });
+    expect(setAlias.json.data).toMatchObject({ name: 'staging', current: true, apiEndpoint: 'https://api.preview.example.test/graphql' });
+    expect(setAlias.json.meta.next[0].argv).not.toContain('--api-endpoint');
 
     const setProfile = await run(['env', 'set', 'preview'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(setProfile.code).toBe(0);
@@ -519,7 +501,8 @@ describe('headless fast-app CLI commands', () => {
       signedIn: false
     });
 
-    const overridden = await run(['env'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
+    const overrideUrl = 'https://api.override.test/graphql';
+    const overridden = await run(['env'], { CONSTRUCTIVE_API_ENDPOINT: overrideUrl, CONSTRUCTIVE_AUTH_ENDPOINT: overrideUrl, CONSTRUCTIVE_MODULES_ENDPOINT: overrideUrl, CONSTRUCTIVE_AGENT_ENDPOINT: overrideUrl, CONSTRUCTIVE_COMPUTE_ENDPOINT: overrideUrl });
     expect(overridden.code).toBe(0);
     expect(overridden.json.data.active).toMatchObject({
       source: 'environment',
@@ -527,21 +510,17 @@ describe('headless fast-app CLI commands', () => {
     });
 
     const setLocal = await run(['env', 'set', 'localnet']);
-    expect(setLocal.code).toBe(0);
-    expect(setLocal.json.data).toMatchObject({ name: 'localnet', current: true });
+    expect(setLocal.code).toBe(1);
+    expect(setLocal.json.error.code).toBe('not-found');
 
     const typo = await run(['set', 'env', 'example.test']);
     expect(typo.code).toBe(2);
     expect(typo.json.error.code).toBe('unknown-command');
     expect(typo.json.error.hint).toContain('env set');
 
-    const smartUse = await run(['context', 'use', 'other.example.test']);
+    const smartUse = await run(['context', 'use', 'PREVIEW'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(smartUse.code).toBe(0);
-    expect(smartUse.json.data).toMatchObject({
-      name: 'other.example.test',
-      current: true,
-      apiEndpoint: 'https://api.other.example.test/graphql'
-    });
+    expect(smartUse.json.data).toMatchObject({ name: 'preview', current: true, apiEndpoint: 'https://api.preview.example.test/graphql' });
 
     const missing = await run(['context', 'use', 'nonexistent']);
     expect(missing.code).toBe(1);
@@ -575,8 +554,8 @@ describe('headless fast-app CLI commands', () => {
     expect(freshBrowser.json.error.userActionRequired).toBe(true);
 
     const badPort = await run(['env', 'set', 'example.test:99999']);
-    expect(badPort.code).toBe(2);
-    expect(badPort.json.error.code).toBe('invalid-input');
+    expect(badPort.code).toBe(1);
+    expect(badPort.json.error.code).toBe('not-found');
 
     const userinfoEnv = await run(['env'], {
       CONSTRUCTIVE_API_ENDPOINT: 'https://user:supersecret@api.override.test/graphql'
@@ -586,6 +565,7 @@ describe('headless fast-app CLI commands', () => {
     expect(userinfoEnv.json.error.details?.variable).toBe('CONSTRUCTIVE_API_ENDPOINT');
     expect(userinfoEnv.out).not.toContain('supersecret');
 
+    addBackend(openStore(stash), backendFromEndpoints({ api: 'https://records.example.test/api', auth: 'https://id.example.test/sign-in', modules: 'https://services.example.test/modules', agent: 'https://services.example.test/agent', compute: 'https://services.example.test/compute' }), 'second.example.test');
     const envSetUnderOverride = await run(['env', 'set', 'second.example.test'], {
       CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql'
     });
@@ -597,11 +577,15 @@ describe('headless fast-app CLI commands', () => {
 
     // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env aligns with status (source: 'context', signedIn: true).
     const store = openStore(stash);
-    const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql' });
+    const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql', auth: 'https://auth.match.test/graphql', modules: 'https://modules.match.test/graphql', agent: 'https://agent.match.test/graphql', compute: 'https://compute.match.test/graphql' });
     selectBackend(store, addBackend(store, matchingBackend, 'match.test').name);
     storeSignedIn(store, 'match.test');
     const matchedEnv = await run(['env'], {
-      CONSTRUCTIVE_API_ENDPOINT: 'https://api.match.test/graphql'
+      CONSTRUCTIVE_API_ENDPOINT: matchingBackend.apiEndpoint,
+      CONSTRUCTIVE_AUTH_ENDPOINT: matchingBackend.authEndpoint,
+      CONSTRUCTIVE_MODULES_ENDPOINT: matchingBackend.modulesEndpoint,
+      CONSTRUCTIVE_AGENT_ENDPOINT: matchingBackend.agentEndpoint,
+      CONSTRUCTIVE_COMPUTE_ENDPOINT: matchingBackend.computeEndpoint
     });
     expect(matchedEnv.code).toBe(0);
     expect(matchedEnv.json.data.active).toMatchObject({
@@ -645,10 +629,11 @@ describe('headless fast-app CLI commands', () => {
     expect(appEmptyProvider.code).toBe(2);
     expect(appEmptyProvider.json.error.code).toBe('invalid-input');
 
-    // 2. context use accepts full URLs and mixed-case targets and warns on env overrides.
+    // 2. context use rejects URLs, accepts mixed-case stored names and warns on env overrides.
     const urlUse = await run(['context', 'use', 'https://api.urluse.example.test/graphql']);
-    expect(urlUse.code).toBe(0);
-    expect(urlUse.json.data).toMatchObject({ name: 'urluse.example.test', apiEndpoint: 'https://api.urluse.example.test/graphql' });
+    expect(urlUse.code).toBe(1);
+    expect(urlUse.json.error.code).toBe('not-found');
+    addBackend(openStore(stash), backendFromEndpoints({ api: 'http://localhost:3000/api', auth: 'http://localhost:3000/auth', modules: 'http://localhost:3000/modules', agent: 'http://localhost:3000/agent', compute: 'http://localhost:3000/compute' }), 'localnet');
 
     const caseUse = await run(['context', 'use', 'LocalNet'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
     expect(caseUse.code).toBe(0);
@@ -936,6 +921,9 @@ describe('headless fast-app CLI commands', () => {
         if (query.includes('siteSurfaceModules')) {
           return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1', databaseId: SEED_DB_ID }] } } };
         }
+        if (query.includes('serviceUrl')) {
+          return { data: { apis: { nodes: publishedApiRows(fake.ep) } } };
+        }
         const meta = tenantMetaAnswer(query, seedTables);
         if (meta) return meta;
         if (query.includes('tables(') || query.includes('tables {')) {
@@ -1002,21 +990,12 @@ describe('headless fast-app CLI commands', () => {
         return { data: {} };
       });
 
-      bindDatabase(SEED_DB_ID, SEED_DB_NAME);
-
-      const appEndpointMock = appEndpoint as jest.MockedFunction<typeof appEndpoint>;
-      const prevImpl = appEndpointMock.getMockImplementation();
-      appEndpointMock.mockImplementation(() => fake.ep as never);
+      bindDatabase(SEED_DB_ID, SEED_DB_NAME, fake.ep);
 
       return {
         ...fake,
         queries,
-        insertedRows,
-        close: async () => {
-          if (prevImpl) appEndpointMock.mockImplementation(prevImpl);
-          else appEndpointMock.mockReset();
-          await fake.close();
-        }
+        insertedRows
       };
     }
 

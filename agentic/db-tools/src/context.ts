@@ -17,9 +17,9 @@ import {
   type ToolsHost,
 } from './host';
 import { readProjectBinding } from './project-binding';
-import { isDatabaseName, isEndpoint, isUuid, PROJECT_FILE } from './project-file';
+import { isDatabaseName, isUuid, PROJECT_FILE } from './project-file';
 import type { ProjectApi } from './project-store';
-import { endpointMissingHint } from './run-codegen/endpoints';
+import { endpointMissingHint, fetchDatabaseEndpoints, safeEndpointUrl } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -42,9 +42,10 @@ export type ProjectContext = {
   /** The network context a folder binding resolved through; absent for an injected context. */
   network?: string;
   accessToken?: string;
-  // Per-DB data/CRUD endpoint (api-<db>.<domain>). Empty when DATABASE_NAME is
-  // absent — record tools need it; schema tools use `api` and ignore it.
+  /** Published app endpoint, or the explicit data endpoint for an injected context. */
   dataEndpoint: string;
+  /** Published database auth endpoint, not the platform auth endpoint. */
+  authEndpoint?: string;
   // The database's schema hash as the binding probe read it; it changes on
   // every schema change. Undefined on a backend that doesn't serve it.
   hash?: string;
@@ -91,10 +92,8 @@ export const CONTEXT_ENV_KEYS = [
   'DATABASE_ID',
   'DATABASE_NAME',
   'OWNER_ID',
-  // The control api endpoint of the backend the injected key belongs to. It is
-  // a pin for the DATA plane alone: control-plane requests never leave the
-  // host's backend, and the account bearer never goes to a pin.
-  'API_ENDPOINT',
+  // The exact data endpoint the injected key belongs to; the account bearer never goes there.
+  'DATA_ENDPOINT',
 ] as const;
 
 export type ContextEnvKey = (typeof CONTEXT_ENV_KEYS)[number];
@@ -130,7 +129,7 @@ const CONTEXT_FORMS: Partial<Record<ContextEnvKey, (value: string) => boolean>> 
   DATABASE_ID: isUuid,
   OWNER_ID: isUuid,
   DATABASE_NAME: isDatabaseName,
-  API_ENDPOINT: isEndpoint,
+  DATA_ENDPOINT: (value) => Boolean(safeEndpointUrl(value)),
 };
 
 const invalidContextKeys = (env: Record<ContextEnvKey, string | undefined>): string[] =>
@@ -150,8 +149,8 @@ export type ResolveOptions = {
  * Resolve the project context from injected values, or from a project folder.
  *
  * Passing a `cwd` string reads the binding in `<cwd>/.constructive/project.json`
- * and authenticates through the host. That file names no endpoint and holds no
- * token: every request goes to the host's backend.
+ * and authenticates through the host. That file holds no endpoint or token;
+ * the shared store supplies the app endpoints, and the host supplies the control endpoints.
  * Headless hosts pass values instead: `fromEnvironment()` for a container or
  * Job, an explicit record for anything else.
  */
@@ -173,7 +172,7 @@ export async function resolveProjectContext(
       return unresolved('failed', { message: `Could not read the shared project store: ${err instanceof Error ? err.message : String(err)}` });
     }
     endpointNetwork = host.endpointNetwork?.();
-    env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: undefined, DATABASE_NAME: undefined, OWNER_ID: undefined };
+    env = { ACCESS_TOKEN: undefined, DATA_ENDPOINT: undefined, DATABASE_ID: undefined, DATABASE_NAME: undefined, OWNER_ID: undefined };
     if (!store || !endpointNetwork) {
       deferredBindingFailure = {
         message: 'No network context and shared project store are available, so the database link of this directory cannot be resolved.',
@@ -190,7 +189,7 @@ export async function resolveProjectContext(
         }
       } else {
         boundApi = binding.value.api;
-        env = { ACCESS_TOKEN: undefined, API_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
+        env = { ACCESS_TOKEN: undefined, DATA_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
       }
     }
   } else {
@@ -206,9 +205,6 @@ export async function resolveProjectContext(
   const accessToken = env.ACCESS_TOKEN;
   const databaseId = env.DATABASE_ID;
 
-  // An injected pin wins for the DATA plane (the access key belongs to whatever
-  // backend the host injected it for); otherwise the host's backend config,
-  // the only endpoint source of a project folder.
   const backendRead = readBackendConfig(host);
   if (backendRead.kind === 'failed') return unresolved('no-backend', backendRead.failure);
   const backend = backendRead.value;
@@ -306,32 +302,46 @@ export async function resolveProjectContext(
 
   const databaseName = env.DATABASE_NAME || probe.name || '';
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
-  let dataEndpoint = '';
+  let dataEndpoint = env.DATA_ENDPOINT ?? '';
+  let authEndpoint: string | undefined;
   if (boundApi) {
-    // The endpoints come straight out of the project entry: the apis entry of the selected network is the binding,
-    // and its cached endpoints are all a build or a data-plane call reads.
-    const target = boundApi.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
-    if (target && !backendEndpointTarget(target, backend)) {
-      return unresolved('failed', {
-        message: `The project entry for database ${databaseId} targets ${target}, which is not an endpoint of this backend. Nothing was sent to it.`,
-        hint: host.endpointMissingHint ?? endpointMissingHint,
-      });
+    dataEndpoint = boundApi.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
+    authEndpoint = boundApi.endpoints.find((endpoint) => endpoint.name === 'auth')?.url;
+    if (dataEndpoint || authEndpoint) {
+      const stored = [['app', dataEndpoint], ['auth', authEndpoint]] as const;
+      const hint = host.endpointMissingHint ?? endpointMissingHint;
+      if (stored.some(([, target]) => target && !safeEndpointUrl(target))) {
+        return unresolved('failed', { message: `The project entry for database ${databaseId} has an unsafe endpoint URL. Nothing was sent to it.`, hint });
+      }
+      let published;
+      try {
+        published = await fetchDatabaseEndpoints(apiClient, databaseId, databaseName || boundApi.name);
+      } catch (err) {
+        return unresolved('failed', {
+          message: `Could not read the published endpoints for database ${databaseId}: ${err instanceof Error ? err.message : String(err)}`,
+          hint,
+        });
+      }
+      for (const [name, target] of stored) {
+        if (target && !backendEndpointTarget(target, undefined, [published[name].endpoint])) {
+          return unresolved('failed', {
+            message: `The project entry for database ${databaseId} targets an unrecognized ${name} endpoint. Nothing was sent to it.`,
+            hint,
+          });
+        }
+      }
     }
-    if (!target && options.plane === 'data') {
-      return unresolved('not-bound', {
-        message: `The project entry for database ${databaseId} on the "${endpointNetwork}" network has no cached app endpoint.`,
-        hint: host.endpointMissingHint ?? endpointMissingHint,
-      });
-    }
-    dataEndpoint = target;
-  } else if (databaseName) {
-    // An injected context has no project folder and no app entry. Its data
-    // plane is the documented local derivation — the per-database vhost of the
-    // control api endpoint (api.example.com becomes api-<db>.example.com) — of
-    // the endpoint pin when the source carries one, since the injected key
-    // belongs to that backend, and of the host's backend otherwise. No request
-    // is made for it.
-    dataEndpoint = deriveSubdomainEndpoint(env.API_ENDPOINT ?? controlApiEndpoint, `api-${databaseName}`);
+  }
+  if (!dataEndpoint && options.plane === 'data') {
+    const hint = boundApi
+      ? host.endpointMissingHint ?? endpointMissingHint
+      : `Supply the app's published serviceUrl as ${CONTEXT_ENV_PREFIX}DATA_ENDPOINT.`;
+    return unresolved(boundApi ? 'not-bound' : 'missing-credentials', {
+      message: boundApi
+        ? `The project entry for database ${databaseId} on the "${endpointNetwork}" network has no cached app endpoint.`
+        : 'The injected project context has no app endpoint.',
+      hint,
+    });
   }
 
   const schema = await resolveSchemaId(apiClient, databaseId, dataEndpoint || undefined);
@@ -355,6 +365,7 @@ export async function resolveProjectContext(
       ...(typeof input === 'string' && endpointNetwork ? { network: endpointNetwork } : {}),
       ...(accessToken ? { accessToken } : {}),
       dataEndpoint,
+      ...(authEndpoint ? { authEndpoint } : {}),
       hash: probe.hash,
     },
     reason: '',
@@ -466,74 +477,16 @@ export async function resolveDataToken(context: ProjectContext): Promise<DataTok
   return { token: preview.accessToken, userId: preview.userId, email: preview.email };
 }
 
-const isIpHost = (hostname: string): boolean => /^\d+(\.\d+){3}$/.test(hostname) || hostname.includes(':');
-
-/**
- * Whether `host` is a first-label sibling of `baseHost` — what deriveSubdomainEndpoint can produce:
- * one non-empty label in place of the base's first, the rest of the host unchanged. IP and apex
- * (single-label) bases never expand: no label swap of them is a host of the same backend.
- */
-function isSiblingHost(host: string, baseHost: string): boolean {
-  if (isIpHost(baseHost)) return false;
-  const labels = baseHost.split('.');
-  if (labels.length < 2) return false;
-  const suffix = labels.slice(1).join('.');
-  if (!host.endsWith(`.${suffix}`)) return false;
-  const first = host.slice(0, host.length - suffix.length - 1);
-  return first.length > 0 && !first.includes('.');
-}
-
-/**
- * Whether a stored endpoint URL may ever receive a token, given the host's backend config:
- * plain http/https, no userinfo, no trailing-dot host, no query or fragment (a derivation strips them),
- * and either a configured backend endpoint exactly or a sibling host of one with the same scheme, port
- * and path — the shape of `graphqlTarget` in desktop. Anything else is foreign: a rewritten or tampered
- * app context must never send a bearer where the host did not put it.
- */
-export function backendEndpointTarget(candidate: string, backend: HostBackendConfig | null | undefined): boolean {
-  let url: URL;
-  try {
-    url = new URL(candidate);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-  if (url.username || url.password) return false;
-  if (url.hostname.endsWith('.')) return false;
-  if (url.search || url.hash) return false;
-  const configured = [backend?.apiEndpoint, backend?.authEndpoint, backend?.modulesEndpoint, backend?.agentEndpoint, backend?.computeEndpoint].filter((endpoint): endpoint is string => Boolean(endpoint));
-  for (const endpoint of configured) {
-    let base: URL;
-    try {
-      base = new URL(endpoint);
-    } catch {
-      continue;
-    }
-    const same = url.protocol === base.protocol && url.port === base.port && url.pathname === base.pathname;
-    if (same && url.hostname === base.hostname) return true;
-    if (same && isSiblingHost(url.hostname, base.hostname)) return true;
-  }
-  return false;
-}
-
-// Per-DB endpoints are deterministic on the provisioning subdomain (= DATABASE_NAME):
-// each plane swaps the first host label of its control-plane endpoint
-// (e.g. api.example.com -> api-myapp.example.com, auth.example.com -> auth-myapp.example.com).
-export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string): string {
-  try {
-    const url = new URL(baseEndpoint);
-    const labels = url.hostname.split('.');
-    labels[0] = firstLabel;
-    url.hostname = labels.join('.');
-    // A derived endpoint never carries credentials or one-off state of the URL it came from.
-    url.username = '';
-    url.password = '';
-    url.search = '';
-    url.hash = '';
-    return url.toString();
-  } catch {
-    return '';
-  }
+/** A safe URL explicitly named by backend configuration or published endpoints. */
+export function backendEndpointTarget(
+  candidate: string,
+  backend: HostBackendConfig | null | undefined,
+  allowedEndpoints: readonly string[] = [],
+): boolean {
+  const url = safeEndpointUrl(candidate);
+  if (!url) return false;
+  const configured = [backend?.apiEndpoint, backend?.authEndpoint, backend?.modulesEndpoint, backend?.agentEndpoint, backend?.computeEndpoint];
+  return [...configured, ...allowedEndpoints].some((endpoint) => endpoint && safeEndpointUrl(endpoint) === url);
 }
 
 // The backend hierarchy is org -> db -> tables; the owning org is the auth-plane
@@ -541,18 +494,6 @@ export function deriveSubdomainEndpoint(baseEndpoint: string, firstLabel: string
 // binding health never depends on it. Authenticates with the account bearer
 // against the app-configured auth endpoint (the platform rejects per-database
 // keys, and the bearer never goes to an injected pin).
-// The bearer goes only to an auth plane the host names, or to the one an `api.` host implies (api.x -> auth.x):
-// any other host would be a guess.
-function derivedAuthEndpoint(apiEndpoint: string | undefined): string | undefined {
-  if (!apiEndpoint) return undefined;
-  try {
-    if (new URL(apiEndpoint).hostname.split('.')[0] !== 'api') return undefined;
-  } catch {
-    return undefined;
-  }
-  return deriveSubdomainEndpoint(apiEndpoint, 'auth') || undefined;
-}
-
 export async function resolveOrgName(ownerId: string): Promise<string | undefined> {
   try {
     const host = getHost();
@@ -562,7 +503,7 @@ export async function resolveOrgName(ownerId: string): Promise<string | undefine
     const account = accountRead.value;
     const bearer = account?.apiKey ?? account?.accessToken;
     if (!bearer) return undefined;
-    const authEndpoint = config?.authEndpoint ?? derivedAuthEndpoint(config?.apiEndpoint);
+    const authEndpoint = config?.authEndpoint;
     if (!authEndpoint) return undefined;
     const client = auth.createClient({ adapter: statusAdapter(authEndpoint, { Authorization: `Bearer ${bearer}` }) });
     const result = await client.user

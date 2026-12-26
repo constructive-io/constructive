@@ -9,6 +9,7 @@ import {
 } from '@agentic-kit/command';
 import {
   appTokenExpiry,
+  type ProjectApi,
   provisionBlueprintTool,
   provisionDatabaseTool
 } from '@agentic-kit/db-tools';
@@ -179,25 +180,14 @@ function mapToolchainError(err: unknown): never {
   throw err;
 }
 
-function appEndpointsOf(
-  backend: NonNullable<ReturnType<typeof activeBackend>>,
-  databaseName: string,
-  databaseId?: string
-): AppEndpointsConfig {
-  const safeEndpoint = (plane: 'api' | 'auth' | 'admin' | 'storage'): string | undefined => {
-    try {
-      return appEndpoint(backend, databaseName, plane);
-    } catch {
-      return undefined;
-    }
-  };
+function appEndpointsOf(api: ProjectApi): AppEndpointsConfig {
   return {
-    databaseName,
-    ...(databaseId ? { databaseId } : {}),
-    appEndpoint: appEndpoint(backend, databaseName, 'api'),
-    authEndpoint: appEndpoint(backend, databaseName, 'auth'),
-    adminEndpoint: safeEndpoint('admin'),
-    storageEndpoint: safeEndpoint('storage')
+    databaseName: api.name,
+    databaseId: api.app,
+    appEndpoint: appEndpoint(api, 'app'),
+    authEndpoint: appEndpoint(api, 'auth'),
+    adminEndpoint: api.endpoints.find(({ name }) => name === 'admin')?.url,
+    storageEndpoint: api.endpoints.find(({ name }) => name === 'storage')?.url
   };
 }
 
@@ -542,8 +532,8 @@ function appSignedOutForDeploy(
   return new CliError<CliCode>({
     code: 'app-signed-out',
     message: expired
-      ? `The app owner sign-in for "${databaseName}" has expired. Deploying the site requires a fresh app owner sign-in on auth-${databaseName}.`
-      : `Deploying the site for "${databaseName}" requires an app owner sign-in on auth-${databaseName}.`,
+      ? `The app owner sign-in for "${databaseName}" has expired. Deploying the site requires a fresh app owner sign-in.`
+      : `Deploying the site for "${databaseName}" requires an app owner sign-in.`,
     hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app deploy".`,
     exitCode: ExitCode.signInRequired,
     userActionRequired: true,
@@ -565,8 +555,8 @@ function appSignedOutForSeed(
   return new CliError<CliCode>({
     code: 'app-signed-out',
     message: expired
-      ? `The app owner sign-in for "${databaseName}" has expired. Seeding sample rows requires a fresh app owner sign-in on auth-${databaseName}.`
-      : `Seeding sample rows for "${databaseName}" requires an app owner sign-in on auth-${databaseName}.`,
+      ? `The app owner sign-in for "${databaseName}" has expired. Seeding sample rows requires a fresh app owner sign-in.`
+      : `Seeding sample rows for "${databaseName}" requires an app owner sign-in.`,
     hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app seed".`,
     exitCode: ExitCode.signInRequired,
     userActionRequired: true,
@@ -586,7 +576,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
   name: 'app apply',
   summary: 'Build a full Constructive fast-app end-to-end from an AppSpec',
   description:
-    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, inserts spec.seed sample rows when an app owner sign-in is stored, writes packages/app/.env.local, and runs codegen + resource UI generation.',
+    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, inserts spec.seed sample rows when an app owner sign-in is stored, and runs codegen + resource UI generation.',
   effect: 'write',
   input: AppApplyInput,
   examples: changeExamples('app apply --spec @app-spec.json', { plan: 'Preview database, schema, and UI generation steps' }),
@@ -661,7 +651,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     }
     lines.push(`+ schema  apply ${plan.summary.tables.length} tables and ${plan.summary.relationsCount} relations`);
     if (!input.skip_generate) {
-      lines.push('~ codegen & UI  write .env.local, fetch _meta, run codegen + gen:resources');
+      lines.push('~ codegen & UI  fetch _meta, run codegen + gen:resources');
     }
     const seedTables = Object.entries(plan.spec.seed ?? {}).filter(([, rows]) => Array.isArray(rows) && rows.length > 0);
     if (seedTables.length > 0) {
@@ -808,7 +798,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       steps: { schema: 'done' }
     });
 
-    const endpoints = databaseName ? appEndpointsOf(backend, databaseName, databaseId) : undefined;
+    const endpoints = databaseId ? appEndpointsOf((await readBoundDatabase(ctx)).api) : undefined;
     const rawAppSignIn = !session.agent && session.context && databaseId
       ? loadAppSession(session.store, session.context, databaseId)
       : null;
@@ -1032,7 +1022,7 @@ const appSeedCommand: ChangeCommand<typeof AppSeedInput, Record<string, unknown>
       };
     }
 
-    const endpoints = appEndpointsOf(app.backend, app.database.name, app.database.id);
+    const endpoints = appEndpointsOf(app.api);
     try {
       const metaTables = await fetchLiveMeta(endpoints.appEndpoint, app.signIn.accessToken);
       const seedResult = await runSeedStep({
@@ -1109,7 +1099,7 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
   name: 'app generate',
   summary: 'Generate typed GraphQL SDK and React resource screens from live schema',
   description:
-    'Writes packages/app/.env.local from the bound database endpoints, fetches live _meta into packages/app/.constructive/meta.json, and runs pnpm codegen + pnpm gen:resources.',
+    'Uses the bound database endpoints to fetch live _meta into packages/app/.constructive/meta.json and runs pnpm codegen + pnpm gen:resources.',
   effect: 'write',
   input: AppGenerateInput,
   examples: changeExamples('app generate', { plan: 'Preview codegen and UI generation' }),
@@ -1124,7 +1114,6 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
       plan: {
         title: `Generate GraphQL SDK and React screens for ${db.name}`,
         message: [
-          `~ packages/app/.env.local  endpoints for ${db.name}`,
           '~ SDK & screens  pnpm codegen + pnpm gen:resources'
         ].join('\n'),
         target: { kind: 'workspace', cwd: ctx.cwd }
@@ -1137,7 +1126,7 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
     const backend = activeBackend(session);
     if (!backend) throw signedOutError(session);
     const db = await readBoundDatabase(ctx);
-    const endpoints = appEndpointsOf(backend, db.name, db.id);
+    const endpoints = appEndpointsOf(db.api);
     const appSignIn = !session.agent && session.context ? loadAppSession(session.store, session.context, db.id) : null;
     const res = await generateApp(ctx.cwd, {
       endpoints,
@@ -1313,7 +1302,7 @@ const appDoctorCommand: ChangeCommand<typeof AppDoctorInput, Record<string, unkn
     const backend = activeBackend(session);
     if (!backend) throw signedOutError(session);
     const db = await readBoundDatabase(ctx);
-    const endpoints = appEndpointsOf(backend, db.name, db.id);
+    const endpoints = appEndpointsOf(db.api);
     const build = readBuildRecord(ctx.cwd);
     const appSignIn = !session.agent && session.context ? loadAppSession(session.store, session.context, db.id) : null;
 
@@ -1434,7 +1423,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       }
     }
 
-    const endpoints = appEndpointsOf(app.backend, app.database.name, app.database.id);
+    const endpoints = appEndpointsOf(app.api);
     const originsBackend = createOriginsBackend({
       apiEndpoint: app.backend.apiEndpoint,
       modulesEndpoint: app.backend.modulesEndpoint,

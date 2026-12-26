@@ -14,8 +14,8 @@ import {
   selectBackend
 } from '../src/backend-store';
 
-const LOCAL = backendFromEndpoints({ api: 'http://api.localhost:3000/graphql' });
-const REMOTE = backendFromEndpoints({ api: 'https://api.example.com/graphql' });
+const LOCAL = backendFromEndpoints({ api: 'http://api.localhost:3000/graphql', auth: 'http://auth.localhost:3000/graphql', modules: 'http://modules.localhost:3000/graphql', agent: 'http://agent.localhost:3000/graphql', compute: 'http://compute.localhost:3000/graphql' });
+const REMOTE = backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://auth.example.com/graphql', modules: 'https://modules.example.com/graphql', agent: 'https://agent.example.com/graphql', compute: 'https://compute.example.com/graphql' });
 
 let home: string;
 
@@ -112,7 +112,7 @@ describe('openStore', () => {
 
     expect(fs.readdirSync(fakeHome)).toEqual([]);
     const written = (fs.readdirSync(stashDir, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(stashDir, f)).isFile());
-    expect(written.sort()).toEqual([path.join('.constructive', 'config', 'contexts', 'localhost-3000.json'), path.join('.constructive', 'config', 'credentials.json'), path.join('.constructive', 'config', 'settings.json')]);
+    expect(written.sort()).toEqual([path.join('.constructive', 'config', 'contexts', 'api.localhost-3000.json'), path.join('.constructive', 'config', 'credentials.json'), path.join('.constructive', 'config', 'settings.json')]);
     expect(loadSession(openStore(stashDir))).toEqual(session);
   });
 
@@ -197,7 +197,7 @@ describe('account-store', () => {
 });
 
 describe('backend-store', () => {
-  it('derives all five planes from the api endpoint the user names', () => {
+  it('stores the five exact URLs supplied by the user', () => {
     expect(REMOTE).toEqual({
       apiEndpoint: 'https://api.example.com/graphql',
       authEndpoint: 'https://auth.example.com/graphql',
@@ -211,9 +211,9 @@ describe('backend-store', () => {
   it('round-trips all five planes and returns null before one is chosen', () => {
     const s = bareStore();
     expect(current(s)).toBeNull();
-    expect(addBackend(s, REMOTE).name).toBe('example.com');
+    expect(addBackend(s, REMOTE).name).toBe('api.example.com');
     expect(current(s)).toBeNull();
-    selectBackend(s, 'example.com');
+    selectBackend(s, 'api.example.com');
     expect(current(s)).toEqual(REMOTE);
     use(s, LOCAL);
     expect(current(s)).toEqual(LOCAL);
@@ -236,18 +236,16 @@ describe('backend-store', () => {
     saveSession(s, session);
     use(s, LOCAL);
     expect(listBackends(s).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { name: 'example.com', current: false, status: 'complete', backend: REMOTE },
-      { name: 'localhost-3000', current: true, status: 'complete', backend: LOCAL }
+      { name: 'api.example.com', current: false, status: 'complete', backend: REMOTE },
+      { name: 'api.localhost-3000', current: true, status: 'complete', backend: LOCAL }
     ]);
     expect(() => selectBackend(s, 'missing')).toThrow('No backend context named "missing"');
 
-    expect(() => removeBackend(s, 'example.com')).toThrow(ContextInUseError);
-    expect(s.getCredentials('example.com')).not.toBeNull();
-    s.removeCredentials('example.com');
-    expect(removeBackend(s, 'example.com')).toBe(true);
-    expect(listBackends(s).map((b) => b.name)).toEqual(['localhost-3000']);
-    expect(removeBackend(s, 'example.com')).toBe(false);
+    expect(() => removeBackend(s, 'api.example.com')).toThrow(ContextInUseError);
+    expect(s.getCredentials('api.example.com')).not.toBeNull();
+    s.removeCredentials('api.example.com');
+    expect(removeBackend(s, 'api.example.com')).toBe(true);
+    expect(listBackends(s).map((b) => b.name)).toEqual(['api.localhost-3000']);
+    expect(removeBackend(s, 'api.example.com')).toBe(false);
   });
 });
-
-

@@ -23,7 +23,7 @@ export type DeployStaticAppOptions = {
   databaseId: string;
   /** Tenant database name. */
   databaseName: string;
-  /** Tenant app data GraphQL endpoint (`api-<db>.<domain>/graphql`). */
+  /** Published tenant app data GraphQL endpoint. */
   dataEndpoint: string;
   /** Tenant app owner bearer token (from `constructive app login`). */
   ownerBearer: string;

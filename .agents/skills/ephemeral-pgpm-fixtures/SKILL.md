@@ -9,6 +9,8 @@ metadata:
 
 # Ephemeral pgpm Fixtures
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 Integration tests that need production-shaped Constructive schemas (metaschema,
 services, module registration tables) deploy the **real published `@pgpm/*`
 modules** rather than hand-written SQL approximations. The repo root is itself

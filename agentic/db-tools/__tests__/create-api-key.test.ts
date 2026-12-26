@@ -3,20 +3,21 @@ import type { HarnessToolContext } from '@agentic-kit/harness';
 jest.mock('../src/context', () => ({
   resolveProjectContext: jest.fn(),
   resolveDataToken: jest.fn(),
-  deriveSubdomainEndpoint: jest.fn(() => 'http://auth-demo.localhost:6464/graphql'),
 }));
 jest.mock('../src/host', () => ({ getHost: jest.fn() }));
 jest.mock('@constructive-io/sdk', () => ({ auth: { createClient: jest.fn() } }));
 
 import { auth } from '@constructive-io/sdk';
 
-import { deriveSubdomainEndpoint, resolveDataToken, resolveProjectContext } from '../src/context';
+import { resolveDataToken, resolveProjectContext } from '../src/context';
 import { getHost } from '../src/host';
 import {
   createApiKeyTool,
   describeScope,
   toEnvVar,
 } from '../src/tools/create-api-key';
+
+const AUTH_ENDPOINT = 'https://tenant-identity.example.test/sign-in';
 
 const mockResolve = resolveProjectContext as jest.MockedFunction<typeof resolveProjectContext>;
 const mockToken = resolveDataToken as jest.MockedFunction<typeof resolveDataToken>;
@@ -86,12 +87,14 @@ function run(params: Record<string, unknown>) {
   return createApiKeyTool.execute(params as never, ctx);
 }
 
-function useContext() {
+function useContext(overrides: { authEndpoint?: string } = {}) {
   mockResolve.mockResolvedValue({
     context: {
       databaseId: 'db-1',
       databaseName: 'demo',
       apiEndpoint: 'http://api.localhost:6464/graphql',
+      authEndpoint: AUTH_ENDPOINT,
+      ...overrides,
     },
     reason: '',
   } as never);
@@ -117,6 +120,16 @@ describe('helpers', () => {
 });
 
 describe('create_api_key execute', () => {
+  it('refuses a project that has no published auth endpoint before getting a token', async () => {
+    useContext({ authEndpoint: undefined });
+
+    const result = await run({ key_name: 'deploy bot' });
+
+    expect(result.failure?.message).toContain('no published app auth endpoint');
+    expect(mockToken).not.toHaveBeenCalled();
+    expect(mockCreateClient).not.toHaveBeenCalled();
+  });
+
   it('refuses before any client call when the host cannot deliver secrets', async () => {
     useContext();
     mockGetHost.mockReturnValue(makeHost({ deliverSecret: undefined }) as never);
@@ -219,10 +232,9 @@ describe('create_api_key execute', () => {
     mockToken.mockResolvedValue({ token: 'tok' });
     const { auth: generated } = jest.requireActual('@constructive-io/sdk');
     mockCreateClient.mockImplementationOnce(generated.createClient);
-    // The injected fetch stands for the backend, so the endpoint must not be a local one.
-    (deriveSubdomainEndpoint as jest.Mock).mockReturnValueOnce('http://auth-demo.example.test/graphql');
     const sent: { query: string; variables: unknown }[] = [];
-    global.fetch = jest.fn(async (_url: unknown, init: { body: string }) => {
+    global.fetch = jest.fn(async (url: unknown, init: { body: string }) => {
+      expect(String(url)).toBe(AUTH_ENDPOINT);
       const body = JSON.parse(init.body);
       sent.push(body);
       const reply = /createPrincipal\(/.test(body.query)
@@ -350,7 +362,7 @@ describe('create_api_key execute', () => {
     expect(host.requestStepUp).toHaveBeenCalledWith({
       databaseId: 'db-1',
       databaseName: 'demo',
-      apiEndpoint: 'http://api.localhost:6464/graphql',
+      authEndpoint: AUTH_ENDPOINT,
     });
     expect(client.mutation.createApiKey).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(result)).not.toContain(PLAINTEXT);
