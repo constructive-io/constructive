@@ -44,6 +44,7 @@ import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
 import { pairingFile, pairMachine, refuseUrl } from './pairing.js';
 import { createPiHostHarness } from './pi-harness.js';
 import { writePrivateJson } from './private-file.js';
+import { createRunLogSync } from './run-log-sync.js';
 import { becomeHost, readConnection, writeConnection } from './running-host.js';
 import {
   alreadyRuns,
@@ -54,7 +55,6 @@ import {
   serviceStatus,
   uninstallService,
 } from './service.js';
-import { createRunLogSyncMirror, type RunLogSyncMirror } from './sync-mirror.js';
 import { TERM_CAPABILITY, TerminalModule } from './term.js';
 import { changeTerminalPolicy, describeTerminalPolicy } from './term-policy.js';
 import { ConstructiveTunnelTransport } from './tunnel-transport.js';
@@ -75,7 +75,6 @@ export interface HeadlessHostConfig {
   /** Set by `pair`: a mode that a client chose before no longer counts. `start` forgets it. */
   dropClientMode?: true;
   harness?: string;
-  syncEndpoint?: string;
   /** Present when the owner switched terminals on, here on this machine. */
   terminal?: TerminalPolicy;
 }
@@ -245,7 +244,7 @@ const COMMANDS: Record<string, { flags?: string[]; words?: true }> = {
   uninstall: {},
   status: { flags: ['yolo', 'permission-mode'] },
   start: {
-    flags: ['harness', 'scripted', 'acp-arg', 'yolo', 'permission-mode', 'sync-url', 'sync-endpoint', 'sync-token'],
+    flags: ['harness', 'scripted', 'acp-arg', 'yolo', 'permission-mode'],
   },
   'add-root': { words: true },
   terminal: { words: true },
@@ -513,7 +512,7 @@ const USAGE = `Usage: constructive-host <command> [--dir <dir>]
   uninstall   stop running on boot
   status      one line of JSON
   start       run in this terminal
-              [--harness pi|scripted|antigravity|codex|acp:<command>] [--acp-arg <arg>] [--sync-url <url>]
+              [--harness pi|scripted|antigravity|codex|acp:<command>] [--acp-arg <arg>]
   add-root    allow workspaces in another folder
   terminal    on | off | add | remove`;
 
@@ -753,36 +752,22 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
         console.warn(`[constructive-host] terminals cannot run on this machine: ${err.message}`);
       }));
 
-    const syncEndpoint =
-      flags['sync-endpoint']?.[0] ??
-      flags['sync-url']?.[0] ??
-      process.env.CONSTRUCTIVE_SYNC_URL?.trim() ??
-      cfg.syncEndpoint;
-    const syncBearer =
-      process.env.CONSTRUCTIVE_SYNC_TOKEN?.trim() || flags['sync-token']?.[0]?.trim();
-
-    let mirror: RunLogSyncMirror | undefined;
-    if (syncEndpoint && syncBearer) {
-      mirror = createRunLogSyncMirror({
-        gql: { endpoint: syncEndpoint, bearer: syncBearer },
-        placement: `machine:${cfg.machineId}`,
-        hostMachineId: cfg.machineId,
-        onError: (err, ctx) => {
-          console.warn(
-            `[constructive-host] background run-log sync (${ctx.phase}, chat=${ctx.chatId}) failed: ${
-              err instanceof Error ? err.message : String(err)
-            }`,
-          );
-        },
-      });
-    }
+    const stateDir = path.join(dir, 'state');
+    const runLog = createRunLogSync({
+      apiUrl: cfg.apiUrl,
+      machineId: cfg.machineId,
+      secret: cfg.enrollmentToken,
+      stateDir,
+      interrupt: (chatId) => engine.interrupt(chatId).catch(() => {}),
+      log: (message) => console.warn(`[constructive-host] ${message}`),
+    });
 
     let transport: ConstructiveTunnelTransport | null = null;
     const engine = new HostEngine({
       hostId: cfg.machineId,
       kind: 'headless',
       ...(opts.version ? { version: opts.version } : {}),
-      stateDir: path.join(dir, 'state'),
+      stateDir,
       harness: resolved.harness,
       workspaceRoots: cfg.roots,
       initialWorkspaces: [{ cwd: cfg.roots[0] }],
@@ -794,7 +779,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       },
       extraCapabilities: () => (terminals ? [TERM_CAPABILITY] : []),
       ...(mcpServer ? { mcpServer } : {}),
-      ...(mirror ? { mirror } : {}),
+      mirror: runLog,
       onTurnDegraded: (detail) => {
         if (detail) console.warn(`[constructive-host] a turn failed and waits to try again: ${detail}`);
         else console.log('[constructive-host] no turn is waiting to try again');
@@ -840,7 +825,10 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
           console.error('[constructive-host] stopping work failed:', err);
         });
       }
-      if (status === 'online') engine.resumeWork();
+      if (status === 'online') {
+        engine.resumeWork();
+        runLog.resume();
+      }
     });
     if (terminals) {
       tunnel.onStatus((status) => {
@@ -860,7 +848,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
           .then(() => terminals?.stopWork())
           .then(() => httpServer.close())
           .then(() => engine.dispose())
-          .then(() => mirror?.flush().catch(() => {}))
+          .then(() => runLog.close())
           .then(() => resolved.dispose().catch(() => {}))
           .then(() => mcpServer?.close().catch(() => {}))
           .finally(() => {

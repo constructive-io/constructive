@@ -107,6 +107,14 @@ A turn that fails on the network waits and is tried again; the log and the
 chat's `retrying` field say why. Turns still open when the host stops continue
 once it is back, but one that was running for the third time ends with an error.
 
+Chats are copied to the platform, so they can be read while the machine is off:
+what is said, the calls of tools with their results, and whether a turn runs. The
+daemon does that with the machine's own secret, without a sign-in, and sends later
+what the platform missed. When somebody ends the run there, the daemon stops its
+turn at the next thing it has to send. A client can switch the copy off for one
+chat; what is said and done from then on until it is on again never leaves the
+machine this way. Questions to approve a command are never copied.
+
 Pi is the default harness. The standalone CLI also supports Codex,
 Antigravity, a custom ACP command, and a scripted harness for testing. An ACP
 agent starts in the workspace of its chat, so give its files as full paths.

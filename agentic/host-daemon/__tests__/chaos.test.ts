@@ -9,8 +9,9 @@ import { WebSocketServer } from 'ws';
 import { createScriptedHarness, type ScriptedTurnHandler } from '../src/harness.js';
 import { HostEngine } from '../src/host-engine.js';
 import { createFallbackLookup, diagnoseNetwork, type NetworkProbes } from '../src/network-diagnosis.js';
-import { createRunLogSyncMirror } from '../src/sync-mirror.js';
+import { createRunLogSync } from '../src/run-log-sync.js';
 import { ConstructiveTunnelTransport } from '../src/tunnel-transport.js';
+import { type RunLogPlatform, startRunLogPlatform } from './run-log-platform';
 
 const MINUTE = 60_000;
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'chaos-'));
@@ -19,49 +20,14 @@ function netError(code: string): Error {
   return Object.assign(new Error(`connect ${code} api.example.com`), { code });
 }
 
-/** A run log with the UNIQUE (run_id, seq) guard, behind a switchable outage. */
-function fakeRunLog() {
-  const db = {
-    down: null as Error | null,
-    runs: [] as Array<{ id: string; threadId: string; status: string; lastEventSeq?: number }>,
-    events: [] as Array<{ runId: string; seq: number; entry: any }>,
-  };
-  const up = () => {
-    if (db.down) throw db.down;
-  };
-  const gql = {
-    async listRuns(threadId: string) {
-      up();
-      return db.runs.filter((r) => r.threadId === threadId);
-    },
-    async createRun(input: { threadId: string; status: string }) {
-      up();
-      const run = { id: `run-${db.runs.length + 1}`, ...input };
-      db.runs.push(run);
-      return run;
-    },
-    async getRun(id: string) {
-      up();
-      return db.runs.find((r) => r.id === id) ?? null;
-    },
-    async updateRun(id: string, patch: object) {
-      up();
-      Object.assign(db.runs.find((r) => r.id === id)!, patch);
-    },
-    async appendEvent(event: { runId: string; seq: number; entry: unknown }) {
-      up();
-      assert.ok(!db.events.some((e) => e.runId === event.runId && e.seq === event.seq));
-      db.events.push(event);
-    },
-    async read(runId: string, opts: { afterSeq?: number; limit?: number } = {}) {
-      up();
-      return db.events
-        .filter((e) => e.runId === runId && e.seq > (opts.afterSeq ?? 0))
-        .slice(0, opts.limit);
-    },
-  };
-  return { db, gql: gql as never };
-}
+const syncTo = (platform: RunLogPlatform, stateDir: string) =>
+  createRunLogSync({
+    apiUrl: platform.url,
+    machineId: platform.machine.id,
+    secret: platform.machine.secret,
+    stateDir,
+    interrupt: () => {},
+  });
 
 async function settle(until: () => boolean, stepMs = 1_000, maxSteps = 2_000): Promise<number> {
   let elapsed = 0;
@@ -79,9 +45,9 @@ const snapshotOf = async (engine: HostEngine, chatId: string) =>
 const activeTurn = async (engine: HostEngine, chatId: string) =>
   (await snapshotOf(engine, chatId)).activeTurnId;
 
-async function startChat(engine: HostEngine) {
+async function startChat(engine: HostEngine, id?: string) {
   const workspace = await engine.addWorkspace({ cwd: tmp() });
-  return (await engine.createChat({ workspaceId: workspace.id })).id;
+  return (await engine.createChat({ workspaceId: workspace.id, id })).id;
 }
 
 /** Runs one tool, then loses the network until `net.up`. */
@@ -99,20 +65,21 @@ function flakyHandler(net: { up: boolean; code: string }, prompts: string[]): Sc
 
 async function outage(code: string, durationMs: number) {
   jest.useFakeTimers({ doNotFake: ['Date', 'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval'] });
+  const platform = await startRunLogPlatform();
   try {
-    const { db, gql } = fakeRunLog();
-    const mirror = createRunLogSyncMirror({ gql });
+    const stateDir = tmp();
+    const mirror = syncTo(platform, stateDir);
     const net = { up: false, code };
     const prompts: string[] = [];
     const degraded: Array<string | undefined> = [];
     const engine = new HostEngine({
       harness: createScriptedHarness(flakyHandler(net, prompts)),
-      stateDir: tmp(),
+      stateDir,
       mirror,
       onTurnDegraded: (detail) => degraded.push(detail),
     });
-    db.down = netError(code);
-    const chatId = await startChat(engine);
+    platform.fault = () => 'down';
+    const chatId = await startChat(engine, platform.addThread());
     await engine.prompt(chatId, { text: 'ship it' });
 
     let elapsed = 0;
@@ -123,32 +90,34 @@ async function outage(code: string, durationMs: number) {
     }
     assert.notEqual(await activeTurn(engine, chatId), null, 'the turn gave up');
     assert.match(degraded.at(-1)!, new RegExp(code));
-    assert.equal(db.events.length, 0);
+    assert.equal(platform.events.length, 0);
 
     net.up = true;
-    db.down = null;
+    platform.fault = () => undefined;
     const recoveredIn = await settle(
-      () => degraded.at(-1) === undefined && db.runs[0]?.status === 'idle',
+      () => degraded.at(-1) === undefined && platform.runs[0]?.status === 'idle',
     );
     assert.ok(recoveredIn <= 2 * MINUTE, `took ${recoveredIn}ms`);
     assert.equal(await activeTurn(engine, chatId), null);
     // The tool that already ran is not replayed, and nothing is written twice.
     assert.equal(prompts.filter((p) => p === 'ship it').length, 1);
     assert.match(prompts.at(-1)!, /Continue from where you left off/);
-    const written = JSON.stringify(db.events.map((e) => e.entry));
-    assert.equal(written.split('"ship it"').length - 1, 1);
-    assert.equal(new Set(db.events.map((e) => e.entry.id)).size, db.events.length);
-    assert.equal(db.runs.length, 1);
+    const written = platform.entriesOf(chatId);
+    assert.equal(JSON.stringify(written).split('"ship it"').length - 1, 1);
+    assert.equal(new Set(written.map(({ id }) => id)).size, written.length);
+    assert.equal(platform.runs.length, 1);
     await engine.dispose();
+    await mirror.close();
   } finally {
     jest.useRealTimers();
+    await platform.close();
   }
 }
 
 describe('chaos', () => {
   test('total network loss for 15 minutes', () => outage('ENOTFOUND', 15 * MINUTE));
 
-  test('Postgres restart', () => outage('57P01', 2 * MINUTE));
+  test('a platform that restarts', () => outage('57P01', 2 * MINUTE));
 
   test('the tunnel outlasts 15 minutes of failed lookups, then connects on a broken resolver', async () => {
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
@@ -200,35 +169,38 @@ describe('chaos', () => {
   });
 
   test('a restarted host continues the interrupted turn and writes what was still owed', async () => {
-    const { db, gql } = fakeRunLog();
+    const platform = await startRunLogPlatform();
     const stateDir = tmp();
     const prompts: string[] = [];
     const net = { up: false, code: 'ECONNRESET' };
     const start = () => {
-      const mirror = createRunLogSyncMirror({ gql });
+      const mirror = syncTo(platform, stateDir);
       const harness = createScriptedHarness(flakyHandler(net, prompts));
       const engine = new HostEngine({ harness, stateDir, mirror });
       engine.resumeWork();
       return { mirror, engine };
     };
     const first = start();
-    db.down = netError('ECONNREFUSED');
-    const chatId = await startChat(first.engine);
+    platform.fault = () => 'down';
+    const chatId = await startChat(first.engine, platform.addThread());
     await first.engine.prompt(chatId, { text: 'ship it' });
     await new Promise((r) => setTimeout(r, 20));
     await first.engine.dispose();
+    await first.mirror.close();
 
     net.up = true;
-    db.down = null;
+    platform.fault = () => undefined;
     const second = start();
-    for (let i = 0; i < 100 && db.runs[0]?.status !== 'idle'; i++) {
+    for (let i = 0; i < 100 && platform.runs[0]?.status !== 'idle'; i++) {
       await new Promise((r) => setTimeout(r, 10));
     }
     assert.match(prompts.at(-1)!, /Continue from where you left off/);
     const { messages } = await snapshotOf(second.engine, chatId);
     assert.equal(messages.filter((m) => m.role === 'user').length, 1);
-    assert.equal(JSON.stringify(db.events).split('"ship it"').length - 1, 1);
+    assert.equal(JSON.stringify(platform.events).split('"ship it"').length - 1, 1);
     await second.engine.dispose();
+    await second.mirror.close();
+    await platform.close();
   });
 
   test('a prompt queued behind an interrupted turn does not replace its checkpoint', async () => {
@@ -371,9 +343,8 @@ describe('chaos', () => {
   });
 
   test('a tool cut off by a restart is not recorded as a success', async () => {
-    const { db, gql } = fakeRunLog();
+    const platform = await startRunLogPlatform();
     const stateDir = tmp();
-    const mirror = createRunLogSyncMirror({ gql });
     let calls = 0;
     const harness = createScriptedHarness(async ({ callbacks }) => {
       if (++calls === 1) {
@@ -383,18 +354,22 @@ describe('chaos', () => {
       return { finalText: 'done' };
     });
     // The first host is never disposed, as after a crash.
-    const first = new HostEngine({ harness, stateDir });
-    const chatId = await startChat(first);
+    const first = new HostEngine({ harness, stateDir, mirror: syncTo(platform, stateDir) });
+    const chatId = await startChat(first, platform.addThread());
     await first.prompt(chatId, { text: 'ship it' });
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 50));
 
+    const mirror = syncTo(platform, stateDir);
     const second = new HostEngine({ harness, stateDir, mirror });
-    const result = () => db.events.find((e) => e.entry.message?.role === 'toolResult');
+    const result = () =>
+      platform.entriesOf(chatId).find(({ message }) => message?.role === 'toolResult');
     for (let i = 0; i < 100 && !result(); i++) {
       await new Promise((r) => setTimeout(r, 10));
     }
-    assert.equal(result()?.entry.message.isError, true);
+    assert.equal(result()?.message.isError, true);
     await second.dispose();
+    await mirror.close();
+    await platform.close();
   });
 
   test('a refused credential ends the turn instead of retrying', async () => {

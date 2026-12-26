@@ -70,18 +70,7 @@ export {
 } from './network-diagnosis.js';
 export { assertPermissionMode } from './permission-mode.js';
 export { createPiHostHarness, type PiHarnessOptions } from './pi-harness.js';
-export {
-  createRunLogSyncMirror,
-  type ResolvedRunLogTarget,
-  type RunLogGqlMirrorClient,
-  type RunLogMirrorStoreResolver,
-  type RunLogSyncMirror,
-  type RunLogSyncMirrorOptions,
-  type SyncAppendOptions,
-  type SyncRunEventRecord,
-  type SyncRunLogAppendStore,
-  type SyncTranscriptEntry,
-} from './sync-mirror.js';
+export { createRunLogSync, type RunLogSync, type RunLogSyncOptions } from './run-log-sync.js';
 export { type ConstructiveTunnelConfig, ConstructiveTunnelTransport } from './tunnel-transport.js';
 export type {
   FsDirEntry,

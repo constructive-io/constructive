@@ -355,18 +355,12 @@ importers:
 
   agentic/host-daemon:
     dependencies:
-      '@agentic-kit/conversation-sync':
-        specifier: workspace:^
-        version: link:../conversation-sync/dist
       '@agentic-kit/permissions':
         specifier: workspace:^
         version: link:../permissions/dist
       '@agentic-kit/run-log':
         specifier: workspace:^
         version: link:../run-log/dist
-      '@agentic-kit/run-log-client':
-        specifier: workspace:^
-        version: link:../run-log-client/dist
       '@constructive-db/machine-client':
         specifier: workspace:^
         version: link:../machine-client/dist
@@ -376,9 +370,6 @@ importers:
       '@constructive-db/machine-runner':
         specifier: workspace:^
         version: link:../machine-runner/dist
-      '@constructive-io/sdk':
-        specifier: workspace:^
-        version: link:../../sdk/constructive-sdk/dist
       '@earendil-works/pi-coding-agent':
         specifier: 1.10.0
         version: 1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)

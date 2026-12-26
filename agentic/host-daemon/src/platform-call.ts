@@ -12,6 +12,9 @@ export class PlatformError extends Error {
   }
 }
 
+/** Refusals that any other call would get too. */
+export const ABOUT_MACHINE = ['MACHINE_REVOKED', 'MACHINE_CREDENTIAL_INVALID', 'DATABASE_TOO_OLD'];
+
 const TIMEOUT_MS = 20_000;
 
 interface GraphQLAnswer {

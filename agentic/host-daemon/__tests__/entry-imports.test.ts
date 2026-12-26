@@ -41,5 +41,5 @@ test('the drivers load no package at all', () => {
 });
 
 test('the walk sees a package when there is one', () => {
-  expect(packagesOf('index.ts')).toEqual(expect.arrayContaining(['@constructive-io/sdk']));
+  expect(packagesOf('index.ts')).toEqual(expect.arrayContaining(['@agentic-kit/run-log']));
 });

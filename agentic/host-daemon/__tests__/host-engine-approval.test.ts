@@ -15,53 +15,51 @@ import {
   type HarnessTurnCallbacks,
 } from '../src/harness';
 import { HostEngine } from '../src/host-engine';
-import { createRunLogSyncMirror } from '../src/sync-mirror';
+import { createRunLogSync } from '../src/run-log-sync';
 import type { HostApprovalDecision } from '../src/types';
+import { startRunLogPlatform } from './run-log-platform';
 import { until } from './test-helpers';
 
 // The ask pi-harness sends: pi's `confirm(title, message)` carries no tool call id.
 const SHELL_ASK = { tool: 'confirm', title: 'Allow shell command?', message: 'echo deny-me' };
 
-test('the live approval path mirrors waiting before a decision and running after it', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-approval-mirror-'));
-  const updateRun = jest.fn(async (_id: string, _patch: { status?: string }) => {});
-  const mirror = createRunLogSyncMirror({
-    gql: {
-      listRuns: async () => [],
-      createRun: async () => ({ id: 'run-1' }),
-      appendEvent: async () => {},
-      listEvents: async () => [],
-      updateRun,
-    } as never,
+test('the run waits for a person while an approval is open, and runs again after it', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-approval-sync-'));
+  const platform = await startRunLogPlatform();
+  const sync = createRunLogSync({
+    apiUrl: platform.url,
+    machineId: platform.machine.id,
+    secret: platform.machine.secret,
+    interrupt: () => {},
   });
+  let end = () => {};
   const engine = new HostEngine({
     defaultPermissionMode: 'ask',
     hostId: 'h1',
     kind: 'headless',
     harness: createScriptedHarness(async ({ callbacks }) => {
       await callbacks.requestApproval(SHELL_ASK);
+      await new Promise<void>((resolve) => (end = resolve));
       return { finalText: 'done' };
     }),
-    mirror,
+    mirror: sync,
     initialWorkspaces: [{ id: 'ws', name: 'demo', cwd: dir }],
   });
+  const reaches = (status: string) => until(async () => platform.runs[0]?.status === status);
   try {
-    const chat = await engine.createChat({ workspaceId: 'ws' });
+    const chat = await engine.createChat({ workspaceId: 'ws', id: platform.addThread() });
     await engine.prompt(chat.id, { text: 'go' });
-    const [ask] = await until(async () => {
-      const asks = await engine.listApprovals(chat.id);
-      return asks.length > 0 && asks;
-    });
-    await mirror.flush(chat.id);
-    expect(updateRun).toHaveBeenLastCalledWith('run-1', {
-      status: 'waiting', statusReason: 'approval', statusNote: 'Waiting for tool approval',
-    });
+    await reaches('waiting');
+    const [ask] = await engine.listApprovals(chat.id);
     await engine.resolveApproval(ask.id, 'allow');
-    await until(async () => (await engine.getChatSnapshot(chat.id))?.activeTurnId === null);
-    await mirror.flush(chat.id);
-    const statuses = updateRun.mock.calls.flatMap(([, patch]) => patch.status ? [patch.status] : []);
-    expect(statuses.slice(-3)).toEqual(['waiting', 'running', 'idle']);
+    await reaches('running');
+    end();
+    await reaches('idle');
+    expect(platform.entriesOf(chat.id).map(({ type }) => type)).toEqual(['session', 'message', 'message']);
   } finally {
+    await engine.dispose();
+    await sync.close();
+    await platform.close();
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

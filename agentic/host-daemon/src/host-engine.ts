@@ -223,6 +223,10 @@ interface ChatRecord {
   privateUntil?: { messages: number; tools: number };
 }
 
+/** Some agents use the ids of their tool calls again in each turn. */
+const lastTool = ({ tools }: ChatRecord, id: string): HostToolCall | undefined =>
+  [...tools].reverse().find((tool) => tool.id === id);
+
 function isChatTitleSource(value: unknown): value is ChatTitleSource {
   return value === 'default' || value === 'user' || value === 'generated';
 }
@@ -1155,6 +1159,7 @@ export class HostEngine implements HostController {
         this.events.append({ kind: 'user_message', chatId, turnId, message: userMsg });
       }
       this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+      this.scheduleMirror(chatId);
 
       const assistantMsgId = `msg-${crypto.randomUUID()}`;
       let accumulatedText = '';
@@ -1375,9 +1380,10 @@ export class HostEngine implements HostController {
               markStarted();
               this.saveState();
               this.events.append({ kind: 'tool_call', chatId, turnId, tool: { ...entry } });
+              this.scheduleMirror(chatId);
             },
             onToolEnd: (res) => {
-              const found = record.tools.find((t) => t.id === res.id);
+              const found = lastTool(record, res.id);
               const endedAt = Date.now();
               if (found) {
                 found.output = res.output;
@@ -1396,6 +1402,7 @@ export class HostEngine implements HostController {
                 ...(abort.signal.aborted ? { aborted: true as const } : {}),
                 endedAt,
               });
+              this.scheduleMirror(chatId);
             },
             requestApproval: async (req) => {
               if (abort.signal.aborted) {
@@ -1410,7 +1417,7 @@ export class HostEngine implements HostController {
                 (t) => t.turnId === turnId && t.status === 'running',
               );
               const tool = req.toolCallId
-                ? record.tools.find((t) => t.id === req.toolCallId)
+                ? lastTool(record, req.toolCallId)
                 : running.length === 1
                   ? running[0]
                   : undefined;

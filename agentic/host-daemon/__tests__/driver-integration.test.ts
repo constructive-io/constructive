@@ -6,8 +6,7 @@
 //  - HostApprovalGate HoldLedger hardening (idempotency, sameInput, claim, epoch fencing)
 //  - Headless loopback MCP tools (create_plan, update_plan_step, clear_plan, run_preflight)
 //    and lazy per-chat isolated LoopbackMcpServer lifecycle
-//  - createRunLogSyncMirror (Pi v3 projection, constructive.harness.session, dedup,
-//    per-chat serialization, error isolation/retry, 64 KiB fitRunLogEntry chunking, GQL store)
+//  - the run log of a driver's turn, with constructive.harness.session
 //  - CLI --harness resolver (scripted, antigravity, codex, acp:<command>)
 
 import assert from 'node:assert/strict';
@@ -15,8 +14,6 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-
-import { CHUNK_TYPE, REFERENCE_TYPE, RUN_LOG_ENTRY_BYTES } from '@agentic-kit/run-log';
 
 import { HostApprovalGate } from '../src/approval-gate';
 import { isExternalCliHarnessKind, resolveCliHarness } from '../src/cli';
@@ -40,15 +37,8 @@ import {
   type HeadlessPreflightResult,
 } from '../src/headless-mcp';
 import { HostEngine } from '../src/host-engine';
-import type { RemoteRun } from '../src/run-log-gql';
-import {
-  createRunLogSyncMirror,
-  type RunLogGqlMirrorClient,
-  type SyncRunEventRecord,
-  type SyncRunLogAppendStore,
-  type SyncTranscriptEntry,
-} from '../src/sync-mirror';
-import type { HostChatSnapshot, HostWorkspace } from '../src/types';
+import { createRunLogSync } from '../src/run-log-sync';
+import { startRunLogPlatform } from './run-log-platform';
 
 const DEFAULT_DRIVER_CAPS: AgentDriverCapabilities = {
   steer: true,
@@ -173,53 +163,6 @@ function createFakeAgentDriver(hooks: FakeDriverHooks): AgentDriver & {
           hooks.onDisposeSession?.(opts.chatId);
         },
       };
-    },
-  };
-}
-
-function createMemoryAppendStore(): SyncRunLogAppendStore & {
-  recordsByRun: Map<string, SyncRunEventRecord[]>;
-  appendCalls: Array<{ runId: string; entries: SyncTranscriptEntry[] }>;
-  } {
-  const recordsByRun = new Map<string, SyncRunEventRecord[]>();
-  const seenByRun = new Map<string, Set<string>>();
-  const appendCalls: Array<{ runId: string; entries: SyncTranscriptEntry[] }> = [];
-
-  return {
-    recordsByRun,
-    appendCalls,
-    async append(runId, entries, options) {
-      appendCalls.push({ runId, entries: [...entries] });
-      let list = recordsByRun.get(runId);
-      if (!list) {
-        list = [];
-        recordsByRun.set(runId, list);
-      }
-      let seen = seenByRun.get(runId);
-      if (!seen) {
-        seen = new Set();
-        seenByRun.set(runId, seen);
-      }
-      const written: SyncRunEventRecord[] = [];
-      for (const entry of entries) {
-        const key = `${runId}:${String(entry.id ?? JSON.stringify(entry))}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const rec: SyncRunEventRecord = {
-          runId,
-          seq: list.length + 1,
-          recordedAt:
-            typeof entry.timestamp === 'string'
-              ? entry.timestamp
-              : (options?.recordedAt ?? new Date().toISOString()),
-          transcriptFormat: options?.transcriptFormat ?? 'pi',
-          transcriptVersion: options?.transcriptVersion ?? 3,
-          entry,
-        };
-        list.push(rec);
-        written.push(rec);
-      }
-      return written;
     },
   };
 }
@@ -1029,276 +972,15 @@ test('Headless loopback MCP tools (create_plan, update_plan_step, clear_plan, ru
   }
 });
 
-test('createRunLogSyncMirror projects deduplicated Pi v3 entries, isolates errors, serializes per chat, and chunks >64 KiB entries', async () => {
-  const workspace: HostWorkspace = {
-    id: 'ws-sync',
-    name: 'demo',
-    cwd: '/tmp/demo',
-    createdAt: 1000,
-    updatedAt: 1000,
-  };
-
-  // 1. Deduplication + constructive.harness.session + retry after transient error + per-chat serialization
-  const innerStore = createMemoryAppendStore();
-  let failOnce = true;
-  let activeForChat = 0;
-  let maxConcurrentForChat = 0;
-  const errors: Array<{ chatId: string; phase: string }> = [];
-
-  const flakyStore: SyncRunLogAppendStore = {
-    async append(runId, entries, options) {
-      activeForChat += 1;
-      maxConcurrentForChat = Math.max(maxConcurrentForChat, activeForChat);
-      try {
-        await new Promise((r) => setTimeout(r, 15));
-        if (failOnce) {
-          failOnce = false;
-          throw new Error('simulated transient backend outage');
-        }
-        return await innerStore.append(runId, entries, options);
-      } finally {
-        activeForChat -= 1;
-      }
-    },
-  };
-
-  const mirror = createRunLogSyncMirror({
-    store: flakyStore,
-    hostMachineId: 'host-sync-1',
-    onError: (_err, ctx) => errors.push(ctx),
-  });
-
-  const baseSnapshot: HostChatSnapshot = {
-    chat: {
-      id: 'chat-sync-1',
-      workspaceId: workspace.id,
-      title: 'Sync test',
-      status: 'idle',
-      createdAt: 1000,
-      updatedAt: 2000,
-      harness: 'claude',
-      model: { provider: 'harness:claude', id: 'claude-sonnet-4-5' },
-      externalSession: {
-        harness: 'claude',
-        sessionId: 'claude-native-99',
-        updatedAt: 1500,
-      },
-    },
-    messages: [
-      { id: 'm-user-1', role: 'user', text: 'Run build', at: 1100 },
-      {
-        id: 'm-asst-1',
-        role: 'assistant',
-        text: 'Build succeeded.',
-        thinking: 'Checking...',
-        at: 1900,
-      },
-    ],
-    tools: [
-      {
-        id: 't-1',
-        turnId: 'turn-1',
-        name: 'bash',
-        input: { cmd: 'pnpm build' },
-        status: 'ok',
-        output: 'compiled ok',
-        startedAt: 1200,
-        endedAt: 1600,
-      },
-    ],
-    pendingApprovals: [],
-    activeTurnId: null,
-    lastSeq: 5,
-  };
-
-  // Fire two concurrent snapshot updates for the same chat:
-  // #1 fails transiently (never throws!), #2 serializes behind #1 and succeeds with all pending entries!
-  await Promise.all([
-    mirror.onSnapshotChanged(baseSnapshot, workspace),
-    mirror.onSnapshotChanged(baseSnapshot, workspace),
-  ]);
-
-  assert.equal(maxConcurrentForChat, 1, 'same-chat sync writes must be strictly serialized');
-  assert.equal(errors.length, 1);
-  assert.equal(errors[0].phase, 'append');
-
-  const written1 = innerStore.recordsByRun.get('chat-sync-1') ?? [];
-  assert.ok(
-    written1.length >= 5,
-    `expected header+harness+user+toolCall+toolResult+assistant, got ${written1.length}`,
-  );
-  assert.equal(written1[0].entry.type, 'session');
-  assert.equal(written1[0].entry.version, 3);
-  assert.equal(written1[0].transcriptFormat, 'pi');
-  assert.equal(written1[0].transcriptVersion, 3);
-
-  const harnessEntry = written1.find(
-    (r) => r.entry.type === 'custom' && r.entry.customType === HARNESS_SESSION_ENTRY_TYPE,
-  );
-  assert.ok(harnessEntry, 'expected constructive.harness.session entry');
-  assert.equal(
-    (harnessEntry.entry.data as { nativeSessionId: string }).nativeSessionId,
-    'claude-native-99',
-  );
-  assert.equal((harnessEntry.entry.data as { hostMachineId: string }).hostMachineId, 'host-sync-1');
-
-  // Re-sending identical snapshot must NOT call store.append again (zero duplicates)
-  const callsBeforeDup = innerStore.appendCalls.length;
-  await mirror.onSnapshotChanged(baseSnapshot, workspace);
-  assert.equal(innerStore.appendCalls.length, callsBeforeDup);
-
-  // 2. Oversized entry (> 64 KiB) is automatically chunked via fitRunLogEntry
-  const hugeText = 'X'.repeat(90_000);
-  const hugeSnapshot: HostChatSnapshot = {
-    ...baseSnapshot,
-    chat: { ...baseSnapshot.chat, updatedAt: 3000 },
-    messages: [
-      ...baseSnapshot.messages,
-      { id: 'm-user-2', role: 'user', text: 'Dump log', at: 2100 },
-      { id: 'm-asst-huge', role: 'assistant', text: hugeText, at: 2500 },
-    ],
-  };
-  await mirror.onSnapshotChanged(hugeSnapshot, workspace);
-
-  const allRecords = innerStore.recordsByRun.get('chat-sync-1') ?? [];
-  for (const rec of allRecords) {
-    assert.ok(
-      Buffer.byteLength(JSON.stringify(rec.entry)) <= RUN_LOG_ENTRY_BYTES,
-      'every appended entry must fit within 64 KiB RUN_LOG_ENTRY_BYTES',
-    );
-  }
-  const chunks = allRecords.filter(
-    (r) => r.entry.type === 'custom' && r.entry.customType === CHUNK_TYPE,
-  );
-  const refs = allRecords.filter(
-    (r) => r.entry.type === 'custom' && r.entry.customType === REFERENCE_TYPE,
-  );
-  assert.ok(chunks.length > 10, `expected >10 chunks for 90 KiB message, got ${chunks.length}`);
-  assert.equal(refs.length, 1);
-
-  // Reassemble chunks and verify exact payload integrity
-  const refEntryId = String(refs[0].entry.id);
-  const reassembledJson = chunks
-    .filter((c) => (c.entry.data as { entryId: string }).entryId === refEntryId)
-    .sort(
-      (a, b) =>
-        (a.entry.data as { index: number }).index - (b.entry.data as { index: number }).index,
-    )
-    .map((c) => (c.entry.data as { text: string }).text)
-    .join('');
-  const reassembled = JSON.parse(reassembledJson) as {
-    message: { content: Array<{ type: string; text: string }> };
-  };
-  assert.equal(reassembled.message.content[0]?.text, hugeText);
-});
-
-test('createRunLogSyncMirror integrates with RunLogGql + RunLogEventStore lifecycle', async () => {
-  const appendedEvents: Array<{ runId: string; seq: number; entry: unknown }> = [];
-  const runPatches: Array<{ id: string; patch: Record<string, unknown> }> = [];
-  let createdRun: RemoteRun | null = null;
-
-  const mockGql: RunLogGqlMirrorClient = {
-    async listRuns() {
-      return [];
-    },
-    async createRun(input) {
-      createdRun = {
-        id: 'run-gql-1',
-        threadId: input.threadId,
-        status: input.status,
-        placement: input.placement,
-        lastEventSeq: 0,
-        startedAt: input.startedAt ?? new Date().toISOString(),
-        finishedAt: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      return createdRun;
-    },
-    async appendEvent(input) {
-      appendedEvents.push({ runId: input.runId, seq: input.seq, entry: input.entry });
-      return { runId: input.runId, seq: input.seq, recordedAt: input.recordedAt };
-    },
-    async updateRun(id, patch) {
-      runPatches.push({ id, patch: patch as Record<string, unknown> });
-      if (createdRun && createdRun.id === id) {
-        createdRun = {
-          ...createdRun,
-          ...(patch.lastEventSeq !== undefined ? { lastEventSeq: patch.lastEventSeq } : {}),
-          ...(patch.status !== undefined ? { status: patch.status } : {}),
-        };
-      }
-      return createdRun;
-    },
-    async getRun(id) {
-      return createdRun?.id === id ? createdRun : null;
-    },
-    async read() {
-      return { records: [], cursor: { afterSeq: 0 } };
-    },
-  };
-
-  const mirror = createRunLogSyncMirror({
-    gql: mockGql,
-    placement: 'machine:m-1',
-    hostMachineId: 'm-1',
-  });
-
-  const ws: HostWorkspace = {
-    id: 'ws-gql',
-    name: 'gql-repo',
-    cwd: '/tmp/gql-repo',
-    createdAt: 1000,
-    updatedAt: 1000,
-  };
-  const snap: HostChatSnapshot = {
-    chat: {
-      id: 'chat-gql-1',
-      workspaceId: ws.id,
-      title: 'GQL sync',
-      status: 'idle',
-      createdAt: 1000,
-      updatedAt: 2000,
-      externalSession: { harness: 'codex', sessionId: 'codex-1' },
-    },
-    messages: [{ id: 'm1', role: 'user', text: 'hello gql', at: 1500 }],
-    tools: [],
-    pendingApprovals: [],
-    activeTurnId: null,
-    lastSeq: 1,
-  };
-
-  await mirror.onSnapshotChanged(snap, ws);
-  assert.equal(createdRun?.id, 'run-gql-1');
-  assert.equal(createdRun?.placement, 'machine:m-1');
-  assert.deepEqual(
-    appendedEvents.map((e) => e.seq),
-    [1, 2, 3],
-  );
-  assert.ok(runPatches.some((p) => p.patch.lastEventSeq === 3));
-
-  await mirror.onChatDeleted?.('chat-gql-1');
-  assert.ok(runPatches.some((p) => p.patch.status === 'succeeded'));
-});
-
-test('HostEngine + createDriverHostHarness + createRunLogSyncMirror end-to-end off-hot-path sync and shutdown epoch bump', async () => {
+test('the run log of a driver turn names the agent session it can be resumed from', async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-engine-sync-e2e-'));
-  const store = createMemoryAppendStore();
-  let failFirst = true;
-  const syncErrors: string[] = [];
-
-  const mirror = createRunLogSyncMirror({
-    store: {
-      async append(runId, entries, options) {
-        if (failFirst) {
-          failFirst = false;
-          throw new Error('offline on first mirror');
-        }
-        return store.append(runId, entries, options);
-      },
-    },
-    hostMachineId: 'host-e2e-sync',
-    onError: (_err, ctx) => syncErrors.push(ctx.phase),
+  const platform = await startRunLogPlatform();
+  const machineId = platform.machine.id;
+  const sync = createRunLogSync({
+    apiUrl: platform.url,
+    machineId,
+    secret: platform.machine.secret,
+    interrupt: () => {},
   });
 
   const driver = createFakeAgentDriver({
@@ -1318,43 +1000,34 @@ test('HostEngine + createDriverHostHarness + createRunLogSyncMirror end-to-end o
   });
 
   const engine = new HostEngine({
-    hostId: 'host-e2e-sync',
+    hostId: machineId,
     kind: 'headless',
-    harness: createDriverHostHarness(driver, { hostMachineId: 'host-e2e-sync' }),
+    harness: createDriverHostHarness(driver, { hostMachineId: machineId }),
     initialWorkspaces: [{ id: 'ws-e2e', name: 'repo', cwd: tmpDir }],
-    mirror,
+    mirror: sync,
     enableHeadlessMcp: false,
   });
 
   try {
-    const chat = await engine.createChat({ workspaceId: 'ws-e2e', title: 'E2E Sync' });
+    const chat = await engine.createChat({ workspaceId: 'ws-e2e', id: platform.addThread() });
     await engine.prompt(chat.id, { text: 'first prompt' });
     await waitFor(async () => (await engine.getChatSnapshot(chat.id))?.activeTurnId === null);
-    await mirror.flush(chat.id);
+    await sync.flush();
 
-    assert.equal(syncErrors.length, 1);
-    const records = store.recordsByRun.get(chat.id) ?? [];
-    assert.ok(records.some((r) => r.entry.type === 'session' && r.entry.version === 3));
-    assert.ok(
-      records.some(
-        (r) =>
-          r.entry.type === 'custom' &&
-          r.entry.customType === HARNESS_SESSION_ENTRY_TYPE &&
-          (r.entry.data as { nativeSessionId?: string }).nativeSessionId === 'codex-thread-e2e',
-      ),
-    );
-    assert.ok(
-      records.some(
-        (r) =>
-          r.entry.type === 'message' && (r.entry.message as { role?: string }).role === 'assistant',
-      ),
-    );
+    const entries = platform.entriesOf(chat.id);
+    const session = entries.find(({ customType }) => customType === HARNESS_SESSION_ENTRY_TYPE);
+    assert.equal(session?.data.harness, 'codex');
+    assert.equal(session?.data.nativeSessionId, 'codex-thread-e2e');
+    assert.equal(session?.data.hostMachineId, machineId);
+    assert.deepEqual(entries.at(-1)?.message.content, [{ type: 'text', text: 'Reply to first prompt' }]);
 
     const epochBeforeDispose = engine.approvals.getEpoch();
     await engine.dispose();
     assert.equal(engine.approvals.getEpoch(), epochBeforeDispose + 1);
   } finally {
     await engine.dispose();
+    await sync.close();
+    await platform.close();
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
