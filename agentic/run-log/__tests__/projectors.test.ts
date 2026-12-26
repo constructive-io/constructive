@@ -213,6 +213,22 @@ describe('projectToolState', () => {
     expect(state.tools['call-1'].approval).toMatchObject({ decision: 'rejected', reason: 'not now' });
   });
 
+  it.each([
+    ['approved', 'approved', 'running'],
+    ['rejected', 'rejected', 'rejected'],
+    ['stopped', 'rejected', 'rejected']
+  ])('reads an answer whose outcome is %s', (outcome, decision, status) => {
+    const state = projectToolState(
+      recordsOf(
+        assistantToolCall({ id: 'call-1', name: 'deploy' }),
+        custom(approvalRequestMessage({ toolCallId: 'call-1', prompt: 'ok?' })),
+        custom({ customType: APPROVAL_RESOLUTION_TYPE, content: outcome, details: { toolCallId: 'call-1', outcome } })
+      )
+    );
+    expect(state.tools['call-1']).toMatchObject({ status, approval: { decision } });
+    expect(state.pendingApprovals).toEqual([]);
+  });
+
   it('throws on an approval message that cannot be attributed', () => {
     expect(() =>
       projectToolState(recordsOf(custom({ customType: APPROVAL_REQUEST_TYPE, content: 'ok?' })))

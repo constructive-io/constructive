@@ -81,6 +81,8 @@ describe('RunLogProjector', () => {
 
     const reqEntry = projector.recordApprovalRequest({
       toolCallId: 'tc-1',
+      toolName: 'bash',
+      reason: 'Run pnpm test',
       prompt: 'bash: Run pnpm test',
       timestamp: 1_700_000_002_500,
     });
@@ -91,7 +93,7 @@ describe('RunLogProjector', () => {
 
     const resEntry = projector.recordApprovalResolution({
       toolCallId: 'tc-1',
-      decision: 'approved',
+      outcome: 'approved',
       actorId: 'user-42',
       timestamp: 1_700_000_003_000,
     });
@@ -456,5 +458,48 @@ describe('RunLogProjector', () => {
 
     assert.equal(entries[2].message.role, 'toolResult');
     assert.equal(entries[2].message.toolName, 'plan_app');
+  });
+
+  it('writes what an approval asked for and how it ended', async () => {
+    const answers = [
+      { approved: true },
+      { approved: false, reason: 'Not now' },
+      { approved: false, reason: 'Turn stopped', stopped: true },
+    ];
+    const projector = new RunLogProjector({ idGenerator: makeCounterIds() });
+    const wrapped = createTurnProjectorCallbacks(projector, {
+      actorId: 'user-1',
+      downstream: {
+        onThinkingDelta() {},
+        onTextDelta() {},
+        onToolStart() {},
+        onToolEnd() {},
+        requestApproval: async () => answers.shift()!,
+      },
+    });
+
+    const request = { requestId: 'req-1', toolName: 'bash', title: 'Run a command' };
+    await wrapped.requestApproval({ ...request, toolCallId: 'tc-1', description: 'npm test' });
+    await wrapped.requestApproval({ ...request, toolCallId: 'tc-2', desktopOnly: true });
+    await wrapped.requestApproval(request);
+
+    const rows = projector
+      .getEntries()
+      .flatMap((e) => (e.type === 'message' && e.message.role === 'custom' ? [e.message] : []));
+    assert.deepEqual(
+      rows.map((row) => row.details),
+      [
+        { toolCallId: 'tc-1', toolName: 'bash', reason: 'npm test' },
+        { toolCallId: 'tc-1', outcome: 'approved', actorId: 'user-1' },
+        { toolCallId: 'tc-2', toolName: 'bash', desktopOnly: true },
+        { toolCallId: 'tc-2', outcome: 'rejected', reason: 'Not now', actorId: 'user-1' },
+        { toolCallId: 'req-1', toolName: 'bash' },
+        { toolCallId: 'req-1', outcome: 'stopped', reason: 'Turn stopped', actorId: 'user-1' },
+      ],
+    );
+    assert.deepEqual(
+      rows.map((row) => row.content),
+      ['bash: Run a command — npm test', 'approved', 'bash: Run a command', 'rejected', 'bash: Run a command', 'stopped'],
+    );
   });
 });

@@ -21,6 +21,7 @@ import type { TranscriptUsage } from '../transcripts/event';
 import { APPROVAL_RESOLUTION_TYPE, type ProjectionOptions, toEventGroups } from './events';
 import {
   APPROVAL_REQUEST_TYPE,
+  approvalDecisionOf,
   assertGateDecisionDetails,
   GATE_DECISION_TYPE
 } from './tool-state';
@@ -231,7 +232,7 @@ export function projectSpans(
         const approval = approvals.get(toolCallId);
         if (!approval) continue;
         close(approval, seq, at);
-        const approved = info.decision === 'approved';
+        const approved = approvalDecisionOf(info) === 'approved';
         approval.decision = approved ? 'approved' : 'rejected';
         approval.status = approved ? 'ok' : 'denied';
         if (typeof info.actorId === 'string') approval.actorId = info.actorId;

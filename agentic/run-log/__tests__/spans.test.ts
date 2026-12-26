@@ -1,4 +1,5 @@
 import {
+  APPROVAL_RESOLUTION_TYPE,
   approvalRequestMessage,
   approvalResolutionMessage,
   gateDecisionMessage,
@@ -115,6 +116,21 @@ describe('projectSpans', () => {
     );
 
     expect(byId(spans, 'approval:call-1')).toMatchObject({ status: 'denied', decision: 'rejected' });
+  });
+
+  it.each([
+    ['approved', 'ok'],
+    ['stopped', 'denied']
+  ])('reads an answer whose outcome is %s', (outcome, status) => {
+    const { spans } = projectSpans(
+      recordsOf(
+        assistantToolCall({ id: 'call-1', name: 'deploy' }, 1),
+        custom(approvalRequestMessage({ toolCallId: 'call-1', prompt: 'ok?' }), 2),
+        custom({ customType: APPROVAL_RESOLUTION_TYPE, content: outcome, details: { toolCallId: 'call-1', outcome } }, 3)
+      )
+    );
+
+    expect(byId(spans, 'approval:call-1')).toMatchObject({ status });
   });
 
   it('closes a gate-denied tool call, which no tool result ever will', () => {

@@ -24,6 +24,7 @@ import type {
 } from '@agentic-kit/run-log';
 import {
   APPROVAL_RESOLUTION_TYPE,
+  approvalDecisionOf,
   approvalRequestMessage,
   approvalResolutionMessage,
   assertPiSessionEntry,
@@ -180,7 +181,7 @@ function resolutionOf(
   return {
     toolCallId,
     outcome: {
-      decision: details.decision === 'approved' ? 'allow' : 'deny',
+      decision: approvalDecisionOf(details) === 'approved' ? 'allow' : 'deny',
       ...(typeof reason === 'string' ? { reason } : {}),
       ...(typeof actorId === 'string' ? { actorId } : {})
     }

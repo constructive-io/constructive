@@ -1,6 +1,6 @@
 import type { ApprovalRequest } from '@agentic-kit/harness';
 import type { PiSessionEntry } from '@agentic-kit/run-log';
-import { MemoryRunLogStore, projectToolState, readAll } from '@agentic-kit/run-log';
+import { APPROVAL_RESOLUTION_TYPE, MemoryRunLogStore, projectToolState, readAll } from '@agentic-kit/run-log';
 
 import { approvalEntryId, resolveApproval, runLogApprovals } from '../src/approvals';
 
@@ -93,6 +93,22 @@ describe('runLogApprovals', () => {
       reason: 'not on production',
       actorId: 'user-7'
     });
+  });
+
+  it.each([
+    ['approved', 'allow'],
+    ['rejected', 'deny'],
+    ['stopped', 'deny']
+  ])('takes an answer whose outcome is %s', async (outcome, decision) => {
+    const pending = channel().request(request());
+    await flush();
+    const answer = {
+      ...message('answer-1', ''),
+      message: { role: 'custom', customType: APPROVAL_RESOLUTION_TYPE, content: outcome, details: { toolCallId: 'call-1', outcome } }
+    } as PiSessionEntry;
+    await store.append('run-1', [answer]);
+
+    await expect(pending).resolves.toEqual({ decision });
   });
 
   it('sees a resolution appended after unrelated entries in a later page', async () => {

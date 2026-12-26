@@ -73,6 +73,7 @@ export interface ToolStateProjection {
 
 interface ApprovalDetails {
   toolCallId?: unknown;
+  outcome?: unknown;
   decision?: unknown;
   reason?: unknown;
   actorId?: unknown;
@@ -222,18 +223,30 @@ export function assertApprovalRequestDetails(value: unknown, seq?: number): { to
   return { toolCallId: info.toolCallId };
 }
 
+/**
+ * What the `details` of an approval answer decide, or `undefined` when they
+ * decide nothing. A client that can also stop the turn instead of answering
+ * writes `outcome`, and a stop rejects the call; the others write `decision`.
+ */
+export function approvalDecisionOf(value: unknown): ApprovalResolutionInput['decision'] | undefined {
+  const { outcome, decision } = details(value);
+  const answer = outcome === 'stopped' ? 'rejected' : outcome ?? decision;
+  return answer === 'approved' || answer === 'rejected' ? answer : undefined;
+}
+
 /** Narrow the `details` of a `constructive.approval.resolution` entry. */
 export function assertApprovalResolutionDetails(value: unknown, seq?: number): ApprovalResolutionInput {
   const info = details(value);
   if (typeof info.toolCallId !== 'string' || info.toolCallId.length === 0) {
     throw new TypeError(`approval resolution${at(seq)} carries no toolCallId; the run log cannot attribute it`);
   }
-  if (info.decision !== 'approved' && info.decision !== 'rejected') {
+  const decision = approvalDecisionOf(value);
+  if (decision === undefined) {
     throw new TypeError(`approval resolution${at(seq)} must decide "approved" or "rejected"`);
   }
   return {
     toolCallId: info.toolCallId,
-    decision: info.decision,
+    decision,
     ...(typeof info.reason === 'string' ? { reason: info.reason } : {}),
     ...(typeof info.actorId === 'string' ? { actorId: info.actorId } : {})
   };

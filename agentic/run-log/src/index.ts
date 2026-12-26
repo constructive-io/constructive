@@ -73,6 +73,7 @@ export {
 } from './projectors/stats';
 export {
   APPROVAL_REQUEST_TYPE,
+  approvalDecisionOf,
   type ApprovalRequestInput,
   approvalRequestMessage,
   type ApprovalResolutionInput,
