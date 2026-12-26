@@ -283,7 +283,8 @@
       "filesRename",
       "provisionBucket",
       "uploadFile",
-      "uploadFiles"
+      "uploadFiles",
+      "uploadSiteFiles"
     ],
     "not-for-agents": {}
   },

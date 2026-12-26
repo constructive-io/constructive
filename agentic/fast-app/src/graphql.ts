@@ -1,6 +1,6 @@
-import { postGraphQL } from '@agentic-kit/db-tools';
-import { api, modules } from '@constructive-io/sdk';
-import type { GraphQLExecutor } from '@constructive-io/site-deploy';
+import { backendFetch } from '@agentic-kit/db-tools';
+import { api, modules, storage } from '@constructive-io/sdk';
+import type { SiteDeployApiClient, SiteDeployStorageClient } from '@constructive-io/site-deploy';
 
 /** Extracts a concise human-readable message from any thrown value. */
 export function errorMessage(err: unknown): string {
@@ -35,31 +35,30 @@ export function createModulesClient(endpoint: string, bearer?: string) {
   });
 }
 
+export type SiteDeployClients = {
+  /** Generated client for the tenant data endpoint: sites, releases and previews. */
+  api: SiteDeployApiClient;
+  /** Generated client for the tenant storage endpoint: upload tickets and confirmation. */
+  storage: SiteDeployStorageClient;
+};
+
 /**
- * GraphQL executor compatible with `@constructive-io/site-deploy`.
+ * Generated clients for a static site deploy. Both endpoints are the ones the backend published. Requests keep
+ * the backend time limit and end when `signal` aborts.
  */
-export function createGraphQLExecutor(endpoint: string, bearer?: string): GraphQLExecutor {
-  return async (query: string, variables: Record<string, unknown> = {}) => {
-    const res = await postGraphQL<Record<string, unknown>>({
-      endpoint,
-      headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
-      query,
-      variables
-    });
-    if (res.errors?.length) {
-      const err = new Error(res.errors[0].message || 'GraphQL error') as Error & {
-        errors?: typeof res.errors;
-        httpStatus?: number;
-      };
-      err.errors = res.errors;
-      err.httpStatus = res.httpStatus;
-      throw err;
-    }
-    if (res.httpStatus && res.httpStatus >= 400) {
-      const err = new Error(`GraphQL HTTP ${res.httpStatus}`) as Error & { httpStatus?: number };
-      err.httpStatus = res.httpStatus;
-      throw err;
-    }
-    return res.data ?? {};
+export function createSiteDeployClients(options: {
+  dataEndpoint: string;
+  storageEndpoint: string;
+  bearer?: string;
+  signal?: AbortSignal;
+  fetchFn?: typeof fetch;
+}): SiteDeployClients {
+  const send = backendFetch(options.fetchFn);
+  const fetchWithSignal: typeof fetch = (input, init) =>
+    send(input, options.signal ? { ...init, signal: options.signal } : init);
+  const headers: Record<string, string> = options.bearer ? { Authorization: `Bearer ${options.bearer}` } : {};
+  return {
+    api: api.createClient({ endpoint: options.dataEndpoint, headers, fetch: fetchWithSignal }),
+    storage: storage.createClient({ endpoint: options.storageEndpoint, headers, fetch: fetchWithSignal })
   };
 }

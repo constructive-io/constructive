@@ -8,7 +8,26 @@
  * the versioning trigger (every manifest write stamps a fresh commit id).
  */
 
-import type { GraphQLExecutor, PutObject, ReleaseManifest } from '@constructive-io/site-deploy';
+import { api as constructiveApi, storage as constructiveStorage } from '@constructive-io/sdk';
+import type {
+  PutObject,
+  ReleaseManifest,
+  SiteDeployApiClient,
+  SiteDeployStorageClient,
+} from '@constructive-io/site-deploy';
+
+/** Answers one generated document with its `data`. */
+type Execute = (query: string, variables: Record<string, unknown>) => Promise<Record<string, any>>;
+
+function adapter(execute: Execute) {
+  return {
+    execute: async <T>(document: string, variables?: Record<string, unknown>) => ({
+      ok: true as const,
+      data: (await execute(document, variables ?? {})) as T,
+      errors: undefined as undefined,
+    }),
+  };
+}
 
 interface ReleaseRow {
   id: string;
@@ -18,7 +37,10 @@ interface ReleaseRow {
 }
 
 export interface MockServer {
-  api: GraphQLExecutor;
+  /** Generated `api` client over the mock. */
+  api: SiteDeployApiClient;
+  /** Generated `storage` client over the mock. */
+  uploadApi: SiteDeployStorageClient;
   putObject: PutObject;
   /** Managed object keys whose bytes the bucket holds. */
   storedKeys: string[];
@@ -42,7 +64,8 @@ export function createMockServer(): MockServer {
     activeCommitId: null,
     previewRefs: {},
     commits: {},
-    api: async (query, variables) => handle(operationName(query), variables),
+    api: undefined as unknown as SiteDeployApiClient,
+    uploadApi: undefined as unknown as SiteDeployStorageClient,
     putObject: async (url, body, contentType, _signal, _contentHash, headers) => {
       assertSignedHeaders(url, headers);
       const hash = url.slice(url.lastIndexOf('/') + 1);
@@ -100,11 +123,12 @@ export function createMockServer(): MockServer {
         provisionSitePreview: {
           result: {
             id: 'route-1',
-            previewRef: `preview/${input.name}`,
-            domain: { hostname: `${input.name}--example.${input.apex}` },
+            domainId: `${input.name}--example.${input.apex}`,
           },
         },
       };
+    case 'domains':
+      return { domains: { nodes: [{ hostname: (variables.where as any).id.equalTo as string }] } };
     case 'setSitePreview':
       server.previewRefs[input.targetName as string] = input.targetCommitId as string;
       return { setSitePreview: { result: input.targetCommitId } };
@@ -120,6 +144,9 @@ export function createMockServer(): MockServer {
     return { id, commitId, storeId, manifest };
   }
 
+  const execute: Execute = async (query, variables) => handle(operationName(query), variables);
+  server.api = constructiveApi.createClient({ adapter: adapter(execute) });
+  server.uploadApi = constructiveStorage.createClient({ adapter: adapter(execute) });
   return server;
 }
 

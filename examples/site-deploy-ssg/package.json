@@ -25,6 +25,7 @@
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "@constructive-io/sdk": "workspace:^",
     "@constructive-io/site-deploy": "workspace:^"
   },
   "devDependencies": {

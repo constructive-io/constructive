@@ -329,7 +329,7 @@ describe('headless fast-app CLI commands', () => {
       const input = variables?.input as { siteId?: string; files?: unknown[] } | undefined;
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       if (query.includes('siteSurfaceModules')) return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
-      if (query.includes('__type')) return { data: { __type: { fields: [] } } };
+      if (query.includes('siteReleases')) return { errors: [{ message: 'Cannot query field "commitId" on type "SiteRelease".' }] };
       if (query.includes('uploadSiteFiles')) {
         uploadedTo.push({ siteId: input?.siteId, requestPath });
         return { data: { uploadSiteFiles: { files: input?.files?.map(() => ({ uploadUrl: null as string | null, deduplicated: true, pending: false })) } } };

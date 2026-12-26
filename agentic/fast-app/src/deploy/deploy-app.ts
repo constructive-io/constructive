@@ -5,10 +5,10 @@ import {
   type DeployProgress,
   deploySite,
   type DeploySiteResult,
-  type GraphQLExecutor
+  type SiteDeployApiClient
 } from '@constructive-io/site-deploy';
 
-import { createGraphQLExecutor } from '../graphql';
+import { createSiteDeployClients } from '../graphql';
 import { ensureAppOrigins, type OriginFinding, type OriginsBackend } from '../origins/ensure-origins';
 import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
@@ -72,21 +72,14 @@ export type DeployStaticAppResult = {
   liveCheck?: LiveCheckResult;
 };
 
-const SITE_RELEASE_CAPABILITY_QUERY = `
-  query SiteReleaseCapabilities {
-    __type(name: "SiteRelease") {
-      fields { name }
-    }
-  }
-`;
-
-export async function supportsCasSiteReleases(api: GraphQLExecutor): Promise<boolean> {
+/**
+ * Whether the backend serves versioned site releases. Reads one release through the generated client: a backend
+ * without `SiteRelease.commitId` rejects the selection.
+ */
+export async function supportsCasSiteReleases(api: SiteDeployApiClient): Promise<boolean> {
   try {
-    const data = (await api(SITE_RELEASE_CAPABILITY_QUERY, {})) as {
-      __type?: { fields?: Array<{ name?: string }> | null } | null;
-    };
-    const fields = data.__type?.fields ?? [];
-    return fields.some((field) => field?.name === 'commitId');
+    await api.siteRelease.findMany({ first: 1, select: { id: true, commitId: true } }).unwrap();
+    return true;
   } catch {
     return false;
   }
@@ -185,12 +178,16 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     newSiteName: () => makeSiteName(options.projectName || options.databaseName)
   });
 
-  const apiExecutor = createGraphQLExecutor(options.dataEndpoint, options.ownerBearer);
-  const uploadApi = createGraphQLExecutor(options.storageEndpoint, options.ownerBearer);
+  const { api: apiClient, storage: uploadApi } = createSiteDeployClients({
+    dataEndpoint: options.dataEndpoint,
+    storageEndpoint: options.storageEndpoint,
+    bearer: options.ownerBearer,
+    signal: options.signal
+  });
   const ignore = (logicalPath: string) =>
     logicalPath === '.well-known' || logicalPath.startsWith('.well-known/');
 
-  const casSupported = await supportsCasSiteReleases(apiExecutor);
+  const casSupported = await supportsCasSiteReleases(apiClient);
   let deploy: DeploySiteResult;
   const mode: DeployMode = casSupported ? 'cas' : 'route';
 
@@ -199,7 +196,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     for (;;) {
       try {
         deploy = await deploySite({
-          api: apiExecutor,
+          api: apiClient,
           uploadApi,
           siteId: site.siteId,
           databaseId: options.databaseId,

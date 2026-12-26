@@ -131,11 +131,11 @@ export {
   updateSiteWebConfig,
   waitForUploadConfirmation
 } from './deploy';
-export type { OrmExecutable } from './graphql';
+export type { OrmExecutable, SiteDeployClients } from './graphql';
 export {
   createApiClient,
-  createGraphQLExecutor,
   createModulesClient,
+  createSiteDeployClients,
   errorMessage,
   runOrm
 } from './graphql';
