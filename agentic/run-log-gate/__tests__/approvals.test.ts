@@ -62,6 +62,22 @@ describe('runLogApprovals', () => {
     await expect(pending).resolves.toEqual({ decision: 'allow' });
   });
 
+  it('takes no answer from a machine', async () => {
+    const read = store.read.bind(store);
+    let sender = 'host:';
+    store.read = async (...args) => {
+      const page = await read(...args);
+      return { ...page, records: page.records.map((record) => ({ ...record, appendKey: `${sender}${record.seq}` })) };
+    };
+    const outcome = channel({ timeoutMs: 1, now: () => new Date() }).request(request());
+    await flush();
+    await resolveApproval(store, 'run-1', { toolCallId: 'call-1', decision: 'approved' });
+    await expect(outcome).resolves.toMatchObject({ decision: 'deny' });
+
+    sender = '';
+    await expect(channel().request(request())).resolves.toEqual({ decision: 'allow' });
+  });
+
   it('carries the resolution\'s reason and actor back to the gate', async () => {
     const pending = channel().request(request());
     await flush();

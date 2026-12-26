@@ -10,12 +10,10 @@
  */
 
 import type { RunEventRecord } from '../record';
-import { type ProjectionOptions, toEvents } from './events';
+import { APPROVAL_RESOLUTION_TYPE, type ProjectionOptions, toEvents } from './events';
 
 /** `customType` of an approval request written by the gate extension. */
 export const APPROVAL_REQUEST_TYPE = 'constructive.approval.request';
-/** `customType` of the human's answer to a request. */
-export const APPROVAL_RESOLUTION_TYPE = 'constructive.approval.resolution';
 /**
  * `customType` of a settled gate decision.
  *

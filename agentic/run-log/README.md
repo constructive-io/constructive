@@ -78,7 +78,7 @@ for await (const batch of follow(store, 'run-1', { waitForChange })) {
 | --- | --- |
 | `projectParts` | the renderable transcript — a tool call and its later result collapse into one part, so no renderer correlates messages itself |
 | `projectUsage` | tokens and cost, per `provider/model` and per run, including nested tool usage and compaction calls |
-| `projectToolState` | what is running, what is waiting on a human, and how the gate settled each call (approvals and gate decisions ride in the log as pi `custom` messages, so a surface that reconnects hours later still sees a pending request) |
+| `projectToolState` | what is running, what is waiting on a human, and how the gate settled each call (approvals and gate decisions ride in the log as pi `custom` messages, so a surface that reconnects hours later still sees a pending request; an answer a machine wrote does not count) |
 | `projectSpans` | how long each step took, and inside what — tool spans (call → result), model spans, approval spans (request → answer) with parents, for a timeline |
 | `projectSession` | a pi session file — the resume path, cloud → local included |
 | `statsFromRecords` | transcript counts, context size, activity times, and metered usage; use `transcriptStats` for unwrapped Pi history |
@@ -94,6 +94,8 @@ For a transport with Desktop's 64 KiB entry limit, pass the result of
 oversized entries. `reassembleRunLog` returns only committed
 logical records and preserves their original payload at the reference sequence.
 `projectSession` also accepts physical chunk records directly.
+An entry whose pieces do not fit together costs only itself: its reference is
+returned in its place, so the entry after it still has a parent.
 
 All of them are pure and total: the same records always produce the same output, whichever host wrote them, which is the property the tests assert as *placement invariance*.
 

@@ -18,10 +18,9 @@
 
 import type { RunEventRecord } from '../record';
 import type { TranscriptUsage } from '../transcripts/event';
-import { type ProjectionOptions, toEventGroups } from './events';
+import { APPROVAL_RESOLUTION_TYPE, type ProjectionOptions, toEventGroups } from './events';
 import {
   APPROVAL_REQUEST_TYPE,
-  APPROVAL_RESOLUTION_TYPE,
   assertGateDecisionDetails,
   GATE_DECISION_TYPE
 } from './tool-state';

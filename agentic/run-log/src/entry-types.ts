@@ -17,10 +17,10 @@
  * writer.
  */
 
+import { APPROVAL_RESOLUTION_TYPE } from './projectors/events';
 import { assertSpeakerDetails, SPEAKER_TYPE } from './projectors/speaker';
 import {
   APPROVAL_REQUEST_TYPE,
-  APPROVAL_RESOLUTION_TYPE,
   assertApprovalRequestDetails,
   assertApprovalResolutionDetails,
   assertGateDecisionDetails,

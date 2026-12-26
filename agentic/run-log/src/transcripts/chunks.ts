@@ -1,4 +1,4 @@
-import type { RunEventRecord } from '../record';
+import { isFromMachine, type RunEventRecord } from '../record';
 import { assertTranscriptEntry, type TranscriptEntry } from './entry';
 
 export const RUN_LOG_ENTRY_BYTES = 64 * 1024;
@@ -60,7 +60,14 @@ export function fitRunLogEntry(entry: TranscriptEntry): TranscriptEntry[] {
   return fitted;
 }
 
+/** The pieces read so far do not give the whole entry. */
 export class IncompleteRunLogEntry extends Error {}
+
+interface Upload {
+  parts: Map<number, string>;
+  /** Of a piece a machine sent. One is enough for the whole entry. */
+  machineKey?: string;
+}
 
 export function isTransportEntry(entry: TranscriptEntry): boolean {
   return (
@@ -69,9 +76,28 @@ export function isTransportEntry(entry: TranscriptEntry): boolean {
   );
 }
 
+function restore(json: string): TranscriptEntry | undefined {
+  try {
+    return assertTranscriptEntry(JSON.parse(json));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Decode physical records in order, retaining uncommitted chunks between pages. */
 export class RunLogReassembler {
-  private readonly pending = new Map<string, Map<number, string>>();
+  private readonly pending = new Map<string, Upload>();
+
+  /** `push` for a reader that has all there is: a broken entry costs only itself, its reference stays. */
+  pushOrKeep(record: RunEventRecord): RunEventRecord | undefined {
+    try {
+      return this.push(record);
+    } catch (error) {
+      if (!(error instanceof IncompleteRunLogEntry)) throw error;
+      // The next entry names it as its parent.
+      return record.entry.customType === REFERENCE_TYPE ? record : undefined;
+    }
+  }
 
   push(record: RunEventRecord): RunEventRecord | undefined {
     const entry = record.entry;
@@ -87,11 +113,12 @@ export class RunLogReassembler {
         (data.index as number) < 0 ||
         typeof data.text !== 'string'
       ) {
-        throw new Error('Invalid run-log chunk');
+        throw new IncompleteRunLogEntry('Invalid run-log chunk');
       }
       const key = keyFor(data.entryId);
-      const upload = this.pending.get(key) ?? new Map<number, string>();
-      upload.set(data.index as number, data.text);
+      const upload: Upload = this.pending.get(key) ?? { parts: new Map() };
+      upload.parts.set(data.index as number, data.text);
+      if (isFromMachine(record)) upload.machineKey = record.appendKey;
       this.pending.set(key, upload);
       return undefined;
     }
@@ -102,30 +129,39 @@ export class RunLogReassembler {
       !upload ||
       !Number.isSafeInteger(count) ||
       (count as number) < 1 ||
-      upload.size !== count
+      upload.parts.size !== count
     )
       throw new IncompleteRunLogEntry(`Incomplete run-log entry ${entry.id}`);
     const parts: string[] = [];
     for (let index = 0; index < (count as number); index++) {
-      const part = upload.get(index);
-      if (part === undefined) throw new Error(`Missing run-log chunk ${entry.id}:${index}`);
+      const part = upload.parts.get(index);
+      if (part === undefined) {
+        throw new IncompleteRunLogEntry(`Missing run-log chunk ${entry.id}:${index}`);
+      }
       parts.push(part);
     }
-    const restored = assertTranscriptEntry(JSON.parse(parts.join('')));
-    if (restored.id !== entry.id || isTransportEntry(restored)) {
-      throw new Error(`Invalid reconstructed run-log entry ${entry.id}`);
+    const restored = restore(parts.join(''));
+    if (restored?.id !== entry.id || isTransportEntry(restored)) {
+      throw new IncompleteRunLogEntry(`Invalid reconstructed run-log entry ${entry.id}`);
     }
     this.pending.delete(key);
-    return { ...record, entry: restored };
+    return {
+      ...record,
+      entry: restored,
+      ...(upload.machineKey === undefined ? {} : { appendKey: upload.machineKey })
+    };
   }
 }
 
-/** Reconstruct committed entries in log order. Uncommitted chunks are omitted. */
+/**
+ * Reconstruct committed entries in log order. Uncommitted chunks are omitted. Of an
+ * entry that cannot be reconstructed the reference is left.
+ */
 export function reassembleRunLog(records: readonly RunEventRecord[]): RunEventRecord[] {
   const decoder = new RunLogReassembler();
   const result: RunEventRecord[] = [];
   for (const record of records) {
-    const decoded = decoder.push(record);
+    const decoded = decoder.pushOrKeep(record);
     if (decoded) result.push(decoded);
   }
   return result;

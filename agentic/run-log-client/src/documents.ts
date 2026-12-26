@@ -140,10 +140,16 @@ export const runTableModel = (
   },
 });
 
+const eventFieldNames = (hasAppendKey: boolean): readonly string[] =>
+  hasAppendKey ? [...EVENT_FIELD_NAMES, 'appendKey'] : EVENT_FIELD_NAMES;
+
 /** Build the `@constructive-io/graphql-query` metadata `Table` for a module's event table. */
-export const eventTableModel = (names: RunLogNames): Table => ({
+export const eventTableModel = (
+  names: RunLogNames,
+  hasAppendKey = false
+): Table => ({
   name: names.eventType,
-  fields: scalarFields(EVENT_FIELD_NAMES),
+  fields: scalarFields(eventFieldNames(hasAppendKey)),
   relations: emptyRelations(),
   inflection: {
     allRows: names.events,
@@ -258,11 +264,14 @@ export const runDocument = (
   }).toString();
 };
 
-export const eventsDocument = (names: RunLogNames): string => {
-  const table = eventTableModel(names);
+export const eventsDocument = (
+  names: RunLogNames,
+  hasAppendKey = false
+): string => {
+  const table = eventTableModel(names, hasAppendKey);
   return buildSelect(table, [table], {
     operationName: 'RunEvents',
-    fieldSelection: { select: [...EVENT_FIELD_NAMES] },
+    fieldSelection: { select: [...eventFieldNames(hasAppendKey)] },
     first: 200,
     requiredFirst: true,
     where: {},

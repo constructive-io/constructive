@@ -6,10 +6,13 @@
  * that changed harness projects as one conversation.
  */
 
-import type { RunEventRecord } from '../record';
+import { isFromMachine, type RunEventRecord } from '../record';
 import type { TranscriptEvent } from '../transcripts/event';
 import type { TranscriptReaderRegistry } from '../transcripts/reader';
 import { transcriptReaders } from '../transcripts/registry';
+
+/** `customType` of the human's answer to an approval request. */
+export const APPROVAL_RESOLUTION_TYPE = 'constructive.approval.resolution';
 
 export interface ProjectionOptions {
   /** Readers to interpret the records with. Defaults to the process registry. */
@@ -28,10 +31,15 @@ export interface SequencedEvent {
   event: TranscriptEvent;
 }
 
+const isApprovalAnswer = (event: TranscriptEvent): boolean =>
+  event.kind === 'custom' && event.customType === APPROVAL_RESOLUTION_TYPE;
+
 /**
  * Read every record with the reader its format names. Grouped by record because
  * a span asks when the *previous entry* was written, which the flattened stream
  * can no longer tell you.
+ *
+ * An approval is answered by a person, so an answer from a machine is left out.
  */
 export function toEventGroups(
   records: readonly RunEventRecord[],
@@ -40,7 +48,10 @@ export function toEventGroups(
   const readers = options.readers ?? transcriptReaders;
   return records.map((record) => ({
     seq: record.seq,
-    events: readers.require(record.transcriptFormat).toEvents(record.entry)
+    events: readers
+      .require(record.transcriptFormat)
+      .toEvents(record.entry)
+      .filter((event) => !(isApprovalAnswer(event) && isFromMachine(record)))
   }));
 }
 

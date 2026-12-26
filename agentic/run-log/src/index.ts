@@ -20,6 +20,7 @@ export {
 } from './follow';
 export { type SessionEntrySource, SessionMirror, type SessionMirrorOptions } from './mirror';
 export {
+  APPROVAL_RESOLUTION_TYPE,
   type EventGroup,
   type ProjectionOptions,
   type SequencedEvent,
@@ -72,7 +73,6 @@ export {
 } from './projectors/stats';
 export {
   APPROVAL_REQUEST_TYPE,
-  APPROVAL_RESOLUTION_TYPE,
   type ApprovalRequestInput,
   approvalRequestMessage,
   type ApprovalResolutionInput,
@@ -101,6 +101,7 @@ export {
   assertOrdered,
   assertRunEventRecord,
   idempotencyKey,
+  isFromMachine,
   RUN_LOG_WRAPPER_VERSION,
   type RunEventRecord,
   wrapEntry,

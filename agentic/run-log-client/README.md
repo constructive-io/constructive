@@ -11,6 +11,8 @@ Set `serverOwnedAppend: true` in `createRunLogClient` only when the endpoint
 exposes the module's batch append mutation. It allocates event sequences and
 deduplicates retries on the server. The option is off by default; clients do
 not probe the schema or retry a failed batch through the default write path.
+With it the client also reads which entries a machine wrote with its own
+credential; an approval answer from a machine is ignored.
 
 ## Thread history and resume
 

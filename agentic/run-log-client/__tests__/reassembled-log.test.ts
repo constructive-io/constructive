@@ -39,13 +39,23 @@ test('fitting is a no-op for small entries and is lossless for escaped Unicode a
   expect(reassembleRunLog(encoded)).toEqual([{ ...encoded.at(-1), entry: big }]);
 });
 
-test('uncommitted chunks stay hidden and corrupt committed entries fail visibly', () => {
-  const encoded = physical(fitRunLogEntry(makeResult({ spec: 'x'.repeat(97_000) })));
-  expect(reassembleRunLog(encoded.slice(0, -1))).toEqual([]);
-  expect(() => reassembleRunLog(encoded.slice(1))).toThrow('Incomplete run-log entry');
-  const corrupt = structuredClone(encoded);
-  (corrupt[0].entry.data as { text: string }).text = 'not JSON';
-  expect(() => reassembleRunLog(corrupt)).toThrow(SyntaxError);
+test('uncommitted chunks stay hidden, and a broken entry leaves the rest of the log readable', async () => {
+  const pieces = fitRunLogEntry(makeResult({ spec: 'x'.repeat(97_000) }));
+  expect(reassembleRunLog(physical(pieces.slice(0, -1)))).toEqual([]);
+
+  const corrupt = structuredClone(pieces);
+  (corrupt[0].data as { text: string }).text = 'not JSON';
+  for (const broken of [pieces.slice(1), corrupt]) {
+    const api = fakeApi();
+    api.events.push(...physical([messageEntry('a', 'before'), ...broken, messageEntry('b', 'after')]));
+    const client = withReassembledRunLog(new GraphqlRunLogClient({ request: api.request }));
+    const last = api.events.length;
+    for (const afterSeq of [0, 1, 3]) {
+      const { records, cursor } = await client.read(RUN_ID, { afterSeq });
+      expect(records.map(({ entry }) => entry.id)).toEqual([...(afterSeq ? [] : ['a']), 'result', 'b']);
+      expect(cursor).toEqual({ afterSeq: last });
+    }
+  }
 });
 
 test.each([true, false])('the canonical writer retries a fitted record without duplicating it (success=%s)', async (success) => {

@@ -347,7 +347,8 @@ export class GraphqlRunLogClient implements RunLogStore {
     limit?: number
   ): Promise<RunLogPage> {
     const data = await this.request<Record<string, { nodes: unknown[] }>>(
-      eventsDocument(this.names),
+      // The key came to the event table with the server's own append.
+      eventsDocument(this.names, this.serverOwnedAppend),
       {
         first: limit ?? DEFAULT_READ_LIMIT,
         where: {

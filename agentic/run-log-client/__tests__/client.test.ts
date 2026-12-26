@@ -1,5 +1,6 @@
 import {
   APPROVAL_REQUEST_TYPE,
+  isFromMachine,
   passthroughReader,
   projectParts,
   projectToolState,
@@ -55,6 +56,29 @@ describe('GraphqlRunLogClient reads', () => {
 
     const page = await client.read(RUN_ID, { afterSeq: 2 });
     expect(page.records.map((r) => r.seq)).toEqual([3]);
+  });
+
+  it('asks for the append key only where the server appends itself', async () => {
+    for (const serverOwnedAppend of [false, true]) {
+      const api = fakeApi();
+      const queries: string[] = [];
+      api.events.push({
+        ...{ runId: RUN_ID, seq: 1, recordedAt: '2026-01-01T00:00:00.000Z' },
+        ...{ transcriptFormat: 'pi', transcriptVersion: 3, entry: messageEntry('a', 'one') },
+      });
+      const client = new GraphqlRunLogClient({
+        serverOwnedAppend,
+        request: async <T,>(query: string, variables?: Record<string, unknown>) => {
+          queries.push(query);
+          const data = await api.request<{ agentEvents: { nodes: object[] } }>(query, variables);
+          if (query.includes('appendKey')) Object.assign(data.agentEvents.nodes[0], { appendKey: 'host:a' });
+          return data as T;
+        },
+      });
+      const [record] = (await client.read(RUN_ID)).records;
+      expect(queries.join().includes('appendKey')).toBe(serverOwnedAppend);
+      expect(isFromMachine(record)).toBe(serverOwnedAppend);
+    }
   });
 
   it('throws when the run is not visible instead of rendering an empty one', async () => {

@@ -30,7 +30,16 @@ export interface RunEventRecord {
   transcriptVersion: number;
   /** The harness's session entry, byte-for-byte as it was produced. */
   entry: TranscriptEntry;
+  /** The key the entry was appended under, when the store tells. */
+  appendKey?: string;
 }
+
+/**
+ * Whether a machine may have written the entry with its own credential: the
+ * platform puts `host:` before the keys of such an append.
+ */
+export const isFromMachine = ({ appendKey }: RunEventRecord): boolean =>
+  appendKey?.startsWith('host:') ?? false;
 
 export interface WrapEntryOptions {
   runId: string;
@@ -100,7 +109,8 @@ export function assertRunEventRecord(
     recordedAt: record.recordedAt,
     transcriptFormat: record.transcriptFormat,
     transcriptVersion: record.transcriptVersion as number,
-    entry: readers.require(record.transcriptFormat).assertEntry(record.entry)
+    entry: readers.require(record.transcriptFormat).assertEntry(record.entry),
+    ...(typeof record.appendKey === 'string' ? { appendKey: record.appendKey } : {})
   };
 }
 

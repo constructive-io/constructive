@@ -27,6 +27,7 @@ import {
   approvalRequestMessage,
   approvalResolutionMessage,
   assertPiSessionEntry,
+  isFromMachine,
   isPiMessageEntry,
   PI_TRANSCRIPT_FORMAT,
   readAll,
@@ -156,6 +157,8 @@ function resolutionOf(
   // This gate answers a pi session, so a record another harness wrote is not
   // its answer to read.
   if (record.transcriptFormat !== PI_TRANSCRIPT_FORMAT) return undefined;
+  // A machine asks; only a person answers.
+  if (isFromMachine(record)) return undefined;
   const entry = assertPiSessionEntry(record.entry);
   if (!isPiMessageEntry(entry)) return undefined;
   const message = entry.message;

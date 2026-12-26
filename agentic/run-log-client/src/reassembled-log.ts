@@ -20,7 +20,7 @@ export function withReassembledRunLog<T extends RunLogReadStore>(source: T): T {
       for (;;) {
         const page = await source.read(runId, position, limit);
         for (const record of page.records) {
-          const decoded = decoder.push(record);
+          const decoded = start.afterSeq === 0 ? decoder.pushOrKeep(record) : decoder.push(record);
           if (decoded && decoded.seq > cursor.afterSeq) records.push(decoded);
           if (records.length === limit) return records;
         }
@@ -32,7 +32,8 @@ export function withReassembledRunLog<T extends RunLogReadStore>(source: T): T {
     try {
       records = await readFrom(cursor);
     } catch (error) {
-      if (!(error instanceof IncompleteRunLogEntry) || cursor.afterSeq === 0) throw error;
+      // Some of its pieces may lie before the cursor.
+      if (!(error instanceof IncompleteRunLogEntry)) throw error;
       records = await readFrom(START);
     }
     return { records, cursor: cursorAfter(records, cursor) };
