@@ -135,15 +135,27 @@ test('does not create a parent from its key when its own row failed', async () =
   expect(db.log).toEqual([]);
 });
 
-test('writes the parent id to a separate column when configured', async () => {
-  const db = database();
-  await executeWorkbookPlan(plan('code,name\nC1,Ada', 'number,customer\n1,C1'), db.transport, {
-    foreignKeyTargets: [{ fromTable: 'orders', fromColumn: 'customerId', column: 'buyerId' }]
+test('fills a required column from the parent id when the edge names it', async () => {
+  const linked = table('orders', text('number', true), text('customerCode'), text('customerId', true));
+  const workbook = planNormalizedImport({
+    sheets: [
+      { name: 'orders', csv: readCsv('number,customer\n1,C1\n2,') },
+      { name: 'customers', csv: readCsv('code\nC1') }
+    ],
+    mappings: [{
+      sheetName: 'orders', targetTable: 'orders', table: linked,
+      choice: { table: 'orders', mapping: ['number', 'customerCode'], dateOrder: 'mdy' }
+    }, {
+      sheetName: 'customers', targetTable: 'customers', table: customers,
+      choice: { table: 'customers', mapping: ['code'], dateOrder: 'mdy' }
+    }],
+    foreignKeys: [{ fromTable: 'orders', fromColumn: 'customerCode', toTable: 'customers', toColumn: 'code', idColumn: 'customerId' }]
   });
-  expect(db.all('orders')).toEqual([{ number: '1', buyerId: 'customers-1' }]);
-  await expect(executeWorkbookPlan(plan('code\nC1', 'number,customer\n1,C1'), db.transport, {
-    foreignKeyTargets: [{ fromTable: 'orders', fromColumn: 'nope', column: null }]
-  })).rejects.toThrow('no foreign key');
+  expect(workbook.issues).toEqual([]);
+  const db = database();
+  const result = await executeWorkbookPlan(workbook, db.transport);
+  expect(db.all('orders')).toEqual([{ number: '1', customerId: 'customers-1' }]);
+  expect(result.tables[1].failures).toEqual([expect.objectContaining({ row: 3, reason: 'customerId is required.' })]);
 });
 
 test('runs an inferred workbook plan through three levels', async () => {

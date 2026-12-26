@@ -11,26 +11,10 @@ type Values = Record<string, unknown>;
 
 export type WorkbookTableOptions = Pick<WriteOptions, 'duplicateMode' | 'matchKey' | 'updateColumns' | 'ownerValues'>;
 
-export type ForeignKeyTarget = {
-  fromTable: string;
-  /** The first child column of the planned foreign key. */
-  fromColumn: string;
-  /**
-   * The child column that receives the parent's primary key, replacing the
-   * reference columns. Null writes the sheet values as they are.
-   */
-  column: string | null;
-};
-
 export type ExecuteWorkbookOptions =
   Omit<WriteOptions, keyof WorkbookTableOptions | 'onProgress'> & {
     runId?: string;
     tables?: Readonly<Record<string, WorkbookTableOptions>>;
-    /**
-     * By default a single-column key receives the parent's primary key in its
-     * own column, and a composite key keeps its sheet values.
-     */
-    foreignKeyTargets?: readonly ForeignKeyTarget[];
     /** Create a referenced parent that does not exist, from its key values: every table, or the named ones. */
     createMissingParents?: boolean | readonly string[];
     /** Metadata of parent tables that are only in the database. */
@@ -104,7 +88,7 @@ export async function executeWorkbookPlan(
   options: ExecuteWorkbookOptions = {}
 ): Promise<WorkbookExecutionResult> {
   const {
-    runId = newRunId(), tables: tableOptions = {}, foreignKeyTargets = [], createMissingParents = false,
+    runId = newRunId(), tables: tableOptions = {}, createMissingParents = false,
     parentTables = [], onProgress, ...writeOptions
   } = options;
   const {
@@ -116,15 +100,11 @@ export async function executeWorkbookPlan(
   const references = plan.foreignKeys.map((edge): Reference => {
     const pairs = edge.compositeColumns?.length ? edge.compositeColumns : [edge];
     const from = pairs.map((pair) => pair.fromColumn);
-    const target = foreignKeyTargets.find((item) => item.fromTable === edge.fromTable && item.fromColumn === from[0]);
     return {
       edge, from, to: pairs.map((pair) => pair.toColumn),
-      column: target ? target.column : from.length === 1 ? from[0] : null
+      column: edge.idColumn !== undefined ? edge.idColumn : from.length === 1 ? from[0] : null
     };
   });
-  const unknown = foreignKeyTargets.find((target) => !references.some(({ edge, from }) =>
-    edge.fromTable === target.fromTable && from[0] === target.fromColumn));
-  if (unknown) throw new Error(`The plan has no foreign key on ${unknown.fromTable}.${unknown.fromColumn}.`);
 
   const stageNames = new Set(plan.stages.map((stage) => stage.targetTable));
   const externalNames = [...new Set(references.map(({ edge }) => edge.toTable))].filter((name) => !stageNames.has(name));
@@ -250,11 +230,13 @@ export async function executeWorkbookPlan(
       const parent = await parentId(reference, cells, !row.problems.length);
       if (!parent) return null;
       if ('reason' in parent) return reject(from[0], parent.reason);
-      if (column === null || parent.id === null) continue;
+      // A null id means that the sheet value is already the parent's primary key.
+      if (column === null || (parent.id === null && column === from[0])) continue;
       const field = stage.table.fields.find((item) => item.name === column);
-      let id: unknown = parent.id;
+      const parentValue = parent.id ?? String(cells[0]);
+      let id: unknown = parentValue;
       if (field && NUMERIC_KINDS.has(field.kind)) {
-        const parsed = parseValue(field, parent.id, 'mdy');
+        const parsed = parseValue(field, parentValue, 'mdy');
         if (parsed.ok === false) {
           // The sheet's own number is the only value that the column can hold.
           if (column === from[0]) continue;
@@ -265,6 +247,9 @@ export async function executeWorkbookPlan(
       from.forEach((name) => delete values[name]);
       values[column] = id;
     }
+    const unfilled = stage.table.fields.find((field) => field.required && !present(values[field.name])
+      && references.some(({ edge, column }) => edge.fromTable === stage.targetTable && column === field.name));
+    if (unfilled) return reject(unfilled.name, `${unfilled.label} is required.`);
     return { ...row, values, problems: [] };
   }
 

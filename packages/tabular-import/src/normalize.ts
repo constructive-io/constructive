@@ -13,6 +13,12 @@ export type ForeignKeyEdge = ForeignKeyColumns & {
   toTable: string;
   /** For a composite key, all columns in order, including the first pair above. */
   compositeColumns?: readonly ForeignKeyColumns[];
+  /**
+   * The column that receives the parent's primary key on execution, or null to
+   * keep the sheet values. A single-column key defaults to `fromColumn`. A named
+   * column does not need a sheet column.
+   */
+  idColumn?: string | null;
 };
 
 const columnsOf = (edge: ForeignKeyEdge): readonly ForeignKeyColumns[] =>
@@ -119,7 +125,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     sheetCount: sheets.length, tableCount: 0, rowCount: 0, readyRows: 0, invalidRows: 0, extractedRows: 0
   };
   const targets = [...new Set([...mappings.map((mapping) => mapping.targetTable), ...extractions.map((rule) => rule.targetTable)])];
-  const edges = [...input.foreignKeys ?? [], ...mappings.flatMap((mapping) => (mapping.foreignKeys ?? []).map((fk) => ({
+  const edges: ForeignKeyEdge[] = [...input.foreignKeys ?? [], ...mappings.flatMap((mapping) => (mapping.foreignKeys ?? []).map((fk) => ({
     fromTable: mapping.targetTable, fromColumn: fk.column, toTable: fk.referencesTable, toColumn: fk.referencesColumn
   })))];
   summary.tableCount = targets.length;
@@ -164,13 +170,20 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     if (seenEdges.has(id)) continue;
     seenEdges.add(id);
     if (pairs.some(({ fromColumn, toColumn }) => !findField(tables.get(edge.fromTable), fromColumn)
-      || (tables.has(edge.toTable) && !findField(tables.get(edge.toTable), toColumn)))) {
+      || (tables.has(edge.toTable) && !findField(tables.get(edge.toTable), toColumn)))
+      || (edge.idColumn && !findField(tables.get(edge.fromTable), edge.idColumn))) {
       issues.push({ kind: 'mapping', targetTable: edge.fromTable, column: edge.fromColumn, reason: 'A foreign key names an unknown field.' });
       continue;
     }
     const outgoing = stageEdges.get(edge.fromTable) ?? [];
     outgoing.push(edge);
     stageEdges.set(edge.fromTable, outgoing);
+  }
+
+  /** The table as the sheets must fill it: execution fills the `idColumn` of each reference. */
+  function sheetTable(table: ImportTable): ImportTable {
+    const filled = new Set((stageEdges.get(table.name) ?? []).map((edge) => edge.idColumn));
+    return { ...table, fields: table.fields.map((field) => filled.has(field.name) ? { ...field, required: false } : field) };
   }
 
   const rowSources = new Map<NormalizedRow, RowSource>();
@@ -201,12 +214,12 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       : table.name !== targetTable || choice.table !== targetTable ? ['The mapping does not match its target table.']
         : choice.mapping.length !== csv.header.length ? ['The mapping does not fit the sheet columns.']
           : csv.header.length === 0 && csv.records.length === 0 && table.fields.length === 0 ? []
-            : mappingProblems(choice.mapping, table);
+            : mappingProblems(choice.mapping, sheetTable(table));
     if (problems.length) {
       problems.forEach((reason) => issues.push({ kind: 'mapping', targetTable, sheetName, reason }));
       continue;
     }
-    byTarget.get(targetTable)!.rows.push(...readRows(sheetName, csv!, table, choice, links));
+    byTarget.get(targetTable)!.rows.push(...readRows(sheetName, csv!, sheetTable(table), choice, links));
   }
 
   const extracted = new Map<string, { columns: string[]; rows: Map<string, NormalizedRow> }>();
@@ -240,7 +253,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       }
       continue;
     }
-    const problems = mappingProblems(fields, table);
+    const problems = mappingProblems(fields, sheetTable(table));
     if (problems.length) {
       problems.forEach((reason) => issues.push({ kind: 'extraction', ...context, reason }));
       continue;
@@ -256,7 +269,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       dateOrder: rule.dateOrder ?? mappings.find((mapping) => mapping.sheetName === sheetName)?.choice.dateOrder
         ?? dateOrderOf(projected, table, { mapping: fields }).order
     };
-    const rows = readRows(sheetName, projected, table, choice);
+    const rows = readRows(sheetName, projected, sheetTable(table), choice);
 
     for (const row of rows) {
       if (row.problems.length) {
