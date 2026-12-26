@@ -76,6 +76,11 @@ it.each([
     expect(await relay.call(caller, 'GET', '/overview')).toMatchObject({ status: 403 });
   }
   expect(printed.join('\n')).toContain(warning);
+  await runCli(['status', '--dir', path.join(dir, 'state')]);
+  expect(JSON.parse(printed.at(-1)!).connection).toMatchObject({
+    status: 'online',
+    detail: expect.stringContaining(warning),
+  });
   await stop();
 });
 

@@ -42,6 +42,8 @@ import { HostEngine } from './host-engine.js';
 import { startHostHttpServer } from './http-server.js';
 import { createFallbackLookup, diagnoseNetwork } from './network-diagnosis.js';
 import { createPiHostHarness } from './pi-harness.js';
+import { writePrivateJson } from './private-file.js';
+import { becomeHost, readConnection, writeConnection } from './running-host.js';
 import { createRunLogSyncMirror, type RunLogSyncMirror } from './sync-mirror.js';
 import { TERM_CAPABILITY, TerminalModule } from './term.js';
 import { changeTerminalPolicy, describeTerminalPolicy } from './term-policy.js';
@@ -209,11 +211,7 @@ export function saveHeadlessConfig(
   config: HeadlessHostConfig,
   dir = defaultHeadlessConfigDir(),
 ): void {
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = configFilePath(dir);
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(config, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writePrivateJson(configFilePath(dir), config);
 }
 
 export function loadHeadlessConfig(dir = defaultHeadlessConfigDir()): HeadlessHostConfig | null {
@@ -553,6 +551,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
         ...(cfg.harness ? { harness: cfg.harness } : {}),
         ...(stopped ? { stopped } : {}),
         terminal: describeTerminalPolicy(cfg.terminal),
+        connection: await readConnection(dir),
       }),
     );
     return 0;
@@ -599,6 +598,13 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
     }
     const harnessKind =
       flags.harness?.[0] ?? (scriptedRes.value ? 'scripted' : (cfg.harness ?? 'pi'));
+
+    const stopBeingHost = await becomeHost(dir);
+    if (!stopBeingHost) {
+      const { pid } = await readConnection(dir);
+      console.error(`constructive-host already runs here, as process ${pid}. Stop it and run this again.`);
+      return 1;
+    }
 
     let mcpServer: LoopbackMcpServer | undefined;
     if (isExternalCliHarnessKind(harnessKind)) {
@@ -699,7 +705,13 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
       diagnose: async (relayUrl) => (await diagnoseNetwork(relayUrl)).detail,
     });
     transport = tunnel;
-    tunnel.onStatus((status, detail) => {
+    tunnel.onStatus((status, reason) => {
+      const mine = tunnel.ownerId && tunnel.ownerId === cfg.ownerId;
+      const detail =
+        status === 'online' && !mine
+          ? `the relay ${tunnel.ownerId ? 'names another owner for this machine' : 'does not say who owns this machine'}; calls from outside are refused`
+          : reason;
+      writeConnection(dir, status, detail);
       console.log(`[constructive-host] status=${status}${detail ? ` (${detail})` : ''}`);
       if (status === 'replaced') {
         console.warn(
@@ -711,14 +723,7 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
           console.error('[constructive-host] stopping work failed:', err);
         });
       }
-      if (status === 'online') {
-        if (!tunnel.ownerId || tunnel.ownerId !== cfg.ownerId) {
-          console.warn(
-            `[constructive-host] the relay ${tunnel.ownerId ? 'names another owner for this machine' : 'does not say who owns this machine'}; calls from outside are refused`,
-          );
-        }
-        engine.resumeWork();
-      }
+      if (status === 'online') engine.resumeWork();
     });
     if (terminals) {
       tunnel.onStatus((status) => {
@@ -741,7 +746,10 @@ export async function runCli(argv: string[], opts: { version?: string } = {}): P
           .then(() => mirror?.flush().catch(() => {}))
           .then(() => resolved.dispose().catch(() => {}))
           .then(() => mcpServer?.close().catch(() => {}))
-          .finally(() => resolve());
+          .finally(() => {
+            stopBeingHost();
+            resolve();
+          });
       };
       process.once('SIGINT', stop);
       process.once('SIGTERM', stop);
