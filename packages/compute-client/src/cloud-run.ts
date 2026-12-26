@@ -22,8 +22,8 @@ export type CloudRunGraph = 'start' | 'resume' | 'start-agent' | 'resume-agent';
 const START_INPUTS = ['prompt', 'thread_id', 'park', 'repo', 'base_branch', 'harness_bundle'];
 
 export const CLOUD_RUN_GRAPHS: Record<CloudRunGraph, { name: string; inputs: string[] }> = {
-  start: { name: 'chat-code-task-bundle-v2', inputs: START_INPUTS },
-  resume: { name: 'chat-code-task-resume-bundle-v2', inputs: [...START_INPUTS, 'run_id'] },
+  start: { name: 'chat-code-task-bundle-v3', inputs: START_INPUTS },
+  resume: { name: 'chat-code-task-resume-bundle-v3', inputs: [...START_INPUTS, 'run_id'] },
   'start-agent': { name: 'chat-code-task-agent-v1', inputs: [...START_INPUTS, 'agent_id'] },
   'resume-agent': {
     name: 'chat-code-task-resume-agent-v1',
@@ -40,7 +40,7 @@ function graphJson(inputs: string[]) {
     nodes: [
       ...inputs.map((port) => ({
         name: `in_${port}`,
-        type: 'graphInput',
+        type: 'core:graphInput',
         props: [{ name: 'portName', value: port }],
       })),
       {
@@ -48,7 +48,11 @@ function graphJson(inputs: string[]) {
         type: 'agent:code_task',
         props: [{ name: 'active_deadline_seconds', value: JOB_DEADLINE_SECONDS }],
       },
-      { name: 'out_run_id', type: 'graphOutput', props: [{ name: 'portName', value: 'run_id' }] },
+      {
+        name: 'out_run_id',
+        type: 'core:graphOutput',
+        props: [{ name: 'portName', value: 'run_id' }],
+      },
     ],
     edges: [
       ...inputs.map((port) => ({
