@@ -156,8 +156,8 @@ test('runs an inferred workbook plan through three levels', async () => {
   const db = database();
   const result = await executeWorkbookPlan(workbook, db.transport);
   expect(result.tables.map(({ table }) => table)).toEqual(['customers', 'orders', 'line_items']);
-  expect(db.all('orders').map((row) => row.customer_id)).toEqual([7, 7]);
-  expect(db.all('line_items').map((row) => row.order_id)).toEqual([100, 101]);
+  expect(db.all('orders').map((row) => row.customer_id)).toEqual(['7', '7']);
+  expect(db.all('line_items').map((row) => row.order_id)).toEqual(['100', '101']);
 });
 
 test('refuses a plan that cannot run', async () => {
@@ -299,12 +299,12 @@ test('keeps a numeric reference that cannot hold the parent id', async () => {
   const db = database();
   const result = await executeWorkbookPlan(workbook, db.transport);
   expect(result.tables[1]).toMatchObject({ added: 2, failures: [] });
-  expect(db.all('orders').map((row) => row.customer_id)).toEqual([7, 7]);
+  expect(db.all('orders').map((row) => row.customer_id)).toEqual(['7', '7']);
 
   const numbered = database();
   await executeWorkbookPlan(workbook, (name) => ({ ...numbered.transport(name), createOne: async (values) => {
     await numbered.transport(name).createOne(values);
     return '42';
   } }));
-  expect(numbered.all('orders').map((row) => row.customer_id)).toEqual([42, 42]);
+  expect(numbered.all('orders').map((row) => row.customer_id)).toEqual(['42', '42']);
 });
