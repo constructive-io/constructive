@@ -40,6 +40,24 @@ describe('endpointsFromApiRows', () => {
     const rows = publishedApiRows();
     expect(() => endpointsFromApiRows([...rows, rows[0]], 'myapp')).toThrow('multiple published api APIs');
   });
+
+  it('retains other named service URLs without requiring optional URLs that are not published yet', () => {
+    const reports = 'https://billing.example.test/reports';
+    const targets = endpointsFromApiRows([
+      ...publishedApiRows(),
+      { name: 'reports', serviceUrl: reports },
+      { name: 'usage', serviceUrl: null },
+    ], 'myapp');
+    const api = projectApiEntry('localnet', DATABASE_ID, 'myapp', targets);
+
+    expect(endpointContextFromApi(api).targets.reports?.endpoint).toBe(reports);
+    expect(api.endpoints.some(({ name }) => name === 'usage')).toBe(false);
+  });
+
+  it('refuses an unsafe URL on an optional published API', () => {
+    expect(() => endpointsFromApiRows([...publishedApiRows(), { name: 'usage', serviceUrl: 'file:///tmp/usage' }], 'myapp'))
+      .toThrow('unsafe serviceUrl for its usage API');
+  });
 });
 
 describe('the entry a database is stored as', () => {

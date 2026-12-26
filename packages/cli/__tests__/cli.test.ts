@@ -674,13 +674,13 @@ async function fakeAuth(signIn: (n: number) => unknown, currentUser: () => unkno
 }
 
 /** A backend on one endpoint for every plane that answers each GraphQL query with the body `reply` gives, as the stored, signed-in context. */
-async function fakeBackend(reply: (query: string, endpoint: string) => unknown, host = '127.0.0.1') {
+async function fakeBackend(reply: (query: string, endpoint: string, requestPath?: string) => unknown, host = '127.0.0.1') {
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(reply(JSON.parse(body || '{}').query ?? '', endpoint)));
+      res.end(JSON.stringify(reply(JSON.parse(body || '{}').query ?? '', endpoint, req.url)));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -1095,8 +1095,12 @@ describe('db create while the backend provisions', () => {
     const ticket = { id: 'a0000000-0000-4000-8000-000000000001', status: 'pending', bootstrapStatus: 'pending', databaseId: null as string | null, errorMessage: null as string | null, bootstrapError: null as string | null };
     const done = { ...ticket, status: 'completed', bootstrapStatus: 'completed', databaseId: 'd0000000-0000-4000-8000-000000000001' };
     let requested = false;
-    const backend = await fakeBackend((query, endpoint) => {
-      if (query.includes('serviceUrl')) return { data: { apis: { nodes: publishedApiRows(endpoint) } } };
+    const backend = await fakeBackend((query, endpoint, requestPath) => {
+      if (query.includes('serviceUrl')) return { data: { apis: { nodes: [
+        ...publishedApiRows(endpoint),
+        { name: 'usage', serviceUrl: new URL('/tenant-usage', endpoint).href },
+      ] } } };
+      if (requestPath === '/tenant-usage') return { data: { __typename: 'UsageQuery' } };
       if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return { data: { __typename: 'Query' } };
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       if (query.includes('requestDatabase')) {
@@ -1112,6 +1116,9 @@ describe('db create while the backend provisions', () => {
       expect(JSON.parse(out)).toMatchObject({ ok: true, meta: { command: 'db create' } });
       expect(out.trim().split('\n')).toHaveLength(1);
       expect(err.split('\n').filter((text) => /shop/.test(text))).toEqual([expect.stringMatching(/^Waiting for the backend to start creating the database shop\./)]);
+      const usage = await run(['api', 'query', '{ __typename }', '--plane', 'app-usage']);
+      expect(usage.code).toBe(0);
+      expect(usage.json).toMatchObject({ ok: true, data: { __typename: 'UsageQuery' } });
     } finally {
       await backend.close();
     }

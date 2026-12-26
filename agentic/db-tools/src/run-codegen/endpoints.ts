@@ -5,16 +5,16 @@ import type { ProjectApi, ProjectApiEndpoint } from '../project-store';
 export type EndpointTarget = { endpoint: string; kind: string; tags: string[] };
 
 export type EndpointTargetName = 'app' | 'auth' | 'admin' | 'storage';
-export type EndpointTargets = Record<EndpointTargetName, EndpointTarget>;
+export type EndpointTargets = Record<EndpointTargetName, EndpointTarget> & Partial<Record<string, EndpointTarget>>;
 
 export const ENDPOINT_TARGET_NAMES = ['app', 'auth', 'admin', 'storage'] as const;
 
-const API_TARGET_NAMES = { api: 'app', auth: 'auth', admin: 'admin', storage: 'storage' } as const;
-const TARGET_TAGS = {
+const TARGET_TAGS: Partial<Record<string, string[]>> = {
   app: ['role:data', 'sdk:app'],
   auth: ['role:auth', 'sdk:auth'],
   admin: ['role:admin', 'sdk:admin'],
   storage: ['role:storage'],
+  usage: ['role:usage'],
 };
 
 /** The step that restores an app entry a resolution needs, in words a failure can carry. */
@@ -66,38 +66,44 @@ export function endpointsFromApiRows(
   rows: readonly { name?: string | null; serviceUrl?: string | null }[],
   databaseName: string,
 ): EndpointTargets {
-  const targets: Partial<EndpointTargets> = {};
-  for (const [apiName, target] of Object.entries(API_TARGET_NAMES)) {
-    const matches = rows.filter((api) => api?.name === apiName);
-    if (matches.length > 1) throw new Error(`The database ${databaseName} has multiple published ${apiName} APIs.`);
-    const endpoint = matches[0]?.serviceUrl;
-    if (!endpoint) continue;
-    if (!safeEndpointUrl(endpoint)) {
+  const targets = new Map<string, EndpointTarget | undefined>();
+  for (const row of rows) {
+    const apiName = row?.name;
+    if (!apiName) continue;
+    const target = apiName === 'api' ? 'app' : apiName;
+    if (targets.has(target)) throw new Error(`The database ${databaseName} has multiple published ${apiName} APIs.`);
+    const endpoint = row.serviceUrl;
+    if (endpoint && !safeEndpointUrl(endpoint)) {
       throw new Error(`The database ${databaseName} has an unsafe serviceUrl for its ${apiName} API.`);
     }
-    targets[target] = { endpoint, kind: 'graphql', tags: [...TARGET_TAGS[target]] };
+    const tags = Object.hasOwn(TARGET_TAGS, target) ? TARGET_TAGS[target] ?? [] : [];
+    targets.set(target, endpoint ? { endpoint, kind: 'graphql', tags: [...tags] } : undefined);
   }
-  const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets[target]);
+  const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets.get(target));
   if (missing.length) throw new Error(`The database ${databaseName} has no published ${missing.join(', ')} endpoint.`);
-  return targets as EndpointTargets;
+  const ordered = new Set([...ENDPOINT_TARGET_NAMES, ...Array.from(targets.keys()).sort()]);
+  return Object.fromEntries(Array.from(ordered, (name) => [name, targets.get(name)]).filter(([, target]) => target)) as EndpointTargets;
 }
 
 export async function fetchDatabaseEndpoints(client: ApiClient, databaseId: string, databaseName: string): Promise<EndpointTargets> {
   const result = await client.api.findMany({
     select: { name: true, serviceUrl: true },
-    where: { databaseId: { equalTo: databaseId }, isPublished: { equalTo: true }, name: { in: Object.keys(API_TARGET_NAMES) } },
+    where: { databaseId: { equalTo: databaseId }, isPublished: { equalTo: true } },
   }).unwrap();
   return endpointsFromApiRows(result.apis?.nodes ?? [], databaseName);
 }
 
 /** The embedded endpoints of a database, from its published API targets. */
 export function projectApiEndpoints(targets: EndpointTargets): ProjectApiEndpoint[] {
-  return ENDPOINT_TARGET_NAMES.map((name) => ({
-    name,
-    kind: targets[name].kind,
-    url: targets[name].endpoint,
-    tags: targets[name].tags,
-  }));
+  return Object.keys(targets).flatMap((name) => {
+    const target = targets[name];
+    return target ? [{
+      name,
+      kind: target.kind,
+      url: target.endpoint,
+      tags: target.tags,
+    }] : [];
+  });
 }
 
 /** The apis entry of a database on a network, with its endpoints, as provisioning stores it. */
@@ -107,14 +113,13 @@ export function projectApiEntry(network: string, app: string, name: string, targ
 
 /** The app's endpoints as the target map an app builds from. */
 export function endpointContextFromApi(api: ProjectApi, name = api.network): EndpointContext {
-  const targets = {} as Record<string, EndpointTarget>;
-  for (const endpoint of api.endpoints) {
-    targets[endpoint.name] = {
+  const targets = Object.fromEntries(api.endpoints.map((endpoint) => [
+    endpoint.name, {
       endpoint: endpoint.url,
       kind: endpoint.kind ?? 'graphql',
       tags: endpoint.tags ?? [],
-    };
-  }
+    },
+  ]));
   const missing = ENDPOINT_TARGET_NAMES.filter((target) => !targets[target]?.endpoint);
   if (missing.length) {
     throw new Error(`The database ${api.name} has no ${missing.join(', ')} endpoint.`);

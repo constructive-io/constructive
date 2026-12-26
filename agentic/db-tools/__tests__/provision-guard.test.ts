@@ -671,8 +671,10 @@ describe('the database entry of a binding', () => {
   const storedApi = () => (binding().id ? memoryProjectStore().getProject(binding().id!)?.apis.find((api) => api.network === 'localnet') : undefined);
   const endpointsPath = () => path.join(cwd, 'packages', 'app', '.constructive', 'endpoints', 'local.json');
 
-  it('reads and stores the four published service URLs when a database is provisioned', async () => {
+  it('reads and stores the required and optional published service URLs when a database is provisioned', async () => {
+    const usage = 'https://metering.example.test/query';
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+    mockFindApis.mockResolvedValue({ apis: { nodes: [...publishedApiRows(), { name: 'usage', serviceUrl: usage }] } });
 
     const result = await provision('myapp');
 
@@ -682,7 +684,6 @@ describe('the database entry of a binding', () => {
       where: {
         databaseId: { equalTo: 'd0000000-0000-4000-8000-000000000001' },
         isPublished: { equalTo: true },
-        name: { in: ['api', 'auth', 'admin', 'storage'] },
       },
     });
     expect(mockAwaitDataPlane).toHaveBeenCalledWith(PUBLISHED_DATA_ENDPOINT, expect.any(Object));
@@ -695,6 +696,7 @@ describe('the database entry of a binding', () => {
         { name: 'auth', kind: 'graphql', url: PUBLISHED_AUTH_ENDPOINT, tags: ['role:auth', 'sdk:auth'] },
         { name: 'admin', kind: 'graphql', url: PUBLISHED_ADMIN_ENDPOINT, tags: ['role:admin', 'sdk:admin'] },
         { name: 'storage', kind: 'graphql', url: PUBLISHED_STORAGE_ENDPOINT, tags: ['role:storage'] },
+        { name: 'usage', kind: 'graphql', url: usage, tags: ['role:usage'] },
       ],
     });
     expect(existsSync(endpointsPath())).toBe(false);
