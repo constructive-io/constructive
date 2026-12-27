@@ -1,4 +1,4 @@
-import { parse } from 'yaml';
+import { isScalar, isSeq, parseDocument } from 'yaml';
 
 export interface SkillMetadata {
   disableModelInvocation?: boolean;
@@ -41,6 +41,23 @@ function mapping(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function parseFields(yaml: string): Record<string, unknown> {
+  const document = parseDocument(yaml, { strict: true });
+  if (document.errors.length) throw document.errors[0];
+  const fields = mapping(document.toJS());
+  const numericIdentifier = (node: unknown): string | undefined =>
+    isScalar(node) && typeof node.value === 'number' && /^\d+$/.test(node.source ?? '')
+      ? node.source
+      : undefined;
+  const name = numericIdentifier(document.get('name', true));
+  if (name !== undefined) fields.name = name;
+  const requires = document.get('requires', true);
+  if (isSeq(requires) && Array.isArray(fields.requires)) {
+    fields.requires = fields.requires.map((value, index) => numericIdentifier(requires.items[index]) ?? value);
+  }
+  return fields;
+}
+
 function readFrontmatter(raw: string): {
   body: string;
   fields: Record<string, unknown>;
@@ -50,7 +67,7 @@ function readFrontmatter(raw: string): {
   if (!match || match.index !== 0) throw new Error('missing YAML frontmatter');
   const [, yaml, body] = match;
   try {
-    return { body, fields: mapping(parse(yaml, { strict: true })), repaired: false };
+    return { body, fields: parseFields(yaml), repaired: false };
   } catch (error) {
     const repaired = yaml.replace(/^([\w-]+:[ \t]+)([^\r\n]+)/gm, (line, key: string, value: string) =>
       /^(?:["'|>[{])/.test(value.trim()) || !/:\s/.test(value)
@@ -58,7 +75,7 @@ function readFrontmatter(raw: string): {
         : key + JSON.stringify(value.trim())
     );
     if (repaired === yaml) throw error;
-    return { body, fields: mapping(parse(repaired, { strict: true })), repaired: true };
+    return { body, fields: parseFields(repaired), repaired: true };
   }
 }
 

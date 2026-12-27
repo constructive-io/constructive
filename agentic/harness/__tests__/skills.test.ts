@@ -270,6 +270,18 @@ describe('overlay resolution + materialization', () => {
     ]);
   });
 
+  it('resolves unquoted numeric skill names and requires without losing leading zeros', async () => {
+    makeSkillDir(tmp, 'workflow', 'workflow body', undefined, ['2026', '007']);
+    makeSkillDir(tmp, '2026', 'year');
+    makeSkillDir(tmp, '007', 'agent');
+
+    const skills = await resolveSkills(
+      { sources: [{ name: 'source', include: ['workflow'] }] },
+      [new DirectorySkillSource('source', tmp)]
+    );
+    expect(skills.map((skill) => skill.name)).toEqual(['workflow', '2026', '007']);
+  });
+
   it('errors on unknown manifest source and missing directory', async () => {
     await expect(
       resolveSkills({ sources: [{ name: 'missing' }] }, [])
