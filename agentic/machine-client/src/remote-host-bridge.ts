@@ -76,6 +76,10 @@ export interface RemoteHostBridgeOptions {
   createWebSocket?: WebSocketFactory;
   reconnectInitialMs?: number;
   reconnectMaxMs?: number;
+  /** Reconnect after this many milliseconds without a stream frame. Disabled by default. */
+  deadStreamTimeoutMs?: number;
+  /** Override how often an open stream is checked for inactivity. */
+  watchdogIntervalMs?: number;
 }
 
 export class RemoteBridgeError extends Error {
@@ -96,16 +100,31 @@ export class UnsupportedCapabilityError extends Error {
   }
 }
 
-function toOrigin(urlStr: string, kind: 'http' | 'ws'): string {
-  const u = new URL(urlStr);
-  if (kind === 'http') {
-    if (u.protocol === 'wss:') u.protocol = 'https:';
-    if (u.protocol === 'ws:') u.protocol = 'http:';
-  } else {
-    if (u.protocol === 'https:') u.protocol = 'wss:';
-    if (u.protocol === 'http:') u.protocol = 'ws:';
+function relayOrigins(relayUrl: string): { httpOrigin: string; wsOrigin: string } {
+  let url: URL;
+  try {
+    url = new URL(relayUrl);
+  } catch {
+    throw new RemoteBridgeError(400, 'Invalid machine relay URL.');
   }
-  return u.origin;
+  const hostname = url.hostname.replace(/\.$/, '');
+  const loopback =
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '[::1]' ||
+    /^127\.(?:\d{1,3}\.){2}\d{1,3}$/.test(hostname);
+  const secure = url.protocol === 'https:' || url.protocol === 'wss:';
+  const cleartext = url.protocol === 'http:' || url.protocol === 'ws:';
+  if (!secure && !(cleartext && loopback)) {
+    throw new RemoteBridgeError(
+      400,
+      'The machine relay URL must use HTTPS or WSS; HTTP and WS are only allowed on loopback.'
+    );
+  }
+  return {
+    httpOrigin: `${secure ? 'https' : 'http'}://${url.host}`,
+    wsOrigin: `${secure ? 'wss' : 'ws'}://${url.host}`
+  };
 }
 
 export class RemoteHostBridge implements HostBridge {
@@ -125,8 +144,9 @@ export class RemoteHostBridge implements HostBridge {
     this.machineId = options.machineId;
     this.label = options.label;
     this.capabilities = { local: options.local === true };
-    this.httpOrigin = toOrigin(options.relayUrl, 'http');
-    this.wsOrigin = toOrigin(options.relayUrl, 'ws');
+    const { httpOrigin, wsOrigin } = relayOrigins(options.relayUrl);
+    this.httpOrigin = httpOrigin;
+    this.wsOrigin = wsOrigin;
     this.fetchFn = options.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
 
     this.stream = new TunnelStreamClient({
@@ -156,7 +176,9 @@ export class RemoteHostBridge implements HostBridge {
         options.createWebSocket ??
         ((url, protocols) => new globalThis.WebSocket(url, protocols) as unknown as StreamSocketLike),
       reconnectInitialMs: options.reconnectInitialMs ?? 250,
-      reconnectMaxMs: options.reconnectMaxMs ?? 10_000
+      reconnectMaxMs: options.reconnectMaxMs ?? 10_000,
+      deadStreamTimeoutMs: options.deadStreamTimeoutMs,
+      watchdogIntervalMs: options.watchdogIntervalMs
     });
   }
 

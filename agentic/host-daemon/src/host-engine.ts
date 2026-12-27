@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { HostApprovalGate } from './approval-gate.js';
+import { backoffDelay } from './backoff.js';
 import type {
   ChatImageInput,
   ExternalSessionRef,
@@ -43,13 +44,14 @@ import {
   type TranscriptHandoff,
 } from './drivers/index.js';
 import { HostEventLog } from './event-log.js';
-import type { HarnessSession, HostHarness } from './harness.js';
+import type { HarnessSession, HarnessTurnCallbacks, HostHarness } from './harness.js';
 import {
   HeadlessMcpRegistry,
   type HeadlessPlanEventHandler,
   type PreflightBinaryChecker,
 } from './headless-mcp.js';
 import { assertPermissionMode } from './permission-mode.js';
+import { continuePrompt, isTransientTurnFailure, waitForTurnRetry } from './resilience.js';
 import { settledToolStatus } from './tool-status.js';
 import type {
   HostApprovalDecision,
@@ -126,6 +128,7 @@ export interface HostEngineOptions {
   handoffMaxChars?: number;
   onFactsChanged?: (facts: HostFacts) => void;
   onActiveTurnsChanged?: (activeTurns: number) => void;
+  turnRetry?: { initialMs?: number; maxMs?: number };
 }
 
 type LocalChatSummary = Omit<HostChatSummary, 'harness' | 'externalSession'> & {
@@ -133,12 +136,22 @@ type LocalChatSummary = Omit<HostChatSummary, 'harness' | 'externalSession'> & {
   externalSession?: ExternalSessionRef;
 };
 
+interface PendingTurn {
+  turnId: string;
+  userMessage: HostMessage;
+  images?: PromptInput['images'];
+  steers?: string[];
+  started?: boolean;
+}
+
 interface ChatRecord {
   summary: LocalChatSummary;
   messages: HostMessage[];
   tools: HostToolCall[];
+  pendingTurns: PendingTurn[];
   activeTurnId: string | null;
   abortController: AbortController | null;
+  canSteer?: boolean;
   contextUsage: { tokens: number; contextWindow: number; percent: number } | null;
   session?: HarnessSession;
   sessionHarness?: HarnessId;
@@ -270,6 +283,7 @@ export class HostEngine implements HostController {
   private readonly handoffMaxChars?: number;
   private readonly onFactsChanged?: (facts: HostFacts) => void;
   private readonly onActiveTurnsChanged?: (activeTurns: number) => void;
+  private readonly turnRetry?: HostEngineOptions['turnRetry'];
 
   private readonly workspaces = new Map<string, HostWorkspace>();
   private readonly chats = new Map<string, ChatRecord>();
@@ -293,6 +307,7 @@ export class HostEngine implements HostController {
     this.handoffMaxChars = options.handoffMaxChars;
     this.onFactsChanged = options.onFactsChanged;
     this.onActiveTurnsChanged = options.onActiveTurnsChanged;
+    this.turnRetry = options.turnRetry;
 
     if (options.initialDefaultPermissionMode !== undefined) {
       assertPermissionMode(options.initialDefaultPermissionMode);
@@ -357,6 +372,7 @@ export class HostEngine implements HostController {
     if (stateDirty) {
       this.saveState();
     }
+    this.resumeFromCheckpoint();
   }
 
   /** Inspect the lazily-started loopback MCP server (undefined until an external chat starts). */
@@ -409,6 +425,7 @@ export class HostEngine implements HostController {
           summary: LocalChatSummary;
           messages: HostMessage[];
           tools: HostToolCall[];
+          pendingTurns?: PendingTurn[];
         }>;
       };
       if (isPermissionMode(raw.defaultPermissionMode)) {
@@ -428,6 +445,7 @@ export class HostEngine implements HostController {
           },
           messages: c.messages ?? [],
           tools: c.tools ?? [],
+          pendingTurns: c.pendingTurns ?? [],
           activeTurnId: null,
           abortController: null,
           contextUsage: null,
@@ -458,11 +476,47 @@ export class HostEngine implements HostController {
         summary: c.summary,
         messages: c.messages,
         tools: c.tools,
+        ...(c.pendingTurns.length > 0 ? { pendingTurns: c.pendingTurns } : {}),
       })),
     };
     const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, file);
+  }
+
+  private resumeFromCheckpoint(): void {
+    let settled = false;
+    for (const [chatId, record] of this.chats) {
+      settled = this.settleOpenTools(record, true) || settled;
+      const ws = this.workspaces.get(record.summary.workspaceId);
+      if (!ws) continue;
+      if (record.pendingTurns.length === 0) this.scheduleMirror(chatId);
+      for (const pending of record.pendingTurns) this.enqueueTurn(record, ws, pending);
+    }
+    if (settled) this.saveState();
+  }
+
+  private settleOpenTools(record: ChatRecord, interrupted: boolean, turnId?: string): boolean {
+    let settled = false;
+    const endedAt = Date.now();
+    for (const tool of record.tools) {
+      if (tool.endedAt !== undefined || (turnId !== undefined && tool.turnId !== turnId)) continue;
+      tool.status = settledToolStatus(tool.status, interrupted, true);
+      tool.isError = true;
+      tool.endedAt = endedAt;
+      this.events.append({
+        kind: 'tool_result',
+        chatId: record.summary.id,
+        turnId: tool.turnId,
+        toolCallId: tool.id,
+        output: tool.output,
+        isError: true,
+        ...(interrupted ? { aborted: true as const } : {}),
+        endedAt,
+      });
+      settled = true;
+    }
+    return settled;
   }
 
   private notifyFacts(): void {
@@ -616,6 +670,7 @@ export class HostEngine implements HostController {
       summary,
       messages: [],
       tools: [],
+      pendingTurns: [],
       activeTurnId: null,
       abortController: null,
       contextUsage: null,
@@ -642,6 +697,7 @@ export class HostEngine implements HostController {
   async deleteChat(chatId: string): Promise<boolean> {
     const record = this.chats.get(chatId);
     if (!record) return false;
+    record.pendingTurns = [];
     record.abortController?.abort();
     this.approvals.denyForChat(chatId, 'deleted');
     await record.session?.dispose().catch(() => {});
@@ -686,6 +742,7 @@ export class HostEngine implements HostController {
   }
 
   async prompt(chatId: string, input: PromptInput): Promise<{ turnId: string; steered: boolean }> {
+    if (this.disposed) throw new Error('Host is shut down');
     const record = this.requireChat(chatId);
     const ws = this.requireWorkspace(record.summary.workspaceId);
     const text = input.text ?? '';
@@ -698,8 +755,13 @@ export class HostEngine implements HostController {
       this.saveState();
     }
 
-    // If a turn is running and caller asks to steer, inject directly into live session!
-    if (record.activeTurnId && input.whenBusy === 'steer' && record.session) {
+    const active = record.pendingTurns.find((turn) => turn.turnId === record.activeTurnId);
+    if (
+      active &&
+      !record.abortController?.signal.aborted &&
+      input.whenBusy === 'steer' &&
+      !input.images?.length
+    ) {
       const steeredMsg: HostMessage = {
         id: `msg-${crypto.randomUUID()}`,
         role: 'user',
@@ -710,22 +772,20 @@ export class HostEngine implements HostController {
       record.messages.push(steeredMsg);
       record.summary.updatedAt = steeredMsg.at;
       record.summary.lastMessagePreview = text.slice(0, 120);
-      record.session.steer(text);
+      (active.steers ??= []).push(text);
+      this.saveState();
+      if (record.canSteer) record.session?.steer(text);
       this.events.append({
         kind: 'steered',
         chatId,
-        turnId: record.activeTurnId,
+        turnId: active.turnId,
         message: steeredMsg,
       });
-      this.saveState();
       this.scheduleMirror(chatId);
-      return { turnId: record.activeTurnId, steered: true };
+      return { turnId: active.turnId, steered: true };
     }
 
     const turnId = `turn-${crypto.randomUUID()}`;
-    const turnImages: ChatImageInput[] | undefined = input.images?.length
-      ? input.images.map((i) => ({ data: i.base64, mimeType: i.mimeType }))
-      : undefined;
     const userMsg: HostMessage = {
       id: `msg-${crypto.randomUUID()}`,
       role: 'user',
@@ -741,10 +801,30 @@ export class HostEngine implements HostController {
         }
         : {}),
     };
+    const pending: PendingTurn = {
+      turnId,
+      userMessage: userMsg,
+      ...(input.images?.length ? { images: input.images.map((image) => ({ ...image })) } : {}),
+    };
+    record.pendingTurns.push(pending);
+    this.saveState();
+    this.enqueueTurn(record, ws, pending);
+    return { turnId, steered: false };
+  }
 
+  private enqueueTurn(record: ChatRecord, ws: HostWorkspace, pending: PendingTurn): void {
+    const chatId = record.summary.id;
+    const { turnId, userMessage: userMsg } = pending;
+    const text = userMsg.text;
+    const turnImages: ChatImageInput[] | undefined = pending.images?.map((i) => ({
+      data: i.base64,
+      mimeType: i.mimeType,
+    }));
     const run = async (): Promise<void> => {
-      if (!this.chats.has(chatId)) return;
-      const priorMessages = record.messages.slice();
+      if (this.disposed || !this.chats.has(chatId) || !record.pendingTurns.includes(pending)) return;
+      const userIndex = record.messages.findIndex((message) => message.id === userMsg.id);
+      const isNew = userIndex === -1;
+      const priorMessages = record.messages.slice(0, isNew ? record.messages.length : userIndex);
       const abort = new AbortController();
       record.activeTurnId = turnId;
       record.abortController = abort;
@@ -754,12 +834,14 @@ export class HostEngine implements HostController {
       if (record.summary.title === 'New chat' && text.trim()) {
         record.summary.title = text.trim().split('\n')[0].slice(0, 60);
       }
-      record.messages.push(userMsg);
+      if (isNew) record.messages.push(userMsg);
+      this.saveState();
       this.setActiveTurnDelta(1);
 
       this.events.append({ kind: 'turn_start', chatId, turnId });
-      this.events.append({ kind: 'user_message', chatId, turnId, message: userMsg });
+      if (isNew) this.events.append({ kind: 'user_message', chatId, turnId, message: userMsg });
       this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+      this.scheduleMirror(chatId);
 
       const assistantMsgId = `msg-${crypto.randomUUID()}`;
       let accumulatedText = '';
@@ -767,7 +849,13 @@ export class HostEngine implements HostController {
       let ok = true;
       let errorMsg: string | undefined;
 
+      const markStarted = () => {
+        if (pending.started) return;
+        pending.started = true;
+        this.saveState();
+      };
       const handleExternalSessionRef = (ref: ExternalSessionRef) => {
+        if (this.disposed || !this.chats.has(chatId)) return;
         const prev = record.summary.externalSession;
         const normalized: ExternalSessionRef = {
           ...ref,
@@ -790,7 +878,7 @@ export class HostEngine implements HostController {
         }
       };
 
-      try {
+      const ensureSession = async (): Promise<HarnessSession> => {
         const { harness: targetHarness, harnessId: targetHarnessId } =
           this.resolveChatHarness(record);
 
@@ -911,110 +999,176 @@ export class HostEngine implements HostController {
           }
         }
 
-        const result = await record.session.runTurn({
-          turnId,
-          prompt: text,
-          ...(turnImages ? { images: turnImages } : {}),
-          signal: abort.signal,
-          callbacks: {
-            onThinkingDelta: (delta) => {
-              if (abort.signal.aborted) return;
-              accumulatedThinking += delta;
-              this.events.emitLive({
-                kind: 'thinking_delta',
-                chatId,
-                turnId,
-                messageId: assistantMsgId,
-                delta,
-              });
-            },
-            onTextDelta: (delta) => {
-              if (abort.signal.aborted) return;
-              accumulatedText += delta;
-              this.events.emitLive({
-                kind: 'text_delta',
-                chatId,
-                turnId,
-                messageId: assistantMsgId,
-                delta,
-              });
-            },
-            onToolStart: (tool) => {
-              if (abort.signal.aborted) return;
-              const entry: HostToolCall = {
-                id: tool.id,
-                turnId,
-                name: tool.name,
-                input: tool.input,
-                status: 'running',
-                startedAt: Date.now(),
-              };
-              record.tools.push(entry);
-              this.events.append({ kind: 'tool_call', chatId, turnId, tool: { ...entry } });
-            },
-            onToolEnd: (res) => {
-              const found = record.tools.find((t) => t.id === res.id);
-              const endedAt = Date.now();
-              if (found) {
-                found.output = res.output;
-                found.isError = res.isError;
-                found.endedAt = endedAt;
-                found.status = settledToolStatus(found.status, abort.signal.aborted, res.isError);
-              }
-              this.events.append({
-                kind: 'tool_result',
-                chatId,
-                turnId,
-                toolCallId: res.id,
-                output: res.output,
-                isError: res.isError,
-                ...(abort.signal.aborted ? { aborted: true as const } : {}),
-                endedAt,
-              });
-            },
-            requestApproval: async (req) => {
-              if (abort.signal.aborted) {
-                return 'deny';
-              }
-              const effectiveMode = record.summary.permissionMode ?? this.defaultPermissionMode;
-              if (effectiveMode === 'full' && !req.desktopOnly) {
-                return 'allow';
-              }
-              // pi's `confirm` names no call, so an id-less ask gates the one call running.
-              const running = record.tools.filter(
-                (t) => t.turnId === turnId && t.status === 'running',
-              );
-              const tool = req.toolCallId
-                ? record.tools.find((t) => t.id === req.toolCallId)
-                : running.length === 1
-                  ? running[0]
-                  : undefined;
-              if (tool) tool.status = 'waiting_approval';
-              record.summary.status = 'waiting_approval';
-              this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+        return record.session;
+      };
 
-              const pending = this.approvals.request({ ...req, chatId }, abort.signal);
-              this.scheduleMirror(chatId);
-              const decision = await pending;
-
-              if (tool) {
-                tool.status = decision === 'deny' ? 'denied' : 'approved';
-              }
-              if (!abort.signal.aborted) {
-                record.summary.status = 'running';
-                this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
-                this.scheduleMirror(chatId);
-              }
-              return decision;
-            },
-            onContextUsage: (usage) => {
-              record.contextUsage = usage;
-            },
-            onExternalSessionRef: handleExternalSessionRef,
+      const runAttempt = async (): ReturnType<HarnessSession['runTurn']> => {
+        const session = await ensureSession();
+        abort.signal.throwIfAborted();
+        const attemptTools = new Map<string, HostToolCall>();
+        let live = true;
+        const isLive = () => live && !this.disposed;
+        const callbacks: HarnessTurnCallbacks = {
+          onThinkingDelta: (delta) => {
+            if (!isLive() || abort.signal.aborted) return;
+            markStarted();
+            accumulatedThinking += delta;
+            this.events.emitLive({
+              kind: 'thinking_delta',
+              chatId,
+              turnId,
+              messageId: assistantMsgId,
+              delta,
+            });
           },
-        });
+          onTextDelta: (delta) => {
+            if (!isLive() || abort.signal.aborted) return;
+            markStarted();
+            accumulatedText += delta;
+            this.events.emitLive({
+              kind: 'text_delta',
+              chatId,
+              turnId,
+              messageId: assistantMsgId,
+              delta,
+            });
+          },
+          onToolStart: (tool) => {
+            if (!isLive() || abort.signal.aborted) return;
+            const entry: HostToolCall = {
+              id: record.tools.some((previous) => previous.id === tool.id)
+                ? `tool-${crypto.randomUUID()}`
+                : tool.id,
+              turnId,
+              name: tool.name,
+              input: tool.input,
+              status: 'running',
+              startedAt: Date.now(),
+            };
+            record.tools.push(entry);
+            attemptTools.set(tool.id, entry);
+            pending.started = true;
+            this.saveState();
+            this.events.append({ kind: 'tool_call', chatId, turnId, tool: { ...entry } });
+          },
+          onToolEnd: (res) => {
+            if (!isLive()) return;
+            const found = attemptTools.get(res.id);
+            const endedAt = Date.now();
+            if (found) {
+              found.output = res.output;
+              found.isError = res.isError;
+              found.endedAt = endedAt;
+              found.status = settledToolStatus(found.status, abort.signal.aborted, res.isError);
+              this.saveState();
+            }
+            this.events.append({
+              kind: 'tool_result',
+              chatId,
+              turnId,
+              toolCallId: found?.id ?? res.id,
+              output: res.output,
+              isError: res.isError,
+              ...(abort.signal.aborted ? { aborted: true as const } : {}),
+              endedAt,
+            });
+          },
+          requestApproval: async (req) => {
+            if (!isLive() || abort.signal.aborted) {
+              return 'deny';
+            }
+            const effectiveMode = record.summary.permissionMode ?? this.defaultPermissionMode;
+            if (effectiveMode === 'full' && !req.desktopOnly) {
+              return 'allow';
+            }
+            // pi's `confirm` names no call, so an id-less ask gates the one call running.
+            const running = [...attemptTools.values()].filter((t) => t.status === 'running');
+            const tool = req.toolCallId
+              ? attemptTools.get(req.toolCallId)
+              : running.length === 1
+                ? running[0]
+                : undefined;
+            if (tool) tool.status = 'waiting_approval';
+            record.summary.status = 'waiting_approval';
+            this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
 
-        const finalText = result.finalText || accumulatedText;
+            const pending = this.approvals.request(
+              { ...req, ...(req.toolCallId && tool ? { toolCallId: tool.id } : {}), chatId },
+              abort.signal,
+            );
+            this.scheduleMirror(chatId);
+            const decision = await pending;
+
+            if (!isLive()) return 'deny';
+            if (tool) {
+              tool.status = decision === 'deny' ? 'denied' : 'approved';
+            }
+            if (!abort.signal.aborted) {
+              record.summary.status = 'running';
+              this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+              this.scheduleMirror(chatId);
+            }
+            return decision;
+          },
+          onContextUsage: (usage) => {
+            if (isLive()) record.contextUsage = usage;
+          },
+          onExternalSessionRef: (ref) => {
+            if (isLive()) handleExternalSessionRef(ref);
+          },
+        };
+        const prompt = [pending.started ? continuePrompt(text) : text, ...(pending.steers ?? [])]
+          .join('\n\n');
+        record.canSteer = true;
+        try {
+          return await session.runTurn({
+            turnId,
+            prompt,
+            ...(turnImages ? { images: turnImages } : {}),
+            signal: abort.signal,
+            callbacks,
+          });
+        } finally {
+          live = false;
+          record.canSteer = false;
+        }
+      };
+
+      try {
+        let result: Awaited<ReturnType<HarnessSession['runTurn']>>;
+        let attemptTextStart = 0;
+        for (let attempt = 0; ; attempt++) {
+          attemptTextStart = accumulatedText.length;
+          try {
+            result = await runAttempt();
+            break;
+          } catch (err) {
+            if (abort.signal.aborted || !isTransientTurnFailure(err)) throw err;
+            this.approvals.denyForChat(chatId, 'retrying');
+            if (this.settleOpenTools(record, true, turnId)) this.saveState();
+            if (record.summary.status !== 'running') {
+              record.summary.status = 'running';
+              this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+            }
+            this.scheduleMirror(chatId);
+            await waitForTurnRetry(
+              backoffDelay(attempt, this.turnRetry?.initialMs, this.turnRetry?.maxMs),
+              abort.signal,
+            );
+            abort.signal.throwIfAborted();
+            if (record.session && isExternalHarness(record.sessionHarness)) {
+              await record.session.dispose().catch(() => {});
+              record.session = undefined;
+              record.sessionHarness = undefined;
+              this.mcpRegistry?.unregisterChat(chatId);
+            }
+          }
+        }
+
+        if (this.disposed) return;
+        const finalText = result.finalText
+          ? accumulatedText.slice(0, attemptTextStart) + result.finalText
+          : accumulatedText;
         const finalThinking = result.finalThinking ?? (accumulatedThinking || undefined);
         if (finalText || finalThinking) {
           const assistantMsg: HostMessage = {
@@ -1027,6 +1181,8 @@ export class HostEngine implements HostController {
           };
           record.messages.push(assistantMsg);
           record.summary.lastMessagePreview = finalText.slice(0, 120);
+          record.pendingTurns = record.pendingTurns.filter((turn) => turn !== pending);
+          this.saveState();
           this.events.append({
             kind: 'assistant_message',
             chatId,
@@ -1038,7 +1194,7 @@ export class HostEngine implements HostController {
         if (!abort.signal.aborted) {
           ok = false;
           errorMsg = err instanceof Error ? err.message : String(err);
-        } else if (accumulatedText) {
+        } else if (!this.disposed && accumulatedText) {
           const partialMsg: HostMessage = {
             id: assistantMsgId,
             role: 'assistant',
@@ -1057,39 +1213,36 @@ export class HostEngine implements HostController {
         }
       } finally {
         const interrupted = abort.signal.aborted;
-        for (const tool of record.tools) {
-          if (tool.turnId !== turnId || tool.endedAt !== undefined) continue;
-          if (interrupted) tool.status = 'aborted';
-          else if (tool.status !== 'denied') tool.status = 'error';
-          tool.endedAt = Date.now();
-        }
         record.activeTurnId = null;
         record.abortController = null;
-        record.summary.status = ok ? 'idle' : 'error';
-        record.summary.updatedAt = Date.now();
+        if (!this.disposed) {
+          this.settleOpenTools(record, interrupted, turnId);
+          record.pendingTurns = record.pendingTurns.filter((turn) => turn !== pending);
+          record.summary.status = ok ? 'idle' : 'error';
+          record.summary.updatedAt = Date.now();
+          this.saveState();
+          this.events.append({
+            kind: 'turn_end',
+            chatId,
+            turnId,
+            ok,
+            ...(interrupted ? { interrupted: true } : {}),
+            ...(errorMsg ? { error: errorMsg } : {}),
+            ...(record.contextUsage ? { contextUsage: record.contextUsage } : {}),
+          });
+          this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
+          this.scheduleMirror(chatId);
+        }
         this.setActiveTurnDelta(-1);
-        this.events.append({
-          kind: 'turn_end',
-          chatId,
-          turnId,
-          ok,
-          ...(interrupted ? { interrupted: true } : {}),
-          ...(errorMsg ? { error: errorMsg } : {}),
-          ...(record.contextUsage ? { contextUsage: record.contextUsage } : {}),
-        });
-        this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
-        this.saveState();
-        this.scheduleMirror(chatId);
       }
     };
 
     record.queue = record.queue.then(run, run);
-    return { turnId, steered: false };
   }
 
   async steer(chatId: string, text: string): Promise<{ steered: boolean }> {
     const record = this.requireChat(chatId);
-    if (!record.activeTurnId || !record.session) {
+    if (!record.activeTurnId || record.abortController?.signal.aborted) {
       return { steered: false };
     }
     const res = await this.prompt(chatId, { text, whenBusy: 'steer' });
@@ -1101,6 +1254,8 @@ export class HostEngine implements HostController {
     if (!record.abortController) {
       return { stopped: false };
     }
+    record.pendingTurns = record.pendingTurns.filter((turn) => turn.turnId !== record.activeTurnId);
+    this.saveState();
     record.abortController.abort();
     this.approvals.denyForChat(chatId, 'interrupted');
     return { stopped: true };
@@ -1275,6 +1430,8 @@ export class HostEngine implements HostController {
     for (const [chatId, record] of this.chats) {
       record.abortController?.abort();
       this.approvals.denyForChat(chatId, 'shutdown');
+    }
+    for (const record of this.chats.values()) {
       await record.session?.dispose().catch(() => {});
     }
     this.approvals.bumpEpoch('shutdown');

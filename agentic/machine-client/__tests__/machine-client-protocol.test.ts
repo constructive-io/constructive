@@ -4,6 +4,7 @@ import {
   parseTunnelRpcPath,
   parseTunnelStatusPath,
   parseTunnelStreamPath,
+  TUNNEL_CLOSE_OFFLINE,
   TUNNEL_CLOSE_UNAUTHORIZED,
   TUNNEL_SUBPROTOCOL,
   tunnelCredentialFromSubprotocols,
@@ -14,6 +15,7 @@ import {
   type BridgeConnectionState,
   createMachineClient,
   type HostEvent,
+  RemoteBridgeError,
   type StreamSocketLike,
   UnsupportedCapabilityError
 } from '../src';
@@ -74,6 +76,204 @@ function jsonResponse(body: unknown, status = 200): Response {
     headers: { 'content-type': 'application/json' }
   });
 }
+
+describe('machine client stream transport', () => {
+  const eventFrame = (seq: number, delta: string) => {
+    const event: HostEvent = {
+      seq,
+      ts: 1,
+      payload: { kind: 'text_delta', chatId: 'c', turnId: 't', messageId: 'm', delta }
+    };
+    return `id: ${seq}\ndata: ${JSON.stringify(event)}\n\n`;
+  };
+
+  const setup = (transport: Partial<Parameters<typeof createMachineClient>[0]['transport']> = {}) => {
+    const sockets: FakeSocketController[] = [];
+    const client = createMachineClient({
+      transport: {
+        relayUrl: 'http://localhost:7788',
+        databaseId: 'db',
+        machineId: 'machine',
+        local: true,
+        createWebSocket: (url, protocols) => {
+          const fake = createFakeSocket(url, protocols);
+          sockets.push(fake);
+          return fake.socket;
+        },
+        ...transport
+      },
+      authorization: { getBearer: () => 'test-token' }
+    });
+    return { client, sockets };
+  };
+
+  test('drains Blob, binary, and text frames in receive order before closing and reconnecting', async () => {
+    jest.useFakeTimers();
+    const { client, sockets } = setup({ reconnectInitialMs: 10 });
+    const seen: Array<number | string> = [];
+    client.onEvent(event => seen.push(event.seq));
+    client.onConnectionChange(state => seen.push(state.status));
+    try {
+      client.connect();
+      await jest.advanceTimersByTimeAsync(0);
+      sockets[0].emitOpen();
+      seen.length = 0;
+      const blob = new Blob([eventFrame(1, 'Blob')]);
+      let release!: (bytes: ArrayBuffer) => void;
+      jest.spyOn(blob, 'arrayBuffer').mockReturnValue(new Promise(resolve => { release = resolve; }));
+
+      sockets[0].emitMessage(blob);
+      sockets[0].emitMessage(new TextEncoder().encode(eventFrame(2, 'Binary')).buffer);
+      sockets[0].emitMessage(eventFrame(3, 'Text'));
+      sockets[0].emitClose(1000, 'done');
+      client.wake();
+      client.connect();
+      await jest.advanceTimersByTimeAsync(20);
+      expect(seen).toEqual([]);
+      expect(sockets).toHaveLength(1);
+
+      release(new TextEncoder().encode(eventFrame(1, 'Blob')).buffer);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(seen).toEqual([1, 2, 3, 'offline']);
+      await jest.advanceTimersByTimeAsync(10);
+      expect(new URL(sockets[1].url).searchParams.get('after')).toBe('3');
+    } finally {
+      client.close();
+      jest.useRealTimers();
+    }
+  });
+
+  test('decodes a UTF-8 character split across ArrayBuffer, Blob, and typed-array frames', async () => {
+    jest.useFakeTimers();
+    const { client, sockets } = setup();
+    const onEvent = jest.fn();
+    client.onEvent(onEvent);
+    try {
+      client.connect();
+      await jest.advanceTimersByTimeAsync(0);
+      sockets[0].emitOpen();
+      const bytes = new TextEncoder().encode(eventFrame(1, '🌍'));
+      const split = bytes.indexOf(0xf0) + 1;
+      sockets[0].emitMessage(bytes.slice(0, split).buffer);
+      sockets[0].emitMessage(new Blob([bytes.slice(split, split + 1)]));
+      sockets[0].emitMessage(bytes.slice(split + 1));
+      await jest.advanceTimersByTimeAsync(0);
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({
+        payload: expect.objectContaining({ kind: 'text_delta', delta: '🌍' })
+      }));
+    } finally {
+      client.close();
+      jest.useRealTimers();
+    }
+  });
+
+  test('does not let a rejected Blob read block the next frame or close', async () => {
+    const { client, sockets } = setup();
+    const onEvent = jest.fn();
+    client.onEvent(onEvent);
+    try {
+      client.connect();
+      await new Promise<void>(resolve => setImmediate(resolve));
+      sockets[0].emitOpen();
+      const blob = new Blob();
+      jest.spyOn(blob, 'arrayBuffer').mockRejectedValue(new Error('unreadable'));
+      sockets[0].emitMessage(blob);
+      sockets[0].emitMessage(eventFrame(1, 'next'));
+      sockets[0].emitClose(1000);
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(client.connectionState.status).toBe('offline');
+    } finally {
+      client.close();
+    }
+  });
+
+  test('counts heartbeat frames as activity and reconnects a silent open socket without a close event', async () => {
+    jest.useFakeTimers({ now: 0 });
+    const { client, sockets } = setup({
+      deadStreamTimeoutMs: 100,
+      watchdogIntervalMs: 10,
+      reconnectInitialMs: 10
+    });
+    try {
+      client.connect();
+      await jest.advanceTimersByTimeAsync(0);
+      await jest.advanceTimersByTimeAsync(150);
+      expect(sockets).toHaveLength(1);
+      expect(client.connectionState.status).toBe('connecting');
+      sockets[0].emitOpen();
+      sockets[0].emitMessage(eventFrame(4, 'hello'));
+      const close = jest.spyOn(sockets[0].socket, 'close').mockImplementation(() => {});
+      await jest.advanceTimersByTimeAsync(75);
+      sockets[0].emitMessage(': ping\n\n');
+      await jest.advanceTimersByTimeAsync(75);
+      expect(close).not.toHaveBeenCalled();
+      expect(client.connectionState.status).toBe('connected');
+
+      await jest.advanceTimersByTimeAsync(35);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledWith(TUNNEL_CLOSE_OFFLINE, 'stale stream');
+      expect(client.connectionState.status).toBe('offline');
+      await jest.advanceTimersByTimeAsync(10);
+      expect(sockets).toHaveLength(2);
+      expect(new URL(sockets[1].url).searchParams.get('after')).toBe('4');
+      sockets[1].emitOpen();
+      client.close();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      client.close();
+      jest.useRealTimers();
+    }
+  });
+
+  test('leaves idle streams open by default', async () => {
+    jest.useFakeTimers();
+    const { client, sockets } = setup();
+    try {
+      client.connect();
+      await jest.advanceTimersByTimeAsync(0);
+      sockets[0].emitOpen();
+      await jest.advanceTimersByTimeAsync(120_000);
+      expect(sockets).toHaveLength(1);
+      expect(client.connectionState.status).toBe('connected');
+    } finally {
+      client.close();
+      jest.useRealTimers();
+    }
+  });
+
+  test.each([
+    ['https://relay.example.com:8443/base', 'https://relay.example.com:8443', 'wss://relay.example.com:8443'],
+    ['wss://relay.example.com/socket', 'https://relay.example.com', 'wss://relay.example.com'],
+    ['http://127.2.3.4:7788', 'http://127.2.3.4:7788', 'ws://127.2.3.4:7788'],
+    ['ws://[::1]:7788', 'http://[::1]:7788', 'ws://[::1]:7788'],
+    ['http://dev.localhost:7788', 'http://dev.localhost:7788', 'ws://dev.localhost:7788']
+  ])('accepts %s and uses the matching secure or loopback origins', async (relayUrl, http, ws) => {
+    const fetchFn = jest.fn(async () => jsonResponse({ ok: true }));
+    const { client, sockets } = setup({ relayUrl, fetchFn });
+    try {
+      await client.getStatus();
+      expect(fetchFn).toHaveBeenCalledWith(`${http}/health`, expect.any(Object));
+      client.connect();
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(new URL(sockets[0].url).origin).toBe(ws);
+    } finally {
+      client.close();
+    }
+  });
+
+  test.each([
+    'http://relay.example.com',
+    'ws://localhost.example.com',
+    'http://127.0.0.1.example.com',
+    'http://192.168.1.2',
+    'ftp://localhost',
+    '/relative'
+  ])('rejects relay URL %s even with local mode enabled', relayUrl => {
+    expect(() => setup({ relayUrl })).toThrow(RemoteBridgeError);
+  });
+});
 
 describe('createMachineClient <-> stock machine-protocol fixture', () => {
   const validToken = 'cnc_user_token_123';
