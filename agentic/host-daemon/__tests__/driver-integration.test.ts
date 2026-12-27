@@ -32,6 +32,7 @@ import type {
   DriverTurnResult,
 } from '../src/drivers';
 import { createExternalDriverRegistry } from '../src/drivers';
+import { createTurnProjectorCallbacks, RunLogProjector } from '../src/drivers/run-log-projector';
 import { HostEventLog } from '../src/event-log';
 import { createDriverHostHarness } from '../src/harness';
 import {
@@ -495,6 +496,7 @@ test('HostEngine persists externalSession across restart and passes resumeRef on
     const savedChat = persistedRaw.chats.find((c) => c.summary.id === chatId);
     assert.equal(savedChat?.summary.harness, 'claude');
     assert.equal(savedChat?.summary.externalSession?.sessionId, 'claude-native-42');
+    assert.equal(savedChat?.summary.externalSession?.cwd, tmpDir);
   } finally {
     await engine1.dispose();
   }
@@ -506,6 +508,7 @@ test('HostEngine persists externalSession across restart and passes resumeRef on
     async onRunTurn(opts, input) {
       assert.equal(opts.resumeRef?.sessionId, 'claude-native-42');
       assert.equal(opts.resumeRef?.harness, 'claude');
+      assert.equal(opts.resumeRef?.cwd, tmpDir);
       // Fallback handoff is supplied alongside resumeRef so a driver can recover if native resume fails
       assert.equal(opts.handoff?.fromHarness, 'claude');
       assert.match(opts.handoff?.summaryText ?? '', /Remember secret code 7788/);
@@ -1334,6 +1337,7 @@ test('HostEngine + createDriverHostHarness + createRunLogSyncMirror end-to-end o
     assert.equal(syncErrors.length, 1);
     const records = store.recordsByRun.get(chat.id) ?? [];
     assert.ok(records.some((r) => r.entry.type === 'session' && r.entry.version === 3));
+    assert.ok(records.some((r) => r.entry.type === 'session' && r.entry.cwd === tmpDir));
     assert.ok(
       records.some(
         (r) =>
@@ -1342,6 +1346,8 @@ test('HostEngine + createDriverHostHarness + createRunLogSyncMirror end-to-end o
           (r.entry.data as { nativeSessionId?: string }).nativeSessionId === 'codex-thread-e2e',
       ),
     );
+    const harnessEntry = records.find((r) => r.entry.customType === HARNESS_SESSION_ENTRY_TYPE);
+    assert.equal((harnessEntry?.entry.data as { cwd?: string })?.cwd, tmpDir);
     assert.ok(
       records.some(
         (r) =>
@@ -1354,6 +1360,32 @@ test('HostEngine + createDriverHostHarness + createRunLogSyncMirror end-to-end o
     assert.equal(engine.approvals.getEpoch(), epochBeforeDispose + 1);
   } finally {
     await engine.dispose();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('run log round-trips optional external session cwd and records changes to it', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'host-run-log-cwd-'));
+  const filePath = path.join(tmpDir, 'session.jsonl');
+  const projector = new RunLogProjector();
+  const ref: ExternalSessionRef = { harness: 'codex', sessionId: 'native-thread' };
+  try {
+    projector.recordSessionHeader(tmpDir);
+    createTurnProjectorCallbacks(projector).onSessionRef?.(ref);
+    assert.equal(projector.getExternalSessionRef()?.cwd, undefined);
+
+    const callbacks = createTurnProjectorCallbacks(projector, { cwd: tmpDir });
+    callbacks.onSessionRef?.(ref);
+    assert.equal(projector.getExternalSessionRef()?.cwd, tmpDir);
+    const movedCwd = path.join(tmpDir, 'moved');
+    callbacks.onSessionRef?.({ ...ref, cwd: movedCwd });
+
+    await fs.writeFile(filePath, projector.getEntries().map((entry) => JSON.stringify(entry)).join('\n'));
+    const restored = new RunLogProjector();
+    const loaded = await restored.loadFromFile(filePath);
+    assert.equal(loaded.header?.cwd, tmpDir);
+    assert.equal(restored.getExternalSessionRef()?.cwd, movedCwd);
+  } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });

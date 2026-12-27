@@ -50,6 +50,7 @@ export interface PromptInput {
   whenBusy?: 'queue' | 'steer';
   images?: Array<{ name: string; mimeType: string; base64: string }>;
   clientId?: string;
+  clientMessageId?: string;
 }
 
 /**

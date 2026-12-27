@@ -293,7 +293,7 @@ export function createDriverHostHarness(
             ? { hostMachineId: opts.hostMachineId }
             : {}),
         };
-        const key = `${normalized.harness}:${normalized.sessionId}:${normalized.hostMachineId ?? ''}`;
+        const key = `${normalized.harness}:${normalized.sessionId}:${normalized.hostMachineId ?? ''}:${normalized.cwd ?? ''}`;
         if (key === lastEmittedRefKey) return;
         lastEmittedRefKey = key;
         sessionOpts.onExternalSessionRef?.(normalized);

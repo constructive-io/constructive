@@ -440,11 +440,14 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
         const chatId = parts[1];
         const action = parts[2];
         if (action === 'prompt') {
+          const clientMessageId =
+            typeof body.clientMessageId === 'string' ? body.clientMessageId.trim() : '';
           const input: PromptInput = {
             text: typeof body.text === 'string' ? body.text : '',
             whenBusy: body.whenBusy === 'steer' ? 'steer' : 'queue',
             images: Array.isArray(body.images) ? (body.images as PromptInput['images']) : undefined,
             clientId,
+            ...(clientMessageId ? { clientMessageId } : {}),
           };
           sendJson(res, 202, await controller.prompt(chatId, input));
           return;

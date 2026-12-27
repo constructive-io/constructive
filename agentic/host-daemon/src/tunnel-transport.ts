@@ -16,6 +16,7 @@
 
 import http from 'node:http';
 import https from 'node:https';
+import type { LookupFunction } from 'node:net';
 
 import {
   decodeTunnelFrame,
@@ -57,6 +58,7 @@ export interface ConstructiveTunnelConfig {
   livenessTimeoutMs?: number;
   /** Max time `wake()` waits for a ping/pong before terminating a half-open socket. Default 2.5s. */
   wakeProbeMs?: number;
+  lookup?: LookupFunction;
   logger?: { info?(msg: string): void; warn?(msg: string): void; error?(msg: string): void };
 }
 
@@ -297,6 +299,7 @@ export class ConstructiveTunnelTransport implements HostTransport {
     const secret = this.presentedSecret();
     const ws = new WebSocket(url, {
       handshakeTimeout,
+      ...(this.cfg.lookup ? { lookup: this.cfg.lookup } : {}),
       headers: {
         authorization: `Bearer ${secret}`,
         [HEADER_MACHINE_ID]: this.cfg.machineId,

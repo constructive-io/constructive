@@ -746,6 +746,7 @@ export class HostEngine implements HostController {
     const record = this.requireChat(chatId);
     const ws = this.requireWorkspace(record.summary.workspaceId);
     const text = input.text ?? '';
+    const clientMessageId = input.clientMessageId?.trim() || undefined;
     if (!text.trim() && !(input.images && input.images.length > 0)) {
       throw Object.assign(new Error('prompt text or attachment is required'), { status: 400 });
     }
@@ -764,6 +765,7 @@ export class HostEngine implements HostController {
     ) {
       const steeredMsg: HostMessage = {
         id: `msg-${crypto.randomUUID()}`,
+        ...(clientMessageId ? { clientMessageId } : {}),
         role: 'user',
         text,
         steered: true,
@@ -788,6 +790,7 @@ export class HostEngine implements HostController {
     const turnId = `turn-${crypto.randomUUID()}`;
     const userMsg: HostMessage = {
       id: `msg-${crypto.randomUUID()}`,
+      ...(clientMessageId ? { clientMessageId } : {}),
       role: 'user',
       text,
       at: Date.now(),
@@ -860,13 +863,15 @@ export class HostEngine implements HostController {
         const normalized: ExternalSessionRef = {
           ...ref,
           hostMachineId: ref.hostMachineId ?? this.hostId,
+          cwd: ref.cwd ?? ws.cwd,
           updatedAt: ref.updatedAt ?? Date.now(),
         };
         const changed =
           !prev ||
           prev.harness !== normalized.harness ||
           prev.sessionId !== normalized.sessionId ||
-          prev.hostMachineId !== normalized.hostMachineId;
+          prev.hostMachineId !== normalized.hostMachineId ||
+          prev.cwd !== normalized.cwd;
         record.summary.externalSession = normalized;
         record.summary.harness = normalized.harness;
         record.lastActiveHarness = normalized.harness;
