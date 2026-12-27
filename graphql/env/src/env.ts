@@ -37,7 +37,6 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
     API_META_SCHEMAS,
     API_ANON_ROLE,
     API_ROLE_NAME,
-    API_FLUSH_TOKEN,
     API_INTROSPECTION_ROLE,
 
     EMBEDDER_PROVIDER,
@@ -130,7 +129,6 @@ export const getGraphQLEnvVars = (env: NodeJS.ProcessEnv = process.env): Partial
       ...(API_META_SCHEMAS && { metaSchemas: API_META_SCHEMAS.split(',').map(s => s.trim()) }),
       ...(API_ANON_ROLE && { anonRole: API_ANON_ROLE }),
       ...(API_ROLE_NAME && { roleName: API_ROLE_NAME }),
-      ...(API_FLUSH_TOKEN && { flushToken: API_FLUSH_TOKEN }),
       ...(API_INTROSPECTION_ROLE && { introspectionRole: API_INTROSPECTION_ROLE })
     },
     ...((EMBEDDER_PROVIDER || CHAT_PROVIDER) && {

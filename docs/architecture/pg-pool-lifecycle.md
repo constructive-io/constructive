@@ -235,7 +235,7 @@ the request completes.
 
 ### flush.ts — Cache Invalidation
 
-`/flush` endpoint and `flushService()` delete entries from `graphileCache`
+`flushService()` and `flushAllServices()` delete entries from `graphileCache`
 and `svcCache`. Deletion triggers the LRU dispose callback which runs
 `disposeEntry()` asynchronously.
 

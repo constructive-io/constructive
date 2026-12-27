@@ -69,7 +69,7 @@ production server (`NODE_ENV=production`) refuses every API with HTTP 500 and
 logs `SERVER_LOGIN_FORBIDDEN`; other environments log a warning once, since
 local development often connects as a superuser.
 
-Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostGraphile into a single GraphQL endpoint. It serves `/graphql` and `/graphiql`, injects per-request `pgSettings`, and flushes cached schemas on demand or via database notifications. When meta API is enabled, it resolves API config (schemas, roles, modules) from the meta schema using the request host and enforces `api.isPublic`, with optional header overrides in private mode; when meta API is disabled, it serves the fixed schemas and roles from `api.exposedSchemas`, `api.anonRole`, and `api.roleName`.
+Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostGraphile into a single GraphQL endpoint. It serves `/graphql` and `/graphiql`, injects per-request `pgSettings`, and flushes cached schemas via database notifications. When meta API is enabled, it resolves API config (schemas, roles, modules) from the meta schema using the request host and enforces `api.isPublic`, with optional header overrides in private mode; when meta API is disabled, it serves the fixed schemas and roles from `api.exposedSchemas`, `api.anonRole`, and `api.roleName`.
 
 ## Key Features
 
@@ -77,7 +77,7 @@ Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostG
 - RLS-aware authentication and per-request `pgSettings`
 - Meta-schema routing by domain + subdomain
 - GraphiQL and health check endpoints
-- Schema cache flush via `/flush` or database notifications
+- Schema cache invalidation via database notifications (`LISTEN/NOTIFY`)
 - Opt-in observability for memory, DB activity, and Graphile build debugging
 
 ## Router database connection
@@ -167,7 +167,6 @@ For the operational workflow, sampler output, and heap snapshot usage, see [docs
 - `GET /healthz` -> health check
 - `GET /graphiql` -> GraphiQL UI (disabled by default when `NODE_ENV=production`; override with `GRAPHILE_GRAPHIQL`)
 - `GET /graphql` / `POST /graphql` -> GraphQL endpoint
-- `POST /flush` -> clears cached Graphile schema for the current API; mounted only when `API_FLUSH_TOKEN` is set, and requires `Authorization: Bearer $API_FLUSH_TOKEN`. Without the variable the route is not served (404) — operators deploying a schema-cache flush must set it on the server and on every caller. The `LISTEN/NOTIFY` invalidation path is unaffected.
 - `GET /debug/memory` -> memory/process/Graphile debug snapshot when observability is enabled
 - `GET /debug/db` -> PostgreSQL activity/locks/pool debug snapshot when observability is enabled
 
@@ -217,7 +216,6 @@ Configuration is merged from defaults, config files, and env vars via `@construc
 | `API_META_SCHEMAS`             | Meta schemas to query                 | `routing_public,metaschema_public,metaschema_modules_public` |
 | `API_ANON_ROLE`                | Anonymous role name                   | `administrator`                                               |
 | `API_ROLE_NAME`                | Authenticated role name               | `administrator`                                               |
-| `API_FLUSH_TOKEN`              | Bearer token required by `POST /flush`; route is not mounted when unset | empty                        |
 | `API_INTROSPECTION_ROLE`       | Role PostGraphile introspects as; unset means the pool's connecting role. Naming a role with fewer grants removes fields from the schema | empty |
 | `GRAPHQL_OBSERVABILITY_ENABLED` | Master switch for debug routes and sampler | `false`                                                  |
 | `GRAPHQL_DEBUG_SAMPLER_ENABLED` | Enables periodic NDJSON sampling when observability is on | `true`                                   |

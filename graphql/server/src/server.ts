@@ -40,7 +40,7 @@ import { parseCookieValue, rejectInvalidSessionCookieHeader, SESSION_COOKIE_NAME
 import { cors, isAllowedCsrfOrigin } from './middleware/cors';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { favicon } from './middleware/favicon';
-import { createFlushMiddleware, flushAllServices, flushService } from './middleware/flush';
+import { flushAllServices, flushService } from './middleware/flush';
 import { createFnRouter } from './middleware/fn';
 import { graphile, isGraphiqlEnabled } from './middleware/graphile';
 import { createDebugDatabaseMiddleware } from './middleware/observability/debug-db';
@@ -293,7 +293,6 @@ class Server {
     app.use(createFnRouter());
 
     app.use(graphileMiddleware);
-    app.use(createFlushMiddleware(effectiveOpts));
 
     // Error handling - MUST be LAST
     app.use(notFoundHandler); // Catches unmatched routes (404)
