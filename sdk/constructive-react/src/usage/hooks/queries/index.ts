@@ -143,3 +143,5 @@ export * from './useBillingAccountStatusQuery';
 export * from './useBillingUsageSyncStatusQuery';
 export * from './useCaptureAppLimitDefaultsQuery';
 export * from './useCaptureOrgLimitDefaultsQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

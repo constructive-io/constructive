@@ -7,7 +7,7 @@ React Query mutation hook for disableTotp
 ## Usage
 
 ```typescript
-const { mutate } = useDisableTotpMutation(); mutate({ input: { totpValue: '<String>' } });
+const { mutate } = useDisableTotpMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { totpValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDisableTotpMutation(); mutate({ input: { totpValue: '<Stri
 ### Use useDisableTotpMutation
 
 ```typescript
-const { mutate, isLoading } = useDisableTotpMutation();
+const { mutate, isPending } = useDisableTotpMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { totpValue: '<String>' } });
 ```

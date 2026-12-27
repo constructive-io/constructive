@@ -7,7 +7,7 @@ React Query mutation hook for deleteOrgPrincipal
 ## Usage
 
 ```typescript
-const { mutate } = useDeleteOrgPrincipalMutation(); mutate({ input: { principalId: '<UUID>' } });
+const { mutate } = useDeleteOrgPrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { principalId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDeleteOrgPrincipalMutation(); mutate({ input: { principalI
 ### Use useDeleteOrgPrincipalMutation
 
 ```typescript
-const { mutate, isLoading } = useDeleteOrgPrincipalMutation();
+const { mutate, isPending } = useDeleteOrgPrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { principalId: '<UUID>' } });
 ```

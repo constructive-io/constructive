@@ -7,7 +7,7 @@ React Query mutation hook for platformInfraInsertNodesAtPaths
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformInfraInsertNodesAtPathsMutation(); mutate({ input: '<PlatformInfraInsertNodesAtPathsInput>' });
+const { mutate } = usePlatformInfraInsertNodesAtPathsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<PlatformInfraInsertNodesAtPathsInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformInfraInsertNodesAtPathsMutation(); mutate({ input:
 ### Use usePlatformInfraInsertNodesAtPathsMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformInfraInsertNodesAtPathsMutation();
+const { mutate, isPending } = usePlatformInfraInsertNodesAtPathsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<PlatformInfraInsertNodesAtPathsInput>' });
 ```

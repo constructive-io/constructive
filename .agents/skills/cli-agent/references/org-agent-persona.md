@@ -12,8 +12,8 @@ csdk org-agent-persona list --where.<field>.<op> <value> --orderBy <values>
 csdk org-agent-persona list --limit 10 --after <cursor>
 csdk org-agent-persona find-first --where.<field>.<op> <value>
 csdk org-agent-persona get --id <UUID>
-csdk org-agent-persona create --entityId <UUID> --name <String> --slug <String> [--config <JSON>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--isActive <Boolean>] [--profilePicture <Image>] [--resources <String>] [--systemPrompt <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
-csdk org-agent-persona update --id <UUID> [--config <JSON>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--entityId <UUID>] [--isActive <Boolean>] [--name <String>] [--profilePicture <Image>] [--resources <String>] [--slug <String>] [--systemPrompt <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
+csdk org-agent-persona create --entityId <UUID> --name <String> --slug <String> [--config <JSON>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--isActive <Boolean>] [--profilePicture <Image>] [--systemPrompt <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
+csdk org-agent-persona update --id <UUID> [--config <JSON>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--entityId <UUID>] [--isActive <Boolean>] [--name <String>] [--profilePicture <Image>] [--slug <String>] [--systemPrompt <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
 csdk org-agent-persona delete --id <UUID>
 ```
 
@@ -58,7 +58,7 @@ csdk org-agent-persona list --where.id.equalTo <value> --orderBy ID_ASC
 ### Create a orgAgentPersona
 
 ```bash
-csdk org-agent-persona create --entityId <UUID> --name <String> --slug <String> [--config <JSON>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--isActive <Boolean>] [--profilePicture <Image>] [--resources <String>] [--systemPrompt <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
+csdk org-agent-persona create --entityId <UUID> --name <String> --slug <String> [--config <JSON>] [--createdBy <UUID>] [--createdByPrincipal <UUID>] [--description <String>] [--isActive <Boolean>] [--profilePicture <Image>] [--systemPrompt <String>] [--updatedBy <UUID>] [--updatedByPrincipal <UUID>]
 ```
 
 ### Get a orgAgentPersona by id

@@ -13592,6 +13592,7 @@ type Field {
   id: UUID!
   identityGeneration: String
   identityOptions: JSON
+  immutable: String
   isRequired: Boolean!
   label: String
   max: Float
@@ -13956,6 +13957,9 @@ input FieldFilter {
   """Filter by the object’s `identityOptions` field."""
   identityOptions: JSONFilter
 
+  """Filter by the object’s `immutable` field."""
+  immutable: StringFilter
+
   """Filter by the object’s `isRequired` field."""
   isRequired: BooleanFilter
 
@@ -14039,6 +14043,7 @@ input FieldInput {
   id: UUID
   identityGeneration: String
   identityOptions: JSON
+  immutable: String
   isRequired: Boolean
   label: String
   max: Float
@@ -14082,6 +14087,8 @@ enum FieldOrderBy {
   IDENTITY_OPTIONS_DESC
   ID_ASC
   ID_DESC
+  IMMUTABLE_ASC
+  IMMUTABLE_DESC
   IS_REQUIRED_ASC
   IS_REQUIRED_DESC
   LABEL_ASC
@@ -14127,6 +14134,7 @@ input FieldPatch {
   id: UUID
   identityGeneration: String
   identityOptions: JSON
+  immutable: String
   isRequired: Boolean
   label: String
   max: Float
@@ -28862,6 +28870,7 @@ type Query {
   ): SiteConnection
   sitesDeepLinkUrl(linkSlug: String, targetSiteId: UUID): String
   sitesSiteOrigin(targetSiteId: UUID): String
+  sitesSiteOriginForDatabase(targetDatabaseId: UUID, targetSiteId: UUID): String
 
   """Reads and enables pagination through a set of `SpatialRelation`."""
   spatialRelations(
@@ -29316,6 +29325,11 @@ type RagResponse {
 
 """A source chunk retrieved during RAG context assembly."""
 type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
   """The text content of the retrieved chunk."""
   content: String!
 

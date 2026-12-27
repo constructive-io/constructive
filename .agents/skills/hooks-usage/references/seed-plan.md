@@ -7,7 +7,7 @@ React Query mutation hook for seedPlan
 ## Usage
 
 ```typescript
-const { mutate } = useSeedPlanMutation(); mutate({ input: { planConfig: '<JSON>', planName: '<String>' } });
+const { mutate } = useSeedPlanMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { planConfig: '<JSON>', planName: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSeedPlanMutation(); mutate({ input: { planConfig: '<JSON>'
 ### Use useSeedPlanMutation
 
 ```typescript
-const { mutate, isLoading } = useSeedPlanMutation();
+const { mutate, isPending } = useSeedPlanMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { planConfig: '<JSON>', planName: '<String>' } });
 ```

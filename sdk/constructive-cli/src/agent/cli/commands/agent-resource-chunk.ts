@@ -24,6 +24,7 @@ import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   agentResourceId: 'uuid',
   body: 'string',
+  bodyTrgmSimilarity: 'float',
   chunkIndex: 'int',
   createdAt: 'string',
   databaseId: 'uuid',
@@ -31,8 +32,11 @@ const fieldSchema: FieldSchema = {
   embeddingVectorDistance: 'float',
   id: 'uuid',
   langCode: 'string',
+  langCodeTrgmSimilarity: 'float',
   metadata: 'json',
+  search: 'string',
   searchScore: 'float',
+  searchTsvRank: 'float',
   updatedAt: 'string',
 };
 import { resolveEmbedder, autoEmbedWhere, autoEmbedInput } from '../embedder';
@@ -177,6 +181,17 @@ async function handleSearch(argv: Partial<Record<string, unknown>>, _prompter: I
     const searchWhere = {
       embedding: {
         vector: query,
+      },
+      trgmBody: {
+        value: query,
+        threshold: 0.3,
+      },
+      trgmLangCode: {
+        value: query,
+        threshold: 0.3,
+      },
+      search: {
+        query,
       },
     };
     if (argv['auto-embed']) {

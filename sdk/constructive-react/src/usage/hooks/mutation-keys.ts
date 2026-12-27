@@ -745,6 +745,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'seedPlan', identifier] as const)
       : (['mutation', 'seedPlan'] as const),
+  /** Mutation key for setBillingOverflow */ setBillingOverflow: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'setBillingOverflow', identifier] as const)
+      : (['mutation', 'setBillingOverflow'] as const),
 } as const;
 /**
 

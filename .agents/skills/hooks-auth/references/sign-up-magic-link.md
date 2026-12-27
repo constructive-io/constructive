@@ -7,7 +7,7 @@ React Query mutation hook for signUpMagicLink
 ## Usage
 
 ```typescript
-const { mutate } = useSignUpMagicLinkMutation(); mutate({ input: { credentialKind: '<String>', deviceToken: '<String>', inviteToken: '<String>', rememberMe: '<Boolean>', token: '<String>' } });
+const { mutate } = useSignUpMagicLinkMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { credentialKind: '<String>', deviceToken: '<String>', inviteToken: '<String>', rememberMe: '<Boolean>', token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSignUpMagicLinkMutation(); mutate({ input: { credentialKin
 ### Use useSignUpMagicLinkMutation
 
 ```typescript
-const { mutate, isLoading } = useSignUpMagicLinkMutation();
+const { mutate, isPending } = useSignUpMagicLinkMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { credentialKind: '<String>', deviceToken: '<String>', inviteToken: '<String>', rememberMe: '<Boolean>', token: '<String>' } });
 ```

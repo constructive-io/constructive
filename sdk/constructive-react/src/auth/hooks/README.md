@@ -47,7 +47,12 @@ function App() {
 | `useCreateEmailMutation` | Mutation | User email addresses with verification and primary-email management |
 | `useUpdateEmailMutation` | Mutation | User email addresses with verification and primary-email management |
 | `useDeleteEmailMutation` | Mutation | User email addresses with verification and primary-email management |
+| `useGetUserAuthDiagnosticsQuery` | Query | List all getUserAuthDiagnostics |
 | `useIdentityProvidersQuery` | Query | List all identityProviders |
+| `useListTrustedDevicesQuery` | Query | List all listTrustedDevices |
+| `useListTrustedDevicesRecordQuery` | Query | Get one listTrustedDevicesRecord |
+| `useUpdateListTrustedDevicesRecordMutation` | Mutation | Update a listTrustedDevicesRecord |
+| `useDeleteListTrustedDevicesRecordMutation` | Mutation | Delete a listTrustedDevicesRecord |
 | `useOrgApiKeyListsQuery` | Query | List all orgApiKeyLists |
 | `useOrgApiKeyListQuery` | Query | Get one orgApiKeyList |
 | `useUpdateOrgApiKeyListMutation` | Mutation | Update a orgApiKeyList |
@@ -74,6 +79,7 @@ function App() {
 | `useCreateRoleTypeMutation` | Mutation | Create a roleType |
 | `useUpdateRoleTypeMutation` | Mutation | Update a roleType |
 | `useDeleteRoleTypeMutation` | Mutation | Delete a roleType |
+| `useStepUpOptionsQuery` | Query | List all stepUpOptions |
 | `useUserConnectedAccountsQuery` | Query | List all userConnectedAccounts |
 | `useUserConnectedAccountQuery` | Query | Get one userConnectedAccount |
 | `useUpdateUserConnectedAccountMutation` | Mutation | Update a userConnectedAccount |
@@ -102,16 +108,28 @@ function App() {
 | `useCurrentUserQuery` | Query | currentUser |
 | `useCurrentUserAgentQuery` | Query | currentUserAgent |
 | `useCurrentUserIdQuery` | Query | currentUserId |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `useGetMfaStatusQuery` | Query | getMfaStatus |
+| `useListMfaRecoveryRequestsQuery` | Query | listMfaRecoveryRequests |
+| `useMySignInMethodsQuery` | Query | mySignInMethods |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useRequireStepUpQuery` | Query | requireStepUp |
 | `useSignInOptionsQuery` | Query | signInOptions |
 | `useVerifyEmailPasswordRequiredQuery` | Query | verifyEmailPasswordRequired |
 | `useApproveDeviceMutation` | Mutation | approveDevice |
+| `useBeginMfaResetSessionMutation` | Mutation | beginMfaResetSession |
+| `useCancelMfaResetMutation` | Mutation | cancelMfaReset |
 | `useCancelSignUpHandoffMutation` | Mutation | cancelSignUpHandoff |
 | `useCheckPasswordMutation` | Mutation | checkPassword |
 | `useCompleteMfaChallengeMutation` | Mutation | completeMfaChallenge |
+| `useCompleteMfaResetTotpMutation` | Mutation | completeMfaResetTotp |
 | `useConfirmDeleteAccountMutation` | Mutation | confirmDeleteAccount |
 | `useConfirmTotpSetupMutation` | Mutation | confirmTotpSetup |
+| `useConfirmTotpSetupWithBackupCodesMutation` | Mutation | confirmTotpSetupWithBackupCodes |
 | `useCreateApiKeyMutation` | Mutation | Mint an API key for the current user; the plaintext key is returned once. access_level: full_access (default) or read_only. mfa_level: none (default) or verified; verified needs a fresh MFA proof on the calling session. A key minted while authenticated by another API key never outlives that key. |
 | `useCreateChildPrincipalMutation` | Mutation | createChildPrincipal |
 | `useCreateOrgApiKeyMutation` | Mutation | createOrgApiKey |
@@ -126,11 +144,14 @@ function App() {
 | `useDisableTotpMutation` | Mutation | disableTotp |
 | `useDisconnectAccountMutation` | Mutation | disconnectAccount |
 | `useEnableEmailMfaMutation` | Mutation | enableEmailMfa |
+| `useEnableEmailMfaWithBackupCodesMutation` | Mutation | enableEmailMfaWithBackupCodes |
 | `useEnableSmsMfaMutation` | Mutation | enableSmsMfa |
+| `useEnableSmsMfaWithBackupCodesMutation` | Mutation | enableSmsMfaWithBackupCodes |
 | `useEnableTotpMutation` | Mutation | enableTotp |
 | `useEnsureAuthCsrfMutation` | Mutation | ensureAuthCsrf |
 | `useExchangeNativeHandoffMutation` | Mutation | exchangeNativeHandoff |
 | `useExtendTokenExpiresMutation` | Mutation | extendTokenExpires |
+| `useForgetTrustedDeviceMutation` | Mutation | forgetTrustedDevice |
 | `useForgotPasswordMutation` | Mutation | forgotPassword |
 | `useGenerateBackupCodesMutation` | Mutation | generateBackupCodes |
 | `useLinkIdentityMutation` | Mutation | linkIdentity |
@@ -147,7 +168,10 @@ errors. |
 | `useRequestCrossOriginTokenMutation` | Mutation | requestCrossOriginToken |
 | `useRequestDeviceApprovalMutation` | Mutation | requestDeviceApproval |
 | `useRequestMagicLinkMutation` | Mutation | requestMagicLink |
+| `useRequestMfaResetMutation` | Mutation | requestMfaReset |
+| `useRequestSelfServiceMfaResetMutation` | Mutation | requestSelfServiceMfaReset |
 | `useResetPasswordMutation` | Mutation | resetPassword |
+| `useReviewMfaRecoveryRequestMutation` | Mutation | reviewMfaRecoveryRequest |
 | `useRevokeApiKeyMutation` | Mutation | revokeApiKey |
 | `useRevokeOrgApiKeyMutation` | Mutation | revokeOrgApiKey |
 | `useRevokeSessionMutation` | Mutation | revokeSession |
@@ -158,8 +182,10 @@ errors. |
 | `useSendStepUpCodeMutation` | Mutation | sendStepUpCode |
 | `useSendVerificationEmailMutation` | Mutation | sendVerificationEmail |
 | `useSetPasswordMutation` | Mutation | setPassword |
+| `useSetPrimaryAuthMethodMutation` | Mutation | setPrimaryAuthMethod |
 | `useSetPrincipalEntitiesMutation` | Mutation | setPrincipalEntities |
 | `useSetPrincipalScopeMutation` | Mutation | setPrincipalScope |
+| `useSetSignInMethodLockMutation` | Mutation | setSignInMethodLock |
 | `useSignInMutation` | Mutation | signIn |
 | `useSignInCrossOriginMutation` | Mutation | signInCrossOrigin |
 | `useSignInMagicLinkMutation` | Mutation | signInMagicLink |
@@ -168,12 +194,17 @@ errors. |
 | `useSignUpMutation` | Mutation | signUp |
 | `useSignUpMagicLinkMutation` | Mutation | signUpMagicLink |
 | `useSignUpSmsMutation` | Mutation | signUpSms |
+| `useStartMfaResetTotpMutation` | Mutation | startMfaResetTotp |
+| `useSubmitMfaRecoveryRequestMutation` | Mutation | submitMfaRecoveryRequest |
+| `useTrustDeviceMutation` | Mutation | trustDevice |
 | `useUpdatePrincipalMutation` | Mutation | updatePrincipal |
 | `useVerifyEmailMutation` | Mutation | verifyEmail |
 | `useVerifyEmailHandoffMutation` | Mutation | verifyEmailHandoff |
 | `useVerifyPasswordMutation` | Mutation | verifyPassword |
 | `useVerifyPhoneMutation` | Mutation | verifyPhone |
 | `useVerifyStepUpCodeMutation` | Mutation | verifyStepUpCode |
+| `useVerifyStepUpProofMutation` | Mutation | Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried. |
 | `useVerifyTotpMutation` | Mutation | verifyTotp |
 
 ## Table Hooks
@@ -241,12 +272,38 @@ const { mutate: create } = useCreateEmailMutation({
 create({ email: '<Email>', isPrimary: '<Boolean>', isVerified: '<Boolean>', name: '<String>', ownerId: '<UUID>' });
 ```
 
+### GetUserAuthDiagnosticsRecord
+
+```typescript
+// List all getUserAuthDiagnostics
+const { data, isLoading } = useGetUserAuthDiagnosticsQuery({
+  selection: { fields: { backupCodesCount: true, connectedProviders: true, emailMfaEnabled: true, mfaEnrolledAt: true, mfaLastUsedAt: true, mfaResetAvailableAt: true, mfaResetExpiresAt: true, mfaResetPending: true, mfaResetRequestId: true, mfaResetRequestedAt: true, mfaResetRequestedBy: true, passkeyCount: true, signInLockedUntil: true, smsMfaEnabled: true, totpEnabled: true, userId: true, verifiedEmailCount: true, verifiedPhoneCount: true } },
+});
+
+```
+
 ### IdentityProvider
 
 ```typescript
 // List all identityProviders
 const { data, isLoading } = useIdentityProvidersQuery({
   selection: { fields: { displayName: true, enabled: true, kind: true, slug: true } },
+});
+
+```
+
+### ListTrustedDevicesRecord
+
+```typescript
+// List all listTrustedDevices
+const { data, isLoading } = useListTrustedDevicesQuery({
+  selection: { fields: { id: true, label: true, lastSeenAt: true, trustExpiresAt: true, trustedAt: true, userAgent: true } },
+});
+
+// Get one listTrustedDevicesRecord
+const { data: item } = useListTrustedDevicesRecordQuery({
+  id: '<UUID>',
+  selection: { fields: { id: true, label: true, lastSeenAt: true, trustExpiresAt: true, trustedAt: true, userAgent: true } },
 });
 
 ```
@@ -293,13 +350,13 @@ create({ cc: '<String>', isPrimary: '<Boolean>', isVerified: '<Boolean>', name: 
 ```typescript
 // List all principals
 const { data, isLoading } = usePrincipalsQuery({
-  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
+  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
 });
 
 // Get one principal
 const { data: item } = usePrincipalQuery({
   principalId: '<UUID>',
-  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
+  selection: { fields: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } },
 });
 
 ```
@@ -357,6 +414,16 @@ const { mutate: create } = useCreateRoleTypeMutation({
 create({ name: '<String>' });
 ```
 
+### StepUpOptionsRecord
+
+```typescript
+// List all stepUpOptions
+const { data, isLoading } = useStepUpOptionsQuery({
+  selection: { fields: { acceptsShortcuts: true, attribute: true, channel: true, method: true, serverVerified: true } },
+});
+
+```
+
 ### UserConnectedAccount
 
 ```typescript
@@ -399,20 +466,20 @@ create({ displayName: '<String>', profilePicture: '<Image>', type: '<Int>', user
 ```typescript
 // List all userSettings
 const { data, isLoading } = useUserSettingsQuery({
-  selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } },
+  selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } },
 });
 
 // Get one userSetting
 const { data: item } = useUserSettingQuery({
   id: '<UUID>',
-  selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } },
+  selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } },
 });
 
 // Create a userSetting
 const { mutate: create } = useCreateUserSettingMutation({
   selection: { fields: { id: true } },
 });
-create({ ownerId: '<UUID>' });
+create({ chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' });
 ```
 
 ### UserSettingsSecurity
@@ -441,20 +508,20 @@ create({ backupCodesCount: '<Int>', emailMfaEnabled: '<Boolean>', mfaEnrolledAt:
 ```typescript
 // List all webauthnCredentials
 const { data, isLoading } = useWebauthnCredentialsQuery({
-  selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } },
+  selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } },
 });
 
 // Get one webauthnCredential
 const { data: item } = useWebauthnCredentialQuery({
   id: '<UUID>',
-  selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } },
+  selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } },
 });
 
 // Create a webauthnCredential
 const { mutate: create } = useCreateWebauthnCredentialMutation({
   selection: { fields: { id: true } },
 });
-create({ backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDeviceType: '<String>', credentialId: '<String>', lastUsedAt: '<Datetime>', name: '<String>', ownerId: '<UUID>', publicKey: '<Base64EncodedBinary>', signCount: '<BigInt>', transports: '<String>', webauthnUserId: '<String>' });
+create({ backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDeviceType: '<String>', credentialId: '<String>', lastUsedAt: '<Datetime>', name: '<String>', ownerId: '<UUID>', publicKey: '<Base64EncodedBinary>', signCount: '<BigInt>', transports: '<String>', userVerified: '<Boolean>', webauthnUserId: '<String>' });
 ```
 
 ## Custom Operation Hooks
@@ -487,12 +554,55 @@ currentUserId
 - **Type:** query
 - **Arguments:** none
 
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
 ### `useGetMfaStatusQuery`
 
 getMfaStatus
 
 - **Type:** query
 - **Arguments:** none
+
+### `useListMfaRecoveryRequestsQuery`
+
+listMfaRecoveryRequests
+
+- **Type:** query
+- **Arguments:** none
+
+### `useMySignInMethodsQuery`
+
+mySignInMethods
+
+- **Type:** query
+- **Arguments:** none
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useRequireStepUpQuery`
 
@@ -503,6 +613,9 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `acceptsShortcuts` | Boolean |
+  | `maxAge` | IntervalInput |
+  | `methods` | [String] |
   | `stepUpType` | String |
 
 ### `useSignInOptionsQuery`
@@ -534,6 +647,28 @@ approveDevice
   | Argument | Type |
   |----------|------|
   | `input` | ApproveDeviceInput (required) |
+
+### `useBeginMfaResetSessionMutation`
+
+beginMfaResetSession
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | BeginMfaResetSessionInput (required) |
+
+### `useCancelMfaResetMutation`
+
+cancelMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | CancelMfaResetInput (required) |
 
 ### `useCancelSignUpHandoffMutation`
 
@@ -568,6 +703,17 @@ completeMfaChallenge
   |----------|------|
   | `input` | CompleteMfaChallengeInput (required) |
 
+### `useCompleteMfaResetTotpMutation`
+
+completeMfaResetTotp
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | CompleteMfaResetTotpInput (required) |
+
 ### `useConfirmDeleteAccountMutation`
 
 confirmDeleteAccount
@@ -589,6 +735,17 @@ confirmTotpSetup
   | Argument | Type |
   |----------|------|
   | `input` | ConfirmTotpSetupInput (required) |
+
+### `useConfirmTotpSetupWithBackupCodesMutation`
+
+confirmTotpSetupWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | ConfirmTotpSetupWithBackupCodesInput (required) |
 
 ### `useCreateApiKeyMutation`
 
@@ -744,6 +901,17 @@ enableEmailMfa
   |----------|------|
   | `input` | EnableEmailMfaInput (required) |
 
+### `useEnableEmailMfaWithBackupCodesMutation`
+
+enableEmailMfaWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | EnableEmailMfaWithBackupCodesInput (required) |
+
 ### `useEnableSmsMfaMutation`
 
 enableSmsMfa
@@ -754,6 +922,17 @@ enableSmsMfa
   | Argument | Type |
   |----------|------|
   | `input` | EnableSmsMfaInput (required) |
+
+### `useEnableSmsMfaWithBackupCodesMutation`
+
+enableSmsMfaWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | EnableSmsMfaWithBackupCodesInput (required) |
 
 ### `useEnableTotpMutation`
 
@@ -798,6 +977,17 @@ extendTokenExpires
   | Argument | Type |
   |----------|------|
   | `input` | ExtendTokenExpiresInput (required) |
+
+### `useForgetTrustedDeviceMutation`
+
+forgetTrustedDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | ForgetTrustedDeviceInput (required) |
 
 ### `useForgotPasswordMutation`
 
@@ -915,6 +1105,28 @@ requestMagicLink
   |----------|------|
   | `input` | RequestMagicLinkInput (required) |
 
+### `useRequestMfaResetMutation`
+
+requestMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RequestMfaResetInput (required) |
+
+### `useRequestSelfServiceMfaResetMutation`
+
+requestSelfServiceMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RequestSelfServiceMfaResetInput (required) |
+
 ### `useResetPasswordMutation`
 
 resetPassword
@@ -925,6 +1137,17 @@ resetPassword
   | Argument | Type |
   |----------|------|
   | `input` | ResetPasswordInput (required) |
+
+### `useReviewMfaRecoveryRequestMutation`
+
+reviewMfaRecoveryRequest
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | ReviewMfaRecoveryRequestInput (required) |
 
 ### `useRevokeApiKeyMutation`
 
@@ -1036,6 +1259,17 @@ setPassword
   |----------|------|
   | `input` | SetPasswordInput (required) |
 
+### `useSetPrimaryAuthMethodMutation`
+
+setPrimaryAuthMethod
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SetPrimaryAuthMethodInput (required) |
+
 ### `useSetPrincipalEntitiesMutation`
 
 setPrincipalEntities
@@ -1057,6 +1291,17 @@ setPrincipalScope
   | Argument | Type |
   |----------|------|
   | `input` | SetPrincipalScopeInput (required) |
+
+### `useSetSignInMethodLockMutation`
+
+setSignInMethodLock
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SetSignInMethodLockInput (required) |
 
 ### `useSignInMutation`
 
@@ -1146,6 +1391,39 @@ signUpSms
   |----------|------|
   | `input` | SignUpSmsInput (required) |
 
+### `useStartMfaResetTotpMutation`
+
+startMfaResetTotp
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | StartMfaResetTotpInput (required) |
+
+### `useSubmitMfaRecoveryRequestMutation`
+
+submitMfaRecoveryRequest
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SubmitMfaRecoveryRequestInput (required) |
+
+### `useTrustDeviceMutation`
+
+trustDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | TrustDeviceInput (required) |
+
 ### `useUpdatePrincipalMutation`
 
 updatePrincipal
@@ -1211,6 +1489,18 @@ verifyStepUpCode
   | Argument | Type |
   |----------|------|
   | `input` | VerifyStepUpCodeInput (required) |
+
+### `useVerifyStepUpProofMutation`
+
+Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | VerifyStepUpProofInput (required) |
 
 ### `useVerifyTotpMutation`
 

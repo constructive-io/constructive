@@ -7,7 +7,7 @@ React Query mutation hook for setPrincipalScope
 ## Usage
 
 ```typescript
-const { mutate } = useSetPrincipalScopeMutation(); mutate({ input: '<SetPrincipalScopeInput>' });
+const { mutate } = useSetPrincipalScopeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<SetPrincipalScopeInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSetPrincipalScopeMutation(); mutate({ input: '<SetPrincipa
 ### Use useSetPrincipalScopeMutation
 
 ```typescript
-const { mutate, isLoading } = useSetPrincipalScopeMutation();
+const { mutate, isPending } = useSetPrincipalScopeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<SetPrincipalScopeInput>' });
 ```

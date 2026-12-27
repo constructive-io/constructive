@@ -7,7 +7,7 @@ React Query mutation hook for setFieldOrder
 ## Usage
 
 ```typescript
-const { mutate } = useSetFieldOrderMutation(); mutate({ input: { fieldIds: '<UUID>' } });
+const { mutate } = useSetFieldOrderMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { fieldIds: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSetFieldOrderMutation(); mutate({ input: { fieldIds: '<UUI
 ### Use useSetFieldOrderMutation
 
 ```typescript
-const { mutate, isLoading } = useSetFieldOrderMutation();
+const { mutate, isPending } = useSetFieldOrderMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { fieldIds: '<UUID>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for functionExecutionLogsAppend
 ## Usage
 
 ```typescript
-const { mutate } = useFunctionExecutionLogsAppendMutation(); mutate({ input: '<FunctionExecutionLogsAppendInput>' });
+const { mutate } = useFunctionExecutionLogsAppendMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<FunctionExecutionLogsAppendInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useFunctionExecutionLogsAppendMutation(); mutate({ input: '<F
 ### Use useFunctionExecutionLogsAppendMutation
 
 ```typescript
-const { mutate, isLoading } = useFunctionExecutionLogsAppendMutation();
+const { mutate, isPending } = useFunctionExecutionLogsAppendMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<FunctionExecutionLogsAppendInput>' });
 ```

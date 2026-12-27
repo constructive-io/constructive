@@ -69,9 +69,21 @@ export interface AgentPersona {
   profilePicture: ConstructiveInternalTypeImage | null;
   profilePictureUrl: string | null;
   profilePictureVersions: FileVersion[] | null;
-  resources: string[] | null;
   slug: string | null;
   systemPrompt: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface AgentPersonaResource {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  databaseId: string | null;
+  id: string | null;
+  personaId: string | null;
+  position: number | null;
+  resourceId: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
   updatedByPrincipal: string | null;
@@ -106,6 +118,7 @@ export interface AgentPrompt {
 export interface AgentResourceChunk {
   agentResourceId: string | null;
   body: string | null;
+  bodyTrgmSimilarity: number | null;
   chunkIndex: number | null;
   createdAt: string | null;
   databaseId: string | null;
@@ -113,20 +126,31 @@ export interface AgentResourceChunk {
   embeddingVectorDistance: number | null;
   id: string | null;
   langCode: string | null;
+  langCodeTrgmSimilarity: number | null;
   metadata: unknown | null;
+  search: string | null;
   searchScore: number | null;
+  searchTsvRank: number | null;
   updatedAt: string | null;
 }
 export interface AgentResource {
+  allowedTools: string | null;
+  allowedToolsTrgmSimilarity: number | null;
+  alwaysOn: boolean | null;
   archivedAt: string | null;
+  argumentHint: string | null;
+  argumentHintTrgmSimilarity: number | null;
   body: string | null;
   bodyTrgmSimilarity: number | null;
+  compatibility: string | null;
+  compatibilityTrgmSimilarity: number | null;
   createdAt: string | null;
   createdBy: string | null;
   createdByPrincipal: string | null;
   databaseId: string | null;
   description: string | null;
   descriptionTrgmSimilarity: number | null;
+  disableModelInvocation: boolean | null;
   embedding: number[] | null;
   embeddingModel: string | null;
   embeddingModelTrgmSimilarity: number | null;
@@ -138,6 +162,8 @@ export interface AgentResource {
   keywords: string[] | null;
   kind: string | null;
   kindTrgmSimilarity: number | null;
+  license: string | null;
+  licenseTrgmSimilarity: number | null;
   metadata: unknown | null;
   search: string | null;
   searchScore: number | null;
@@ -145,6 +171,34 @@ export interface AgentResource {
   slug: string | null;
   title: string | null;
   titleTrgmSimilarity: number | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface AgentResourceFile {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  databaseId: string | null;
+  file: ConstructiveInternalTypeUpload | null;
+  fileUrl: string | null;
+  fileVersions: FileVersion[] | null;
+  id: string | null;
+  path: string | null;
+  resourceId: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface AgentResourceRepository {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  databaseId: string | null;
+  id: string | null;
+  priority: number | null;
+  repositoryId: string | null;
+  resourceId: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
   updatedByPrincipal: string | null;
@@ -171,6 +225,9 @@ export interface AgentRun {
   repoUrl: string | null;
   startedAt: string | null;
   status: string | null;
+  statusChangedAt: string | null;
+  statusNote: string | null;
+  statusReason: string | null;
   threadId: string | null;
   tokenUsage: unknown | null;
   totalCost: string | null;
@@ -236,6 +293,9 @@ export interface AgentThread {
   promptTemplateId: string | null;
   refs: unknown | null;
   status: string | null;
+  statusChangedAt: string | null;
+  statusNote: string | null;
+  statusReason: string | null;
   systemPrompt: string | null;
   tags: string[] | null;
   thinkingLevel: string | null;
@@ -251,6 +311,14 @@ export interface AgentThreadParticipant {
   ownerId: string | null;
   threadId: string | null;
   updatedAt: string | null;
+  visibility: string | null;
+}
+export interface AgentThreadRead {
+  actorId: string | null;
+  databaseId: string | null;
+  id: string | null;
+  seenAt: string | null;
+  threadId: string | null;
   visibility: string | null;
 }
 export interface OrgAgent {
@@ -288,6 +356,9 @@ export interface OrgAgentEvent {
 export interface OrgAgentMessage {
   actorId: string | null;
   agentId: string | null;
+  attachments: ConstructiveInternalTypeUpload[] | null;
+  attachmentsUrl: string[] | null;
+  attachmentsVersions: FileVersion[] | null;
   authorRole: string | null;
   createdAt: string | null;
   deliveredRunId: string | null;
@@ -313,9 +384,21 @@ export interface OrgAgentPersona {
   profilePicture: ConstructiveInternalTypeImage | null;
   profilePictureUrl: string | null;
   profilePictureVersions: FileVersion[] | null;
-  resources: string[] | null;
   slug: string | null;
   systemPrompt: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface OrgAgentPersonaResource {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  entityId: string | null;
+  id: string | null;
+  personaId: string | null;
+  position: number | null;
+  resourceId: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
   updatedByPrincipal: string | null;
@@ -349,6 +432,7 @@ export interface OrgAgentPrompt {
 }
 export interface OrgAgentResourceChunk {
   body: string | null;
+  bodyTrgmSimilarity: number | null;
   chunkIndex: number | null;
   createdAt: string | null;
   embedding: number[] | null;
@@ -356,20 +440,31 @@ export interface OrgAgentResourceChunk {
   entityId: string | null;
   id: string | null;
   langCode: string | null;
+  langCodeTrgmSimilarity: number | null;
   metadata: unknown | null;
   orgAgentResourceId: string | null;
+  search: string | null;
   searchScore: number | null;
+  searchTsvRank: number | null;
   updatedAt: string | null;
 }
 export interface OrgAgentResource {
+  allowedTools: string | null;
+  allowedToolsTrgmSimilarity: number | null;
+  alwaysOn: boolean | null;
   archivedAt: string | null;
+  argumentHint: string | null;
+  argumentHintTrgmSimilarity: number | null;
   body: string | null;
   bodyTrgmSimilarity: number | null;
+  compatibility: string | null;
+  compatibilityTrgmSimilarity: number | null;
   createdAt: string | null;
   createdBy: string | null;
   createdByPrincipal: string | null;
   description: string | null;
   descriptionTrgmSimilarity: number | null;
+  disableModelInvocation: boolean | null;
   embedding: number[] | null;
   embeddingModel: string | null;
   embeddingModelTrgmSimilarity: number | null;
@@ -382,6 +477,8 @@ export interface OrgAgentResource {
   keywords: string[] | null;
   kind: string | null;
   kindTrgmSimilarity: number | null;
+  license: string | null;
+  licenseTrgmSimilarity: number | null;
   metadata: unknown | null;
   search: string | null;
   searchScore: number | null;
@@ -414,6 +511,9 @@ export interface OrgAgentRun {
   repoUrl: string | null;
   startedAt: string | null;
   status: string | null;
+  statusChangedAt: string | null;
+  statusNote: string | null;
+  statusReason: string | null;
   threadId: string | null;
   tokenUsage: unknown | null;
   totalCost: string | null;
@@ -475,11 +575,22 @@ export interface OrgAgentThread {
   promptTemplateId: string | null;
   refs: unknown | null;
   status: string | null;
+  statusChangedAt: string | null;
+  statusNote: string | null;
+  statusReason: string | null;
   systemPrompt: string | null;
   tags: string[] | null;
   thinkingLevel: string | null;
   title: string | null;
   updatedAt: string | null;
+  visibility: string | null;
+}
+export interface OrgAgentThreadRead {
+  actorId: string | null;
+  entityId: string | null;
+  id: string | null;
+  seenAt: string | null;
+  threadId: string | null;
   visibility: string | null;
 }
 export interface PlatformAgent {
@@ -541,9 +652,20 @@ export interface PlatformAgentPersona {
   profilePicture: ConstructiveInternalTypeImage | null;
   profilePictureUrl: string | null;
   profilePictureVersions: FileVersion[] | null;
-  resources: string[] | null;
   slug: string | null;
   systemPrompt: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface PlatformAgentPersonaResource {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  id: string | null;
+  personaId: string | null;
+  position: number | null;
+  resourceId: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
   updatedByPrincipal: string | null;
@@ -575,26 +697,38 @@ export interface PlatformAgentPrompt {
 }
 export interface PlatformAgentResourceChunk {
   body: string | null;
+  bodyTrgmSimilarity: number | null;
   chunkIndex: number | null;
   createdAt: string | null;
   embedding: number[] | null;
   embeddingVectorDistance: number | null;
   id: string | null;
   langCode: string | null;
+  langCodeTrgmSimilarity: number | null;
   metadata: unknown | null;
   platformAgentResourceId: string | null;
+  search: string | null;
   searchScore: number | null;
+  searchTsvRank: number | null;
   updatedAt: string | null;
 }
 export interface PlatformAgentResource {
+  allowedTools: string | null;
+  allowedToolsTrgmSimilarity: number | null;
+  alwaysOn: boolean | null;
   archivedAt: string | null;
+  argumentHint: string | null;
+  argumentHintTrgmSimilarity: number | null;
   body: string | null;
   bodyTrgmSimilarity: number | null;
+  compatibility: string | null;
+  compatibilityTrgmSimilarity: number | null;
   createdAt: string | null;
   createdBy: string | null;
   createdByPrincipal: string | null;
   description: string | null;
   descriptionTrgmSimilarity: number | null;
+  disableModelInvocation: boolean | null;
   embedding: number[] | null;
   embeddingModel: string | null;
   embeddingModelTrgmSimilarity: number | null;
@@ -606,6 +740,8 @@ export interface PlatformAgentResource {
   keywords: string[] | null;
   kind: string | null;
   kindTrgmSimilarity: number | null;
+  license: string | null;
+  licenseTrgmSimilarity: number | null;
   metadata: unknown | null;
   search: string | null;
   searchScore: number | null;
@@ -613,6 +749,32 @@ export interface PlatformAgentResource {
   slug: string | null;
   title: string | null;
   titleTrgmSimilarity: number | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface PlatformAgentResourceFile {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  file: ConstructiveInternalTypeUpload | null;
+  fileUrl: string | null;
+  fileVersions: FileVersion[] | null;
+  id: string | null;
+  path: string | null;
+  resourceId: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  updatedByPrincipal: string | null;
+}
+export interface PlatformAgentResourceRepository {
+  createdAt: string | null;
+  createdBy: string | null;
+  createdByPrincipal: string | null;
+  id: string | null;
+  priority: number | null;
+  repositoryId: string | null;
+  resourceId: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
   updatedByPrincipal: string | null;
@@ -639,6 +801,9 @@ export interface PlatformAgentRun {
   repoUrl: string | null;
   startedAt: string | null;
   status: string | null;
+  statusChangedAt: string | null;
+  statusNote: string | null;
+  statusReason: string | null;
   threadId: string | null;
   tokenUsage: unknown | null;
   totalCost: string | null;
@@ -700,11 +865,21 @@ export interface PlatformAgentThread {
   promptTemplateId: string | null;
   refs: unknown | null;
   status: string | null;
+  statusChangedAt: string | null;
+  statusNote: string | null;
+  statusReason: string | null;
   systemPrompt: string | null;
   tags: string[] | null;
   thinkingLevel: string | null;
   title: string | null;
   updatedAt: string | null;
+  visibility: string | null;
+}
+export interface PlatformAgentThreadRead {
+  actorId: string | null;
+  id: string | null;
+  seenAt: string | null;
+  threadId: string | null;
   visibility: string | null;
 }
 export interface StringFilter {
