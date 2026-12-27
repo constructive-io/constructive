@@ -103,6 +103,20 @@ export function distinctLinkValues(csv: CsvTable, table: ImportTable, choice: Im
   return new Map([...values].map(([field, texts]) => [field, [...texts]]));
 }
 
+function linkMatchReason(reason: string, field: ImportField | undefined, match: string | undefined): string {
+  if (!field?.link || match === field.link.labelField) return reason;
+  const option = field.linkOptions?.find(({ name }) => name === match);
+  if (!option) return reason;
+  const noun = field.label.toLowerCase();
+  const label = option.label.toLowerCase();
+  const missing = `No ${noun} named “`;
+  if (reason.startsWith(missing)) return `No ${noun} with ${label} “${reason.slice(missing.length)}`;
+  const ambiguous = `More than one ${noun} is named “`;
+  return reason.startsWith(ambiguous)
+    ? `More than one ${noun} has ${label} “${reason.slice(ambiguous.length)}`
+    : reason;
+}
+
 export function proposalView(input: {
   csv: CsvTable;
   fileName: string;
@@ -114,6 +128,16 @@ export function proposalView(input: {
   const { csv, fileName, table, tables, choice, links } = input;
   const fields = fieldMap(table);
   const rows = planRows(csv, table, choice, links);
+  if (choice.linkMatches) {
+    for (const { problems } of rows) {
+      for (const problem of problems) {
+        const name = choice.mapping[problem.columnIndex];
+        if (name && Object.hasOwn(choice.linkMatches, name)) {
+          problem.reason = linkMatchReason(problem.reason, fields.get(name), choice.linkMatches[name]);
+        }
+      }
+    }
+  }
   const bad = rows.filter((row) => row.problems.length > 0);
   const missing = missingRequired(table, choice);
   const [blocked] = mappingProblems(choice.mapping, table);
@@ -135,6 +159,7 @@ export function proposalView(input: {
       };
     }),
     dateOrder: choice.dateOrder,
+    ...(choice.linkMatches ? { linkMatches: choice.linkMatches } : {}),
     dateQuestion: dateOrderOf(csv, table, choice).question,
     problems: bad
       .flatMap((row) => row.problems.map(({ columnIndex: _, ...problem }) => problem))
