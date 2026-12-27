@@ -469,6 +469,7 @@ export class RemoteHostBridge implements HostBridge {
       text: string;
       whenBusy?: 'queue' | 'steer';
       images?: Array<{ name: string; mimeType: string; base64: string }>;
+      clientMessageId?: string;
     }
   ): Promise<{ turnId: string; steered: boolean }> {
     return this.rpc('POST', `/chats/${encodeURIComponent(chatId)}/prompt`, input);

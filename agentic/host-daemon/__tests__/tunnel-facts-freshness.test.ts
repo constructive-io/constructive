@@ -73,6 +73,51 @@ function startFactsRelay() {
   };
 }
 
+test('tunnel uses the configured DNS lookup and retries after a lookup failure', async () => {
+  const relay = startFactsRelay();
+  const relayUrl = new URL(await relay.listen());
+  relayUrl.hostname = 'relay.invalid';
+  const hostnames: string[] = [];
+  const transport = new ConstructiveTunnelTransport({
+    relayUrl: relayUrl.href,
+    databaseId: 'db-1',
+    machineId: 'machine-1',
+    enrollmentToken: 'enroll-1',
+    daemonBaseUrl: 'http://127.0.0.1:1',
+    daemonToken: 'tok',
+    reconnectInitialMs: 10,
+    reconnectMaxMs: 20,
+    lookup(hostname, opts, callback) {
+      hostnames.push(hostname);
+      if (hostnames.length === 1) {
+        callback(Object.assign(new Error('lookup failed'), { code: 'EAI_AGAIN' }), '');
+      } else if (opts.all) {
+        callback(null, [{ address: '127.0.0.1', family: 4 }]);
+      } else {
+        callback(null, '127.0.0.1', 4);
+      }
+    },
+    getFacts: () => ({
+      hostname: 'test-host',
+      platform: 'linux',
+      arch: 'x64',
+      version: '0.5.0',
+      kind: 'headless',
+      workspaces: [],
+      capabilities: [],
+    }),
+  });
+
+  try {
+    transport.start();
+    await relay.waitForFactsCount(1);
+    assert.deepEqual(hostnames, ['relay.invalid', 'relay.invalid']);
+  } finally {
+    await transport.stop();
+    await relay.close();
+  }
+});
+
 test('wake() re-reads fresh facts via getFacts() instead of re-sending stale lastFacts', async () => {
   const relay = startFactsRelay();
   const relayUrl = await relay.listen();

@@ -46,6 +46,7 @@ export type HarnessSessionEntryData = {
   harness: HarnessId;
   nativeSessionId: string;
   hostMachineId?: string;
+  cwd?: string;
   provider?: string;
   model?: string;
   handoffFrom?: HarnessId;
@@ -56,6 +57,7 @@ export type ExternalSessionRef = {
   harness: HarnessId;
   sessionId: string;
   hostMachineId?: string;
+  cwd?: string;
   updatedAt?: number;
 };
 

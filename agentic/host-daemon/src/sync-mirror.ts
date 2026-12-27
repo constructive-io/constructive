@@ -317,7 +317,8 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
       const hostMachineId = ext.hostMachineId ?? opts.hostMachineId;
       const provider = snapshot.chat.model?.provider;
       const model = snapshot.chat.model?.id;
-      const key = `${ext.harness}:${ext.sessionId}:${hostMachineId ?? ''}:${provider ?? ''}:${model ?? ''}`;
+      const key = `${ext.harness}:${ext.sessionId}:${hostMachineId ?? ''}:${provider ?? ''}:${model ?? ''}` +
+        (ext.cwd ? `:${ext.cwd}` : '');
       if (key !== state.lastHarnessSessionKey) {
         const handoffFrom =
           state.lastHarness && state.lastHarness !== ext.harness ? state.lastHarness : undefined;
@@ -329,6 +330,7 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
             harness: ext.harness,
             nativeSessionId: ext.sessionId,
             ...(hostMachineId ? { hostMachineId } : {}),
+            ...(ext.cwd ? { cwd: ext.cwd } : {}),
             ...(provider ? { provider } : {}),
             ...(model ? { model } : {}),
             ...(handoffFrom ? { handoffFrom } : {}),
