@@ -281,9 +281,12 @@
     "typed": {},
     "generic": [
       "filesRename",
+      "orgFilesRename",
       "provisionBucket",
       "uploadFile",
       "uploadFiles",
+      "uploadOrgFile",
+      "uploadOrgFiles",
       "uploadSiteFiles"
     ],
     "not-for-agents": {}

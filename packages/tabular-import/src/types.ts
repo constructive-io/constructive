@@ -28,6 +28,7 @@ export type ImportField = {
   unique?: boolean;
   primaryKey?: boolean;
   link?: { table: string; labelField: string; keyField?: string };
+  linkOptions?: { name: string; label: string }[];
 };
 
 export type UniqueConstraintInfo = { name: string; columns: string[]; isPrimary?: boolean };
@@ -54,6 +55,7 @@ export type ImportChoice = {
   table: string;
   mapping: ImportMapping;
   dateOrder: DateOrder;
+  linkMatches?: Record<string, string>;
   duplicateMode?: DuplicateMode;
   matchKey?: MatchKeySpec;
   /** Set when the import creates the table. */
@@ -79,6 +81,7 @@ export type ProposalView = {
   fields: ImportField[];
   columns: ImportColumnView[];
   dateOrder: DateOrder;
+  linkMatches?: Record<string, string>;
   /** A date of the file that reads two ways, or null when the order is clear. */
   dateQuestion: string | null;
   problems: ImportProblem[];
