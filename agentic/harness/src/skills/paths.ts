@@ -23,17 +23,20 @@ export function isBinaryBuffer(contents: Buffer): boolean {
 
 export function* skillResourceEntries(
   baseDir: string,
-  onEscape?: (entry: string) => void
+  { onEscape, includeAllAssets = false }: {
+    onEscape?: (entry: string) => void;
+    includeAllAssets?: boolean;
+  } = {}
 ): Generator<{ relative: string; physical: string }> {
   const root = fs.realpathSync(baseDir);
   function* walk(folder: string, prefix: string, seen: Set<string>, depth: number): Generator<{
     relative: string;
     physical: string;
   }> {
-    if (depth > 4) return;
+    if (!includeAllAssets && depth > 4) return;
     for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const relative = prefix + entry.name;
-      if (ignoredSkillEntry(entry.name) || relative === 'SKILL.md') continue;
+      if (relative === 'SKILL.md' || (!includeAllAssets && ignoredSkillEntry(entry.name))) continue;
       const full = path.join(folder, entry.name);
       const stat = fs.statSync(full, { throwIfNoEntry: false });
       if (!stat) continue;

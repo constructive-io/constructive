@@ -148,6 +148,25 @@ describe('overlay resolution + materialization', () => {
     expect(fs.readdirSync(overlay)).toEqual([]);
   });
 
+  it('preserves bundled assets when syncing a directory source', async () => {
+    const files = {
+      '.config': 'hidden',
+      'build/runtime.js': 'build',
+      'dist/index.js': 'dist',
+      'node_modules/example/data.txt': 'dependency',
+      'a/b/c/d/e/reference.md': 'deep'
+    };
+    const source = path.join(tmp, 'source');
+    makeSkillDir(source, 'example', 'instructions', files);
+    const target = path.join(tmp, 'synced');
+    await materializeSkillsAtomically(target, await new DirectorySkillSource('source', source).load());
+    for (const [relative, contents] of Object.entries(files)) {
+      expect(fs.readFileSync(path.join(target, 'example', relative), 'utf8')).toBe(contents);
+    }
+    const [skill] = scanSkillsDirectory({ dir: source, sourceName: 'local' }).skills;
+    expect(activateSkill(skill).resourceCount).toBe(0);
+  });
+
   it('lists visible skills and serves bounded text resources, never escaped files', async () => {
     makeSkillDir(tmp, 'public', 'instructions', { 'reference.md': 'read me' });
     makeSkillDir(tmp, 'hidden', 'hidden');

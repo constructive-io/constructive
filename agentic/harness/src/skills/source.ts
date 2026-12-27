@@ -37,6 +37,7 @@ export type ScanSkillsDirOptions = {
   containmentRoot?: string;
   allowExternalRoot?: (realPath: string) => boolean;
   loadAssets?: boolean;
+  includeAllAssets?: boolean;
   rootsOnly?: boolean;
   recoverMissingName?: boolean;
 };
@@ -49,7 +50,7 @@ export type ScannedSkillsResult = {
 
 export function scanSkillsDirectory({
   dir, sourceName, containmentRoot = dir, allowExternalRoot,
-  loadAssets = true, rootsOnly = false, recoverMissingName = true
+  loadAssets = true, includeAllAssets = false, rootsOnly = false, recoverMissingName = true
 }: ScanSkillsDirOptions): ScannedSkillsResult {
   const skills: LocatedSkill[] = [];
   const diagnostics: SkillDiagnostic[] = [];
@@ -115,8 +116,10 @@ export function scanSkillsDirectory({
         for (const warning of parsed.warnings) report('validation', filePath, warning, parsed.data.name);
         const files: SkillFile[] = [{ relPath: 'SKILL.md', contents: raw }];
         if (loadAssets) {
-          const assets = skillResourceEntries(real, (file) =>
-            report('validation', file, 'Asset escapes its skill directory', parsed.data.name));
+          const assets = skillResourceEntries(real, {
+            includeAllAssets,
+            onEscape: (file) => report('validation', file, 'Asset escapes its skill directory', parsed.data.name)
+          });
           for (const { relative, physical } of assets) {
             try {
               const bytes = fs.readFileSync(physical);
@@ -161,7 +164,7 @@ export class DirectorySkillSource implements SkillSource {
       throw new Error(`Skill source directory not found: ${this.dir}`);
     }
     const { skills, diagnostics } = scanSkillsDirectory({
-      dir: this.dir, sourceName: this.name, recoverMissingName: false
+      dir: this.dir, sourceName: this.name, recoverMissingName: false, includeAllAssets: true
     });
     const failure = diagnostics.find((diagnostic) => diagnostic.kind === 'parse-error' || diagnostic.kind === 'io-error');
     if (failure) throw new Error(`Skill ${failure.path}: ${failure.message}`);
