@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createScriptedHarness } from '../src/harness';
+import { createScriptedHarness, type ScriptedTurnHandler } from '../src/harness';
 import { HostEngine } from '../src/host-engine';
 import { createRunLogSyncMirror } from '../src/sync-mirror';
 import { ConstructiveTunnelTransport } from '../src/tunnel-transport';
@@ -79,6 +79,164 @@ it('moves a corrupt state file aside instead of overwriting it', async () => {
   logged.mockRestore();
   await engine.dispose();
   fs.rmSync(stateDir, { recursive: true, force: true });
+});
+
+describe('host turn recovery', () => {
+  let stateDir: string;
+  let engines: HostEngine[];
+
+  beforeEach(() => {
+    stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'turn-recovery-'));
+    engines = [];
+  });
+
+  afterEach(async () => {
+    for (const engine of engines) await engine.dispose();
+    fs.rmSync(stateDir, { recursive: true, force: true });
+  });
+
+  const start = (
+    handler: ScriptedTurnHandler,
+    options: Partial<ConstructorParameters<typeof HostEngine>[0]> = {},
+  ) => {
+    const engine = new HostEngine({
+      stateDir,
+      initialWorkspaces: [{ id: 'ws', cwd: stateDir }],
+      harness: createScriptedHarness(handler),
+      ...options,
+    });
+    engines.push(engine);
+    return engine;
+  };
+
+  const ended = (engine: HostEngine, chatId: string, turnId: string) =>
+    until(async () => engine.events.forChat(chatId).find(({ payload }) =>
+      payload.kind === 'turn_end' && payload.turnId === turnId,
+    ));
+
+  it('resumes the same turn with its attachment and steer, then runs queued prompts in order', async () => {
+    const retry = { initialMs: 60_000, maxMs: 60_000 };
+    const mirrorSnapshots: HostChatSnapshot[] = [];
+    let attempted = false;
+    const original = start(async ({ callbacks }) => {
+      callbacks.onTextDelta('Working');
+      attempted = true;
+      throw Object.assign(new Error('socket closed'), { code: 'ECONNRESET' });
+    }, { turnRetry: retry });
+    const chat = await original.createChat({ workspaceId: 'ws' });
+    const first = await original.prompt(chat.id, {
+      text: 'Inspect this image',
+      images: [{ name: 'image.png', mimeType: 'image/png', base64: 'aGVsbG8=' }],
+    });
+    const second = await original.prompt(chat.id, { text: 'Summarize the result' });
+    await until(async () => attempted);
+    expect(await original.steer(chat.id, 'Keep it brief')).toEqual({ steered: true });
+    await original.dispose();
+    engines.shift();
+
+    const seen: Array<Pick<Parameters<ScriptedTurnHandler>[0], 'turnId' | 'prompt' | 'images'>> = [];
+    const restored = start(async ({ turnId, prompt, images }) => {
+      seen.push({ turnId, prompt, images });
+      return { finalText: 'Done' };
+    }, { mirror: { async onSnapshotChanged(snapshot) { mirrorSnapshots.push(snapshot); } } });
+    await ended(restored, chat.id, second.turnId);
+
+    expect(seen).toEqual([
+      {
+        turnId: first.turnId,
+        prompt: expect.stringMatching(/Continue from where you left off[\s\S]*Inspect this image\n\nKeep it brief$/),
+        images: [{ data: 'aGVsbG8=', mimeType: 'image/png' }],
+      },
+      { turnId: second.turnId, prompt: 'Summarize the result', images: undefined },
+    ]);
+    const snapshot = await restored.getChatSnapshot(chat.id);
+    const userMessages = snapshot?.messages.filter((message) => message.role === 'user');
+    expect(userMessages?.map((message) => message.text)).toEqual([
+      'Inspect this image', 'Keep it brief', 'Summarize the result',
+    ]);
+    expect(userMessages?.[0].attachments).toEqual([{ name: 'image.png', mimeType: 'image/png', size: 5 }]);
+    expect(restored.events.forChat(chat.id).filter(({ payload }) =>
+      payload.kind === 'user_message' && payload.turnId === first.turnId,
+    )).toHaveLength(1);
+    expect(mirrorSnapshots.at(-1)?.messages).toEqual(snapshot?.messages);
+    expect(JSON.parse(fs.readFileSync(path.join(stateDir, 'host-state.json'), 'utf8'))
+      .chats[0].pendingTurns).toBeUndefined();
+  });
+
+  it('settles a tool left running in the checkpoint as aborted, even if the retry reuses its ID', async () => {
+    let started = false;
+    const tool = { id: 'tool-1', name: 'inspect', input: {} };
+    const original = start(async ({ callbacks, signal }) => {
+      callbacks.onToolStart(tool);
+      started = true;
+      await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+      return { finalText: '' };
+    });
+    const chat = await original.createChat({ workspaceId: 'ws' });
+    const { turnId } = await original.prompt(chat.id, { text: 'Inspect the workspace' });
+    await until(async () => started);
+    const crashedState = path.join(stateDir, 'crashed');
+    fs.mkdirSync(crashedState);
+    for (const file of ['host-state.json', 'events.jsonl']) {
+      fs.copyFileSync(path.join(stateDir, file), path.join(crashedState, file));
+    }
+
+    const restored = start(async ({ callbacks }) => {
+      callbacks.onToolStart(tool);
+      callbacks.onToolEnd({ id: tool.id, output: 'ok' });
+      return { finalText: 'Done' };
+    }, { stateDir: crashedState });
+    await ended(restored, chat.id, turnId);
+    const snapshot = await restored.getChatSnapshot(chat.id);
+    expect(snapshot?.tools).toEqual([
+      expect.objectContaining({ id: tool.id, turnId, status: 'aborted', isError: true, endedAt: expect.any(Number) }),
+      expect.objectContaining({ turnId, status: 'ok', output: 'ok' }),
+    ]);
+    expect(snapshot?.tools[1].id).not.toBe(tool.id);
+    expect(restored.events.forChat(chat.id).map(({ payload }) => payload)).toContainEqual(
+      expect.objectContaining({ kind: 'tool_result', toolCallId: tool.id, aborted: true, isError: true }),
+    );
+  });
+
+  it('retries a transient failure and includes steering received during backoff', async () => {
+    const prompts: string[] = [];
+    const engine = start(async ({ prompt }) => {
+      prompts.push(prompt);
+      if (prompts.length === 1) {
+        throw new Error('connection lost', { cause: Object.assign(new Error(), { code: 'EPIPE' }) });
+      }
+      return { finalText: 'Done' };
+    }, { turnRetry: { initialMs: 100, maxMs: 100 } });
+    const chat = await engine.createChat({ workspaceId: 'ws' });
+    const { turnId } = await engine.prompt(chat.id, { text: 'Make a list' });
+    await until(async () => prompts.length === 1);
+    expect(await engine.steer(chat.id, 'Use bullets')).toEqual({ steered: true });
+    await ended(engine, chat.id, turnId);
+    expect(prompts).toEqual(['Make a list', 'Make a list\n\nUse bullets']);
+  });
+
+  it('interrupts a long retry wait immediately without attempting the turn again', async () => {
+    const handler = jest.fn(async () => { throw new Error('ECONNRESET'); });
+    const engine = start(handler, { turnRetry: { initialMs: 60_000 } });
+    const chat = await engine.createChat({ workspaceId: 'ws' });
+    const { turnId } = await engine.prompt(chat.id, { text: 'Continue' });
+    await until(async () => handler.mock.calls.length === 1);
+    expect(await engine.interrupt(chat.id)).toEqual({ stopped: true });
+    expect((await ended(engine, chat.id, turnId)).payload).toMatchObject({ interrupted: true });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['API Error: 401 authentication_error (timed out)', 'Invalid response format'])(
+    'ends a turn without retrying on %s',
+    async (message) => {
+      const handler = jest.fn(async () => { throw new Error(message); });
+      const engine = start(handler);
+      const chat = await engine.createChat({ workspaceId: 'ws' });
+      const { turnId } = await engine.prompt(chat.id, { text: 'Continue' });
+      expect((await ended(engine, chat.id, turnId)).payload).toMatchObject({ ok: false, error: message });
+      expect(handler).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe('sync mirror retry', () => {
