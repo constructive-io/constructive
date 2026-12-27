@@ -89,6 +89,16 @@ export type HarnessStatus = {
   error?: string;
 };
 
+export type ToolApproval = 'approved' | 'rejected' | 'stopped';
+
+const DESKTOP_ONLY_TOOLS: ReadonlySet<string> = new Set(['plan_app', 'seed_app', 'render_variants']);
+
+/** Whether a tool name (raw or MCP-prefixed) can only be approved on the host desktop. */
+export function isDesktopOnlyTool(toolName: string): boolean {
+  const bare = toolName.replace(/^(?:mcp__constructive__|mcp_constructive_|constructive[:/])/, '');
+  return DESKTOP_ONLY_TOOLS.has(bare);
+}
+
 export const STEER_ENTRY_TYPE = 'constructive.steer';
 export type SteerEntryData = { timestamp: number };
 export const STOP_ENTRY_TYPE = 'constructive.stop';

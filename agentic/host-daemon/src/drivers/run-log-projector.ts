@@ -18,7 +18,9 @@ import {
   HARNESS_SESSION_ENTRY_TYPE,
   type HarnessId,
   type HarnessSessionEntryData,
+  isDesktopOnlyTool,
   isHarnessId,
+  type ToolApproval,
 } from '../contracts.js';
 import type {
   DriverApprovalDecision,
@@ -112,17 +114,18 @@ export type ProjectedApprovalRequestMessage = {
   customType: typeof APPROVAL_REQUEST_ENTRY_TYPE;
   content: string;
   display: true;
-  details: { toolCallId: string };
+  details: { toolCallId: string; toolName?: string; reason?: string; desktopOnly?: boolean };
   timestamp: number;
 };
 
 export type ProjectedApprovalResolutionMessage = {
   role: 'custom';
   customType: typeof APPROVAL_RESOLUTION_ENTRY_TYPE;
-  content: 'approved' | 'rejected';
+  content: ToolApproval;
   display: true;
   details: {
     toolCallId: string;
+    outcome: ToolApproval;
     decision: 'approved' | 'rejected';
     reason?: string;
     stopped?: boolean;
@@ -213,14 +216,16 @@ export type ToolResultRecordInput = {
 export type ApprovalRequestRecordInput = {
   toolCallId: string;
   prompt: string;
+  toolName?: string;
+  reason?: string;
+  desktopOnly?: boolean;
   timestamp?: number;
 };
 
 export type ApprovalResolutionRecordInput = {
   toolCallId: string;
-  decision: 'approved' | 'rejected';
+  outcome: ToolApproval;
   reason?: string;
-  stopped?: boolean;
   actorId?: string;
   timestamp?: number;
 };
@@ -726,7 +731,12 @@ export class RunLogProjector {
         customType: APPROVAL_REQUEST_ENTRY_TYPE,
         content: input.prompt,
         display: true,
-        details: { toolCallId: input.toolCallId },
+        details: {
+          toolCallId: input.toolCallId,
+          ...(input.toolName ? { toolName: input.toolName } : {}),
+          ...(input.reason ? { reason: input.reason } : {}),
+          ...(input.desktopOnly !== undefined ? { desktopOnly: input.desktopOnly } : {}),
+        },
         timestamp: ts,
       },
     };
@@ -746,13 +756,15 @@ export class RunLogProjector {
       message: {
         role: 'custom',
         customType: APPROVAL_RESOLUTION_ENTRY_TYPE,
-        content: input.decision,
+        content: input.outcome,
         display: true,
         details: {
           toolCallId: input.toolCallId,
-          decision: input.decision,
+          outcome: input.outcome,
+          // `@agentic-kit/run-log` and `run-log-gate` accept only approved/rejected here.
+          decision: input.outcome === 'approved' ? 'approved' : 'rejected',
           ...(input.reason !== undefined ? { reason: input.reason } : {}),
-          ...(input.stopped !== undefined ? { stopped: input.stopped } : {}),
+          ...(input.outcome === 'stopped' ? { stopped: true } : {}),
           ...(input.actorId !== undefined ? { actorId: input.actorId } : {}),
         },
         timestamp: ts,
@@ -1068,6 +1080,9 @@ export function createTurnProjectorCallbacks(
       projector.recordApprovalRequest({
         toolCallId,
         prompt: formatApprovalPrompt(req),
+        toolName: req.toolName,
+        reason: req.description,
+        desktopOnly: req.desktopOnly ?? isDesktopOnlyTool(req.toolName),
         timestamp: now(),
       });
 
@@ -1077,9 +1092,8 @@ export function createTurnProjectorCallbacks(
 
       projector.recordApprovalResolution({
         toolCallId,
-        decision: decision.approved ? 'approved' : 'rejected',
+        outcome: decision.stopped ? 'stopped' : decision.approved ? 'approved' : 'rejected',
         ...(decision.reason !== undefined ? { reason: decision.reason } : {}),
-        ...(decision.stopped !== undefined ? { stopped: decision.stopped } : {}),
         ...(opts.actorId !== undefined ? { actorId: opts.actorId } : {}),
         timestamp: now(),
       });

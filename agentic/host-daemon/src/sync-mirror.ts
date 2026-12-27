@@ -423,6 +423,9 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
         projector.recordApprovalRequest({
           toolCallId,
           prompt: formatApprovalPrompt(item.approval),
+          toolName: item.approval.tool,
+          reason: item.approval.message || item.approval.title,
+          desktopOnly: item.approval.desktopOnly,
           timestamp: item.approval.createdAt,
         });
         continue;
@@ -434,11 +437,12 @@ export function createRunLogSyncMirror(opts: RunLogSyncMirrorOptions): RunLogSyn
           state.setNextEntryId(`${snapshot.chat.id}:ap-res:${item.tool.id}`);
           projector.recordApprovalResolution({
             toolCallId: item.tool.id,
-            decision:
-              item.tool.status === 'denied' || item.tool.status === 'aborted'
-                ? 'rejected'
-                : 'approved',
-            ...(item.tool.status === 'aborted' ? { stopped: true } : {}),
+            outcome:
+              item.tool.status === 'aborted'
+                ? 'stopped'
+                : item.tool.status === 'denied'
+                  ? 'rejected'
+                  : 'approved',
             timestamp: item.tool.endedAt ?? snapshot.chat.updatedAt,
           });
         }
