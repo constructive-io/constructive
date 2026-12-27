@@ -1,10 +1,6 @@
-import './types'; // for Request type
-
 import { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
-import { createHash, timingSafeEqual } from 'crypto';
-import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { graphileCache } from 'graphile-cache';
 import { clearStorageModuleCache } from 'graphile-presigned-url-plugin';
 
@@ -17,67 +13,7 @@ import {
 } from './cache-generation';
 import { activeRoutingPool } from './routing';
 
-
 const log = new Logger('flush');
-
-const bearerToken = (req: Request): string | null => {
-  const header = req.get('authorization');
-  if (!header) return null;
-  const [scheme, ...rest] = header.trim().split(/\s+/);
-  if (scheme.toLowerCase() !== 'bearer' || rest.length !== 1) return null;
-  return rest[0];
-};
-
-// Compare digests rather than the tokens themselves: timingSafeEqual requires
-// equal lengths, and digests are equal-length whatever the caller presents.
-const tokensMatch = (presented: string, expected: string): boolean =>
-  timingSafeEqual(
-    createHash('sha256').update(presented).digest(),
-    createHash('sha256').update(expected).digest()
-  );
-
-/**
- * `/flush` drops the routing and schema caches for the request's service key,
- * so it is a control-plane operation: it needs the flush secret, not a tenant
- * session. Without a configured secret there is no way to authenticate the
- * caller, so the route stays closed.
- */
-export const createFlushMiddleware = (
-  opts: ConstructiveOptions
-): RequestHandler => {
-  const expected = opts.api?.flushToken;
-
-  return async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    if (req.url !== '/flush') {
-      return next();
-    }
-
-    if (!expected) {
-      log.warn('[flush] rejected: no api.flushToken configured');
-      res.status(404).send('Not Found');
-      return;
-    }
-
-    const presented = bearerToken(req);
-    if (!presented || !tokensMatch(presented, expected)) {
-      log.warn('[flush] rejected: invalid or missing bearer token');
-      res.status(401).send('Unauthorized');
-      return;
-    }
-
-    const databaseId = req.databaseId ?? req.api?.databaseId;
-    if (databaseId) {
-      clearStorageModuleCache(databaseId);
-      invalidateApiSettings(databaseId);
-    }
-    evictServiceKey((req as any).svc_key);
-    res.status(200).send('OK');
-  };
-};
 
 // NOTIFY is not replayed after a disconnect. Re-subscribing must invalidate
 // every service, including hosts deleted while the listener was unavailable.

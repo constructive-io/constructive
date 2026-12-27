@@ -150,17 +150,6 @@ export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
   });
 
   app.use(async (req: Request, res: Response, next: NextFunction) => {
-    if (req.urlDomains?.subdomains.length === 2 && req.url === '/flush') {
-      const [schemaName, dbName] = req.urlDomains.subdomains;
-      const key = `${dbName}.${schemaName}`;
-      graphileCache.delete(key);
-      res.status(200).send('OK');
-      return;
-    }
-    return next();
-  });
-
-  app.use(async (req: Request, res: Response, next: NextFunction) => {
     if (req.urlDomains?.subdomains.length === 0) {
       try {
         const rootPgPool = getPgPool(
