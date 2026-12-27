@@ -235,6 +235,31 @@ describe('host turn recovery', () => {
     expect(prompts).toEqual(['Make a list', 'Make a list\n\nUse bullets']);
   });
 
+  it.each([
+    ['world', 'world!'],
+    ['', 'world!'],
+    ['world!', ''],
+  ])('preserves text streamed before retry when the next attempt streams %j and returns %j',
+    async (delta, finalText) => {
+      let attempts = 0;
+      const engine = start(async ({ callbacks }) => {
+        if (++attempts === 1) {
+          callbacks.onTextDelta('Hello ');
+          throw new Error('ECONNRESET');
+        }
+        if (delta) callbacks.onTextDelta(delta);
+        return { finalText };
+      }, { turnRetry: { initialMs: 1, maxMs: 1 } });
+      const chat = await engine.createChat({ workspaceId: 'ws' });
+      const { turnId } = await engine.prompt(chat.id, { text: 'Say hello' });
+      await ended(engine, chat.id, turnId);
+
+      expect(attempts).toBe(2);
+      expect((await engine.getChatSnapshot(chat.id))?.messages.filter(({ role }) => role === 'assistant'))
+        .toEqual([expect.objectContaining({ text: 'Hello world!' })]);
+    },
+  );
+
   it('interrupts a long retry wait immediately without attempting the turn again', async () => {
     const handler = jest.fn(async () => { throw new Error('ECONNRESET'); });
     const engine = start(handler, { turnRetry: { initialMs: 60_000 } });

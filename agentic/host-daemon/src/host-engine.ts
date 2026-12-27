@@ -1136,7 +1136,9 @@ export class HostEngine implements HostController {
 
       try {
         let result: Awaited<ReturnType<HarnessSession['runTurn']>>;
+        let attemptTextStart = 0;
         for (let attempt = 0; ; attempt++) {
+          attemptTextStart = accumulatedText.length;
           try {
             result = await runAttempt();
             break;
@@ -1164,7 +1166,9 @@ export class HostEngine implements HostController {
         }
 
         if (this.disposed) return;
-        const finalText = result.finalText || accumulatedText;
+        const finalText = result.finalText
+          ? accumulatedText.slice(0, attemptTextStart) + result.finalText
+          : accumulatedText;
         const finalThinking = result.finalThinking ?? (accumulatedThinking || undefined);
         if (finalText || finalThinking) {
           const assistantMsg: HostMessage = {
