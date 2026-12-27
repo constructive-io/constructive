@@ -37,7 +37,7 @@ export type ScanSkillsDirOptions = {
   containmentRoot?: string;
   allowExternalRoot?: (realPath: string) => boolean;
   loadAssets?: boolean;
-  includeAllAssets?: boolean;
+  bundledAssets?: boolean;
   rootsOnly?: boolean;
   recoverMissingName?: boolean;
 };
@@ -50,7 +50,7 @@ export type ScannedSkillsResult = {
 
 export function scanSkillsDirectory({
   dir, sourceName, containmentRoot = dir, allowExternalRoot,
-  loadAssets = true, includeAllAssets = false, rootsOnly = false, recoverMissingName = true
+  loadAssets = true, bundledAssets = false, rootsOnly = false, recoverMissingName = true
 }: ScanSkillsDirOptions): ScannedSkillsResult {
   const skills: LocatedSkill[] = [];
   const diagnostics: SkillDiagnostic[] = [];
@@ -117,7 +117,7 @@ export function scanSkillsDirectory({
         const files: SkillFile[] = [{ relPath: 'SKILL.md', contents: raw }];
         if (loadAssets) {
           const assets = skillResourceEntries(real, {
-            includeAllAssets,
+            bundledAssets,
             onEscape: (file) => report('validation', file, 'Asset escapes its skill directory', parsed.data.name)
           });
           for (const { relative, physical } of assets) {
@@ -164,7 +164,7 @@ export class DirectorySkillSource implements SkillSource {
       throw new Error(`Skill source directory not found: ${this.dir}`);
     }
     const { skills, diagnostics } = scanSkillsDirectory({
-      dir: this.dir, sourceName: this.name, recoverMissingName: false, includeAllAssets: true
+      dir: this.dir, sourceName: this.name, recoverMissingName: false, bundledAssets: true
     });
     const failure = diagnostics.find((diagnostic) => diagnostic.kind === 'parse-error' || diagnostic.kind === 'io-error');
     if (failure) throw new Error(`Skill ${failure.path}: ${failure.message}`);

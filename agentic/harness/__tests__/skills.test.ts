@@ -148,21 +148,26 @@ describe('overlay resolution + materialization', () => {
     expect(fs.readdirSync(overlay)).toEqual([]);
   });
 
-  it('preserves bundled assets when syncing a directory source', async () => {
+  it('syncs bundled assets but skips installed dependencies', async () => {
     const files = {
       '.config': 'hidden',
       'build/runtime.js': 'build',
       'dist/index.js': 'dist',
-      'node_modules/example/data.txt': 'dependency',
       'a/b/c/d/e/reference.md': 'deep'
     };
     const source = path.join(tmp, 'source');
-    makeSkillDir(source, 'example', 'instructions', files);
+    makeSkillDir(source, 'example', 'instructions', {
+      ...files,
+      'node_modules/.pnpm/package/node_modules/package/index.js': 'installed dependency',
+      'build/node_modules/example/data.txt': 'nested dependency'
+    });
     const target = path.join(tmp, 'synced');
     await materializeSkillsAtomically(target, await new DirectorySkillSource('source', source).load());
     for (const [relative, contents] of Object.entries(files)) {
       expect(fs.readFileSync(path.join(target, 'example', relative), 'utf8')).toBe(contents);
     }
+    expect(fs.existsSync(path.join(target, 'example', 'node_modules'))).toBe(false);
+    expect(fs.existsSync(path.join(target, 'example', 'build', 'node_modules'))).toBe(false);
     const [skill] = scanSkillsDirectory({ dir: source, sourceName: 'local' }).skills;
     expect(activateSkill(skill).resourceCount).toBe(0);
   });

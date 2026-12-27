@@ -23,9 +23,9 @@ export function isBinaryBuffer(contents: Buffer): boolean {
 
 export function* skillResourceEntries(
   baseDir: string,
-  { onEscape, includeAllAssets = false }: {
+  { onEscape, bundledAssets = false }: {
     onEscape?: (entry: string) => void;
-    includeAllAssets?: boolean;
+    bundledAssets?: boolean;
   } = {}
 ): Generator<{ relative: string; physical: string }> {
   const root = fs.realpathSync(baseDir);
@@ -33,10 +33,10 @@ export function* skillResourceEntries(
     relative: string;
     physical: string;
   }> {
-    if (!includeAllAssets && depth > 4) return;
+    if (!bundledAssets && depth > 4) return;
     for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const relative = prefix + entry.name;
-      if (relative === 'SKILL.md' || (!includeAllAssets && ignoredSkillEntry(entry.name))) continue;
+      if (relative === 'SKILL.md' || entry.name === 'node_modules' || (!bundledAssets && ignoredSkillEntry(entry.name))) continue;
       const full = path.join(folder, entry.name);
       const stat = fs.statSync(full, { throwIfNoEntry: false });
       if (!stat) continue;
