@@ -292,6 +292,19 @@ describe('resolveProjectContext sources', () => {
     expect(resolved.context?.authEndpoint).toBe(PUBLISHED_AUTH_ENDPOINT);
   });
 
+  it('refreshes cached endpoints when the same database publishes HTTPS after binding', async () => {
+    writeBinding(dir, { database: { id: DATABASE, name: 'myapp' } });
+    useApp('http://records.example.test/graphql');
+    MOCK_PUBLISHED.set(DATABASE, publishedApiRows('https://records.example.test/graphql'));
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context?.dataEndpoint).toBe('https://records.example.test/graphql');
+    const projectId = JSON.parse(readFileSync(path.join(dir, '.constructive', 'project.json'), 'utf8')).id as string;
+    const refreshed = memoryProjectStore().getProject(projectId)?.apis.find((entry) => entry.network === 'localnet');
+    expect(refreshed?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('https://records.example.test/graphql');
+  });
+
   it('refuses a first-label sibling the backend did not publish as the app endpoint', async () => {
     writeBinding(dir, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'myapp' } });
     useApp('http://storage-myapp.localhost:3000/graphql');
