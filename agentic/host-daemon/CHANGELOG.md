@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.2](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.5.1...@constructive-db/host-daemon@0.5.2) (2026-12-27)
+
+### Bug Fixes
+
+- **host-daemon:** restore Desktop parity for approvals, guard rules and model switching ([#2312](https://github.com/constructive-io/constructive/issues/2312)) ([5add1fb](https://github.com/constructive-io/constructive/commit/5add1fb71ff043d0a3be323348b44a1b837c3827))
+
 ## [0.5.1](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.5.0...@constructive-db/host-daemon@0.5.1) (2026-12-27)
 
 ### Bug Fixes
