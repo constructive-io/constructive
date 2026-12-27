@@ -23,7 +23,7 @@ import type {
   HostWorkspace,
 } from '@constructive-db/machine-client';
 
-import type { PermissionMode } from './contracts.js';
+import type { HarnessId, PermissionMode } from './contracts.js';
 
 export type {
   FsDirEntry,
@@ -88,7 +88,12 @@ export interface HostController {
   ): Promise<{ resolved: boolean; reason?: string }>;
 
   listModels(): Promise<HostModelInfo[]>;
-  setModel(chatId: string, provider: string, id: string): Promise<{ ok: boolean }>;
+  setModel(
+    chatId: string,
+    provider: string,
+    id: string,
+    harness?: HarnessId,
+  ): Promise<{ ok: boolean }>;
   setThinkingLevel(chatId: string, level: string): Promise<{ ok: boolean }>;
   getDefaultPermissionMode(): Promise<PermissionMode>;
   setDefaultPermissionMode(mode: PermissionMode): Promise<{ permissionMode: PermissionMode }>;

@@ -1297,11 +1297,16 @@ export class HostEngine implements HostController {
     return all;
   }
 
-  async setModel(chatId: string, provider: string, id: string): Promise<{ ok: boolean }> {
+  async setModel(
+    chatId: string,
+    provider: string,
+    id: string,
+    explicitHarness?: HarnessId,
+  ): Promise<{ ok: boolean }> {
     const record = this.requireChat(chatId);
     record.summary.model = { provider, id };
     record.summary.updatedAt = Date.now();
-    const nextHarness = harnessFromProvider(provider);
+    const nextHarness = explicitHarness ?? harnessFromProvider(provider);
     if (this.resolveHarnessById(nextHarness) && record.summary.harness !== nextHarness) {
       record.summary.harness = nextHarness;
       if (!isExternalHarness(nextHarness)) {
@@ -1319,7 +1324,10 @@ export class HostEngine implements HostController {
         this.mcpRegistry?.unregisterChat(chatId);
       }
     }
-    await record.session?.setModel?.(provider, id);
+    const chatHarness = explicitHarness ?? record.summary.harness;
+    if (!record.sessionHarness || record.sessionHarness === chatHarness) {
+      await record.session?.setModel?.(provider, id);
+    }
     this.saveState();
     this.events.append({ kind: 'chat_updated', chat: { ...record.summary } });
     return { ok: true };

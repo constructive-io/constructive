@@ -150,7 +150,7 @@ export type CodexDriverConfig = {
   onStderr?: (chunk: string) => void;
 };
 
-type CodexApprovalPolicy = 'on-request' | 'never';
+type CodexApprovalPolicy = 'untrusted' | 'on-request' | 'never';
 type CodexSandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access';
 type CodexSandboxPolicy =
   | { type: 'dangerFullAccess' }
@@ -227,7 +227,7 @@ function mapCodexPermissionMode(
     };
   }
   return {
-    approvalPolicy: 'on-request',
+    approvalPolicy: mode === 'ask' ? 'untrusted' : 'on-request',
     sandbox: 'workspace-write',
     sandboxPolicy: {
       type: 'workspaceWrite',

@@ -14,7 +14,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 
-import type { PermissionMode } from './contracts.js';
+import { isHarnessId, type PermissionMode } from './contracts.js';
 import { assertPermissionMode } from './permission-mode.js';
 import type { HostApprovalDecision, HostController, HostEvent, PromptInput } from './types.js';
 import { WorkspacePathError } from './workspace-ops.js';
@@ -474,7 +474,8 @@ export async function startHostHttpServer(options: HostHttpServerOptions): Promi
           if (typeof body.provider !== 'string' || typeof body.id !== 'string') {
             throw new HttpError(400, 'provider and id are required');
           }
-          sendJson(res, 200, await controller.setModel(chatId, body.provider, body.id));
+          const harness = isHarnessId(body.harness) ? body.harness : undefined;
+          sendJson(res, 200, await controller.setModel(chatId, body.provider, body.id, harness));
           return;
         }
         if (action === 'thinking') {

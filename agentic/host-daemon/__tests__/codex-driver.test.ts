@@ -1093,7 +1093,7 @@ describe('CodexDriver', () => {
     assert.ok(hermeticStatus.models.length >= 3);
   });
 
-  it('preserves on-request approval in ask mode and separates consecutive agentMessage items', async () => {
+  it('maps ask mode to untrusted approvalPolicy and separates consecutive agentMessage items', async () => {
     await withCodexSession(
       'full_flow',
       { chatId: 'chat-ask-and-sep', permissionMode: 'ask' },
@@ -1101,7 +1101,7 @@ describe('CodexDriver', () => {
         const state = await inspectCodexState<{
           threadStartCalls: Array<{ approvalPolicy: string; sandbox: string }>;
         }>(session);
-        assert.equal(state.threadStartCalls[0].approvalPolicy, 'on-request');
+        assert.equal(state.threadStartCalls[0].approvalPolicy, 'untrusted');
         assert.equal(state.threadStartCalls[0].sandbox, 'workspace-write');
 
         const { result, rec } = await runRecordedTurn(session, 'TEST_MULTI_AGENT_MESSAGES', {
