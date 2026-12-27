@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.27.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.26.2...@agentic-kit/harness@0.27.0) (2026-12-27)
+
+### Features
+
+- **agentic:** upstream Desktop skills and Fast App orchestration into harness and fast-app ([#2308](https://github.com/constructive-io/constructive/issues/2308)) ([effad96](https://github.com/constructive-io/constructive/commit/effad96cefbf7c85c5be09564ece33bbf5c49f0c))
+
 ## [0.26.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/harness@0.26.1...@agentic-kit/harness@0.26.2) (2026-12-26)
 
 **Note:** Version bump only for package @agentic-kit/harness

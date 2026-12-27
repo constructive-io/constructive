@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.24.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-explorer@5.24.2...@constructive-io/graphql-explorer@5.24.3) (2026-12-27)
+
+### Bug Fixes
+
+- **graphql:** remove /flush endpoints and API_FLUSH_TOKEN ([#2306](https://github.com/constructive-io/constructive/issues/2306)) ([0a8ed67](https://github.com/constructive-io/constructive/commit/0a8ed67d58df3054ee00b0aa689e671556da692c))
+
 ## [5.24.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-explorer@5.24.1...@constructive-io/graphql-explorer@5.24.2) (2026-12-26)
 
 **Note:** Version bump only for package @constructive-io/graphql-explorer

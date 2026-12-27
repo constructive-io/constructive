@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.9.0...@agentic-kit/fast-app@0.10.0) (2026-12-27)
+
+### Features
+
+- **agentic:** upstream Desktop skills and Fast App orchestration into harness and fast-app ([#2308](https://github.com/constructive-io/constructive/issues/2308)) ([effad96](https://github.com/constructive-io/constructive/commit/effad96cefbf7c85c5be09564ece33bbf5c49f0c))
+
 # [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.8.1...@agentic-kit/fast-app@0.9.0) (2026-12-26)
 
 ### Bug Fixes

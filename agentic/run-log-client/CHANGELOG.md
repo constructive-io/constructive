@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.8.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log-client@0.8.0...@agentic-kit/run-log-client@0.8.1) (2026-12-27)
+
+**Note:** Version bump only for package @agentic-kit/run-log-client
+
 # [0.8.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log-client@0.7.1...@agentic-kit/run-log-client@0.8.0) (2026-12-26)
 
 ### Features

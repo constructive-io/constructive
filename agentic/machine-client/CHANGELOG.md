@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-client@0.3.1...@constructive-db/machine-client@0.4.0) (2026-12-27)
+
+### Features
+
+- **agentic:** converge Desktop host-daemon, harness drivers, and tunnel client ([#2309](https://github.com/constructive-io/constructive/issues/2309)) ([b6bdb7e](https://github.com/constructive-io/constructive/commit/b6bdb7ea8b3b06191e7ff64ef1e260bfe6a305f2))
+
 ## [0.3.1](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-client@0.3.0...@constructive-db/machine-client@0.3.1) (2026-12-25)
 
 **Note:** Version bump only for package @constructive-db/machine-client

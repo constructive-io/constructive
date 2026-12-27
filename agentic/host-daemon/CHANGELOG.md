@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.4.0...@constructive-db/host-daemon@0.5.0) (2026-12-27)
+
+### Features
+
+- **agentic:** converge Desktop host-daemon, harness drivers, and tunnel client ([#2309](https://github.com/constructive-io/constructive/issues/2309)) ([b6bdb7e](https://github.com/constructive-io/constructive/commit/b6bdb7ea8b3b06191e7ff64ef1e260bfe6a305f2))
+
 # [0.4.0](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.3.1...@constructive-db/host-daemon@0.4.0) (2026-12-26)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.48.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.48.0...@constructive-io/graphql-server@5.48.1) (2026-12-27)
+
+### Bug Fixes
+
+- **graphql:** remove /flush endpoints and API_FLUSH_TOKEN ([#2306](https://github.com/constructive-io/constructive/issues/2306)) ([0a8ed67](https://github.com/constructive-io/constructive/commit/0a8ed67d58df3054ee00b0aa689e671556da692c))
+
 # [5.48.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.47.1...@constructive-io/graphql-server@5.48.0) (2026-12-26)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.30.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.29.0...@constructive-io/sdk@1.30.0) (2026-12-27)
+
+### Features
+
+- **tabular-import,sdk:** upstream workbook/import-choice helpers and storage artifact models ([#2307](https://github.com/constructive-io/constructive/issues/2307)) ([12bb780](https://github.com/constructive-io/constructive/commit/12bb780d4da151e22a9f089cfea8deed678c5675))
+
 # [1.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.28.1...@constructive-io/sdk@1.29.0) (2026-12-26)
 
 ### Features
