@@ -1177,6 +1177,8 @@ export class HostEngine implements HostController {
           };
           record.messages.push(assistantMsg);
           record.summary.lastMessagePreview = finalText.slice(0, 120);
+          record.pendingTurns = record.pendingTurns.filter((turn) => turn !== pending);
+          this.saveState();
           this.events.append({
             kind: 'assistant_message',
             chatId,

@@ -163,6 +163,26 @@ describe('host turn recovery', () => {
       .chats[0].pendingTurns).toBeUndefined();
   });
 
+  it('checkpoints completion before publishing the assistant message', async () => {
+    const engine = start(async () => ({ finalText: 'Done' }));
+    const chat = await engine.createChat({ workspaceId: 'ws' });
+    let checkpoint: string | undefined;
+    const unsubscribe = engine.events.subscribe(({ payload }) => {
+      if (payload.kind === 'assistant_message' && payload.chatId === chat.id) {
+        checkpoint = fs.readFileSync(path.join(stateDir, 'host-state.json'), 'utf8');
+      }
+    });
+    const { turnId } = await engine.prompt(chat.id, { text: 'Finish this turn' });
+    await ended(engine, chat.id, turnId);
+    unsubscribe();
+
+    const savedChat = JSON.parse(checkpoint ?? 'null')?.chats[0];
+    expect(savedChat?.messages).toContainEqual(expect.objectContaining({
+      role: 'assistant', text: 'Done',
+    }));
+    expect(savedChat?.pendingTurns).toBeUndefined();
+  });
+
   it('settles a tool left running in the checkpoint as aborted, even if the retry reuses its ID', async () => {
     let started = false;
     const tool = { id: 'tool-1', name: 'inspect', input: {} };
