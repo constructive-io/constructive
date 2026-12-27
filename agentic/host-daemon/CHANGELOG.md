@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.1](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.5.0...@constructive-db/host-daemon@0.5.1) (2026-12-27)
+
+### Bug Fixes
+
+- **agentic:** match Desktop host-daemon prompt and session metadata ([#2311](https://github.com/constructive-io/constructive/issues/2311)) ([007b655](https://github.com/constructive-io/constructive/commit/007b6559c5d4e7728a8ce0b9e029afe5585eb12d))
+
 # [0.5.0](https://github.com/constructive-io/constructive/compare/@constructive-db/host-daemon@0.4.0...@constructive-db/host-daemon@0.5.0) (2026-12-27)
 
 ### Features
