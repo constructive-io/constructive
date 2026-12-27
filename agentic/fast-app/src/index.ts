@@ -103,6 +103,7 @@ export type {
   DeployStaticAppOptions,
   DeployStaticAppResult,
   LiveCheckResult,
+  PrepareStaticDeployOptions,
   PutRouteFile,
   SignupCheckResult,
   SiteRow,
@@ -127,7 +128,9 @@ export {
   fetchSiteId,
   fetchSiteOrigin,
   fetchSiteWithConfig,
+  findStaticBuildOutput,
   makeSiteName,
+  prepareStaticDeploy,
   probeCorsPreflight,
   probeCorsPreflights,
   probeLiveSite,
@@ -250,12 +253,15 @@ export {
 } from './origins';
 export type {
   AppEndpointsConfig,
+  AppProvisionNameDecision,
+  AppProvisionRequest,
   AppSchemaOptions,
   BuildStepState,
   FastAppBuildRecord,
   GenerateAppOptions,
   GenerateAppResult,
   PlanAppResult,
+  ProvisionAppDatabaseOptions,
   ResolvedAppPlan,
   RouteHttpCheck,
   SchemaExpectation,
@@ -275,6 +281,7 @@ export {
   PROJECT_BUILD_FILE,
   PROJECT_CONSTRUCTIVE_DIR,
   PROJECT_LOCK_FILE,
+  provisionAppDatabase,
   readAppSpecFile,
   readBuildRecord,
   resolveAppPlan,
@@ -285,6 +292,7 @@ export {
   writeBuildRecord
 } from './pipeline';
 export type {
+  AppSeedPipelineOptions,
   FindSkippedSeedTablesInput,
   LandedRows,
   RunSeedStepInput,
@@ -300,8 +308,10 @@ export {
   countDocument,
   countRows,
   findSkippedSeedTables,
+  mergeSeedRows,
   parseCounts,
   pendingSeedRowCount,
+  runAppSeedPipeline,
   runSeed,
   runSeedStep,
   skippedSeedText

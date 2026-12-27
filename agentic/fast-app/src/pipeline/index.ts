@@ -31,6 +31,12 @@ export {
   writeBuildRecord
 } from './project';
 export {
+  type AppProvisionNameDecision,
+  type AppProvisionRequest,
+  provisionAppDatabase,
+  type ProvisionAppDatabaseOptions
+} from './provision';
+export {
   applyAppSchema,
   type AppSchemaOptions,
   type SchemaExpectation,
