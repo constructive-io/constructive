@@ -6,8 +6,10 @@ import {
   countDocument,
   countRows,
   findSkippedSeedTables,
+  mergeSeedRows,
   parseCounts,
   pendingSeedRowCount,
+  runAppSeedPipeline,
   runSeed,
   runSeedStep,
   skippedSeedText
@@ -63,6 +65,50 @@ const SPEC: AppSpec = {
     ]
   }
 };
+
+describe('post-build seed pipeline', () => {
+  it('keeps landed seed rows as a prefix whether the request is a full list or only the tail', () => {
+    const existing = { projects: [{ title: 'Alpha', priority: 1 }], tasks: [{ name: 'Spec' }] };
+    const full = [{ priority: 1, title: 'Alpha' }, { title: 'Beta' }];
+    expect(mergeSeedRows(existing, { projects: full })).toEqual({ ...existing, projects: full });
+    expect(mergeSeedRows(existing, { projects: [{ title: 'Beta' }], tasks: [] }))
+      .toEqual({ ...existing, projects: full });
+  });
+
+  it('checkpoints the result before preview, verifies, then commits', async () => {
+    const events: string[] = [];
+    const result = await runAppSeedPipeline({
+      prepare: async () => ({
+        context: 'owner', seed: { spec: { ...SPEC, seed: {} }, tables: META, session: SESSION }
+      }),
+      afterSeed: async (context, seed) => { events.push(`seed:${context}:${seed?.inserted}`); },
+      startPreview: async () => { events.push('preview'); return 'preview URL'; },
+      verify: async (context, preview) => {
+        events.push(`verify:${context}:${preview}`);
+        return 'verified';
+      },
+      commit: async () => { events.push('commit'); return 'commit id'; }
+    });
+    expect(events).toEqual(['seed:owner:0', 'preview', 'verify:owner:preview URL', 'commit']);
+    expect(result).toMatchObject({
+      seed: { inserted: 0 }, preview: 'preview URL', verification: 'verified', commit: 'commit id'
+    });
+  });
+
+  it('allows sign-in without seed data but never commits a failed verification', async () => {
+    const afterSeed = jest.fn(async () => {});
+    const commit = jest.fn(async () => {});
+    await expect(runAppSeedPipeline({
+      prepare: async () => ({ context: 'owner', seed: null }),
+      afterSeed,
+      startPreview: async () => 'preview URL',
+      verify: async () => { throw new Error('verification failed'); },
+      commit
+    })).rejects.toThrow('verification failed');
+    expect(afterSeed).toHaveBeenCalledWith('owner', null, undefined);
+    expect(commit).not.toHaveBeenCalled();
+  });
+});
 
 describe('seed-empty helpers', () => {
   it('builds a batched totalCount query and parses counts including rejected aliases', () => {

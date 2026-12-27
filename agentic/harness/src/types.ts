@@ -1,3 +1,5 @@
+import type { SkillMetadata } from './skills/frontmatter';
+
 /**
  * Host-neutral contracts for the Constructive harness.
  *
@@ -10,11 +12,11 @@
 export interface SkillFile {
   /** Path relative to the skill directory, e.g. `SKILL.md` or `references/topic.md`. */
   relPath: string;
-  contents: string;
+  contents: string | Buffer;
 }
 
 /** A resolved skill: parsed identity plus every file it ships. */
-export interface HarnessSkill {
+export interface HarnessSkill extends SkillMetadata {
   name: string;
   description: string;
   /** Skill names this skill depends on (frontmatter `requires:`). */

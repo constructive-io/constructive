@@ -49,3 +49,4 @@ export {
   type SmokeDeployedSiteOptions,
   type SmokeDeployedSiteResult
 } from './smoke';
+export { findStaticBuildOutput, prepareStaticDeploy, type PrepareStaticDeployOptions } from './static-build';

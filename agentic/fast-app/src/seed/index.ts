@@ -1,3 +1,4 @@
+export { type AppSeedPipelineOptions, mergeSeedRows, runAppSeedPipeline } from './pipeline';
 export type {
   LandedRows,
   SeededIds,

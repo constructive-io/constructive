@@ -59,6 +59,32 @@ it('stops later mutations and skips polling when a mutation rejects', async () =
   expect(readMeta).not.toHaveBeenCalled();
 });
 
+it('checkpoints failed schema mutations without polling metadata', async () => {
+  const error = new Error('mutation rejected');
+  const onApplied = jest.fn(async () => {});
+  const readMeta = jest.fn();
+  await expect(applyAppSchema({
+    calls: [{ tool: 'delete_table', params: { table_name: 'obsolete' } }],
+    apply: async () => { throw error; },
+    onApplied,
+    readMeta
+  })).rejects.toBe(error);
+  expect(onApplied).toHaveBeenCalledWith({ ok: false, error }, undefined);
+  expect(readMeta).not.toHaveBeenCalled();
+});
+
+it('applies the initial blueprint before a delta and checkpoints before polling the API', async () => {
+  const events: string[] = [];
+  await applyAppSchema({
+    calls: [{ tool: 'delete_table', params: { table_name: 'obsolete' } }],
+    applyInitial: async () => { events.push('initial'); },
+    apply: async () => { events.push('mutation'); },
+    onApplied: async ({ ok }) => { events.push(`checkpoint:${ok}`); },
+    readMeta: async () => { events.push('poll'); return []; }
+  });
+  expect(events).toEqual(['initial', 'mutation', 'checkpoint:true', 'poll']);
+});
+
 it('reports unmet metadata at the deadline without replaying mutations', async () => {
   const call: DeltaCall = { tool: 'delete_table', params: { table_name: 'projects' } };
   const apply = jest.fn(async () => {});

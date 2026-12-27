@@ -16,6 +16,7 @@ import { authSiteApi } from './auth-site-gql';
 import { type CorsPreflightResult, probeCorsPreflights } from './cors';
 import { deploySiteByRoute, isBucketNotReconciledError, type PutRouteFile } from './route-upload';
 import { makeSiteName } from './site-name';
+import { isReservedStaticPath } from './static-build';
 
 export type DeployStaticAppOptions = {
   /** Static output directory (typically `<cwd>/packages/app/out`). */
@@ -227,8 +228,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     bearer: options.ownerBearer,
     signal: options.signal
   });
-  const ignore = (logicalPath: string) =>
-    logicalPath === '.well-known' || logicalPath.startsWith('.well-known/');
+  const ignore = isReservedStaticPath;
 
   const casSupported = await supportsCasSiteReleases(apiClient);
   let deploy: DeploySiteResult;
