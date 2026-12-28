@@ -34,7 +34,7 @@
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "makage": "^0.8.0",
-    "pgsql-parser": "^18.4.10"
+    "pgsql-parser": "^18.4.12"
   },
   "keywords": [
     "csv",
@@ -48,6 +48,6 @@
     "csv-parser": "^3.2.1",
     "inquirerer": "^4.9.8",
     "js-yaml": "^4.1.0",
-    "pgsql-deparser": "^18.5.10"
+    "pgsql-deparser": "^18.5.12"
   }
 }

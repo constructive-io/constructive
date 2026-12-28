@@ -68,8 +68,8 @@
     "libpg-query": "^18.3.0",
     "pg": "^8.21.0",
     "pg-env": "workspace:^",
-    "pgsql-deparser": "^18.5.10",
-    "pgsql-parser": "^18.4.10",
+    "pgsql-deparser": "^18.5.12",
+    "pgsql-parser": "^18.4.12",
     "yanse": "^0.2.2"
   },
   "peerDependencies": {
