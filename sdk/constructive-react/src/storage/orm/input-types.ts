@@ -2604,6 +2604,16 @@ export interface UploadPlatformFileBulkInput {
   /** Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given. */
   isPublic?: boolean;
 }
+export interface UploadPlatformSiteFileBulkInput {
+  checkOnly?: boolean;
+  files: UploadPlatformSiteFileInput[];
+  siteId: string;
+}
+export interface UploadSiteFileBulkInput {
+  checkOnly?: boolean;
+  files: UploadSiteFileInput[];
+  siteId: string;
+}
 /** A filter to be used against many `Bucket` object types. All fields are combined with a logical ‘and.’ */
 export interface BucketToManyBucketFilter {
   /** Filters to entities where every related entity matches. */
@@ -3021,6 +3031,20 @@ export interface UploadPlatformFileBulkFileInput {
   /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
+  size: number;
+}
+export interface UploadPlatformSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  route?: string;
+  size: number;
+}
+export interface UploadSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  route?: string;
   size: number;
 }
 /** A filter to be used against `Bucket` object types. All fields are combined with a logical ‘and.’ */
@@ -4064,6 +4088,22 @@ export type UploadPlatformFileBulkPayloadSelect = {
     select: UploadPlatformFileBulkFilePayloadSelect;
   };
 };
+export interface PlatformSiteFileUploadPayload {
+  files?: PlatformSiteFileUploadResult[] | null;
+}
+export type PlatformSiteFileUploadPayloadSelect = {
+  files?: {
+    select: PlatformSiteFileUploadResultSelect;
+  };
+};
+export interface SiteFileUploadPayload {
+  files?: SiteFileUploadResult[] | null;
+}
+export type SiteFileUploadPayloadSelect = {
+  files?: {
+    select: SiteFileUploadResultSelect;
+  };
+};
 export interface CreateBucketPayload {
   /** The `Bucket` that was created by this mutation. */
   bucket?: Bucket | null;
@@ -4421,6 +4461,50 @@ export type UploadPlatformFileBulkFilePayloadSelect = {
   file?: boolean;
   fileId?: boolean;
   key?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface PlatformSiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  file?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type PlatformSiteFileUploadResultSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  pending?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface SiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  file?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type SiteFileUploadResultSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  pending?: boolean;
   uploadHeaders?: boolean;
   uploadUrl?: boolean;
 };

@@ -1883,6 +1883,30 @@ export interface VectorNearbyInput {
   /** Query vector for similarity search. */
   vector?: number[];
 }
+export interface UploadPlatformSiteFileBulkInput {
+  checkOnly?: boolean;
+  files: UploadPlatformSiteFileInput[];
+  siteId: string;
+}
+export interface UploadPlatformSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  route?: string;
+  size: number;
+}
+export interface UploadSiteFileBulkInput {
+  checkOnly?: boolean;
+  files: UploadSiteFileInput[];
+  siteId: string;
+}
+export interface UploadSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  route?: string;
+  size: number;
+}
 /** Root meta schema type */
 export interface MetaSchema {
   tables: MetaTable[];
@@ -2144,6 +2168,12 @@ export interface UploadPlatformFilePayload {
 export interface UploadPlatformFileBulkPayload {
   files: UploadPlatformFileBulkFilePayload[];
 }
+export interface PlatformSiteFileUploadPayload {
+  files?: PlatformSiteFileUploadResult[] | null;
+}
+export interface SiteFileUploadPayload {
+  files?: SiteFileUploadResult[] | null;
+}
 /** Information about a database table */
 export interface MetaTable {
   /** Companion tables that belong to this one (empty for a companion or a table without companions) */
@@ -2295,6 +2325,28 @@ export interface UploadPlatformFileBulkFilePayload {
   fileId: string;
   key: string;
   /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: unknown | null;
+  uploadUrl?: string | null;
+}
+export interface PlatformSiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  file?: unknown | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  uploadHeaders?: unknown | null;
+  uploadUrl?: string | null;
+}
+export interface SiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  file?: unknown | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
   uploadHeaders?: unknown | null;
   uploadUrl?: string | null;
 }

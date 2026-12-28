@@ -1,6 +1,6 @@
 ---
 name: orm-storage
-description: ORM client for the storage API — provides typed CRUD operations for 10 tables and 12 custom operations
+description: ORM client for the storage API — provides typed CRUD operations for 10 tables and 14 custom operations
 ---
 
 # orm-storage
@@ -9,7 +9,7 @@ description: ORM client for the storage API — provides typed CRUD operations f
 
 Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
-ORM client for the storage API — provides typed CRUD operations for 10 tables and 12 custom operations
+ORM client for the storage API — provides typed CRUD operations for 10 tables and 14 custom operations
 
 ## Usage
 
@@ -61,3 +61,5 @@ See the `references/` directory for detailed per-entity API documentation:
 - [upload-org-files](references/upload-org-files.md)
 - [upload-platform-file](references/upload-platform-file.md)
 - [upload-platform-files](references/upload-platform-files.md)
+- [upload-platform-site-files](references/upload-platform-site-files.md)
+- [upload-site-files](references/upload-site-files.md)

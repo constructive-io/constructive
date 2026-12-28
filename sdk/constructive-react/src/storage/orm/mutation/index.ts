@@ -17,6 +17,8 @@ import type {
   UploadOrgFileBulkInput,
   UploadPlatformFileInput,
   UploadPlatformFileBulkInput,
+  UploadPlatformSiteFileBulkInput,
+  UploadSiteFileBulkInput,
   FilesRenamePayload,
   OrgFilesRenamePayload,
   PlatformFilesRenamePayload,
@@ -27,6 +29,8 @@ import type {
   UploadOrgFileBulkPayload,
   UploadPlatformFilePayload,
   UploadPlatformFileBulkPayload,
+  PlatformSiteFileUploadPayload,
+  SiteFileUploadPayload,
   FilesRenamePayloadSelect,
   OrgFilesRenamePayloadSelect,
   PlatformFilesRenamePayloadSelect,
@@ -37,6 +41,8 @@ import type {
   UploadOrgFileBulkPayloadSelect,
   UploadPlatformFilePayloadSelect,
   UploadPlatformFileBulkPayloadSelect,
+  PlatformSiteFileUploadPayloadSelect,
+  SiteFileUploadPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface FilesRenameVariables {
@@ -101,6 +107,12 @@ export interface UploadPlatformFileVariables {
  */
 export interface UploadPlatformFilesVariables {
   input: UploadPlatformFileBulkInput;
+}
+export interface UploadPlatformSiteFilesVariables {
+  input: UploadPlatformSiteFileBulkInput;
+}
+export interface UploadSiteFilesVariables {
+  input: UploadSiteFileBulkInput;
 }
 export function createMutationOperations(client: OrmClient) {
   return {
@@ -392,6 +404,64 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'UploadPlatformFileBulkPayload'
+        ),
+      }),
+    uploadPlatformSiteFiles: <S extends PlatformSiteFileUploadPayloadSelect>(
+      args: UploadPlatformSiteFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformSiteFileUploadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadPlatformSiteFiles: InferSelectResult<PlatformSiteFileUploadPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadPlatformSiteFiles',
+        fieldName: 'uploadPlatformSiteFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadPlatformSiteFiles',
+          'uploadPlatformSiteFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadPlatformSiteFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformSiteFileUploadPayload'
+        ),
+      }),
+    uploadSiteFiles: <S extends SiteFileUploadPayloadSelect>(
+      args: UploadSiteFilesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SiteFileUploadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        uploadSiteFiles: InferSelectResult<SiteFileUploadPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'UploadSiteFiles',
+        fieldName: 'uploadSiteFiles',
+        ...buildCustomDocument(
+          'mutation',
+          'UploadSiteFiles',
+          'uploadSiteFiles',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'UploadSiteFileBulkInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SiteFileUploadPayload'
         ),
       }),
   };
