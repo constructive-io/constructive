@@ -135,13 +135,12 @@ describe('PostGIS withinDistance operator factory (createWithinDistanceOperatorF
     it('registers withinDistance for both geometry and geography types', () => {
       const { registered } = runFactory();
       const uniqueOperatorNames = [...new Set(registered.map(r => r.operatorName))];
-      expect(uniqueOperatorNames).toEqual(['withinDistance']);
+      expect(uniqueOperatorNames).toEqual(['withinDistance', 'near']);
     });
 
     it('registers for all geometry and geography type names', () => {
       const { registered } = runFactory();
-      // geometry: 29 types + geography: 29 types = 58 registrations
-      expect(registered).toHaveLength(TYPES_PER_BASE * 2);
+      expect(registered).toHaveLength(TYPES_PER_BASE * 2 * 2);
     });
 
     it('includes interface names', () => {
@@ -183,7 +182,7 @@ describe('PostGIS withinDistance operator factory (createWithinDistanceOperatorF
     it('returns the same WithinDistanceInput instance across calls', () => {
       const { registered } = runFactory();
       const op1 = registered[0];
-      const op2 = registered[1];
+      const op2 = registered[2];
       const mockFieldType = { name: 'SomeType' } as any;
       const result1 = op1.resolveType!(mockFieldType);
       const result2 = op2.resolveType!(mockFieldType);
@@ -197,11 +196,34 @@ describe('PostGIS withinDistance operator factory (createWithinDistanceOperatorF
       const op = registered[0];
       const result = op.resolveSqlValue!(null, null, null);
       const compiled = sql.compile(result);
-      expect(compiled.text).toBe('null');
+      expect(compiled.text.toLowerCase()).toBe('null');
     });
   });
 
   describe('SQL generation', () => {
+    it('records a projected reference for near without adding a predicate', () => {
+      const { registered } = runFactory({ schemaName: 'gis' });
+      const op = registered.find(r => r.typeName === 'GeometryPoint' && r.operatorName === 'near')!;
+      const alias = sql.identifier('places');
+      const setMeta = jest.fn();
+      const point = { type: 'Point', coordinates: [1, 2] };
+      const where = {
+        alias,
+        dangerouslyGetParent: () => ({ alias, setMeta }),
+        extensions: {
+          pgFilterAttribute: { attributeName: 'loc', attribute: { extensions: { geometrySrid: 3857 } } },
+        },
+      };
+      expect(op.resolve(sql.identifier('loc'), sql.null, point, where, {
+        fieldName: 'loc', operatorName: 'near',
+      })).toBe(sql.true);
+      const [[key, fragment]] = setMeta.mock.calls;
+      expect(key).toBe('postgis:distanceReference:loc');
+      expect(sql.compile(fragment)).toMatchObject({
+        text: '"gis"."st_setsrid"("gis"."st_geomfromgeojson"($1::text), 3857)',
+        values: [JSON.stringify(point)],
+      });
+    });
     it('generates ST_DWithin SQL for geometry types', () => {
       const { registered } = runFactory({ schemaName: 'public' });
       // Find a geometry registration

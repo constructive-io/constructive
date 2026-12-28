@@ -16,6 +16,7 @@ import sql from 'pg-sql2';
 
 import { CONCRETE_SUBTYPES } from '../constants';
 import type { PostgisExtensionInfo } from './detect-extension';
+import { setDistanceReference, spatialInputSql } from './spatial-input';
 
 /**
  * Creates the PostGIS ST_DWithin (withinDistance) operator factory.
@@ -117,7 +118,6 @@ export function createWithinDistanceOperatorFactory(): ConnectionFilterOperatorF
     };
 
     const sqlDWithinFn = sql.identifier(schemaName, 'st_dwithin');
-    const sqlGeomFromGeoJSON = sql.identifier(schemaName, 'st_geomfromgeojson');
 
     // Build registrations for every geometry/geography type name
     const registrations: ConnectionFilterOperatorRegistration[] = [];
@@ -126,10 +126,6 @@ export function createWithinDistanceOperatorFactory(): ConnectionFilterOperatorF
       if (typeNames.length === 0) continue;
 
       for (const typeName of typeNames) {
-        const geographyCast = baseType === 'geography'
-          ? sql.fragment`::${sql.identifier(schemaName, 'geography')}`
-          : sql.fragment``;
-
         registrations.push({
           typeNames: typeName,
           operatorName: 'withinDistance',
@@ -145,18 +141,30 @@ export function createWithinDistanceOperatorFactory(): ConnectionFilterOperatorF
               sqlIdentifier: SQL,
               _sqlValue: SQL,
               input: unknown,
-              _$where: any,
+              $where: any,
               _details: { fieldName: string | null; operatorName: string }
             ) {
               const { point, distance } = input as {
                 point: Record<string, unknown>;
                 distance: number;
               };
-              const geoJsonStr = sql.value(JSON.stringify(point));
-              const geomSql = sql.fragment`${sqlGeomFromGeoJSON}(${geoJsonStr}::text)${geographyCast}`;
+              const geomSql = spatialInputSql(schemaName, baseType, point, $where);
+              setDistanceReference($where, geomSql);
               return sql.fragment`${sqlDWithinFn}(${sqlIdentifier}, ${geomSql}, ${sql.value(distance)})`;
             }
           } satisfies ConnectionFilterOperatorSpec,
+        });
+        registrations.push({
+          typeNames: typeName,
+          operatorName: 'near',
+          spec: {
+            description: 'Sets the reference geometry for distance ordering without filtering rows.',
+            resolveSqlValue: () => sql.null,
+            resolve(_identifier, _value, point, $where) {
+              setDistanceReference($where, spatialInputSql(schemaName, baseType, point, $where));
+              return sql.true;
+            },
+          },
         });
       }
     }

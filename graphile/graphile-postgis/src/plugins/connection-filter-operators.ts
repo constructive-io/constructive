@@ -13,26 +13,27 @@ import sql from 'pg-sql2';
 
 import { CONCRETE_SUBTYPES } from '../constants';
 import type { PostgisExtensionInfo } from './detect-extension';
+import { spatialInputSql } from './spatial-input';
 
 /**
  * Builds an infix operator SQL fragment from a validated operator string.
  * Uses explicit template literals for each operator to avoid sql.raw.
  */
-function buildOperatorExpr(op: string, i: SQL, v: SQL): SQL {
+function buildOperatorExpr(op: string, schema: SQL, i: SQL, v: SQL): SQL {
   switch (op) {
-  case '=':   return sql.fragment`${i} = ${v}`;
-  case '&&':  return sql.fragment`${i} && ${v}`;
-  case '&&&': return sql.fragment`${i} &&& ${v}`;
-  case '&<':  return sql.fragment`${i} &< ${v}`;
-  case '&<|': return sql.fragment`${i} &<| ${v}`;
-  case '&>':  return sql.fragment`${i} &> ${v}`;
-  case '|&>': return sql.fragment`${i} |&> ${v}`;
-  case '<<':  return sql.fragment`${i} << ${v}`;
-  case '<<|': return sql.fragment`${i} <<| ${v}`;
-  case '>>':  return sql.fragment`${i} >> ${v}`;
-  case '|>>': return sql.fragment`${i} |>> ${v}`;
-  case '~':   return sql.fragment`${i} ~ ${v}`;
-  case '~=':  return sql.fragment`${i} ~= ${v}`;
+  case '=':   return sql.fragment`${i} OPERATOR(${schema}.=) ${v}`;
+  case '&&':  return sql.fragment`${i} OPERATOR(${schema}.&&) ${v}`;
+  case '&&&': return sql.fragment`${i} OPERATOR(${schema}.&&&) ${v}`;
+  case '&<':  return sql.fragment`${i} OPERATOR(${schema}.&<) ${v}`;
+  case '&<|': return sql.fragment`${i} OPERATOR(${schema}.&<|) ${v}`;
+  case '&>':  return sql.fragment`${i} OPERATOR(${schema}.&>) ${v}`;
+  case '|&>': return sql.fragment`${i} OPERATOR(${schema}.|&>) ${v}`;
+  case '<<':  return sql.fragment`${i} OPERATOR(${schema}.<<) ${v}`;
+  case '<<|': return sql.fragment`${i} OPERATOR(${schema}.<<|) ${v}`;
+  case '>>':  return sql.fragment`${i} OPERATOR(${schema}.>>) ${v}`;
+  case '|>>': return sql.fragment`${i} OPERATOR(${schema}.|>>) ${v}`;
+  case '~':   return sql.fragment`${i} OPERATOR(${schema}.~) ${v}`;
+  case '~=':  return sql.fragment`${i} OPERATOR(${schema}.~=) ${v}`;
   default:
     throw new Error(`Unexpected PostGIS SQL operator: ${op}`);
   }
@@ -223,8 +224,7 @@ export function createPostgisOperatorFactory(): ConnectionFilterOperatorFactory 
     const { inflection } = build;
     const { schemaName, geometryCodec, geographyCodec } = postgisInfo;
 
-    const sqlGeomFromGeoJSON = sql.identifier(schemaName, 'st_geomfromgeojson');
-    const sqlGeographyType = sql.identifier(schemaName, 'geography');
+    const operatorSchema = sql.identifier(schemaName);
 
     // Collect all GQL type names for geometry and geography
     const gqlTypeNamesByBase: Record<string, string[]> = {
@@ -289,7 +289,7 @@ export function createPostgisOperatorFactory(): ConnectionFilterOperatorFactory 
           operatorName,
           description,
           baseType: baseType as 'geometry' | 'geography',
-          resolve: (i: SQL, v: SQL) => buildOperatorExpr(capturedOp, i, v)
+          resolve: (i: SQL, v: SQL) => buildOperatorExpr(capturedOp, operatorSchema, i, v)
         });
       }
     }
@@ -312,10 +312,6 @@ export function createPostgisOperatorFactory(): ConnectionFilterOperatorFactory 
     // mirroring the ST_DWithin implementation.
     const registrations: ConnectionFilterOperatorRegistration[] = [];
     for (const spec of allSpecs) {
-      const geographyCast = spec.baseType === 'geography'
-        ? sql.fragment`::${sqlGeographyType}`
-        : sql.fragment``;
-
       for (const typeName of spec.typeNames) {
         registrations.push({
           typeNames: typeName,
@@ -328,12 +324,10 @@ export function createPostgisOperatorFactory(): ConnectionFilterOperatorFactory 
               sqlIdentifier: SQL,
               _sqlValue: SQL,
               input: unknown,
-              _$where: any,
+              $where: any,
               _details: { fieldName: string | null; operatorName: string }
             ) {
-              const geoJsonStr = sql.value(JSON.stringify(input));
-              const geomSql = sql.fragment`${sqlGeomFromGeoJSON}(${geoJsonStr}::text)${geographyCast}`;
-              return spec.resolve(sqlIdentifier, geomSql);
+              return spec.resolve(sqlIdentifier, spatialInputSql(schemaName, spec.baseType, input, $where));
             }
           } satisfies ConnectionFilterOperatorSpec,
         });
