@@ -7,7 +7,7 @@ React Query mutation hook for exchangeNativeHandoff
 ## Usage
 
 ```typescript
-const { mutate } = useExchangeNativeHandoffMutation(); mutate({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } });
+const { mutate } = useExchangeNativeHandoffMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useExchangeNativeHandoffMutation(); mutate({ input: { code: '
 ### Use useExchangeNativeHandoffMutation
 
 ```typescript
-const { mutate, isLoading } = useExchangeNativeHandoffMutation();
+const { mutate, isPending } = useExchangeNativeHandoffMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { code: '<String>', codeVerifier: '<String>', credentialKind: '<String>' } });
 ```

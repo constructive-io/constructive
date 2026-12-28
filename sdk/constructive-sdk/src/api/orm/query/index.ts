@@ -85,6 +85,10 @@ export interface SitesDeepLinkUrlVariables {
 export interface SitesSiteOriginVariables {
   targetSiteId?: string;
 }
+export interface SitesSiteOriginForDatabaseVariables {
+  targetDatabaseId?: string;
+  targetSiteId?: string;
+}
 export interface VerifySitePreviewTokenVariables {
   siteId?: string;
   token?: string;
@@ -559,6 +563,39 @@ export function createQueryOperations(client: OrmClient) {
           options?.select,
           args,
           [
+            {
+              name: 'targetSiteId',
+              type: 'UUID',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    sitesSiteOriginForDatabase: (
+      args: SitesSiteOriginForDatabaseVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        sitesSiteOriginForDatabase: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'SitesSiteOriginForDatabase',
+        fieldName: 'sitesSiteOriginForDatabase',
+        ...buildCustomDocument(
+          'query',
+          'SitesSiteOriginForDatabase',
+          'sitesSiteOriginForDatabase',
+          options?.select,
+          args,
+          [
+            {
+              name: 'targetDatabaseId',
+              type: 'UUID',
+            },
             {
               name: 'targetSiteId',
               type: 'UUID',

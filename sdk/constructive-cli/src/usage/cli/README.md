@@ -100,6 +100,12 @@ csdk auth set-token <your-token>
 | `billing-usage-sync-status` | billingUsageSyncStatus |
 | `capture-app-limit-defaults` | captureAppLimitDefaults |
 | `capture-org-limit-defaults` | captureOrgLimitDefaults |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `grant-billing-credits` | grantBillingCredits |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
 Records the request on the bucket row via RLS; the bucket's job
@@ -113,6 +119,7 @@ errors. |
 | `seed-org-limit-caps-defaults` | seedOrgLimitCapsDefaults |
 | `seed-org-limit-defaults` | seedOrgLimitDefaults |
 | `seed-plan` | seedPlan |
+| `set-billing-overflow` | setBillingOverflow |
 
 ## Infrastructure Commands
 
@@ -442,19 +449,23 @@ CRUD operations for BillingBalance records.
 
 | Field | Type |
 |-------|------|
+| `allowOverflow` | Boolean |
 | `currentUsage` | BigFloat |
 | `effectiveLimit` | BigFloat |
 | `entityId` | UUID |
 | `id` | UUID |
 | `meterSlug` | String |
+| `monthlySpendLimit` | BigFloat |
+| `monthlySpendUsed` | BigFloat |
 | `nextExpiresAt` | Datetime |
 | `periodCredits` | BigFloat |
 | `periodStart` | Datetime |
 | `planLimit` | BigFloat |
 | `purchasedCredits` | BigFloat |
 | `rolloverCredits` | BigFloat |
+| `spendPeriodStart` | Datetime |
 
-**Required create fields:** `currentUsage`, `effectiveLimit`, `entityId`, `meterSlug`, `nextExpiresAt`, `periodCredits`, `periodStart`, `planLimit`, `purchasedCredits`, `rolloverCredits`
+**Required create fields:** `allowOverflow`, `currentUsage`, `effectiveLimit`, `entityId`, `meterSlug`, `monthlySpendLimit`, `monthlySpendUsed`, `nextExpiresAt`, `periodCredits`, `periodStart`, `planLimit`, `purchasedCredits`, `rolloverCredits`, `spendPeriodStart`
 
 ### `billing-customer`
 
@@ -2372,6 +2383,35 @@ captureOrgLimitDefaults
 - **Type:** query
 - **Arguments:** none
 
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
+
 ### `grant-billing-credits`
 
 grantBillingCredits
@@ -2479,6 +2519,20 @@ seedPlan
   | `--input.clientMutationId` | String |
   | `--input.planConfig` | JSON |
   | `--input.planName` | String |
+
+### `set-billing-overflow`
+
+setBillingOverflow
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.allowOverflow` | Boolean |
+  | `--input.clientMutationId` | String |
+  | `--input.entityId` | UUID |
+  | `--input.monthlySpendLimit` | BigFloat |
 
 ## Output
 

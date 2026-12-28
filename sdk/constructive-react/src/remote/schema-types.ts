@@ -725,6 +725,13 @@ export interface UpdateMachineSessionInput {
 export interface MetaSchema {
   tables: MetaTable[];
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `MachineMessage` values. */
 export interface MachineMessageConnection {
   edges: MachineMessageEdge[];
@@ -752,6 +759,15 @@ export interface MachineConnection {
   nodes: Machine[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
 }
 export interface CreateMachinePayload {
   clientMutationId?: string | null;
@@ -909,6 +925,19 @@ export interface MachineEdge {
   cursor?: string | null;
   /** The `Machine` at the end of the edge. */
   node?: Machine | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A companion link between two tables (history, translations, chunks, realtime subscribers) */
 export interface MetaRelatedTable {

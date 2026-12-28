@@ -344,12 +344,28 @@ export interface AgentPersona {
   profilePictureUrl?: string | null;
   /** The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none. */
   profilePictureVersions?: FileVersion[] | null;
-  /** Slugs of agent_resource entries to link when spawning */
-  resources?: string[] | null;
   /** Unique human-readable identifier for this persona */
   slug?: string | null;
   /** Default system prompt for agents using this persona */
   systemPrompt?: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Resources (skills, knowledge, conventions) attached to an agent persona */
+export interface AgentPersonaResource {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string | null;
+  id: string;
+  /** Persona that uses this resource */
+  personaId?: string | null;
+  /** Ordering of this resource within the persona (ascending) */
+  position?: number | null;
+  /** Resource attached to the persona */
+  resourceId?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
   updatedByPrincipal?: string | null;
@@ -399,6 +415,8 @@ export interface AgentPrompt {
 export interface AgentResourceChunk {
   agentResourceId?: string | null;
   body?: string | null;
+  /** TRGM similarity when searching `body`. Returns null when no trgm search filter is active. */
+  bodyTrgmSimilarity?: number | null;
   chunkIndex?: number | null;
   createdAt?: string | null;
   /** Policy-required field derived from source table (used by AuthzRelatedEntityMembership) */
@@ -409,19 +427,38 @@ export interface AgentResourceChunk {
   id: string;
   /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
   langCode?: string | null;
+  /** TRGM similarity when searching `langCode`. Returns null when no trgm search filter is active. */
+  langCodeTrgmSimilarity?: number | null;
   metadata?: Record<string, unknown> | null;
+  search?: string | null;
   /** Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active. */
   searchScore?: number | null;
+  /** TSV rank when searching `search`. Returns null when no tsv search filter is active. */
+  searchTsvRank?: number | null;
   updatedAt?: string | null;
 }
 /** Unified skills and knowledge resources for agent retrieval */
 export interface AgentResource {
+  /** Space- or comma-delimited list of pre-approved tools for this skill */
+  allowedTools?: string | null;
+  /** TRGM similarity when searching `allowedTools`. Returns null when no trgm search filter is active. */
+  allowedToolsTrgmSimilarity?: number | null;
+  /** Whether this resource is always loaded into runs at this scope */
+  alwaysOn?: boolean | null;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string | null;
+  /** Short argument usage hint shown for explicit slash invocation (e.g. "[issue-id]") */
+  argumentHint?: string | null;
+  /** TRGM similarity when searching `argumentHint`. Returns null when no trgm search filter is active. */
+  argumentHintTrgmSimilarity?: number | null;
   /** Full content (instructions for skills, reference text for knowledge) */
   body?: string | null;
   /** TRGM similarity when searching `body`. Returns null when no trgm search filter is active. */
   bodyTrgmSimilarity?: number | null;
+  /** Environment or harness compatibility requirements for this skill */
+  compatibility?: string | null;
+  /** TRGM similarity when searching `compatibility`. Returns null when no trgm search filter is active. */
+  compatibilityTrgmSimilarity?: number | null;
   createdAt?: string | null;
   createdBy?: string | null;
   createdByPrincipal?: string | null;
@@ -431,6 +468,8 @@ export interface AgentResource {
   description?: string | null;
   /** TRGM similarity when searching `description`. Returns null when no trgm search filter is active. */
   descriptionTrgmSimilarity?: number | null;
+  /** When true, the skill is omitted from model auto-invocation and only triggered explicitly */
+  disableModelInvocation?: boolean | null;
   embedding?: number[] | null;
   embeddingModel?: string | null;
   /** TRGM similarity when searching `embeddingModel`. Returns null when no trgm search filter is active. */
@@ -449,6 +488,10 @@ export interface AgentResource {
   kind?: string | null;
   /** TRGM similarity when searching `kind`. Returns null when no trgm search filter is active. */
   kindTrgmSimilarity?: number | null;
+  /** License identifier or reference for this resource */
+  license?: string | null;
+  /** TRGM similarity when searching `license`. Returns null when no trgm search filter is active. */
+  licenseTrgmSimilarity?: number | null;
   /** Structured metadata: category, version, author, custom attributes */
   metadata?: Record<string, unknown> | null;
   search?: string | null;
@@ -462,6 +505,46 @@ export interface AgentResource {
   title?: string | null;
   /** TRGM similarity when searching `title`. Returns null when no trgm search filter is active. */
   titleTrgmSimilarity?: number | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Bundled files (references, scripts, assets) belonging to an agent resource */
+export interface AgentResourceFile {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string | null;
+  /** Storage-backed file object for this bundled resource file */
+  file?: ConstructiveInternalTypeUpload | null;
+  /** URL to fetch `file`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch. */
+  fileUrl?: string | null;
+  /** The versions rendered beside `file`, narrowest first, each with a URL. Empty when there are none. */
+  fileVersions?: FileVersion[] | null;
+  id: string;
+  /** Relative path inside the resource bundle (e.g. references/api.md) */
+  path?: string | null;
+  /** Resource this bundled file belongs to */
+  resourceId?: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Attaches an agent resource to a repository it applies to */
+export interface AgentResourceRepository {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string | null;
+  id: string;
+  /** Rank of this attachment when resolving which resources apply, higher first */
+  priority?: number | null;
+  /** Catalog repository the resource applies to */
+  repositoryId?: string | null;
+  /** Resource being attached */
+  resourceId?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
   updatedByPrincipal?: string | null;
@@ -508,6 +591,12 @@ export interface AgentRun {
   startedAt?: string | null;
   /** Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled */
   status?: string | null;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string | null;
+  /** Short plain-text status note */
+  statusNote?: string | null;
+  /** Machine-readable reason for the current status */
+  statusReason?: string | null;
   /** Foreign key to agent_thread */
   threadId?: string | null;
   /** Token counts this run accumulated, per model, as the runtime reports them; null until settled */
@@ -626,6 +715,12 @@ export interface AgentThread {
   refs?: Record<string, unknown> | null;
   /** Current status of this thread */
   status?: string | null;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string | null;
+  /** Short plain-text status note */
+  statusNote?: string | null;
+  /** Machine-readable reason for the current status */
+  statusReason?: string | null;
   /** System prompt active for this thread */
   systemPrompt?: string | null;
   /** User-defined labels for organizing and filtering threads */
@@ -652,6 +747,16 @@ export interface AgentThreadParticipant {
   threadId?: string | null;
   updatedAt?: string | null;
   /** Who may read this participant, inherited from the thread */
+  visibility?: string | null;
+}
+/** How far each actor has read a thread */
+export interface AgentThreadRead {
+  actorId?: string | null;
+  /** Database that owns this resource (database-scoped isolation) */
+  databaseId?: string | null;
+  id: string;
+  seenAt?: string | null;
+  threadId?: string | null;
   visibility?: string | null;
 }
 /** Agent instance registry (human-managed or ephemeral sub-agents) */
@@ -716,6 +821,12 @@ export interface OrgAgentMessage {
   actorId?: string | null;
   /** Agent that authored this message (NULL for human messages) */
   agentId?: string | null;
+  /** Files this message carries, in the order they were attached */
+  attachments?: ConstructiveInternalTypeUpload[] | null;
+  /** URL to fetch `attachments`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch. */
+  attachmentsUrl?: string[] | null;
+  /** The versions rendered beside `attachments`, narrowest first, each with a URL. Empty when there are none. */
+  attachmentsVersions?: FileVersion[] | null;
   /** Who authored this message: user or assistant */
   authorRole?: string | null;
   createdAt?: string | null;
@@ -758,12 +869,28 @@ export interface OrgAgentPersona {
   profilePictureUrl?: string | null;
   /** The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none. */
   profilePictureVersions?: FileVersion[] | null;
-  /** Slugs of agent_resource entries to link when spawning */
-  resources?: string[] | null;
   /** Unique human-readable identifier for this persona */
   slug?: string | null;
   /** Default system prompt for agents using this persona */
   systemPrompt?: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Resources (skills, knowledge, conventions) attached to an agent persona */
+export interface OrgAgentPersonaResource {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  /** Scope key inherited from the persona */
+  entityId?: string | null;
+  id: string;
+  /** Persona that uses this resource */
+  personaId?: string | null;
+  /** Ordering of this resource within the persona (ascending) */
+  position?: number | null;
+  /** Resource attached to the persona */
+  resourceId?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
   updatedByPrincipal?: string | null;
@@ -812,6 +939,8 @@ export interface OrgAgentPrompt {
 }
 export interface OrgAgentResourceChunk {
   body?: string | null;
+  /** TRGM similarity when searching `body`. Returns null when no trgm search filter is active. */
+  bodyTrgmSimilarity?: number | null;
   chunkIndex?: number | null;
   createdAt?: string | null;
   embedding?: number[] | null;
@@ -822,20 +951,39 @@ export interface OrgAgentResourceChunk {
   id: string;
   /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
   langCode?: string | null;
+  /** TRGM similarity when searching `langCode`. Returns null when no trgm search filter is active. */
+  langCodeTrgmSimilarity?: number | null;
   metadata?: Record<string, unknown> | null;
   orgAgentResourceId?: string | null;
+  search?: string | null;
   /** Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active. */
   searchScore?: number | null;
+  /** TSV rank when searching `search`. Returns null when no tsv search filter is active. */
+  searchTsvRank?: number | null;
   updatedAt?: string | null;
 }
 /** Unified skills and knowledge resources for agent retrieval */
 export interface OrgAgentResource {
+  /** Space- or comma-delimited list of pre-approved tools for this skill */
+  allowedTools?: string | null;
+  /** TRGM similarity when searching `allowedTools`. Returns null when no trgm search filter is active. */
+  allowedToolsTrgmSimilarity?: number | null;
+  /** Whether this resource is always loaded into runs at this scope */
+  alwaysOn?: boolean | null;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string | null;
+  /** Short argument usage hint shown for explicit slash invocation (e.g. "[issue-id]") */
+  argumentHint?: string | null;
+  /** TRGM similarity when searching `argumentHint`. Returns null when no trgm search filter is active. */
+  argumentHintTrgmSimilarity?: number | null;
   /** Full content (instructions for skills, reference text for knowledge) */
   body?: string | null;
   /** TRGM similarity when searching `body`. Returns null when no trgm search filter is active. */
   bodyTrgmSimilarity?: number | null;
+  /** Environment or harness compatibility requirements for this skill */
+  compatibility?: string | null;
+  /** TRGM similarity when searching `compatibility`. Returns null when no trgm search filter is active. */
+  compatibilityTrgmSimilarity?: number | null;
   createdAt?: string | null;
   createdBy?: string | null;
   createdByPrincipal?: string | null;
@@ -843,6 +991,8 @@ export interface OrgAgentResource {
   description?: string | null;
   /** TRGM similarity when searching `description`. Returns null when no trgm search filter is active. */
   descriptionTrgmSimilarity?: number | null;
+  /** When true, the skill is omitted from model auto-invocation and only triggered explicitly */
+  disableModelInvocation?: boolean | null;
   embedding?: number[] | null;
   embeddingModel?: string | null;
   /** TRGM similarity when searching `embeddingModel`. Returns null when no trgm search filter is active. */
@@ -863,6 +1013,10 @@ export interface OrgAgentResource {
   kind?: string | null;
   /** TRGM similarity when searching `kind`. Returns null when no trgm search filter is active. */
   kindTrgmSimilarity?: number | null;
+  /** License identifier or reference for this resource */
+  license?: string | null;
+  /** TRGM similarity when searching `license`. Returns null when no trgm search filter is active. */
+  licenseTrgmSimilarity?: number | null;
   /** Structured metadata: category, version, author, custom attributes */
   metadata?: Record<string, unknown> | null;
   search?: string | null;
@@ -920,6 +1074,12 @@ export interface OrgAgentRun {
   startedAt?: string | null;
   /** Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled */
   status?: string | null;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string | null;
+  /** Short plain-text status note */
+  statusNote?: string | null;
+  /** Machine-readable reason for the current status */
+  statusReason?: string | null;
   /** Foreign key to agent_thread */
   threadId?: string | null;
   /** Token counts this run accumulated, per model, as the runtime reports them; null until settled */
@@ -1030,6 +1190,12 @@ export interface OrgAgentThread {
   refs?: Record<string, unknown> | null;
   /** Current status of this thread */
   status?: string | null;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string | null;
+  /** Short plain-text status note */
+  statusNote?: string | null;
+  /** Machine-readable reason for the current status */
+  statusReason?: string | null;
   /** System prompt active for this thread */
   systemPrompt?: string | null;
   /** User-defined labels for organizing and filtering threads */
@@ -1040,6 +1206,16 @@ export interface OrgAgentThread {
   title?: string | null;
   updatedAt?: string | null;
   /** Who may read this thread: private (owner only) or entity (the scope's members) */
+  visibility?: string | null;
+}
+/** How far each actor has read a thread */
+export interface OrgAgentThreadRead {
+  actorId?: string | null;
+  /** Scope inherited from the thread */
+  entityId?: string | null;
+  id: string;
+  seenAt?: string | null;
+  threadId?: string | null;
   visibility?: string | null;
 }
 /** Agent instance registry (human-managed or ephemeral sub-agents) */
@@ -1144,12 +1320,26 @@ export interface PlatformAgentPersona {
   profilePictureUrl?: string | null;
   /** The versions rendered beside `profilePicture`, narrowest first, each with a URL. Empty when there are none. */
   profilePictureVersions?: FileVersion[] | null;
-  /** Slugs of agent_resource entries to link when spawning */
-  resources?: string[] | null;
   /** Unique human-readable identifier for this persona */
   slug?: string | null;
   /** Default system prompt for agents using this persona */
   systemPrompt?: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Resources (skills, knowledge, conventions) attached to an agent persona */
+export interface PlatformAgentPersonaResource {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  id: string;
+  /** Persona that uses this resource */
+  personaId?: string | null;
+  /** Ordering of this resource within the persona (ascending) */
+  position?: number | null;
+  /** Resource attached to the persona */
+  resourceId?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
   updatedByPrincipal?: string | null;
@@ -1194,6 +1384,8 @@ export interface PlatformAgentPrompt {
 }
 export interface PlatformAgentResourceChunk {
   body?: string | null;
+  /** TRGM similarity when searching `body`. Returns null when no trgm search filter is active. */
+  bodyTrgmSimilarity?: number | null;
   chunkIndex?: number | null;
   createdAt?: string | null;
   embedding?: number[] | null;
@@ -1202,20 +1394,39 @@ export interface PlatformAgentResourceChunk {
   id: string;
   /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
   langCode?: string | null;
+  /** TRGM similarity when searching `langCode`. Returns null when no trgm search filter is active. */
+  langCodeTrgmSimilarity?: number | null;
   metadata?: Record<string, unknown> | null;
   platformAgentResourceId?: string | null;
+  search?: string | null;
   /** Composite search relevance score (0..1, higher = more relevant). Computed using Reciprocal Rank Fusion (RRF) across all active search signals. Supports per-table weight customization via @searchConfig smart tag. Returns null when no search filters are active. */
   searchScore?: number | null;
+  /** TSV rank when searching `search`. Returns null when no tsv search filter is active. */
+  searchTsvRank?: number | null;
   updatedAt?: string | null;
 }
 /** Unified skills and knowledge resources for agent retrieval */
 export interface PlatformAgentResource {
+  /** Space- or comma-delimited list of pre-approved tools for this skill */
+  allowedTools?: string | null;
+  /** TRGM similarity when searching `allowedTools`. Returns null when no trgm search filter is active. */
+  allowedToolsTrgmSimilarity?: number | null;
+  /** Whether this resource is always loaded into runs at this scope */
+  alwaysOn?: boolean | null;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string | null;
+  /** Short argument usage hint shown for explicit slash invocation (e.g. "[issue-id]") */
+  argumentHint?: string | null;
+  /** TRGM similarity when searching `argumentHint`. Returns null when no trgm search filter is active. */
+  argumentHintTrgmSimilarity?: number | null;
   /** Full content (instructions for skills, reference text for knowledge) */
   body?: string | null;
   /** TRGM similarity when searching `body`. Returns null when no trgm search filter is active. */
   bodyTrgmSimilarity?: number | null;
+  /** Environment or harness compatibility requirements for this skill */
+  compatibility?: string | null;
+  /** TRGM similarity when searching `compatibility`. Returns null when no trgm search filter is active. */
+  compatibilityTrgmSimilarity?: number | null;
   createdAt?: string | null;
   createdBy?: string | null;
   createdByPrincipal?: string | null;
@@ -1223,6 +1434,8 @@ export interface PlatformAgentResource {
   description?: string | null;
   /** TRGM similarity when searching `description`. Returns null when no trgm search filter is active. */
   descriptionTrgmSimilarity?: number | null;
+  /** When true, the skill is omitted from model auto-invocation and only triggered explicitly */
+  disableModelInvocation?: boolean | null;
   embedding?: number[] | null;
   embeddingModel?: string | null;
   /** TRGM similarity when searching `embeddingModel`. Returns null when no trgm search filter is active. */
@@ -1241,6 +1454,10 @@ export interface PlatformAgentResource {
   kind?: string | null;
   /** TRGM similarity when searching `kind`. Returns null when no trgm search filter is active. */
   kindTrgmSimilarity?: number | null;
+  /** License identifier or reference for this resource */
+  license?: string | null;
+  /** TRGM similarity when searching `license`. Returns null when no trgm search filter is active. */
+  licenseTrgmSimilarity?: number | null;
   /** Structured metadata: category, version, author, custom attributes */
   metadata?: Record<string, unknown> | null;
   search?: string | null;
@@ -1254,6 +1471,42 @@ export interface PlatformAgentResource {
   title?: string | null;
   /** TRGM similarity when searching `title`. Returns null when no trgm search filter is active. */
   titleTrgmSimilarity?: number | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Bundled files (references, scripts, assets) belonging to an agent resource */
+export interface PlatformAgentResourceFile {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  /** Storage-backed file object for this bundled resource file */
+  file?: ConstructiveInternalTypeUpload | null;
+  /** URL to fetch `file`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch. */
+  fileUrl?: string | null;
+  /** The versions rendered beside `file`, narrowest first, each with a URL. Empty when there are none. */
+  fileVersions?: FileVersion[] | null;
+  id: string;
+  /** Relative path inside the resource bundle (e.g. references/api.md) */
+  path?: string | null;
+  /** Resource this bundled file belongs to */
+  resourceId?: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+/** Attaches an agent resource to a repository it applies to */
+export interface PlatformAgentResourceRepository {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  id: string;
+  /** Rank of this attachment when resolving which resources apply, higher first */
+  priority?: number | null;
+  /** Catalog repository the resource applies to */
+  repositoryId?: string | null;
+  /** Resource being attached */
+  resourceId?: string | null;
   updatedAt?: string | null;
   updatedBy?: string | null;
   updatedByPrincipal?: string | null;
@@ -1300,6 +1553,12 @@ export interface PlatformAgentRun {
   startedAt?: string | null;
   /** Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled */
   status?: string | null;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string | null;
+  /** Short plain-text status note */
+  statusNote?: string | null;
+  /** Machine-readable reason for the current status */
+  statusReason?: string | null;
   /** Foreign key to agent_thread */
   threadId?: string | null;
   /** Token counts this run accumulated, per model, as the runtime reports them; null until settled */
@@ -1410,6 +1669,12 @@ export interface PlatformAgentThread {
   refs?: Record<string, unknown> | null;
   /** Current status of this thread */
   status?: string | null;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string | null;
+  /** Short plain-text status note */
+  statusNote?: string | null;
+  /** Machine-readable reason for the current status */
+  statusReason?: string | null;
   /** System prompt active for this thread */
   systemPrompt?: string | null;
   /** User-defined labels for organizing and filtering threads */
@@ -1420,6 +1685,14 @@ export interface PlatformAgentThread {
   title?: string | null;
   updatedAt?: string | null;
   /** Who may read this thread: private (owner only) or entity (the scope's members) */
+  visibility?: string | null;
+}
+/** How far each actor has read a thread */
+export interface PlatformAgentThreadRead {
+  actorId?: string | null;
+  id: string;
+  seenAt?: string | null;
+  threadId?: string | null;
   visibility?: string | null;
 }
 // ============ Relation Helper Types ============
@@ -1452,7 +1725,12 @@ export interface AgentMessageRelations {
   thread?: AgentThreadWithRelations | null;
 }
 export interface AgentPersonaRelations {
+  agentPersonaResourcesByPersonaId?: ConnectionResult<AgentPersonaResourceWithRelations>;
   agentsByPersonaId?: ConnectionResult<AgentWithRelations>;
+}
+export interface AgentPersonaResourceRelations {
+  persona?: AgentPersonaWithRelations | null;
+  resource?: AgentResourceWithRelations | null;
 }
 export interface AgentPlanRelations {
   thread?: AgentThreadWithRelations | null;
@@ -1465,7 +1743,16 @@ export interface AgentResourceChunkRelations {
   agentResource?: AgentResourceWithRelations | null;
 }
 export interface AgentResourceRelations {
+  agentPersonaResourcesByResourceId?: ConnectionResult<AgentPersonaResourceWithRelations>;
   agentResourceChunks?: ConnectionResult<AgentResourceChunkWithRelations>;
+  agentResourceFilesByResourceId?: ConnectionResult<AgentResourceFileWithRelations>;
+  agentResourceRepositoriesByResourceId?: ConnectionResult<AgentResourceRepositoryWithRelations>;
+}
+export interface AgentResourceFileRelations {
+  resource?: AgentResourceWithRelations | null;
+}
+export interface AgentResourceRepositoryRelations {
+  resource?: AgentResourceWithRelations | null;
 }
 export interface AgentRunRelations {
   thread?: AgentThreadWithRelations | null;
@@ -1487,10 +1774,14 @@ export interface AgentThreadRelations {
   agentPlansByThreadId?: ConnectionResult<AgentPlanWithRelations>;
   agentRunsByThreadId?: ConnectionResult<AgentRunWithRelations>;
   agentThreadParticipantsByThreadId?: ConnectionResult<AgentThreadParticipantWithRelations>;
+  agentThreadReadsByThreadId?: ConnectionResult<AgentThreadReadWithRelations>;
   agentThreadsByParentThreadId?: ConnectionResult<AgentThreadWithRelations>;
 }
 export interface AgentThreadParticipantRelations {
   agent?: AgentWithRelations | null;
+  thread?: AgentThreadWithRelations | null;
+}
+export interface AgentThreadReadRelations {
   thread?: AgentThreadWithRelations | null;
 }
 export interface OrgAgentRelations {
@@ -1509,7 +1800,12 @@ export interface OrgAgentMessageRelations {
   thread?: OrgAgentThreadWithRelations | null;
 }
 export interface OrgAgentPersonaRelations {
+  orgAgentPersonaResourcesByPersonaId?: ConnectionResult<OrgAgentPersonaResourceWithRelations>;
   orgAgentsByPersonaId?: ConnectionResult<OrgAgentWithRelations>;
+}
+export interface OrgAgentPersonaResourceRelations {
+  persona?: OrgAgentPersonaWithRelations | null;
+  resource?: OrgAgentResourceWithRelations | null;
 }
 export interface OrgAgentPlanRelations {
   thread?: OrgAgentThreadWithRelations | null;
@@ -1522,6 +1818,7 @@ export interface OrgAgentResourceChunkRelations {
   orgAgentResource?: OrgAgentResourceWithRelations | null;
 }
 export interface OrgAgentResourceRelations {
+  orgAgentPersonaResourcesByResourceId?: ConnectionResult<OrgAgentPersonaResourceWithRelations>;
   orgAgentResourceChunks?: ConnectionResult<OrgAgentResourceChunkWithRelations>;
 }
 export interface OrgAgentRunRelations {
@@ -1543,7 +1840,11 @@ export interface OrgAgentThreadRelations {
   orgAgentMessagesByThreadId?: ConnectionResult<OrgAgentMessageWithRelations>;
   orgAgentPlansByThreadId?: ConnectionResult<OrgAgentPlanWithRelations>;
   orgAgentRunsByThreadId?: ConnectionResult<OrgAgentRunWithRelations>;
+  orgAgentThreadReadsByThreadId?: ConnectionResult<OrgAgentThreadReadWithRelations>;
   orgAgentThreadsByParentThreadId?: ConnectionResult<OrgAgentThreadWithRelations>;
+}
+export interface OrgAgentThreadReadRelations {
+  thread?: OrgAgentThreadWithRelations | null;
 }
 export interface PlatformAgentRelations {
   parent?: PlatformAgentWithRelations | null;
@@ -1561,7 +1862,12 @@ export interface PlatformAgentMessageRelations {
   thread?: PlatformAgentThreadWithRelations | null;
 }
 export interface PlatformAgentPersonaRelations {
+  platformAgentPersonaResourcesByPersonaId?: ConnectionResult<PlatformAgentPersonaResourceWithRelations>;
   platformAgentsByPersonaId?: ConnectionResult<PlatformAgentWithRelations>;
+}
+export interface PlatformAgentPersonaResourceRelations {
+  persona?: PlatformAgentPersonaWithRelations | null;
+  resource?: PlatformAgentResourceWithRelations | null;
 }
 export interface PlatformAgentPlanRelations {
   thread?: PlatformAgentThreadWithRelations | null;
@@ -1574,7 +1880,16 @@ export interface PlatformAgentResourceChunkRelations {
   platformAgentResource?: PlatformAgentResourceWithRelations | null;
 }
 export interface PlatformAgentResourceRelations {
+  platformAgentPersonaResourcesByResourceId?: ConnectionResult<PlatformAgentPersonaResourceWithRelations>;
   platformAgentResourceChunks?: ConnectionResult<PlatformAgentResourceChunkWithRelations>;
+  platformAgentResourceFilesByResourceId?: ConnectionResult<PlatformAgentResourceFileWithRelations>;
+  platformAgentResourceRepositoriesByResourceId?: ConnectionResult<PlatformAgentResourceRepositoryWithRelations>;
+}
+export interface PlatformAgentResourceFileRelations {
+  resource?: PlatformAgentResourceWithRelations | null;
+}
+export interface PlatformAgentResourceRepositoryRelations {
+  resource?: PlatformAgentResourceWithRelations | null;
 }
 export interface PlatformAgentRunRelations {
   thread?: PlatformAgentThreadWithRelations | null;
@@ -1595,27 +1910,39 @@ export interface PlatformAgentThreadRelations {
   platformAgentMessagesByThreadId?: ConnectionResult<PlatformAgentMessageWithRelations>;
   platformAgentPlansByThreadId?: ConnectionResult<PlatformAgentPlanWithRelations>;
   platformAgentRunsByThreadId?: ConnectionResult<PlatformAgentRunWithRelations>;
+  platformAgentThreadReadsByThreadId?: ConnectionResult<PlatformAgentThreadReadWithRelations>;
   platformAgentThreadsByParentThreadId?: ConnectionResult<PlatformAgentThreadWithRelations>;
+}
+export interface PlatformAgentThreadReadRelations {
+  thread?: PlatformAgentThreadWithRelations | null;
 }
 // ============ Entity Types With Relations ============
 export type AgentWithRelations = Agent & AgentRelations;
 export type AgentEventWithRelations = AgentEvent & AgentEventRelations;
 export type AgentMessageWithRelations = AgentMessage & AgentMessageRelations;
 export type AgentPersonaWithRelations = AgentPersona & AgentPersonaRelations;
+export type AgentPersonaResourceWithRelations = AgentPersonaResource &
+  AgentPersonaResourceRelations;
 export type AgentPlanWithRelations = AgentPlan & AgentPlanRelations;
 export type AgentPromptWithRelations = AgentPrompt & AgentPromptRelations;
 export type AgentResourceChunkWithRelations = AgentResourceChunk & AgentResourceChunkRelations;
 export type AgentResourceWithRelations = AgentResource & AgentResourceRelations;
+export type AgentResourceFileWithRelations = AgentResourceFile & AgentResourceFileRelations;
+export type AgentResourceRepositoryWithRelations = AgentResourceRepository &
+  AgentResourceRepositoryRelations;
 export type AgentRunWithRelations = AgentRun & AgentRunRelations;
 export type AgentRunWorkspaceWithRelations = AgentRunWorkspace & AgentRunWorkspaceRelations;
 export type AgentTaskWithRelations = AgentTask & AgentTaskRelations;
 export type AgentThreadWithRelations = AgentThread & AgentThreadRelations;
 export type AgentThreadParticipantWithRelations = AgentThreadParticipant &
   AgentThreadParticipantRelations;
+export type AgentThreadReadWithRelations = AgentThreadRead & AgentThreadReadRelations;
 export type OrgAgentWithRelations = OrgAgent & OrgAgentRelations;
 export type OrgAgentEventWithRelations = OrgAgentEvent & OrgAgentEventRelations;
 export type OrgAgentMessageWithRelations = OrgAgentMessage & OrgAgentMessageRelations;
 export type OrgAgentPersonaWithRelations = OrgAgentPersona & OrgAgentPersonaRelations;
+export type OrgAgentPersonaResourceWithRelations = OrgAgentPersonaResource &
+  OrgAgentPersonaResourceRelations;
 export type OrgAgentPlanWithRelations = OrgAgentPlan & OrgAgentPlanRelations;
 export type OrgAgentPromptWithRelations = OrgAgentPrompt & OrgAgentPromptRelations;
 export type OrgAgentResourceChunkWithRelations = OrgAgentResourceChunk &
@@ -1626,23 +1953,32 @@ export type OrgAgentRunWorkspaceWithRelations = OrgAgentRunWorkspace &
   OrgAgentRunWorkspaceRelations;
 export type OrgAgentTaskWithRelations = OrgAgentTask & OrgAgentTaskRelations;
 export type OrgAgentThreadWithRelations = OrgAgentThread & OrgAgentThreadRelations;
+export type OrgAgentThreadReadWithRelations = OrgAgentThreadRead & OrgAgentThreadReadRelations;
 export type PlatformAgentWithRelations = PlatformAgent & PlatformAgentRelations;
 export type PlatformAgentEventWithRelations = PlatformAgentEvent & PlatformAgentEventRelations;
 export type PlatformAgentMessageWithRelations = PlatformAgentMessage &
   PlatformAgentMessageRelations;
 export type PlatformAgentPersonaWithRelations = PlatformAgentPersona &
   PlatformAgentPersonaRelations;
+export type PlatformAgentPersonaResourceWithRelations = PlatformAgentPersonaResource &
+  PlatformAgentPersonaResourceRelations;
 export type PlatformAgentPlanWithRelations = PlatformAgentPlan & PlatformAgentPlanRelations;
 export type PlatformAgentPromptWithRelations = PlatformAgentPrompt & PlatformAgentPromptRelations;
 export type PlatformAgentResourceChunkWithRelations = PlatformAgentResourceChunk &
   PlatformAgentResourceChunkRelations;
 export type PlatformAgentResourceWithRelations = PlatformAgentResource &
   PlatformAgentResourceRelations;
+export type PlatformAgentResourceFileWithRelations = PlatformAgentResourceFile &
+  PlatformAgentResourceFileRelations;
+export type PlatformAgentResourceRepositoryWithRelations = PlatformAgentResourceRepository &
+  PlatformAgentResourceRepositoryRelations;
 export type PlatformAgentRunWithRelations = PlatformAgentRun & PlatformAgentRunRelations;
 export type PlatformAgentRunWorkspaceWithRelations = PlatformAgentRunWorkspace &
   PlatformAgentRunWorkspaceRelations;
 export type PlatformAgentTaskWithRelations = PlatformAgentTask & PlatformAgentTaskRelations;
 export type PlatformAgentThreadWithRelations = PlatformAgentThread & PlatformAgentThreadRelations;
+export type PlatformAgentThreadReadWithRelations = PlatformAgentThreadRead &
+  PlatformAgentThreadReadRelations;
 // ============ Entity Select Types ============
 export type AgentSelect = {
   config?: boolean;
@@ -1770,17 +2106,41 @@ export type AgentPersonaSelect = {
   profilePictureVersions?: {
     select: FileVersionSelect;
   };
-  resources?: boolean;
   slug?: boolean;
   systemPrompt?: boolean;
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  agentPersonaResourcesByPersonaId?: {
+    select: AgentPersonaResourceSelect;
+    first?: number;
+    where?: AgentPersonaResourceFilter;
+    orderBy?: AgentPersonaResourceOrderBy[];
+  };
   agentsByPersonaId?: {
     select: AgentSelect;
     first?: number;
     where?: AgentFilter;
     orderBy?: AgentOrderBy[];
+  };
+};
+export type AgentPersonaResourceSelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  databaseId?: boolean;
+  id?: boolean;
+  personaId?: boolean;
+  position?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  persona?: {
+    select: AgentPersonaSelect;
+  };
+  resource?: {
+    select: AgentResourceSelect;
   };
 };
 export type AgentPlanSelect = {
@@ -1828,6 +2188,7 @@ export type AgentPromptSelect = {
 export type AgentResourceChunkSelect = {
   agentResourceId?: boolean;
   body?: boolean;
+  bodyTrgmSimilarity?: boolean;
   chunkIndex?: boolean;
   createdAt?: boolean;
   databaseId?: boolean;
@@ -1835,23 +2196,34 @@ export type AgentResourceChunkSelect = {
   embeddingVectorDistance?: boolean;
   id?: boolean;
   langCode?: boolean;
+  langCodeTrgmSimilarity?: boolean;
   metadata?: boolean;
+  search?: boolean;
   searchScore?: boolean;
+  searchTsvRank?: boolean;
   updatedAt?: boolean;
   agentResource?: {
     select: AgentResourceSelect;
   };
 };
 export type AgentResourceSelect = {
+  allowedTools?: boolean;
+  allowedToolsTrgmSimilarity?: boolean;
+  alwaysOn?: boolean;
   archivedAt?: boolean;
+  argumentHint?: boolean;
+  argumentHintTrgmSimilarity?: boolean;
   body?: boolean;
   bodyTrgmSimilarity?: boolean;
+  compatibility?: boolean;
+  compatibilityTrgmSimilarity?: boolean;
   createdAt?: boolean;
   createdBy?: boolean;
   createdByPrincipal?: boolean;
   databaseId?: boolean;
   description?: boolean;
   descriptionTrgmSimilarity?: boolean;
+  disableModelInvocation?: boolean;
   embedding?: boolean;
   embeddingModel?: boolean;
   embeddingModelTrgmSimilarity?: boolean;
@@ -1863,6 +2235,8 @@ export type AgentResourceSelect = {
   keywords?: boolean;
   kind?: boolean;
   kindTrgmSimilarity?: boolean;
+  license?: boolean;
+  licenseTrgmSimilarity?: boolean;
   metadata?: boolean;
   search?: boolean;
   searchScore?: boolean;
@@ -1873,11 +2247,70 @@ export type AgentResourceSelect = {
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  agentPersonaResourcesByResourceId?: {
+    select: AgentPersonaResourceSelect;
+    first?: number;
+    where?: AgentPersonaResourceFilter;
+    orderBy?: AgentPersonaResourceOrderBy[];
+  };
   agentResourceChunks?: {
     select: AgentResourceChunkSelect;
     first?: number;
     where?: AgentResourceChunkFilter;
     orderBy?: AgentResourceChunkOrderBy[];
+  };
+  agentResourceFilesByResourceId?: {
+    select: AgentResourceFileSelect;
+    first?: number;
+    where?: AgentResourceFileFilter;
+    orderBy?: AgentResourceFileOrderBy[];
+  };
+  agentResourceRepositoriesByResourceId?: {
+    select: AgentResourceRepositorySelect;
+    first?: number;
+    where?: AgentResourceRepositoryFilter;
+    orderBy?: AgentResourceRepositoryOrderBy[];
+  };
+};
+export type AgentResourceFileSelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  databaseId?: boolean;
+  file?: boolean;
+  fileUrl?: {
+    args: {
+      width?: number;
+    };
+    select?: Record<string, boolean>;
+  };
+  fileVersions?: {
+    select: FileVersionSelect;
+  };
+  id?: boolean;
+  path?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  resource?: {
+    select: AgentResourceSelect;
+  };
+};
+export type AgentResourceRepositorySelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  databaseId?: boolean;
+  id?: boolean;
+  priority?: boolean;
+  repositoryId?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  resource?: {
+    select: AgentResourceSelect;
   };
 };
 export type AgentRunSelect = {
@@ -1902,6 +2335,9 @@ export type AgentRunSelect = {
   repoUrl?: boolean;
   startedAt?: boolean;
   status?: boolean;
+  statusChangedAt?: boolean;
+  statusNote?: boolean;
+  statusReason?: boolean;
   threadId?: boolean;
   tokenUsage?: boolean;
   totalCost?: boolean;
@@ -1994,6 +2430,9 @@ export type AgentThreadSelect = {
   promptTemplateId?: boolean;
   refs?: boolean;
   status?: boolean;
+  statusChangedAt?: boolean;
+  statusNote?: boolean;
+  statusReason?: boolean;
   systemPrompt?: boolean;
   tags?: boolean;
   thinkingLevel?: boolean;
@@ -2033,6 +2472,12 @@ export type AgentThreadSelect = {
     where?: AgentThreadParticipantFilter;
     orderBy?: AgentThreadParticipantOrderBy[];
   };
+  agentThreadReadsByThreadId?: {
+    select: AgentThreadReadSelect;
+    first?: number;
+    where?: AgentThreadReadFilter;
+    orderBy?: AgentThreadReadOrderBy[];
+  };
   agentThreadsByParentThreadId?: {
     select: AgentThreadSelect;
     first?: number;
@@ -2052,6 +2497,17 @@ export type AgentThreadParticipantSelect = {
   agent?: {
     select: AgentSelect;
   };
+  thread?: {
+    select: AgentThreadSelect;
+  };
+};
+export type AgentThreadReadSelect = {
+  actorId?: boolean;
+  databaseId?: boolean;
+  id?: boolean;
+  seenAt?: boolean;
+  threadId?: boolean;
+  visibility?: boolean;
   thread?: {
     select: AgentThreadSelect;
   };
@@ -2125,6 +2581,16 @@ export type OrgAgentEventSelect = {
 export type OrgAgentMessageSelect = {
   actorId?: boolean;
   agentId?: boolean;
+  attachments?: boolean;
+  attachmentsUrl?: {
+    args: {
+      width?: number;
+    };
+    select?: Record<string, boolean>;
+  };
+  attachmentsVersions?: {
+    select: FileVersionSelect;
+  };
   authorRole?: boolean;
   createdAt?: boolean;
   deliveredRunId?: boolean;
@@ -2166,17 +2632,41 @@ export type OrgAgentPersonaSelect = {
   profilePictureVersions?: {
     select: FileVersionSelect;
   };
-  resources?: boolean;
   slug?: boolean;
   systemPrompt?: boolean;
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  orgAgentPersonaResourcesByPersonaId?: {
+    select: OrgAgentPersonaResourceSelect;
+    first?: number;
+    where?: OrgAgentPersonaResourceFilter;
+    orderBy?: OrgAgentPersonaResourceOrderBy[];
+  };
   orgAgentsByPersonaId?: {
     select: OrgAgentSelect;
     first?: number;
     where?: OrgAgentFilter;
     orderBy?: OrgAgentOrderBy[];
+  };
+};
+export type OrgAgentPersonaResourceSelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  entityId?: boolean;
+  id?: boolean;
+  personaId?: boolean;
+  position?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  persona?: {
+    select: OrgAgentPersonaSelect;
+  };
+  resource?: {
+    select: OrgAgentResourceSelect;
   };
 };
 export type OrgAgentPlanSelect = {
@@ -2223,6 +2713,7 @@ export type OrgAgentPromptSelect = {
 };
 export type OrgAgentResourceChunkSelect = {
   body?: boolean;
+  bodyTrgmSimilarity?: boolean;
   chunkIndex?: boolean;
   createdAt?: boolean;
   embedding?: boolean;
@@ -2230,23 +2721,34 @@ export type OrgAgentResourceChunkSelect = {
   entityId?: boolean;
   id?: boolean;
   langCode?: boolean;
+  langCodeTrgmSimilarity?: boolean;
   metadata?: boolean;
   orgAgentResourceId?: boolean;
+  search?: boolean;
   searchScore?: boolean;
+  searchTsvRank?: boolean;
   updatedAt?: boolean;
   orgAgentResource?: {
     select: OrgAgentResourceSelect;
   };
 };
 export type OrgAgentResourceSelect = {
+  allowedTools?: boolean;
+  allowedToolsTrgmSimilarity?: boolean;
+  alwaysOn?: boolean;
   archivedAt?: boolean;
+  argumentHint?: boolean;
+  argumentHintTrgmSimilarity?: boolean;
   body?: boolean;
   bodyTrgmSimilarity?: boolean;
+  compatibility?: boolean;
+  compatibilityTrgmSimilarity?: boolean;
   createdAt?: boolean;
   createdBy?: boolean;
   createdByPrincipal?: boolean;
   description?: boolean;
   descriptionTrgmSimilarity?: boolean;
+  disableModelInvocation?: boolean;
   embedding?: boolean;
   embeddingModel?: boolean;
   embeddingModelTrgmSimilarity?: boolean;
@@ -2259,6 +2761,8 @@ export type OrgAgentResourceSelect = {
   keywords?: boolean;
   kind?: boolean;
   kindTrgmSimilarity?: boolean;
+  license?: boolean;
+  licenseTrgmSimilarity?: boolean;
   metadata?: boolean;
   search?: boolean;
   searchScore?: boolean;
@@ -2269,6 +2773,12 @@ export type OrgAgentResourceSelect = {
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  orgAgentPersonaResourcesByResourceId?: {
+    select: OrgAgentPersonaResourceSelect;
+    first?: number;
+    where?: OrgAgentPersonaResourceFilter;
+    orderBy?: OrgAgentPersonaResourceOrderBy[];
+  };
   orgAgentResourceChunks?: {
     select: OrgAgentResourceChunkSelect;
     first?: number;
@@ -2297,6 +2807,9 @@ export type OrgAgentRunSelect = {
   repoUrl?: boolean;
   startedAt?: boolean;
   status?: boolean;
+  statusChangedAt?: boolean;
+  statusNote?: boolean;
+  statusReason?: boolean;
   threadId?: boolean;
   tokenUsage?: boolean;
   totalCost?: boolean;
@@ -2385,6 +2898,9 @@ export type OrgAgentThreadSelect = {
   promptTemplateId?: boolean;
   refs?: boolean;
   status?: boolean;
+  statusChangedAt?: boolean;
+  statusNote?: boolean;
+  statusReason?: boolean;
   systemPrompt?: boolean;
   tags?: boolean;
   thinkingLevel?: boolean;
@@ -2418,11 +2934,28 @@ export type OrgAgentThreadSelect = {
     where?: OrgAgentRunFilter;
     orderBy?: OrgAgentRunOrderBy[];
   };
+  orgAgentThreadReadsByThreadId?: {
+    select: OrgAgentThreadReadSelect;
+    first?: number;
+    where?: OrgAgentThreadReadFilter;
+    orderBy?: OrgAgentThreadReadOrderBy[];
+  };
   orgAgentThreadsByParentThreadId?: {
     select: OrgAgentThreadSelect;
     first?: number;
     where?: OrgAgentThreadFilter;
     orderBy?: OrgAgentThreadOrderBy[];
+  };
+};
+export type OrgAgentThreadReadSelect = {
+  actorId?: boolean;
+  entityId?: boolean;
+  id?: boolean;
+  seenAt?: boolean;
+  threadId?: boolean;
+  visibility?: boolean;
+  thread?: {
+    select: OrgAgentThreadSelect;
   };
 };
 export type PlatformAgentSelect = {
@@ -2541,17 +3074,40 @@ export type PlatformAgentPersonaSelect = {
   profilePictureVersions?: {
     select: FileVersionSelect;
   };
-  resources?: boolean;
   slug?: boolean;
   systemPrompt?: boolean;
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  platformAgentPersonaResourcesByPersonaId?: {
+    select: PlatformAgentPersonaResourceSelect;
+    first?: number;
+    where?: PlatformAgentPersonaResourceFilter;
+    orderBy?: PlatformAgentPersonaResourceOrderBy[];
+  };
   platformAgentsByPersonaId?: {
     select: PlatformAgentSelect;
     first?: number;
     where?: PlatformAgentFilter;
     orderBy?: PlatformAgentOrderBy[];
+  };
+};
+export type PlatformAgentPersonaResourceSelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  id?: boolean;
+  personaId?: boolean;
+  position?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  persona?: {
+    select: PlatformAgentPersonaSelect;
+  };
+  resource?: {
+    select: PlatformAgentResourceSelect;
   };
 };
 export type PlatformAgentPlanSelect = {
@@ -2596,29 +3152,41 @@ export type PlatformAgentPromptSelect = {
 };
 export type PlatformAgentResourceChunkSelect = {
   body?: boolean;
+  bodyTrgmSimilarity?: boolean;
   chunkIndex?: boolean;
   createdAt?: boolean;
   embedding?: boolean;
   embeddingVectorDistance?: boolean;
   id?: boolean;
   langCode?: boolean;
+  langCodeTrgmSimilarity?: boolean;
   metadata?: boolean;
   platformAgentResourceId?: boolean;
+  search?: boolean;
   searchScore?: boolean;
+  searchTsvRank?: boolean;
   updatedAt?: boolean;
   platformAgentResource?: {
     select: PlatformAgentResourceSelect;
   };
 };
 export type PlatformAgentResourceSelect = {
+  allowedTools?: boolean;
+  allowedToolsTrgmSimilarity?: boolean;
+  alwaysOn?: boolean;
   archivedAt?: boolean;
+  argumentHint?: boolean;
+  argumentHintTrgmSimilarity?: boolean;
   body?: boolean;
   bodyTrgmSimilarity?: boolean;
+  compatibility?: boolean;
+  compatibilityTrgmSimilarity?: boolean;
   createdAt?: boolean;
   createdBy?: boolean;
   createdByPrincipal?: boolean;
   description?: boolean;
   descriptionTrgmSimilarity?: boolean;
+  disableModelInvocation?: boolean;
   embedding?: boolean;
   embeddingModel?: boolean;
   embeddingModelTrgmSimilarity?: boolean;
@@ -2630,6 +3198,8 @@ export type PlatformAgentResourceSelect = {
   keywords?: boolean;
   kind?: boolean;
   kindTrgmSimilarity?: boolean;
+  license?: boolean;
+  licenseTrgmSimilarity?: boolean;
   metadata?: boolean;
   search?: boolean;
   searchScore?: boolean;
@@ -2640,11 +3210,68 @@ export type PlatformAgentResourceSelect = {
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  platformAgentPersonaResourcesByResourceId?: {
+    select: PlatformAgentPersonaResourceSelect;
+    first?: number;
+    where?: PlatformAgentPersonaResourceFilter;
+    orderBy?: PlatformAgentPersonaResourceOrderBy[];
+  };
   platformAgentResourceChunks?: {
     select: PlatformAgentResourceChunkSelect;
     first?: number;
     where?: PlatformAgentResourceChunkFilter;
     orderBy?: PlatformAgentResourceChunkOrderBy[];
+  };
+  platformAgentResourceFilesByResourceId?: {
+    select: PlatformAgentResourceFileSelect;
+    first?: number;
+    where?: PlatformAgentResourceFileFilter;
+    orderBy?: PlatformAgentResourceFileOrderBy[];
+  };
+  platformAgentResourceRepositoriesByResourceId?: {
+    select: PlatformAgentResourceRepositorySelect;
+    first?: number;
+    where?: PlatformAgentResourceRepositoryFilter;
+    orderBy?: PlatformAgentResourceRepositoryOrderBy[];
+  };
+};
+export type PlatformAgentResourceFileSelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  file?: boolean;
+  fileUrl?: {
+    args: {
+      width?: number;
+    };
+    select?: Record<string, boolean>;
+  };
+  fileVersions?: {
+    select: FileVersionSelect;
+  };
+  id?: boolean;
+  path?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  resource?: {
+    select: PlatformAgentResourceSelect;
+  };
+};
+export type PlatformAgentResourceRepositorySelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  id?: boolean;
+  priority?: boolean;
+  repositoryId?: boolean;
+  resourceId?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  resource?: {
+    select: PlatformAgentResourceSelect;
   };
 };
 export type PlatformAgentRunSelect = {
@@ -2669,6 +3296,9 @@ export type PlatformAgentRunSelect = {
   repoUrl?: boolean;
   startedAt?: boolean;
   status?: boolean;
+  statusChangedAt?: boolean;
+  statusNote?: boolean;
+  statusReason?: boolean;
   threadId?: boolean;
   tokenUsage?: boolean;
   totalCost?: boolean;
@@ -2757,6 +3387,9 @@ export type PlatformAgentThreadSelect = {
   promptTemplateId?: boolean;
   refs?: boolean;
   status?: boolean;
+  statusChangedAt?: boolean;
+  statusNote?: boolean;
+  statusReason?: boolean;
   systemPrompt?: boolean;
   tags?: boolean;
   thinkingLevel?: boolean;
@@ -2790,11 +3423,27 @@ export type PlatformAgentThreadSelect = {
     where?: PlatformAgentRunFilter;
     orderBy?: PlatformAgentRunOrderBy[];
   };
+  platformAgentThreadReadsByThreadId?: {
+    select: PlatformAgentThreadReadSelect;
+    first?: number;
+    where?: PlatformAgentThreadReadFilter;
+    orderBy?: PlatformAgentThreadReadOrderBy[];
+  };
   platformAgentThreadsByParentThreadId?: {
     select: PlatformAgentThreadSelect;
     first?: number;
     where?: PlatformAgentThreadFilter;
     orderBy?: PlatformAgentThreadOrderBy[];
+  };
+};
+export type PlatformAgentThreadReadSelect = {
+  actorId?: boolean;
+  id?: boolean;
+  seenAt?: boolean;
+  threadId?: boolean;
+  visibility?: boolean;
+  thread?: {
+    select: PlatformAgentThreadSelect;
   };
 };
 // ============ Table Filter Types ============
@@ -2939,6 +3588,10 @@ export interface AgentMessageFilter {
   visibility?: StringFilter;
 }
 export interface AgentPersonaFilter {
+  /** Filter by the object’s `agentPersonaResourcesByPersonaId` relation. */
+  agentPersonaResourcesByPersonaId?: AgentPersonaToManyAgentPersonaResourceFilter;
+  /** `agentPersonaResourcesByPersonaId` exist. */
+  agentPersonaResourcesByPersonaIdExist?: boolean;
   /** Filter by the object’s `agentsByPersonaId` relation. */
   agentsByPersonaId?: AgentPersonaToManyAgentFilter;
   /** `agentsByPersonaId` exist. */
@@ -2969,12 +3622,44 @@ export interface AgentPersonaFilter {
   or?: AgentPersonaFilter[];
   /** Filter by the object’s `profilePicture` field. */
   profilePicture?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `resources` field. */
-  resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+export interface AgentPersonaResourceFilter {
+  /** Checks for all expressions in this list. */
+  and?: AgentPersonaResourceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentPersonaResourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentPersonaResourceFilter[];
+  /** Filter by the object’s `persona` relation. */
+  persona?: AgentPersonaFilter;
+  /** Filter by the object’s `personaId` field. */
+  personaId?: UUIDFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: AgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedBy` field. */
@@ -3062,7 +3747,7 @@ export interface AgentResourceChunkFilter {
   /** Checks for all expressions in this list. */
   and?: AgentResourceChunkFilter[];
   /** Filter by the object’s `body` field. */
-  body?: StringFilter;
+  body?: StringTrgmFilter;
   /** Filter by the object’s `chunkIndex` field. */
   chunkIndex?: IntFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -3074,29 +3759,65 @@ export interface AgentResourceChunkFilter {
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `langCode` field. */
-  langCode?: StringFilter;
+  langCode?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
   not?: AgentResourceChunkFilter;
   /** Checks for any expressions in this list. */
   or?: AgentResourceChunkFilter[];
+  /** Filter by the object’s `search` field. */
+  search?: FullTextFilter;
+  /** TRGM search on the `body` column. */
+  trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `lang_code` column. */
+  trgmLangCode?: TrgmSearchInput;
+  /** TSV search on the `search` column. */
+  tsvSearch?: string;
+  /**
+   * Composite unified search. Provide a search string and it will be dispatched to
+   * all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+   * simultaneously. When the LLM plugin is active, pgvector also participates via
+   * auto-embedding. Rows matching ANY algorithm are returned. All matching score
+   * fields are populated.
+   */
+  unifiedSearch?: string;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
 }
 export interface AgentResourceFilter {
+  /** Filter by the object’s `agentPersonaResourcesByResourceId` relation. */
+  agentPersonaResourcesByResourceId?: AgentResourceToManyAgentPersonaResourceFilter;
+  /** `agentPersonaResourcesByResourceId` exist. */
+  agentPersonaResourcesByResourceIdExist?: boolean;
   /** Filter by the object’s `agentResourceChunks` relation. */
   agentResourceChunks?: AgentResourceToManyAgentResourceChunkFilter;
   /** `agentResourceChunks` exist. */
   agentResourceChunksExist?: boolean;
+  /** Filter by the object’s `agentResourceFilesByResourceId` relation. */
+  agentResourceFilesByResourceId?: AgentResourceToManyAgentResourceFileFilter;
+  /** `agentResourceFilesByResourceId` exist. */
+  agentResourceFilesByResourceIdExist?: boolean;
+  /** Filter by the object’s `agentResourceRepositoriesByResourceId` relation. */
+  agentResourceRepositoriesByResourceId?: AgentResourceToManyAgentResourceRepositoryFilter;
+  /** `agentResourceRepositoriesByResourceId` exist. */
+  agentResourceRepositoriesByResourceIdExist?: boolean;
+  /** Filter by the object’s `allowedTools` field. */
+  allowedTools?: StringTrgmFilter;
+  /** Filter by the object’s `alwaysOn` field. */
+  alwaysOn?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: AgentResourceFilter[];
   /** Filter by the object’s `archivedAt` field. */
   archivedAt?: DatetimeFilter;
+  /** Filter by the object’s `argumentHint` field. */
+  argumentHint?: StringTrgmFilter;
   /** Filter by the object’s `body` field. */
   body?: StringTrgmFilter;
+  /** Filter by the object’s `compatibility` field. */
+  compatibility?: StringTrgmFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `createdBy` field. */
@@ -3107,6 +3828,8 @@ export interface AgentResourceFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringTrgmFilter;
+  /** Filter by the object’s `disableModelInvocation` field. */
+  disableModelInvocation?: BooleanFilter;
   /** Filter by the object’s `embedding` field. */
   embedding?: VectorFilter;
   /** Filter by the object’s `embeddingModel` field. */
@@ -3123,6 +3846,8 @@ export interface AgentResourceFilter {
   keywords?: StringListFilter;
   /** Filter by the object’s `kind` field. */
   kind?: StringTrgmFilter;
+  /** Filter by the object’s `license` field. */
+  license?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -3135,14 +3860,22 @@ export interface AgentResourceFilter {
   slug?: StringTrgmFilter;
   /** Filter by the object’s `title` field. */
   title?: StringTrgmFilter;
+  /** TRGM search on the `allowed_tools` column. */
+  trgmAllowedTools?: TrgmSearchInput;
+  /** TRGM search on the `argument_hint` column. */
+  trgmArgumentHint?: TrgmSearchInput;
   /** TRGM search on the `body` column. */
   trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `compatibility` column. */
+  trgmCompatibility?: TrgmSearchInput;
   /** TRGM search on the `description` column. */
   trgmDescription?: TrgmSearchInput;
   /** TRGM search on the `embedding_model` column. */
   trgmEmbeddingModel?: TrgmSearchInput;
   /** TRGM search on the `kind` column. */
   trgmKind?: TrgmSearchInput;
+  /** TRGM search on the `license` column. */
+  trgmLicense?: TrgmSearchInput;
   /** TRGM search on the `title` column. */
   trgmTitle?: TrgmSearchInput;
   /** TSV search on the `search` column. */
@@ -3163,6 +3896,70 @@ export interface AgentResourceFilter {
   updatedByPrincipal?: UUIDFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
+}
+export interface AgentResourceFileFilter {
+  /** Checks for all expressions in this list. */
+  and?: AgentResourceFileFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `file` field. */
+  file?: ConstructiveInternalTypeUploadFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentResourceFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentResourceFileFilter[];
+  /** Filter by the object’s `path` field. */
+  path?: StringFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: AgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+export interface AgentResourceRepositoryFilter {
+  /** Checks for all expressions in this list. */
+  and?: AgentResourceRepositoryFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentResourceRepositoryFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentResourceRepositoryFilter[];
+  /** Filter by the object’s `priority` field. */
+  priority?: IntFilter;
+  /** Filter by the object’s `repositoryId` field. */
+  repositoryId?: UUIDFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: AgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 export interface AgentRunFilter {
   /** Filter by the object’s `actorId` field. */
@@ -3225,6 +4022,12 @@ export interface AgentRunFilter {
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `thread` relation. */
   thread?: AgentThreadFilter;
   /** Filter by the object’s `threadId` field. */
@@ -3357,6 +4160,10 @@ export interface AgentThreadFilter {
   agentThreadParticipantsByThreadId?: AgentThreadToManyAgentThreadParticipantFilter;
   /** `agentThreadParticipantsByThreadId` exist. */
   agentThreadParticipantsByThreadIdExist?: boolean;
+  /** Filter by the object’s `agentThreadReadsByThreadId` relation. */
+  agentThreadReadsByThreadId?: AgentThreadToManyAgentThreadReadFilter;
+  /** `agentThreadReadsByThreadId` exist. */
+  agentThreadReadsByThreadIdExist?: boolean;
   /** Filter by the object’s `agentThreadsByParentThreadId` relation. */
   agentThreadsByParentThreadId?: AgentThreadToManyAgentThreadFilter;
   /** `agentThreadsByParentThreadId` exist. */
@@ -3405,6 +4212,12 @@ export interface AgentThreadFilter {
   refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
@@ -3443,6 +4256,28 @@ export interface AgentThreadParticipantFilter {
   threadId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+export interface AgentThreadReadFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: AgentThreadReadFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentThreadReadFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentThreadReadFilter[];
+  /** Filter by the object’s `seenAt` field. */
+  seenAt?: DatetimeFilter;
+  /** Filter by the object’s `thread` relation. */
+  thread?: AgentThreadFilter;
+  /** Filter by the object’s `threadId` field. */
+  threadId?: UUIDFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
 }
@@ -3547,6 +4382,8 @@ export interface OrgAgentMessageFilter {
   agentId?: UUIDFilter;
   /** Checks for all expressions in this list. */
   and?: OrgAgentMessageFilter[];
+  /** Filter by the object’s `attachments` field. */
+  attachments?: ConstructiveInternalTypeUploadListFilter;
   /** Filter by the object’s `authorRole` field. */
   authorRole?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -3605,18 +4442,54 @@ export interface OrgAgentPersonaFilter {
   not?: OrgAgentPersonaFilter;
   /** Checks for any expressions in this list. */
   or?: OrgAgentPersonaFilter[];
+  /** Filter by the object’s `orgAgentPersonaResourcesByPersonaId` relation. */
+  orgAgentPersonaResourcesByPersonaId?: OrgAgentPersonaToManyOrgAgentPersonaResourceFilter;
+  /** `orgAgentPersonaResourcesByPersonaId` exist. */
+  orgAgentPersonaResourcesByPersonaIdExist?: boolean;
   /** Filter by the object’s `orgAgentsByPersonaId` relation. */
   orgAgentsByPersonaId?: OrgAgentPersonaToManyOrgAgentFilter;
   /** `orgAgentsByPersonaId` exist. */
   orgAgentsByPersonaIdExist?: boolean;
   /** Filter by the object’s `profilePicture` field. */
   profilePicture?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `resources` field. */
-  resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+export interface OrgAgentPersonaResourceFilter {
+  /** Checks for all expressions in this list. */
+  and?: OrgAgentPersonaResourceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: OrgAgentPersonaResourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgAgentPersonaResourceFilter[];
+  /** Filter by the object’s `persona` relation. */
+  persona?: OrgAgentPersonaFilter;
+  /** Filter by the object’s `personaId` field. */
+  personaId?: UUIDFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: OrgAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedBy` field. */
@@ -3700,7 +4573,7 @@ export interface OrgAgentResourceChunkFilter {
   /** Checks for all expressions in this list. */
   and?: OrgAgentResourceChunkFilter[];
   /** Filter by the object’s `body` field. */
-  body?: StringFilter;
+  body?: StringTrgmFilter;
   /** Filter by the object’s `chunkIndex` field. */
   chunkIndex?: IntFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -3712,7 +4585,7 @@ export interface OrgAgentResourceChunkFilter {
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `langCode` field. */
-  langCode?: StringFilter;
+  langCode?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -3723,18 +4596,42 @@ export interface OrgAgentResourceChunkFilter {
   orgAgentResource?: OrgAgentResourceFilter;
   /** Filter by the object’s `orgAgentResourceId` field. */
   orgAgentResourceId?: UUIDFilter;
+  /** Filter by the object’s `search` field. */
+  search?: FullTextFilter;
+  /** TRGM search on the `body` column. */
+  trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `lang_code` column. */
+  trgmLangCode?: TrgmSearchInput;
+  /** TSV search on the `search` column. */
+  tsvSearch?: string;
+  /**
+   * Composite unified search. Provide a search string and it will be dispatched to
+   * all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+   * simultaneously. When the LLM plugin is active, pgvector also participates via
+   * auto-embedding. Rows matching ANY algorithm are returned. All matching score
+   * fields are populated.
+   */
+  unifiedSearch?: string;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
 }
 export interface OrgAgentResourceFilter {
+  /** Filter by the object’s `allowedTools` field. */
+  allowedTools?: StringTrgmFilter;
+  /** Filter by the object’s `alwaysOn` field. */
+  alwaysOn?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: OrgAgentResourceFilter[];
   /** Filter by the object’s `archivedAt` field. */
   archivedAt?: DatetimeFilter;
+  /** Filter by the object’s `argumentHint` field. */
+  argumentHint?: StringTrgmFilter;
   /** Filter by the object’s `body` field. */
   body?: StringTrgmFilter;
+  /** Filter by the object’s `compatibility` field. */
+  compatibility?: StringTrgmFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `createdBy` field. */
@@ -3743,6 +4640,8 @@ export interface OrgAgentResourceFilter {
   createdByPrincipal?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringTrgmFilter;
+  /** Filter by the object’s `disableModelInvocation` field. */
+  disableModelInvocation?: BooleanFilter;
   /** Filter by the object’s `embedding` field. */
   embedding?: VectorFilter;
   /** Filter by the object’s `embeddingModel` field. */
@@ -3761,12 +4660,18 @@ export interface OrgAgentResourceFilter {
   keywords?: StringListFilter;
   /** Filter by the object’s `kind` field. */
   kind?: StringTrgmFilter;
+  /** Filter by the object’s `license` field. */
+  license?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
   not?: OrgAgentResourceFilter;
   /** Checks for any expressions in this list. */
   or?: OrgAgentResourceFilter[];
+  /** Filter by the object’s `orgAgentPersonaResourcesByResourceId` relation. */
+  orgAgentPersonaResourcesByResourceId?: OrgAgentResourceToManyOrgAgentPersonaResourceFilter;
+  /** `orgAgentPersonaResourcesByResourceId` exist. */
+  orgAgentPersonaResourcesByResourceIdExist?: boolean;
   /** Filter by the object’s `orgAgentResourceChunks` relation. */
   orgAgentResourceChunks?: OrgAgentResourceToManyOrgAgentResourceChunkFilter;
   /** `orgAgentResourceChunks` exist. */
@@ -3777,14 +4682,22 @@ export interface OrgAgentResourceFilter {
   slug?: StringTrgmFilter;
   /** Filter by the object’s `title` field. */
   title?: StringTrgmFilter;
+  /** TRGM search on the `allowed_tools` column. */
+  trgmAllowedTools?: TrgmSearchInput;
+  /** TRGM search on the `argument_hint` column. */
+  trgmArgumentHint?: TrgmSearchInput;
   /** TRGM search on the `body` column. */
   trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `compatibility` column. */
+  trgmCompatibility?: TrgmSearchInput;
   /** TRGM search on the `description` column. */
   trgmDescription?: TrgmSearchInput;
   /** TRGM search on the `embedding_model` column. */
   trgmEmbeddingModel?: TrgmSearchInput;
   /** TRGM search on the `kind` column. */
   trgmKind?: TrgmSearchInput;
+  /** TRGM search on the `license` column. */
+  trgmLicense?: TrgmSearchInput;
   /** TRGM search on the `title` column. */
   trgmTitle?: TrgmSearchInput;
   /** TSV search on the `search` column. */
@@ -3865,6 +4778,12 @@ export interface OrgAgentRunFilter {
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `thread` relation. */
   thread?: OrgAgentThreadFilter;
   /** Filter by the object’s `threadId` field. */
@@ -4009,6 +4928,10 @@ export interface OrgAgentThreadFilter {
   orgAgentRunsByThreadId?: OrgAgentThreadToManyOrgAgentRunFilter;
   /** `orgAgentRunsByThreadId` exist. */
   orgAgentRunsByThreadIdExist?: boolean;
+  /** Filter by the object’s `orgAgentThreadReadsByThreadId` relation. */
+  orgAgentThreadReadsByThreadId?: OrgAgentThreadToManyOrgAgentThreadReadFilter;
+  /** `orgAgentThreadReadsByThreadId` exist. */
+  orgAgentThreadReadsByThreadIdExist?: boolean;
   /** Filter by the object’s `orgAgentThreadsByParentThreadId` relation. */
   orgAgentThreadsByParentThreadId?: OrgAgentThreadToManyOrgAgentThreadFilter;
   /** `orgAgentThreadsByParentThreadId` exist. */
@@ -4033,6 +4956,12 @@ export interface OrgAgentThreadFilter {
   refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
@@ -4043,6 +4972,28 @@ export interface OrgAgentThreadFilter {
   title?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+export interface OrgAgentThreadReadFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: OrgAgentThreadReadFilter[];
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: OrgAgentThreadReadFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgAgentThreadReadFilter[];
+  /** Filter by the object’s `seenAt` field. */
+  seenAt?: DatetimeFilter;
+  /** Filter by the object’s `thread` relation. */
+  thread?: OrgAgentThreadFilter;
+  /** Filter by the object’s `threadId` field. */
+  threadId?: UUIDFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
 }
@@ -4199,18 +5150,52 @@ export interface PlatformAgentPersonaFilter {
   not?: PlatformAgentPersonaFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformAgentPersonaFilter[];
+  /** Filter by the object’s `platformAgentPersonaResourcesByPersonaId` relation. */
+  platformAgentPersonaResourcesByPersonaId?: PlatformAgentPersonaToManyPlatformAgentPersonaResourceFilter;
+  /** `platformAgentPersonaResourcesByPersonaId` exist. */
+  platformAgentPersonaResourcesByPersonaIdExist?: boolean;
   /** Filter by the object’s `platformAgentsByPersonaId` relation. */
   platformAgentsByPersonaId?: PlatformAgentPersonaToManyPlatformAgentFilter;
   /** `platformAgentsByPersonaId` exist. */
   platformAgentsByPersonaIdExist?: boolean;
   /** Filter by the object’s `profilePicture` field. */
   profilePicture?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `resources` field. */
-  resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+export interface PlatformAgentPersonaResourceFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentPersonaResourceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentPersonaResourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentPersonaResourceFilter[];
+  /** Filter by the object’s `persona` relation. */
+  persona?: PlatformAgentPersonaFilter;
+  /** Filter by the object’s `personaId` field. */
+  personaId?: UUIDFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: PlatformAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `updatedBy` field. */
@@ -4290,7 +5275,7 @@ export interface PlatformAgentResourceChunkFilter {
   /** Checks for all expressions in this list. */
   and?: PlatformAgentResourceChunkFilter[];
   /** Filter by the object’s `body` field. */
-  body?: StringFilter;
+  body?: StringTrgmFilter;
   /** Filter by the object’s `chunkIndex` field. */
   chunkIndex?: IntFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -4300,7 +5285,7 @@ export interface PlatformAgentResourceChunkFilter {
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `langCode` field. */
-  langCode?: StringFilter;
+  langCode?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -4311,18 +5296,42 @@ export interface PlatformAgentResourceChunkFilter {
   platformAgentResource?: PlatformAgentResourceFilter;
   /** Filter by the object’s `platformAgentResourceId` field. */
   platformAgentResourceId?: UUIDFilter;
+  /** Filter by the object’s `search` field. */
+  search?: FullTextFilter;
+  /** TRGM search on the `body` column. */
+  trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `lang_code` column. */
+  trgmLangCode?: TrgmSearchInput;
+  /** TSV search on the `search` column. */
+  tsvSearch?: string;
+  /**
+   * Composite unified search. Provide a search string and it will be dispatched to
+   * all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+   * simultaneously. When the LLM plugin is active, pgvector also participates via
+   * auto-embedding. Rows matching ANY algorithm are returned. All matching score
+   * fields are populated.
+   */
+  unifiedSearch?: string;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
 }
 export interface PlatformAgentResourceFilter {
+  /** Filter by the object’s `allowedTools` field. */
+  allowedTools?: StringTrgmFilter;
+  /** Filter by the object’s `alwaysOn` field. */
+  alwaysOn?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: PlatformAgentResourceFilter[];
   /** Filter by the object’s `archivedAt` field. */
   archivedAt?: DatetimeFilter;
+  /** Filter by the object’s `argumentHint` field. */
+  argumentHint?: StringTrgmFilter;
   /** Filter by the object’s `body` field. */
   body?: StringTrgmFilter;
+  /** Filter by the object’s `compatibility` field. */
+  compatibility?: StringTrgmFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `createdBy` field. */
@@ -4331,6 +5340,8 @@ export interface PlatformAgentResourceFilter {
   createdByPrincipal?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringTrgmFilter;
+  /** Filter by the object’s `disableModelInvocation` field. */
+  disableModelInvocation?: BooleanFilter;
   /** Filter by the object’s `embedding` field. */
   embedding?: VectorFilter;
   /** Filter by the object’s `embeddingModel` field. */
@@ -4347,30 +5358,52 @@ export interface PlatformAgentResourceFilter {
   keywords?: StringListFilter;
   /** Filter by the object’s `kind` field. */
   kind?: StringTrgmFilter;
+  /** Filter by the object’s `license` field. */
+  license?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
   not?: PlatformAgentResourceFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformAgentResourceFilter[];
+  /** Filter by the object’s `platformAgentPersonaResourcesByResourceId` relation. */
+  platformAgentPersonaResourcesByResourceId?: PlatformAgentResourceToManyPlatformAgentPersonaResourceFilter;
+  /** `platformAgentPersonaResourcesByResourceId` exist. */
+  platformAgentPersonaResourcesByResourceIdExist?: boolean;
   /** Filter by the object’s `platformAgentResourceChunks` relation. */
   platformAgentResourceChunks?: PlatformAgentResourceToManyPlatformAgentResourceChunkFilter;
   /** `platformAgentResourceChunks` exist. */
   platformAgentResourceChunksExist?: boolean;
+  /** Filter by the object’s `platformAgentResourceFilesByResourceId` relation. */
+  platformAgentResourceFilesByResourceId?: PlatformAgentResourceToManyPlatformAgentResourceFileFilter;
+  /** `platformAgentResourceFilesByResourceId` exist. */
+  platformAgentResourceFilesByResourceIdExist?: boolean;
+  /** Filter by the object’s `platformAgentResourceRepositoriesByResourceId` relation. */
+  platformAgentResourceRepositoriesByResourceId?: PlatformAgentResourceToManyPlatformAgentResourceRepositoryFilter;
+  /** `platformAgentResourceRepositoriesByResourceId` exist. */
+  platformAgentResourceRepositoriesByResourceIdExist?: boolean;
   /** Filter by the object’s `search` field. */
   search?: FullTextFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringTrgmFilter;
   /** Filter by the object’s `title` field. */
   title?: StringTrgmFilter;
+  /** TRGM search on the `allowed_tools` column. */
+  trgmAllowedTools?: TrgmSearchInput;
+  /** TRGM search on the `argument_hint` column. */
+  trgmArgumentHint?: TrgmSearchInput;
   /** TRGM search on the `body` column. */
   trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `compatibility` column. */
+  trgmCompatibility?: TrgmSearchInput;
   /** TRGM search on the `description` column. */
   trgmDescription?: TrgmSearchInput;
   /** TRGM search on the `embedding_model` column. */
   trgmEmbeddingModel?: TrgmSearchInput;
   /** TRGM search on the `kind` column. */
   trgmKind?: TrgmSearchInput;
+  /** TRGM search on the `license` column. */
+  trgmLicense?: TrgmSearchInput;
   /** TRGM search on the `title` column. */
   trgmTitle?: TrgmSearchInput;
   /** TSV search on the `search` column. */
@@ -4391,6 +5424,66 @@ export interface PlatformAgentResourceFilter {
   updatedByPrincipal?: UUIDFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
+}
+export interface PlatformAgentResourceFileFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentResourceFileFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `file` field. */
+  file?: ConstructiveInternalTypeUploadFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentResourceFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentResourceFileFilter[];
+  /** Filter by the object’s `path` field. */
+  path?: StringFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: PlatformAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+export interface PlatformAgentResourceRepositoryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentResourceRepositoryFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentResourceRepositoryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentResourceRepositoryFilter[];
+  /** Filter by the object’s `priority` field. */
+  priority?: IntFilter;
+  /** Filter by the object’s `repositoryId` field. */
+  repositoryId?: UUIDFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: PlatformAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 export interface PlatformAgentRunFilter {
   /** Filter by the object’s `actorId` field. */
@@ -4453,6 +5546,12 @@ export interface PlatformAgentRunFilter {
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `thread` relation. */
   thread?: PlatformAgentThreadFilter;
   /** Filter by the object’s `threadId` field. */
@@ -4607,6 +5706,10 @@ export interface PlatformAgentThreadFilter {
   platformAgentRunsByThreadId?: PlatformAgentThreadToManyPlatformAgentRunFilter;
   /** `platformAgentRunsByThreadId` exist. */
   platformAgentRunsByThreadIdExist?: boolean;
+  /** Filter by the object’s `platformAgentThreadReadsByThreadId` relation. */
+  platformAgentThreadReadsByThreadId?: PlatformAgentThreadToManyPlatformAgentThreadReadFilter;
+  /** `platformAgentThreadReadsByThreadId` exist. */
+  platformAgentThreadReadsByThreadIdExist?: boolean;
   /** Filter by the object’s `platformAgentThreadsByParentThreadId` relation. */
   platformAgentThreadsByParentThreadId?: PlatformAgentThreadToManyPlatformAgentThreadFilter;
   /** `platformAgentThreadsByParentThreadId` exist. */
@@ -4621,6 +5724,12 @@ export interface PlatformAgentThreadFilter {
   refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
@@ -4631,6 +5740,26 @@ export interface PlatformAgentThreadFilter {
   title?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+export interface PlatformAgentThreadReadFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentThreadReadFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentThreadReadFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentThreadReadFilter[];
+  /** Filter by the object’s `seenAt` field. */
+  seenAt?: DatetimeFilter;
+  /** Filter by the object’s `thread` relation. */
+  thread?: PlatformAgentThreadFilter;
+  /** Filter by the object’s `threadId` field. */
+  threadId?: UUIDFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
 }
@@ -4751,12 +5880,36 @@ export type AgentPersonaOrderBy =
   | 'PRIMARY_KEY_DESC'
   | 'PROFILE_PICTURE_ASC'
   | 'PROFILE_PICTURE_DESC'
-  | 'RESOURCES_ASC'
-  | 'RESOURCES_DESC'
   | 'SLUG_ASC'
   | 'SLUG_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type AgentPersonaResourceOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PERSONA_ID_ASC'
+  | 'PERSONA_ID_DESC'
+  | 'POSITION_ASC'
+  | 'POSITION_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'UPDATED_BY_ASC'
@@ -4822,6 +5975,8 @@ export type AgentResourceChunkOrderBy =
   | 'AGENT_RESOURCE_ID_DESC'
   | 'BODY_ASC'
   | 'BODY_DESC'
+  | 'BODY_TRGM_SIMILARITY_ASC'
+  | 'BODY_TRGM_SIMILARITY_DESC'
   | 'CHUNK_INDEX_ASC'
   | 'CHUNK_INDEX_DESC'
   | 'CREATED_AT_ASC'
@@ -4836,22 +5991,42 @@ export type AgentResourceChunkOrderBy =
   | 'ID_DESC'
   | 'LANG_CODE_ASC'
   | 'LANG_CODE_DESC'
+  | 'LANG_CODE_TRGM_SIMILARITY_ASC'
+  | 'LANG_CODE_TRGM_SIMILARITY_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'SEARCH_ASC'
+  | 'SEARCH_DESC'
   | 'SEARCH_SCORE_ASC'
   | 'SEARCH_SCORE_DESC'
+  | 'SEARCH_TSV_RANK_ASC'
+  | 'SEARCH_TSV_RANK_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 export type AgentResourceOrderBy =
+  | 'ALLOWED_TOOLS_ASC'
+  | 'ALLOWED_TOOLS_DESC'
+  | 'ALLOWED_TOOLS_TRGM_SIMILARITY_ASC'
+  | 'ALLOWED_TOOLS_TRGM_SIMILARITY_DESC'
+  | 'ALWAYS_ON_ASC'
+  | 'ALWAYS_ON_DESC'
   | 'ARCHIVED_AT_ASC'
   | 'ARCHIVED_AT_DESC'
+  | 'ARGUMENT_HINT_ASC'
+  | 'ARGUMENT_HINT_DESC'
+  | 'ARGUMENT_HINT_TRGM_SIMILARITY_ASC'
+  | 'ARGUMENT_HINT_TRGM_SIMILARITY_DESC'
   | 'BODY_ASC'
   | 'BODY_DESC'
   | 'BODY_TRGM_SIMILARITY_ASC'
   | 'BODY_TRGM_SIMILARITY_DESC'
+  | 'COMPATIBILITY_ASC'
+  | 'COMPATIBILITY_DESC'
+  | 'COMPATIBILITY_TRGM_SIMILARITY_ASC'
+  | 'COMPATIBILITY_TRGM_SIMILARITY_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'CREATED_BY_ASC'
@@ -4864,6 +6039,8 @@ export type AgentResourceOrderBy =
   | 'DESCRIPTION_DESC'
   | 'DESCRIPTION_TRGM_SIMILARITY_ASC'
   | 'DESCRIPTION_TRGM_SIMILARITY_DESC'
+  | 'DISABLE_MODEL_INVOCATION_ASC'
+  | 'DISABLE_MODEL_INVOCATION_DESC'
   | 'EMBEDDING_ASC'
   | 'EMBEDDING_DESC'
   | 'EMBEDDING_MODEL_ASC'
@@ -4886,6 +6063,10 @@ export type AgentResourceOrderBy =
   | 'KIND_DESC'
   | 'KIND_TRGM_SIMILARITY_ASC'
   | 'KIND_TRGM_SIMILARITY_DESC'
+  | 'LICENSE_ASC'
+  | 'LICENSE_DESC'
+  | 'LICENSE_TRGM_SIMILARITY_ASC'
+  | 'LICENSE_TRGM_SIMILARITY_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -4903,6 +6084,58 @@ export type AgentResourceOrderBy =
   | 'TITLE_DESC'
   | 'TITLE_TRGM_SIMILARITY_ASC'
   | 'TITLE_TRGM_SIMILARITY_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type AgentResourceFileOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'FILE_ASC'
+  | 'FILE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PATH_ASC'
+  | 'PATH_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type AgentResourceRepositoryOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRIORITY_ASC'
+  | 'PRIORITY_DESC'
+  | 'REPOSITORY_ID_ASC'
+  | 'REPOSITORY_ID_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'UPDATED_BY_ASC'
@@ -4954,7 +6187,13 @@ export type AgentRunOrderBy =
   | 'STARTED_AT_ASC'
   | 'STARTED_AT_DESC'
   | 'STATUS_ASC'
+  | 'STATUS_CHANGED_AT_ASC'
+  | 'STATUS_CHANGED_AT_DESC'
   | 'STATUS_DESC'
+  | 'STATUS_NOTE_ASC'
+  | 'STATUS_NOTE_DESC'
+  | 'STATUS_REASON_ASC'
+  | 'STATUS_REASON_DESC'
   | 'THREAD_ID_ASC'
   | 'THREAD_ID_DESC'
   | 'TOKEN_USAGE_ASC'
@@ -5084,7 +6323,13 @@ export type AgentThreadOrderBy =
   | 'REFS_ASC'
   | 'REFS_DESC'
   | 'STATUS_ASC'
+  | 'STATUS_CHANGED_AT_ASC'
+  | 'STATUS_CHANGED_AT_DESC'
   | 'STATUS_DESC'
+  | 'STATUS_NOTE_ASC'
+  | 'STATUS_NOTE_DESC'
+  | 'STATUS_REASON_ASC'
+  | 'STATUS_REASON_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
   | 'TAGS_ASC'
@@ -5115,6 +6360,22 @@ export type AgentThreadParticipantOrderBy =
   | 'THREAD_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
+  | 'VISIBILITY_ASC'
+  | 'VISIBILITY_DESC';
+export type AgentThreadReadOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SEEN_AT_ASC'
+  | 'SEEN_AT_DESC'
+  | 'THREAD_ID_ASC'
+  | 'THREAD_ID_DESC'
   | 'VISIBILITY_ASC'
   | 'VISIBILITY_DESC';
 export type OrgAgentOrderBy =
@@ -5182,6 +6443,8 @@ export type OrgAgentMessageOrderBy =
   | 'ACTOR_ID_DESC'
   | 'AGENT_ID_ASC'
   | 'AGENT_ID_DESC'
+  | 'ATTACHMENTS_ASC'
+  | 'ATTACHMENTS_DESC'
   | 'AUTHOR_ROLE_ASC'
   | 'AUTHOR_ROLE_DESC'
   | 'CREATED_AT_ASC'
@@ -5231,12 +6494,36 @@ export type OrgAgentPersonaOrderBy =
   | 'PRIMARY_KEY_DESC'
   | 'PROFILE_PICTURE_ASC'
   | 'PROFILE_PICTURE_DESC'
-  | 'RESOURCES_ASC'
-  | 'RESOURCES_DESC'
   | 'SLUG_ASC'
   | 'SLUG_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type OrgAgentPersonaResourceOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PERSONA_ID_ASC'
+  | 'PERSONA_ID_DESC'
+  | 'POSITION_ASC'
+  | 'POSITION_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'UPDATED_BY_ASC'
@@ -5300,6 +6587,8 @@ export type OrgAgentPromptOrderBy =
 export type OrgAgentResourceChunkOrderBy =
   | 'BODY_ASC'
   | 'BODY_DESC'
+  | 'BODY_TRGM_SIMILARITY_ASC'
+  | 'BODY_TRGM_SIMILARITY_DESC'
   | 'CHUNK_INDEX_ASC'
   | 'CHUNK_INDEX_DESC'
   | 'CREATED_AT_ASC'
@@ -5314,6 +6603,8 @@ export type OrgAgentResourceChunkOrderBy =
   | 'ID_DESC'
   | 'LANG_CODE_ASC'
   | 'LANG_CODE_DESC'
+  | 'LANG_CODE_TRGM_SIMILARITY_ASC'
+  | 'LANG_CODE_TRGM_SIMILARITY_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -5321,17 +6612,35 @@ export type OrgAgentResourceChunkOrderBy =
   | 'ORG_AGENT_RESOURCE_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'SEARCH_ASC'
+  | 'SEARCH_DESC'
   | 'SEARCH_SCORE_ASC'
   | 'SEARCH_SCORE_DESC'
+  | 'SEARCH_TSV_RANK_ASC'
+  | 'SEARCH_TSV_RANK_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 export type OrgAgentResourceOrderBy =
+  | 'ALLOWED_TOOLS_ASC'
+  | 'ALLOWED_TOOLS_DESC'
+  | 'ALLOWED_TOOLS_TRGM_SIMILARITY_ASC'
+  | 'ALLOWED_TOOLS_TRGM_SIMILARITY_DESC'
+  | 'ALWAYS_ON_ASC'
+  | 'ALWAYS_ON_DESC'
   | 'ARCHIVED_AT_ASC'
   | 'ARCHIVED_AT_DESC'
+  | 'ARGUMENT_HINT_ASC'
+  | 'ARGUMENT_HINT_DESC'
+  | 'ARGUMENT_HINT_TRGM_SIMILARITY_ASC'
+  | 'ARGUMENT_HINT_TRGM_SIMILARITY_DESC'
   | 'BODY_ASC'
   | 'BODY_DESC'
   | 'BODY_TRGM_SIMILARITY_ASC'
   | 'BODY_TRGM_SIMILARITY_DESC'
+  | 'COMPATIBILITY_ASC'
+  | 'COMPATIBILITY_DESC'
+  | 'COMPATIBILITY_TRGM_SIMILARITY_ASC'
+  | 'COMPATIBILITY_TRGM_SIMILARITY_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'CREATED_BY_ASC'
@@ -5342,6 +6651,8 @@ export type OrgAgentResourceOrderBy =
   | 'DESCRIPTION_DESC'
   | 'DESCRIPTION_TRGM_SIMILARITY_ASC'
   | 'DESCRIPTION_TRGM_SIMILARITY_DESC'
+  | 'DISABLE_MODEL_INVOCATION_ASC'
+  | 'DISABLE_MODEL_INVOCATION_DESC'
   | 'EMBEDDING_ASC'
   | 'EMBEDDING_DESC'
   | 'EMBEDDING_MODEL_ASC'
@@ -5366,6 +6677,10 @@ export type OrgAgentResourceOrderBy =
   | 'KIND_DESC'
   | 'KIND_TRGM_SIMILARITY_ASC'
   | 'KIND_TRGM_SIMILARITY_DESC'
+  | 'LICENSE_ASC'
+  | 'LICENSE_DESC'
+  | 'LICENSE_TRGM_SIMILARITY_ASC'
+  | 'LICENSE_TRGM_SIMILARITY_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -5432,7 +6747,13 @@ export type OrgAgentRunOrderBy =
   | 'STARTED_AT_ASC'
   | 'STARTED_AT_DESC'
   | 'STATUS_ASC'
+  | 'STATUS_CHANGED_AT_ASC'
+  | 'STATUS_CHANGED_AT_DESC'
   | 'STATUS_DESC'
+  | 'STATUS_NOTE_ASC'
+  | 'STATUS_NOTE_DESC'
+  | 'STATUS_REASON_ASC'
+  | 'STATUS_REASON_DESC'
   | 'THREAD_ID_ASC'
   | 'THREAD_ID_DESC'
   | 'TOKEN_USAGE_ASC'
@@ -5554,7 +6875,13 @@ export type OrgAgentThreadOrderBy =
   | 'REFS_ASC'
   | 'REFS_DESC'
   | 'STATUS_ASC'
+  | 'STATUS_CHANGED_AT_ASC'
+  | 'STATUS_CHANGED_AT_DESC'
   | 'STATUS_DESC'
+  | 'STATUS_NOTE_ASC'
+  | 'STATUS_NOTE_DESC'
+  | 'STATUS_REASON_ASC'
+  | 'STATUS_REASON_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
   | 'TAGS_ASC'
@@ -5565,6 +6892,22 @@ export type OrgAgentThreadOrderBy =
   | 'TITLE_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
+  | 'VISIBILITY_ASC'
+  | 'VISIBILITY_DESC';
+export type OrgAgentThreadReadOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SEEN_AT_ASC'
+  | 'SEEN_AT_DESC'
+  | 'THREAD_ID_ASC'
+  | 'THREAD_ID_DESC'
   | 'VISIBILITY_ASC'
   | 'VISIBILITY_DESC';
 export type PlatformAgentOrderBy =
@@ -5675,12 +7018,34 @@ export type PlatformAgentPersonaOrderBy =
   | 'PRIMARY_KEY_DESC'
   | 'PROFILE_PICTURE_ASC'
   | 'PROFILE_PICTURE_DESC'
-  | 'RESOURCES_ASC'
-  | 'RESOURCES_DESC'
   | 'SLUG_ASC'
   | 'SLUG_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type PlatformAgentPersonaResourceOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PERSONA_ID_ASC'
+  | 'PERSONA_ID_DESC'
+  | 'POSITION_ASC'
+  | 'POSITION_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'UPDATED_BY_ASC'
@@ -5740,6 +7105,8 @@ export type PlatformAgentPromptOrderBy =
 export type PlatformAgentResourceChunkOrderBy =
   | 'BODY_ASC'
   | 'BODY_DESC'
+  | 'BODY_TRGM_SIMILARITY_ASC'
+  | 'BODY_TRGM_SIMILARITY_DESC'
   | 'CHUNK_INDEX_ASC'
   | 'CHUNK_INDEX_DESC'
   | 'CREATED_AT_ASC'
@@ -5752,6 +7119,8 @@ export type PlatformAgentResourceChunkOrderBy =
   | 'ID_DESC'
   | 'LANG_CODE_ASC'
   | 'LANG_CODE_DESC'
+  | 'LANG_CODE_TRGM_SIMILARITY_ASC'
+  | 'LANG_CODE_TRGM_SIMILARITY_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -5759,17 +7128,35 @@ export type PlatformAgentResourceChunkOrderBy =
   | 'PLATFORM_AGENT_RESOURCE_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'SEARCH_ASC'
+  | 'SEARCH_DESC'
   | 'SEARCH_SCORE_ASC'
   | 'SEARCH_SCORE_DESC'
+  | 'SEARCH_TSV_RANK_ASC'
+  | 'SEARCH_TSV_RANK_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 export type PlatformAgentResourceOrderBy =
+  | 'ALLOWED_TOOLS_ASC'
+  | 'ALLOWED_TOOLS_DESC'
+  | 'ALLOWED_TOOLS_TRGM_SIMILARITY_ASC'
+  | 'ALLOWED_TOOLS_TRGM_SIMILARITY_DESC'
+  | 'ALWAYS_ON_ASC'
+  | 'ALWAYS_ON_DESC'
   | 'ARCHIVED_AT_ASC'
   | 'ARCHIVED_AT_DESC'
+  | 'ARGUMENT_HINT_ASC'
+  | 'ARGUMENT_HINT_DESC'
+  | 'ARGUMENT_HINT_TRGM_SIMILARITY_ASC'
+  | 'ARGUMENT_HINT_TRGM_SIMILARITY_DESC'
   | 'BODY_ASC'
   | 'BODY_DESC'
   | 'BODY_TRGM_SIMILARITY_ASC'
   | 'BODY_TRGM_SIMILARITY_DESC'
+  | 'COMPATIBILITY_ASC'
+  | 'COMPATIBILITY_DESC'
+  | 'COMPATIBILITY_TRGM_SIMILARITY_ASC'
+  | 'COMPATIBILITY_TRGM_SIMILARITY_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'CREATED_BY_ASC'
@@ -5780,6 +7167,8 @@ export type PlatformAgentResourceOrderBy =
   | 'DESCRIPTION_DESC'
   | 'DESCRIPTION_TRGM_SIMILARITY_ASC'
   | 'DESCRIPTION_TRGM_SIMILARITY_DESC'
+  | 'DISABLE_MODEL_INVOCATION_ASC'
+  | 'DISABLE_MODEL_INVOCATION_DESC'
   | 'EMBEDDING_ASC'
   | 'EMBEDDING_DESC'
   | 'EMBEDDING_MODEL_ASC'
@@ -5802,6 +7191,10 @@ export type PlatformAgentResourceOrderBy =
   | 'KIND_DESC'
   | 'KIND_TRGM_SIMILARITY_ASC'
   | 'KIND_TRGM_SIMILARITY_DESC'
+  | 'LICENSE_ASC'
+  | 'LICENSE_DESC'
+  | 'LICENSE_TRGM_SIMILARITY_ASC'
+  | 'LICENSE_TRGM_SIMILARITY_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -5819,6 +7212,54 @@ export type PlatformAgentResourceOrderBy =
   | 'TITLE_DESC'
   | 'TITLE_TRGM_SIMILARITY_ASC'
   | 'TITLE_TRGM_SIMILARITY_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type PlatformAgentResourceFileOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'FILE_ASC'
+  | 'FILE_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PATH_ASC'
+  | 'PATH_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
+export type PlatformAgentResourceRepositoryOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PRIORITY_ASC'
+  | 'PRIORITY_DESC'
+  | 'REPOSITORY_ID_ASC'
+  | 'REPOSITORY_ID_DESC'
+  | 'RESOURCE_ID_ASC'
+  | 'RESOURCE_ID_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
   | 'UPDATED_BY_ASC'
@@ -5870,7 +7311,13 @@ export type PlatformAgentRunOrderBy =
   | 'STARTED_AT_ASC'
   | 'STARTED_AT_DESC'
   | 'STATUS_ASC'
+  | 'STATUS_CHANGED_AT_ASC'
+  | 'STATUS_CHANGED_AT_DESC'
   | 'STATUS_DESC'
+  | 'STATUS_NOTE_ASC'
+  | 'STATUS_NOTE_DESC'
+  | 'STATUS_REASON_ASC'
+  | 'STATUS_REASON_DESC'
   | 'THREAD_ID_ASC'
   | 'THREAD_ID_DESC'
   | 'TOKEN_USAGE_ASC'
@@ -5992,7 +7439,13 @@ export type PlatformAgentThreadOrderBy =
   | 'REFS_ASC'
   | 'REFS_DESC'
   | 'STATUS_ASC'
+  | 'STATUS_CHANGED_AT_ASC'
+  | 'STATUS_CHANGED_AT_DESC'
   | 'STATUS_DESC'
+  | 'STATUS_NOTE_ASC'
+  | 'STATUS_NOTE_DESC'
+  | 'STATUS_REASON_ASC'
+  | 'STATUS_REASON_DESC'
   | 'SYSTEM_PROMPT_ASC'
   | 'SYSTEM_PROMPT_DESC'
   | 'TAGS_ASC'
@@ -6003,6 +7456,20 @@ export type PlatformAgentThreadOrderBy =
   | 'TITLE_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
+  | 'VISIBILITY_ASC'
+  | 'VISIBILITY_DESC';
+export type PlatformAgentThreadReadOrderBy =
+  | 'ACTOR_ID_ASC'
+  | 'ACTOR_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'SEEN_AT_ASC'
+  | 'SEEN_AT_DESC'
+  | 'THREAD_ID_ASC'
+  | 'THREAD_ID_DESC'
   | 'VISIBILITY_ASC'
   | 'VISIBILITY_DESC';
 // ============ CRUD Input Types ============
@@ -6122,7 +7589,6 @@ export interface CreateAgentPersonaInput {
     isActive?: boolean;
     name: string;
     profilePicture?: ConstructiveInternalTypeImage;
-    resources?: string[];
     slug: string;
     systemPrompt?: string;
     updatedBy?: string;
@@ -6138,7 +7604,6 @@ export interface AgentPersonaPatch {
   isActive?: boolean | null;
   name?: string | null;
   profilePicture?: ConstructiveInternalTypeImage | null;
-  resources?: string[] | null;
   slug?: string | null;
   systemPrompt?: string | null;
   updatedBy?: string | null;
@@ -6150,6 +7615,37 @@ export interface UpdateAgentPersonaInput {
   agentPersonaPatch: AgentPersonaPatch;
 }
 export interface DeleteAgentPersonaInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateAgentPersonaResourceInput {
+  clientMutationId?: string;
+  agentPersonaResource: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    personaId: string;
+    position?: number;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface AgentPersonaResourcePatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  databaseId?: string | null;
+  personaId?: string | null;
+  position?: number | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdateAgentPersonaResourceInput {
+  clientMutationId?: string;
+  id: string;
+  agentPersonaResourcePatch: AgentPersonaResourcePatch;
+}
+export interface DeleteAgentPersonaResourceInput {
   clientMutationId?: string;
   id: string;
 }
@@ -6252,18 +7748,24 @@ export interface DeleteAgentResourceChunkInput {
 export interface CreateAgentResourceInput {
   clientMutationId?: string;
   agentResource: {
+    allowedTools?: string;
+    alwaysOn?: boolean;
     archivedAt?: string;
+    argumentHint?: string;
     body: string;
+    compatibility?: string;
     createdBy?: string;
     createdByPrincipal?: string;
     databaseId: string;
     description?: string;
+    disableModelInvocation?: boolean;
     embedding?: number[];
     embeddingText?: string;
     isActive?: boolean;
     isArchived?: boolean;
     keywords?: string[];
     kind?: string;
+    license?: string;
     metadata?: Record<string, unknown>;
     slug: string;
     title: string;
@@ -6272,18 +7774,24 @@ export interface CreateAgentResourceInput {
   };
 }
 export interface AgentResourcePatch {
+  allowedTools?: string | null;
+  alwaysOn?: boolean | null;
   archivedAt?: string | null;
+  argumentHint?: string | null;
   body?: string | null;
+  compatibility?: string | null;
   createdBy?: string | null;
   createdByPrincipal?: string | null;
   databaseId?: string | null;
   description?: string | null;
+  disableModelInvocation?: boolean | null;
   embedding?: number[] | null;
   embeddingText?: string | null;
   isActive?: boolean | null;
   isArchived?: boolean | null;
   keywords?: string[] | null;
   kind?: string | null;
+  license?: string | null;
   metadata?: Record<string, unknown> | null;
   slug?: string | null;
   title?: string | null;
@@ -6296,6 +7804,68 @@ export interface UpdateAgentResourceInput {
   agentResourcePatch: AgentResourcePatch;
 }
 export interface DeleteAgentResourceInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateAgentResourceFileInput {
+  clientMutationId?: string;
+  agentResourceFile: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    file: ConstructiveInternalTypeUpload;
+    path: string;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface AgentResourceFilePatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  databaseId?: string | null;
+  file?: ConstructiveInternalTypeUpload | null;
+  path?: string | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdateAgentResourceFileInput {
+  clientMutationId?: string;
+  id: string;
+  agentResourceFilePatch: AgentResourceFilePatch;
+}
+export interface DeleteAgentResourceFileInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateAgentResourceRepositoryInput {
+  clientMutationId?: string;
+  agentResourceRepository: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    priority?: number;
+    repositoryId: string;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface AgentResourceRepositoryPatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  databaseId?: string | null;
+  priority?: number | null;
+  repositoryId?: string | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdateAgentResourceRepositoryInput {
+  clientMutationId?: string;
+  id: string;
+  agentResourceRepositoryPatch: AgentResourceRepositoryPatch;
+}
+export interface DeleteAgentResourceRepositoryInput {
   clientMutationId?: string;
   id: string;
 }
@@ -6320,6 +7890,9 @@ export interface CreateAgentRunInput {
     repoUrl?: string;
     startedAt?: string;
     status?: string;
+    statusChangedAt?: string;
+    statusNote?: string;
+    statusReason?: string;
     threadId: string;
     tokenUsage?: Record<string, unknown>;
     totalCost?: string;
@@ -6345,6 +7918,9 @@ export interface AgentRunPatch {
   repoUrl?: string | null;
   startedAt?: string | null;
   status?: string | null;
+  statusChangedAt?: string | null;
+  statusNote?: string | null;
+  statusReason?: string | null;
   threadId?: string | null;
   tokenUsage?: Record<string, unknown> | null;
   totalCost?: string | null;
@@ -6466,6 +8042,9 @@ export interface CreateAgentThreadInput {
     promptTemplateId?: string;
     refs?: Record<string, unknown>;
     status?: string;
+    statusChangedAt?: string;
+    statusNote?: string;
+    statusReason?: string;
     systemPrompt?: string;
     tags?: string[];
     thinkingLevel?: string;
@@ -6489,6 +8068,9 @@ export interface AgentThreadPatch {
   promptTemplateId?: string | null;
   refs?: Record<string, unknown> | null;
   status?: string | null;
+  statusChangedAt?: string | null;
+  statusNote?: string | null;
+  statusReason?: string | null;
   systemPrompt?: string | null;
   tags?: string[] | null;
   thinkingLevel?: string | null;
@@ -6524,6 +8106,30 @@ export interface UpdateAgentThreadParticipantInput {
   agentThreadParticipantPatch: AgentThreadParticipantPatch;
 }
 export interface DeleteAgentThreadParticipantInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateAgentThreadReadInput {
+  clientMutationId?: string;
+  agentThreadRead: {
+    actorId: string;
+    seenAt: string;
+    threadId: string;
+  };
+}
+export interface AgentThreadReadPatch {
+  actorId?: string | null;
+  databaseId?: string | null;
+  seenAt?: string | null;
+  threadId?: string | null;
+  visibility?: string | null;
+}
+export interface UpdateAgentThreadReadInput {
+  clientMutationId?: string;
+  id: string;
+  agentThreadReadPatch: AgentThreadReadPatch;
+}
+export interface DeleteAgentThreadReadInput {
   clientMutationId?: string;
   id: string;
 }
@@ -6601,6 +8207,7 @@ export interface CreateOrgAgentMessageInput {
   orgAgentMessage: {
     actorId?: string;
     agentId?: string;
+    attachments?: ConstructiveInternalTypeUpload[];
     authorRole: string;
     deliveredRunId?: string;
     kind?: string;
@@ -6612,6 +8219,7 @@ export interface CreateOrgAgentMessageInput {
 export interface OrgAgentMessagePatch {
   actorId?: string | null;
   agentId?: string | null;
+  attachments?: ConstructiveInternalTypeUpload[] | null;
   authorRole?: string | null;
   deliveredRunId?: string | null;
   entityId?: string | null;
@@ -6641,7 +8249,6 @@ export interface CreateOrgAgentPersonaInput {
     isActive?: boolean;
     name: string;
     profilePicture?: ConstructiveInternalTypeImage;
-    resources?: string[];
     slug: string;
     systemPrompt?: string;
     updatedBy?: string;
@@ -6657,7 +8264,6 @@ export interface OrgAgentPersonaPatch {
   isActive?: boolean | null;
   name?: string | null;
   profilePicture?: ConstructiveInternalTypeImage | null;
-  resources?: string[] | null;
   slug?: string | null;
   systemPrompt?: string | null;
   updatedBy?: string | null;
@@ -6669,6 +8275,37 @@ export interface UpdateOrgAgentPersonaInput {
   orgAgentPersonaPatch: OrgAgentPersonaPatch;
 }
 export interface DeleteOrgAgentPersonaInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateOrgAgentPersonaResourceInput {
+  clientMutationId?: string;
+  orgAgentPersonaResource: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    personaId: string;
+    position?: number;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface OrgAgentPersonaResourcePatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  entityId?: string | null;
+  personaId?: string | null;
+  position?: number | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdateOrgAgentPersonaResourceInput {
+  clientMutationId?: string;
+  id: string;
+  orgAgentPersonaResourcePatch: OrgAgentPersonaResourcePatch;
+}
+export interface DeleteOrgAgentPersonaResourceInput {
   clientMutationId?: string;
   id: string;
 }
@@ -6771,11 +8408,16 @@ export interface DeleteOrgAgentResourceChunkInput {
 export interface CreateOrgAgentResourceInput {
   clientMutationId?: string;
   orgAgentResource: {
+    allowedTools?: string;
+    alwaysOn?: boolean;
     archivedAt?: string;
+    argumentHint?: string;
     body: string;
+    compatibility?: string;
     createdBy?: string;
     createdByPrincipal?: string;
     description?: string;
+    disableModelInvocation?: boolean;
     embedding?: number[];
     embeddingText?: string;
     entityId: string;
@@ -6783,6 +8425,7 @@ export interface CreateOrgAgentResourceInput {
     isArchived?: boolean;
     keywords?: string[];
     kind?: string;
+    license?: string;
     metadata?: Record<string, unknown>;
     slug: string;
     title: string;
@@ -6791,11 +8434,16 @@ export interface CreateOrgAgentResourceInput {
   };
 }
 export interface OrgAgentResourcePatch {
+  allowedTools?: string | null;
+  alwaysOn?: boolean | null;
   archivedAt?: string | null;
+  argumentHint?: string | null;
   body?: string | null;
+  compatibility?: string | null;
   createdBy?: string | null;
   createdByPrincipal?: string | null;
   description?: string | null;
+  disableModelInvocation?: boolean | null;
   embedding?: number[] | null;
   embeddingText?: string | null;
   entityId?: string | null;
@@ -6803,6 +8451,7 @@ export interface OrgAgentResourcePatch {
   isArchived?: boolean | null;
   keywords?: string[] | null;
   kind?: string | null;
+  license?: string | null;
   metadata?: Record<string, unknown> | null;
   slug?: string | null;
   title?: string | null;
@@ -6838,6 +8487,9 @@ export interface CreateOrgAgentRunInput {
     repoUrl?: string;
     startedAt?: string;
     status?: string;
+    statusChangedAt?: string;
+    statusNote?: string;
+    statusReason?: string;
     threadId: string;
     tokenUsage?: Record<string, unknown>;
     totalCost?: string;
@@ -6862,6 +8514,9 @@ export interface OrgAgentRunPatch {
   repoUrl?: string | null;
   startedAt?: string | null;
   status?: string | null;
+  statusChangedAt?: string | null;
+  statusNote?: string | null;
+  statusReason?: string | null;
   threadId?: string | null;
   tokenUsage?: Record<string, unknown> | null;
   totalCost?: string | null;
@@ -6978,6 +8633,9 @@ export interface CreateOrgAgentThreadInput {
     promptTemplateId?: string;
     refs?: Record<string, unknown>;
     status?: string;
+    statusChangedAt?: string;
+    statusNote?: string;
+    statusReason?: string;
     systemPrompt?: string;
     tags?: string[];
     thinkingLevel?: string;
@@ -6998,6 +8656,9 @@ export interface OrgAgentThreadPatch {
   promptTemplateId?: string | null;
   refs?: Record<string, unknown> | null;
   status?: string | null;
+  statusChangedAt?: string | null;
+  statusNote?: string | null;
+  statusReason?: string | null;
   systemPrompt?: string | null;
   tags?: string[] | null;
   thinkingLevel?: string | null;
@@ -7010,6 +8671,30 @@ export interface UpdateOrgAgentThreadInput {
   orgAgentThreadPatch: OrgAgentThreadPatch;
 }
 export interface DeleteOrgAgentThreadInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreateOrgAgentThreadReadInput {
+  clientMutationId?: string;
+  orgAgentThreadRead: {
+    actorId: string;
+    seenAt: string;
+    threadId: string;
+  };
+}
+export interface OrgAgentThreadReadPatch {
+  actorId?: string | null;
+  entityId?: string | null;
+  seenAt?: string | null;
+  threadId?: string | null;
+  visibility?: string | null;
+}
+export interface UpdateOrgAgentThreadReadInput {
+  clientMutationId?: string;
+  id: string;
+  orgAgentThreadReadPatch: OrgAgentThreadReadPatch;
+}
+export interface DeleteOrgAgentThreadReadInput {
   clientMutationId?: string;
   id: string;
 }
@@ -7124,7 +8809,6 @@ export interface CreatePlatformAgentPersonaInput {
     isActive?: boolean;
     name: string;
     profilePicture?: ConstructiveInternalTypeImage;
-    resources?: string[];
     slug: string;
     systemPrompt?: string;
     updatedBy?: string;
@@ -7139,7 +8823,6 @@ export interface PlatformAgentPersonaPatch {
   isActive?: boolean | null;
   name?: string | null;
   profilePicture?: ConstructiveInternalTypeImage | null;
-  resources?: string[] | null;
   slug?: string | null;
   systemPrompt?: string | null;
   updatedBy?: string | null;
@@ -7151,6 +8834,36 @@ export interface UpdatePlatformAgentPersonaInput {
   platformAgentPersonaPatch: PlatformAgentPersonaPatch;
 }
 export interface DeletePlatformAgentPersonaInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlatformAgentPersonaResourceInput {
+  clientMutationId?: string;
+  platformAgentPersonaResource: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    personaId: string;
+    position?: number;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface PlatformAgentPersonaResourcePatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  personaId?: string | null;
+  position?: number | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdatePlatformAgentPersonaResourceInput {
+  clientMutationId?: string;
+  id: string;
+  platformAgentPersonaResourcePatch: PlatformAgentPersonaResourcePatch;
+}
+export interface DeletePlatformAgentPersonaResourceInput {
   clientMutationId?: string;
   id: string;
 }
@@ -7248,17 +8961,23 @@ export interface DeletePlatformAgentResourceChunkInput {
 export interface CreatePlatformAgentResourceInput {
   clientMutationId?: string;
   platformAgentResource: {
+    allowedTools?: string;
+    alwaysOn?: boolean;
     archivedAt?: string;
+    argumentHint?: string;
     body: string;
+    compatibility?: string;
     createdBy?: string;
     createdByPrincipal?: string;
     description?: string;
+    disableModelInvocation?: boolean;
     embedding?: number[];
     embeddingText?: string;
     isActive?: boolean;
     isArchived?: boolean;
     keywords?: string[];
     kind?: string;
+    license?: string;
     metadata?: Record<string, unknown>;
     slug: string;
     title: string;
@@ -7267,17 +8986,23 @@ export interface CreatePlatformAgentResourceInput {
   };
 }
 export interface PlatformAgentResourcePatch {
+  allowedTools?: string | null;
+  alwaysOn?: boolean | null;
   archivedAt?: string | null;
+  argumentHint?: string | null;
   body?: string | null;
+  compatibility?: string | null;
   createdBy?: string | null;
   createdByPrincipal?: string | null;
   description?: string | null;
+  disableModelInvocation?: boolean | null;
   embedding?: number[] | null;
   embeddingText?: string | null;
   isActive?: boolean | null;
   isArchived?: boolean | null;
   keywords?: string[] | null;
   kind?: string | null;
+  license?: string | null;
   metadata?: Record<string, unknown> | null;
   slug?: string | null;
   title?: string | null;
@@ -7290,6 +9015,66 @@ export interface UpdatePlatformAgentResourceInput {
   platformAgentResourcePatch: PlatformAgentResourcePatch;
 }
 export interface DeletePlatformAgentResourceInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlatformAgentResourceFileInput {
+  clientMutationId?: string;
+  platformAgentResourceFile: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    file: ConstructiveInternalTypeUpload;
+    path: string;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface PlatformAgentResourceFilePatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  file?: ConstructiveInternalTypeUpload | null;
+  path?: string | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdatePlatformAgentResourceFileInput {
+  clientMutationId?: string;
+  id: string;
+  platformAgentResourceFilePatch: PlatformAgentResourceFilePatch;
+}
+export interface DeletePlatformAgentResourceFileInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlatformAgentResourceRepositoryInput {
+  clientMutationId?: string;
+  platformAgentResourceRepository: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    priority?: number;
+    repositoryId: string;
+    resourceId: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface PlatformAgentResourceRepositoryPatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  priority?: number | null;
+  repositoryId?: string | null;
+  resourceId?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdatePlatformAgentResourceRepositoryInput {
+  clientMutationId?: string;
+  id: string;
+  platformAgentResourceRepositoryPatch: PlatformAgentResourceRepositoryPatch;
+}
+export interface DeletePlatformAgentResourceRepositoryInput {
   clientMutationId?: string;
   id: string;
 }
@@ -7315,6 +9100,9 @@ export interface CreatePlatformAgentRunInput {
     repoUrl?: string;
     startedAt?: string;
     status?: string;
+    statusChangedAt?: string;
+    statusNote?: string;
+    statusReason?: string;
     threadId: string;
     tokenUsage?: Record<string, unknown>;
     totalCost?: string;
@@ -7340,6 +9128,9 @@ export interface PlatformAgentRunPatch {
   repoUrl?: string | null;
   startedAt?: string | null;
   status?: string | null;
+  statusChangedAt?: string | null;
+  statusNote?: string | null;
+  statusReason?: string | null;
   threadId?: string | null;
   tokenUsage?: Record<string, unknown> | null;
   totalCost?: string | null;
@@ -7457,6 +9248,9 @@ export interface CreatePlatformAgentThreadInput {
     promptTemplateId?: string;
     refs?: Record<string, unknown>;
     status?: string;
+    statusChangedAt?: string;
+    statusNote?: string;
+    statusReason?: string;
     systemPrompt?: string;
     tags?: string[];
     thinkingLevel?: string;
@@ -7478,6 +9272,9 @@ export interface PlatformAgentThreadPatch {
   promptTemplateId?: string | null;
   refs?: Record<string, unknown> | null;
   status?: string | null;
+  statusChangedAt?: string | null;
+  statusNote?: string | null;
+  statusReason?: string | null;
   systemPrompt?: string | null;
   tags?: string[] | null;
   thinkingLevel?: string | null;
@@ -7490,6 +9287,29 @@ export interface UpdatePlatformAgentThreadInput {
   platformAgentThreadPatch: PlatformAgentThreadPatch;
 }
 export interface DeletePlatformAgentThreadInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface CreatePlatformAgentThreadReadInput {
+  clientMutationId?: string;
+  platformAgentThreadRead: {
+    actorId: string;
+    seenAt: string;
+    threadId: string;
+  };
+}
+export interface PlatformAgentThreadReadPatch {
+  actorId?: string | null;
+  seenAt?: string | null;
+  threadId?: string | null;
+  visibility?: string | null;
+}
+export interface UpdatePlatformAgentThreadReadInput {
+  clientMutationId?: string;
+  id: string;
+  platformAgentThreadReadPatch: PlatformAgentThreadReadPatch;
+}
+export interface DeletePlatformAgentThreadReadInput {
   clientMutationId?: string;
   id: string;
 }
@@ -7524,7 +9344,16 @@ export const connectionFieldsMap = {
     },
   },
   AgentPersona: {
+    agentPersonaResourcesByPersonaId: 'AgentPersonaResource',
     agentsByPersonaId: 'Agent',
+  },
+  AgentPersonaResource: {
+    persona: {
+      one: 'AgentPersona',
+    },
+    resource: {
+      one: 'AgentResource',
+    },
   },
   AgentPlan: {
     agentTasksByPlanId: 'AgentTask',
@@ -7541,7 +9370,20 @@ export const connectionFieldsMap = {
     },
   },
   AgentResource: {
+    agentPersonaResourcesByResourceId: 'AgentPersonaResource',
     agentResourceChunks: 'AgentResourceChunk',
+    agentResourceFilesByResourceId: 'AgentResourceFile',
+    agentResourceRepositoriesByResourceId: 'AgentResourceRepository',
+  },
+  AgentResourceFile: {
+    resource: {
+      one: 'AgentResource',
+    },
+  },
+  AgentResourceRepository: {
+    resource: {
+      one: 'AgentResource',
+    },
   },
   AgentRun: {
     agentEventsByRunId: 'AgentEvent',
@@ -7566,6 +9408,7 @@ export const connectionFieldsMap = {
     agentPlansByThreadId: 'AgentPlan',
     agentRunsByThreadId: 'AgentRun',
     agentThreadParticipantsByThreadId: 'AgentThreadParticipant',
+    agentThreadReadsByThreadId: 'AgentThreadRead',
     agentThreadsByParentThreadId: 'AgentThread',
     agent: {
       one: 'Agent',
@@ -7581,6 +9424,11 @@ export const connectionFieldsMap = {
     agent: {
       one: 'Agent',
     },
+    thread: {
+      one: 'AgentThread',
+    },
+  },
+  AgentThreadRead: {
     thread: {
       one: 'AgentThread',
     },
@@ -7613,7 +9461,16 @@ export const connectionFieldsMap = {
     },
   },
   OrgAgentPersona: {
+    orgAgentPersonaResourcesByPersonaId: 'OrgAgentPersonaResource',
     orgAgentsByPersonaId: 'OrgAgent',
+  },
+  OrgAgentPersonaResource: {
+    persona: {
+      one: 'OrgAgentPersona',
+    },
+    resource: {
+      one: 'OrgAgentResource',
+    },
   },
   OrgAgentPlan: {
     orgAgentTasksByPlanId: 'OrgAgentTask',
@@ -7630,6 +9487,7 @@ export const connectionFieldsMap = {
     },
   },
   OrgAgentResource: {
+    orgAgentPersonaResourcesByResourceId: 'OrgAgentPersonaResource',
     orgAgentResourceChunks: 'OrgAgentResourceChunk',
   },
   OrgAgentRun: {
@@ -7654,6 +9512,7 @@ export const connectionFieldsMap = {
     orgAgentMessagesByThreadId: 'OrgAgentMessage',
     orgAgentPlansByThreadId: 'OrgAgentPlan',
     orgAgentRunsByThreadId: 'OrgAgentRun',
+    orgAgentThreadReadsByThreadId: 'OrgAgentThreadRead',
     orgAgentThreadsByParentThreadId: 'OrgAgentThread',
     agent: {
       one: 'OrgAgent',
@@ -7663,6 +9522,11 @@ export const connectionFieldsMap = {
     },
     promptTemplate: {
       one: 'OrgAgentPrompt',
+    },
+  },
+  OrgAgentThreadRead: {
+    thread: {
+      one: 'OrgAgentThread',
     },
   },
   PlatformAgent: {
@@ -7693,7 +9557,16 @@ export const connectionFieldsMap = {
     },
   },
   PlatformAgentPersona: {
+    platformAgentPersonaResourcesByPersonaId: 'PlatformAgentPersonaResource',
     platformAgentsByPersonaId: 'PlatformAgent',
+  },
+  PlatformAgentPersonaResource: {
+    persona: {
+      one: 'PlatformAgentPersona',
+    },
+    resource: {
+      one: 'PlatformAgentResource',
+    },
   },
   PlatformAgentPlan: {
     platformAgentTasksByPlanId: 'PlatformAgentTask',
@@ -7710,7 +9583,20 @@ export const connectionFieldsMap = {
     },
   },
   PlatformAgentResource: {
+    platformAgentPersonaResourcesByResourceId: 'PlatformAgentPersonaResource',
     platformAgentResourceChunks: 'PlatformAgentResourceChunk',
+    platformAgentResourceFilesByResourceId: 'PlatformAgentResourceFile',
+    platformAgentResourceRepositoriesByResourceId: 'PlatformAgentResourceRepository',
+  },
+  PlatformAgentResourceFile: {
+    resource: {
+      one: 'PlatformAgentResource',
+    },
+  },
+  PlatformAgentResourceRepository: {
+    resource: {
+      one: 'PlatformAgentResource',
+    },
   },
   PlatformAgentRun: {
     platformAgentEventsByRunId: 'PlatformAgentEvent',
@@ -7734,6 +9620,7 @@ export const connectionFieldsMap = {
     platformAgentMessagesByThreadId: 'PlatformAgentMessage',
     platformAgentPlansByThreadId: 'PlatformAgentPlan',
     platformAgentRunsByThreadId: 'PlatformAgentRun',
+    platformAgentThreadReadsByThreadId: 'PlatformAgentThreadRead',
     platformAgentThreadsByParentThreadId: 'PlatformAgentThread',
     agent: {
       one: 'PlatformAgent',
@@ -7743,6 +9630,11 @@ export const connectionFieldsMap = {
     },
     promptTemplate: {
       one: 'PlatformAgentPrompt',
+    },
+  },
+  PlatformAgentThreadRead: {
+    thread: {
+      one: 'PlatformAgentThread',
     },
   },
 } as Record<
@@ -7761,15 +9653,30 @@ export interface AgentEventAppendInput {
   events?: Record<string, unknown>;
   targetRunId?: string;
 }
+export interface AgentThreadMarkReadInput {
+  clientMutationId?: string;
+  pSeenThrough?: string;
+  pThreadId?: string;
+}
 export interface OrgAgentEventAppendInput {
   clientMutationId?: string;
   events?: Record<string, unknown>;
   targetRunId?: string;
 }
+export interface OrgAgentThreadMarkReadInput {
+  clientMutationId?: string;
+  pSeenThrough?: string;
+  pThreadId?: string;
+}
 export interface PlatformAgentEventAppendInput {
   clientMutationId?: string;
   events?: Record<string, unknown>;
   targetRunId?: string;
+}
+export interface PlatformAgentThreadMarkReadInput {
+  clientMutationId?: string;
+  pSeenThrough?: string;
+  pThreadId?: string;
 }
 export interface ProvisionBucketInput {
   /** The logical bucket key (e.g., "public", "private") */
@@ -7890,6 +9797,15 @@ export interface ConstructiveInternalTypeUploadListFilter {
   /** Overlaps the specified list of values. */
   overlaps?: ConstructiveInternalTypeUpload[];
 }
+/** A filter to be used against many `AgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentPersonaToManyAgentPersonaResourceFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentPersonaResourceFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentPersonaResourceFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentPersonaResourceFilter;
+}
 /** A filter to be used against many `Agent` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentPersonaToManyAgentFilter {
   /** Filters to entities where every related entity matches. */
@@ -7916,30 +9832,6 @@ export interface AgentPromptToManyAgentThreadFilter {
   none?: AgentThreadFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: AgentThreadFilter;
-}
-/** Input for vector similarity search. Provide a query vector, optional metric, and optional max distance threshold. */
-export interface VectorNearbyInput {
-  /** Maximum distance threshold. Only rows within this distance are returned. */
-  distance?: number;
-  /** When true (default for tables with @hasChunks), transparently queries the chunks table and returns the minimum distance across parent + all chunks. Set to false to only search the parent embedding. */
-  includeChunks?: boolean;
-  /** Similarity metric to use (default: COSINE). */
-  metric?: VectorMetric;
-  /** The model that produced `vector`. On a column that records the model of each row's vector, only rows embedded with this model are compared; vectors of two models are not comparable. Filled in server-side when `text` is embedded. */
-  model?: string;
-  /** Natural language text to embed server-side for similarity search. Provide exactly one of `text` or `vector`; sending both or neither is an error. Blank text on its own counts as not given. Requires the LLM plugin to be configured with an embedding provider. */
-  text?: string;
-  /** Query vector for similarity search. */
-  vector?: number[];
-}
-/** A filter to be used against many `AgentResourceChunk` object types. All fields are combined with a logical ‘and.’ */
-export interface AgentResourceToManyAgentResourceChunkFilter {
-  /** Filters to entities where every related entity matches. */
-  every?: AgentResourceChunkFilter;
-  /** Filters to entities where no related entity matches. */
-  none?: AgentResourceChunkFilter;
-  /** Filters to entities where at least one related entity matches. */
-  some?: AgentResourceChunkFilter;
 }
 /** A filter to be used against String fields with pg_trgm support. All fields are combined with a logical ‘and.’ */
 export interface StringTrgmFilter {
@@ -8029,6 +9921,92 @@ export interface TrgmSearchInput {
   /** The text to fuzzy-match against. Typos and misspellings are tolerated. */
   value: string;
 }
+/** Input for vector similarity search. Provide a query vector, optional metric, and optional max distance threshold. */
+export interface VectorNearbyInput {
+  /** Maximum distance threshold. Only rows within this distance are returned. */
+  distance?: number;
+  /** When true (default for tables with @hasChunks), transparently queries the chunks table and returns the minimum distance across parent + all chunks. Set to false to only search the parent embedding. */
+  includeChunks?: boolean;
+  /** Similarity metric to use (default: COSINE). */
+  metric?: VectorMetric;
+  /** The model that produced `vector`. On a column that records the model of each row's vector, only rows embedded with this model are compared; vectors of two models are not comparable. Filled in server-side when `text` is embedded. */
+  model?: string;
+  /** Natural language text to embed server-side for similarity search. Provide exactly one of `text` or `vector`; sending both or neither is an error. Blank text on its own counts as not given. Requires the LLM plugin to be configured with an embedding provider. */
+  text?: string;
+  /** Query vector for similarity search. */
+  vector?: number[];
+}
+/** A filter to be used against many `AgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentResourceToManyAgentPersonaResourceFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentPersonaResourceFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentPersonaResourceFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentPersonaResourceFilter;
+}
+/** A filter to be used against many `AgentResourceChunk` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentResourceToManyAgentResourceChunkFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentResourceChunkFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentResourceChunkFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentResourceChunkFilter;
+}
+/** A filter to be used against many `AgentResourceFile` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentResourceToManyAgentResourceFileFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentResourceFileFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentResourceFileFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentResourceFileFilter;
+}
+/** A filter to be used against many `AgentResourceRepository` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentResourceToManyAgentResourceRepositoryFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentResourceRepositoryFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentResourceRepositoryFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentResourceRepositoryFilter;
+}
+/** A filter to be used against ConstructiveInternalTypeUpload fields. All fields are combined with a logical ‘and.’ */
+export interface ConstructiveInternalTypeUploadFilter {
+  /** Contained by the specified JSON. */
+  containedBy?: ConstructiveInternalTypeUpload;
+  /** Contains the specified JSON. */
+  contains?: ConstructiveInternalTypeUpload;
+  /** Contains all of the specified keys. */
+  containsAllKeys?: string[];
+  /** Contains any of the specified keys. */
+  containsAnyKeys?: string[];
+  /** Contains the specified key. */
+  containsKey?: string;
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: ConstructiveInternalTypeUpload;
+  /** Equal to the specified value. */
+  equalTo?: ConstructiveInternalTypeUpload;
+  /** Greater than the specified value. */
+  greaterThan?: ConstructiveInternalTypeUpload;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: ConstructiveInternalTypeUpload;
+  /** Included in the specified list. */
+  in?: ConstructiveInternalTypeUpload[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: ConstructiveInternalTypeUpload;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: ConstructiveInternalTypeUpload;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: ConstructiveInternalTypeUpload;
+  /** Not equal to the specified value. */
+  notEqualTo?: ConstructiveInternalTypeUpload;
+  /** Not included in the specified list. */
+  notIn?: ConstructiveInternalTypeUpload[];
+}
 /** A filter to be used against many `AgentEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentRunToManyAgentEventFilter {
   /** Filters to entities where every related entity matches. */
@@ -8092,6 +10070,15 @@ export interface AgentThreadToManyAgentThreadParticipantFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: AgentThreadParticipantFilter;
 }
+/** A filter to be used against many `AgentThreadRead` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentThreadToManyAgentThreadReadFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AgentThreadReadFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AgentThreadReadFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AgentThreadReadFilter;
+}
 /** A filter to be used against many `AgentThread` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentThreadToManyAgentThreadFilter {
   /** Filters to entities where every related entity matches. */
@@ -8128,6 +10115,15 @@ export interface OrgAgentToManyOrgAgentThreadFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: OrgAgentThreadFilter;
 }
+/** A filter to be used against many `OrgAgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgAgentPersonaToManyOrgAgentPersonaResourceFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgAgentPersonaResourceFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgAgentPersonaResourceFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgAgentPersonaResourceFilter;
+}
 /** A filter to be used against many `OrgAgent` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgAgentPersonaToManyOrgAgentFilter {
   /** Filters to entities where every related entity matches. */
@@ -8154,6 +10150,15 @@ export interface OrgAgentPromptToManyOrgAgentThreadFilter {
   none?: OrgAgentThreadFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: OrgAgentThreadFilter;
+}
+/** A filter to be used against many `OrgAgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgAgentResourceToManyOrgAgentPersonaResourceFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgAgentPersonaResourceFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgAgentPersonaResourceFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgAgentPersonaResourceFilter;
 }
 /** A filter to be used against many `OrgAgentResourceChunk` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgAgentResourceToManyOrgAgentResourceChunkFilter {
@@ -8218,6 +10223,15 @@ export interface OrgAgentThreadToManyOrgAgentRunFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: OrgAgentRunFilter;
 }
+/** A filter to be used against many `OrgAgentThreadRead` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgAgentThreadToManyOrgAgentThreadReadFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgAgentThreadReadFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgAgentThreadReadFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgAgentThreadReadFilter;
+}
 /** A filter to be used against many `OrgAgentThread` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgAgentThreadToManyOrgAgentThreadFilter {
   /** Filters to entities where every related entity matches. */
@@ -8254,6 +10268,15 @@ export interface PlatformAgentToManyPlatformAgentThreadFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformAgentThreadFilter;
 }
+/** A filter to be used against many `PlatformAgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentPersonaToManyPlatformAgentPersonaResourceFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformAgentPersonaResourceFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformAgentPersonaResourceFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformAgentPersonaResourceFilter;
+}
 /** A filter to be used against many `PlatformAgent` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentPersonaToManyPlatformAgentFilter {
   /** Filters to entities where every related entity matches. */
@@ -8281,6 +10304,15 @@ export interface PlatformAgentPromptToManyPlatformAgentThreadFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformAgentThreadFilter;
 }
+/** A filter to be used against many `PlatformAgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentResourceToManyPlatformAgentPersonaResourceFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformAgentPersonaResourceFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformAgentPersonaResourceFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformAgentPersonaResourceFilter;
+}
 /** A filter to be used against many `PlatformAgentResourceChunk` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentResourceToManyPlatformAgentResourceChunkFilter {
   /** Filters to entities where every related entity matches. */
@@ -8289,6 +10321,24 @@ export interface PlatformAgentResourceToManyPlatformAgentResourceChunkFilter {
   none?: PlatformAgentResourceChunkFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformAgentResourceChunkFilter;
+}
+/** A filter to be used against many `PlatformAgentResourceFile` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentResourceToManyPlatformAgentResourceFileFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformAgentResourceFileFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformAgentResourceFileFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformAgentResourceFileFilter;
+}
+/** A filter to be used against many `PlatformAgentResourceRepository` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentResourceToManyPlatformAgentResourceRepositoryFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformAgentResourceRepositoryFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformAgentResourceRepositoryFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformAgentResourceRepositoryFilter;
 }
 /** A filter to be used against many `PlatformAgentEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentRunToManyPlatformAgentEventFilter {
@@ -8343,6 +10393,15 @@ export interface PlatformAgentThreadToManyPlatformAgentRunFilter {
   none?: PlatformAgentRunFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: PlatformAgentRunFilter;
+}
+/** A filter to be used against many `PlatformAgentThreadRead` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentThreadToManyPlatformAgentThreadReadFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: PlatformAgentThreadReadFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: PlatformAgentThreadReadFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: PlatformAgentThreadReadFilter;
 }
 /** A filter to be used against many `PlatformAgentThread` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentThreadToManyPlatformAgentThreadFilter {
@@ -8441,12 +10500,26 @@ export interface AgentPersonaInput {
   name: string;
   /** Profile picture shown for this persona and the agents created from it */
   profilePicture?: ConstructiveInternalTypeImage;
-  /** Slugs of agent_resource entries to link when spawning */
-  resources?: string[];
   /** Unique human-readable identifier for this persona */
   slug: string;
   /** Default system prompt for agents using this persona */
   systemPrompt?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `AgentPersonaResource` */
+export interface AgentPersonaResourceInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  id?: string;
+  /** Persona that uses this resource */
+  personaId: string;
+  /** Ordering of this resource within the persona (ascending) */
+  position?: number;
+  /** Resource attached to the persona */
+  resourceId: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
@@ -8508,10 +10581,18 @@ export interface AgentResourceChunkInput {
 }
 /** An input for mutations affecting `AgentResource` */
 export interface AgentResourceInput {
+  /** Space- or comma-delimited list of pre-approved tools for this skill */
+  allowedTools?: string;
+  /** Whether this resource is always loaded into runs at this scope */
+  alwaysOn?: boolean;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string;
+  /** Short argument usage hint shown for explicit slash invocation (e.g. "[issue-id]") */
+  argumentHint?: string;
   /** Full content (instructions for skills, reference text for knowledge) */
   body: string;
+  /** Environment or harness compatibility requirements for this skill */
+  compatibility?: string;
   createdAt?: string;
   createdBy?: string;
   createdByPrincipal?: string;
@@ -8519,6 +10600,8 @@ export interface AgentResourceInput {
   databaseId: string;
   /** Brief description of this resource */
   description?: string;
+  /** When true, the skill is omitted from model auto-invocation and only triggered explicitly */
+  disableModelInvocation?: boolean;
   embedding?: number[];
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
@@ -8531,12 +10614,46 @@ export interface AgentResourceInput {
   keywords?: string[];
   /** Resource type: skill, knowledge, or convention */
   kind?: string;
+  /** License identifier or reference for this resource */
+  license?: string;
   /** Structured metadata: category, version, author, custom attributes */
   metadata?: Record<string, unknown>;
   /** Unique human-readable identifier for portable references */
   slug: string;
   /** Resource name or title */
   title: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `AgentResourceFile` */
+export interface AgentResourceFileInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  /** Storage-backed file object for this bundled resource file */
+  file: ConstructiveInternalTypeUpload;
+  id?: string;
+  /** Relative path inside the resource bundle (e.g. references/api.md) */
+  path: string;
+  /** Resource this bundled file belongs to */
+  resourceId: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `AgentResourceRepository` */
+export interface AgentResourceRepositoryInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  id?: string;
+  /** Rank of this attachment when resolving which resources apply, higher first */
+  priority?: number;
+  /** Catalog repository the resource applies to */
+  repositoryId: string;
+  /** Resource being attached */
+  resourceId: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
@@ -8581,6 +10698,12 @@ export interface AgentRunInput {
   startedAt?: string;
   /** Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled */
   status?: string;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string;
+  /** Short plain-text status note */
+  statusNote?: string;
+  /** Machine-readable reason for the current status */
+  statusReason?: string;
   /** Foreign key to agent_thread */
   threadId: string;
   /** Token counts this run accumulated, per model, as the runtime reports them; null until settled */
@@ -8687,6 +10810,12 @@ export interface AgentThreadInput {
   refs?: Record<string, unknown>;
   /** Current status of this thread */
   status?: string;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string;
+  /** Short plain-text status note */
+  statusNote?: string;
+  /** Machine-readable reason for the current status */
+  statusReason?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
@@ -8708,6 +10837,13 @@ export interface AgentThreadParticipantInput {
   /** Thread the agent takes part in */
   threadId: string;
   updatedAt?: string;
+}
+/** An input for mutations affecting `AgentThreadRead` */
+export interface AgentThreadReadInput {
+  actorId: string;
+  id?: string;
+  seenAt: string;
+  threadId: string;
 }
 /** An input for mutations affecting `OrgAgent` */
 export interface OrgAgentInput {
@@ -8761,6 +10897,8 @@ export interface OrgAgentMessageInput {
   actorId?: string;
   /** Agent that authored this message (NULL for human messages) */
   agentId?: string;
+  /** Files this message carries, in the order they were attached */
+  attachments?: ConstructiveInternalTypeUpload[];
   /** Who authored this message: user or assistant */
   authorRole: string;
   createdAt?: string;
@@ -8795,12 +10933,26 @@ export interface OrgAgentPersonaInput {
   name: string;
   /** Profile picture shown for this persona and the agents created from it */
   profilePicture?: ConstructiveInternalTypeImage;
-  /** Slugs of agent_resource entries to link when spawning */
-  resources?: string[];
   /** Unique human-readable identifier for this persona */
   slug: string;
   /** Default system prompt for agents using this persona */
   systemPrompt?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `OrgAgentPersonaResource` */
+export interface OrgAgentPersonaResourceInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  id?: string;
+  /** Persona that uses this resource */
+  personaId: string;
+  /** Ordering of this resource within the persona (ascending) */
+  position?: number;
+  /** Resource attached to the persona */
+  resourceId: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
@@ -8862,15 +11014,25 @@ export interface OrgAgentResourceChunkInput {
 }
 /** An input for mutations affecting `OrgAgentResource` */
 export interface OrgAgentResourceInput {
+  /** Space- or comma-delimited list of pre-approved tools for this skill */
+  allowedTools?: string;
+  /** Whether this resource is always loaded into runs at this scope */
+  alwaysOn?: boolean;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string;
+  /** Short argument usage hint shown for explicit slash invocation (e.g. "[issue-id]") */
+  argumentHint?: string;
   /** Full content (instructions for skills, reference text for knowledge) */
   body: string;
+  /** Environment or harness compatibility requirements for this skill */
+  compatibility?: string;
   createdAt?: string;
   createdBy?: string;
   createdByPrincipal?: string;
   /** Brief description of this resource */
   description?: string;
+  /** When true, the skill is omitted from model auto-invocation and only triggered explicitly */
+  disableModelInvocation?: boolean;
   embedding?: number[];
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
@@ -8885,6 +11047,8 @@ export interface OrgAgentResourceInput {
   keywords?: string[];
   /** Resource type: skill, knowledge, or convention */
   kind?: string;
+  /** License identifier or reference for this resource */
+  license?: string;
   /** Structured metadata: category, version, author, custom attributes */
   metadata?: Record<string, unknown>;
   /** Unique human-readable identifier for portable references */
@@ -8933,6 +11097,12 @@ export interface OrgAgentRunInput {
   startedAt?: string;
   /** Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled */
   status?: string;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string;
+  /** Short plain-text status note */
+  statusNote?: string;
+  /** Machine-readable reason for the current status */
+  statusReason?: string;
   /** Foreign key to agent_thread */
   threadId: string;
   /** Token counts this run accumulated, per model, as the runtime reports them; null until settled */
@@ -9031,6 +11201,12 @@ export interface OrgAgentThreadInput {
   refs?: Record<string, unknown>;
   /** Current status of this thread */
   status?: string;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string;
+  /** Short plain-text status note */
+  statusNote?: string;
+  /** Machine-readable reason for the current status */
+  statusReason?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
@@ -9042,6 +11218,13 @@ export interface OrgAgentThreadInput {
   updatedAt?: string;
   /** Who may read this thread: private (owner only) or entity (the scope's members) */
   visibility?: string;
+}
+/** An input for mutations affecting `OrgAgentThreadRead` */
+export interface OrgAgentThreadReadInput {
+  actorId: string;
+  id?: string;
+  seenAt: string;
+  threadId: string;
 }
 /** An input for mutations affecting `PlatformAgent` */
 export interface PlatformAgentInput {
@@ -9127,12 +11310,26 @@ export interface PlatformAgentPersonaInput {
   name: string;
   /** Profile picture shown for this persona and the agents created from it */
   profilePicture?: ConstructiveInternalTypeImage;
-  /** Slugs of agent_resource entries to link when spawning */
-  resources?: string[];
   /** Unique human-readable identifier for this persona */
   slug: string;
   /** Default system prompt for agents using this persona */
   systemPrompt?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `PlatformAgentPersonaResource` */
+export interface PlatformAgentPersonaResourceInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  id?: string;
+  /** Persona that uses this resource */
+  personaId: string;
+  /** Ordering of this resource within the persona (ascending) */
+  position?: number;
+  /** Resource attached to the persona */
+  resourceId: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
@@ -9190,15 +11387,25 @@ export interface PlatformAgentResourceChunkInput {
 }
 /** An input for mutations affecting `PlatformAgentResource` */
 export interface PlatformAgentResourceInput {
+  /** Space- or comma-delimited list of pre-approved tools for this skill */
+  allowedTools?: string;
+  /** Whether this resource is always loaded into runs at this scope */
+  alwaysOn?: boolean;
   /** Timestamp when this record was archived, NULL if active */
   archivedAt?: string;
+  /** Short argument usage hint shown for explicit slash invocation (e.g. "[issue-id]") */
+  argumentHint?: string;
   /** Full content (instructions for skills, reference text for knowledge) */
   body: string;
+  /** Environment or harness compatibility requirements for this skill */
+  compatibility?: string;
   createdAt?: string;
   createdBy?: string;
   createdByPrincipal?: string;
   /** Brief description of this resource */
   description?: string;
+  /** When true, the skill is omitted from model auto-invocation and only triggered explicitly */
+  disableModelInvocation?: boolean;
   embedding?: number[];
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
@@ -9211,12 +11418,46 @@ export interface PlatformAgentResourceInput {
   keywords?: string[];
   /** Resource type: skill, knowledge, or convention */
   kind?: string;
+  /** License identifier or reference for this resource */
+  license?: string;
   /** Structured metadata: category, version, author, custom attributes */
   metadata?: Record<string, unknown>;
   /** Unique human-readable identifier for portable references */
   slug: string;
   /** Resource name or title */
   title: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `PlatformAgentResourceFile` */
+export interface PlatformAgentResourceFileInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  /** Storage-backed file object for this bundled resource file */
+  file: ConstructiveInternalTypeUpload;
+  id?: string;
+  /** Relative path inside the resource bundle (e.g. references/api.md) */
+  path: string;
+  /** Resource this bundled file belongs to */
+  resourceId: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** An input for mutations affecting `PlatformAgentResourceRepository` */
+export interface PlatformAgentResourceRepositoryInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  id?: string;
+  /** Rank of this attachment when resolving which resources apply, higher first */
+  priority?: number;
+  /** Catalog repository the resource applies to */
+  repositoryId: string;
+  /** Resource being attached */
+  resourceId: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
@@ -9263,6 +11504,12 @@ export interface PlatformAgentRunInput {
   startedAt?: string;
   /** Lifecycle state: pending, running, waiting, idle, interrupted, succeeded, failed, cancelled */
   status?: string;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string;
+  /** Short plain-text status note */
+  statusNote?: string;
+  /** Machine-readable reason for the current status */
+  statusReason?: string;
   /** Foreign key to agent_thread */
   threadId: string;
   /** Token counts this run accumulated, per model, as the runtime reports them; null until settled */
@@ -9365,6 +11612,12 @@ export interface PlatformAgentThreadInput {
   refs?: Record<string, unknown>;
   /** Current status of this thread */
   status?: string;
+  /** When the status, reason or note last changed */
+  statusChangedAt?: string;
+  /** Short plain-text status note */
+  statusNote?: string;
+  /** Machine-readable reason for the current status */
+  statusReason?: string;
   /** System prompt active for this thread */
   systemPrompt?: string;
   /** User-defined labels for organizing and filtering threads */
@@ -9376,6 +11629,13 @@ export interface PlatformAgentThreadInput {
   updatedAt?: string;
   /** Who may read this thread: private (owner only) or entity (the scope's members) */
   visibility?: string;
+}
+/** An input for mutations affecting `PlatformAgentThreadRead` */
+export interface PlatformAgentThreadReadInput {
+  actorId: string;
+  id?: string;
+  seenAt: string;
+  threadId: string;
 }
 /** A filter to be used against `AgentMessage` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentMessageFilter {
@@ -9479,6 +11739,10 @@ export interface AgentThreadFilter {
   agentThreadParticipantsByThreadId?: AgentThreadToManyAgentThreadParticipantFilter;
   /** `agentThreadParticipantsByThreadId` exist. */
   agentThreadParticipantsByThreadIdExist?: boolean;
+  /** Filter by the object’s `agentThreadReadsByThreadId` relation. */
+  agentThreadReadsByThreadId?: AgentThreadToManyAgentThreadReadFilter;
+  /** `agentThreadReadsByThreadId` exist. */
+  agentThreadReadsByThreadIdExist?: boolean;
   /** Filter by the object’s `agentThreadsByParentThreadId` relation. */
   agentThreadsByParentThreadId?: AgentThreadToManyAgentThreadFilter;
   /** `agentThreadsByParentThreadId` exist. */
@@ -9527,6 +11791,12 @@ export interface AgentThreadFilter {
   refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
@@ -9599,6 +11869,41 @@ export interface AgentFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
+/** A filter to be used against `AgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentPersonaResourceFilter {
+  /** Checks for all expressions in this list. */
+  and?: AgentPersonaResourceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentPersonaResourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentPersonaResourceFilter[];
+  /** Filter by the object’s `persona` relation. */
+  persona?: AgentPersonaFilter;
+  /** Filter by the object’s `personaId` field. */
+  personaId?: UUIDFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: AgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
 /** A filter to be used against `AgentTask` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentTaskFilter {
   /** Filter by the object’s `actorId` field. */
@@ -9655,7 +11960,7 @@ export interface AgentResourceChunkFilter {
   /** Checks for all expressions in this list. */
   and?: AgentResourceChunkFilter[];
   /** Filter by the object’s `body` field. */
-  body?: StringFilter;
+  body?: StringTrgmFilter;
   /** Filter by the object’s `chunkIndex` field. */
   chunkIndex?: IntFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -9667,17 +11972,99 @@ export interface AgentResourceChunkFilter {
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `langCode` field. */
-  langCode?: StringFilter;
+  langCode?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
   not?: AgentResourceChunkFilter;
   /** Checks for any expressions in this list. */
   or?: AgentResourceChunkFilter[];
+  /** Filter by the object’s `search` field. */
+  search?: FullTextFilter;
+  /** TRGM search on the `body` column. */
+  trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `lang_code` column. */
+  trgmLangCode?: TrgmSearchInput;
+  /** TSV search on the `search` column. */
+  tsvSearch?: string;
+  /**
+   * Composite unified search. Provide a search string and it will be dispatched to
+   * all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+   * simultaneously. When the LLM plugin is active, pgvector also participates via
+   * auto-embedding. Rows matching ANY algorithm are returned. All matching score
+   * fields are populated.
+   */
+  unifiedSearch?: string;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
+}
+/** A filter to be used against `AgentResourceFile` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentResourceFileFilter {
+  /** Checks for all expressions in this list. */
+  and?: AgentResourceFileFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `file` field. */
+  file?: ConstructiveInternalTypeUploadFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentResourceFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentResourceFileFilter[];
+  /** Filter by the object’s `path` field. */
+  path?: StringFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: AgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `AgentResourceRepository` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentResourceRepositoryFilter {
+  /** Checks for all expressions in this list. */
+  and?: AgentResourceRepositoryFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentResourceRepositoryFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentResourceRepositoryFilter[];
+  /** Filter by the object’s `priority` field. */
+  priority?: IntFilter;
+  /** Filter by the object’s `repositoryId` field. */
+  repositoryId?: UUIDFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: AgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `AgentEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentEventFilter {
@@ -9864,6 +12251,12 @@ export interface AgentRunFilter {
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `thread` relation. */
   thread?: AgentThreadFilter;
   /** Filter by the object’s `threadId` field. */
@@ -9874,6 +12267,29 @@ export interface AgentRunFilter {
   totalCost?: BigFloatFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+/** A filter to be used against `AgentThreadRead` object types. All fields are combined with a logical ‘and.’ */
+export interface AgentThreadReadFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: AgentThreadReadFilter[];
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AgentThreadReadFilter;
+  /** Checks for any expressions in this list. */
+  or?: AgentThreadReadFilter[];
+  /** Filter by the object’s `seenAt` field. */
+  seenAt?: DatetimeFilter;
+  /** Filter by the object’s `thread` relation. */
+  thread?: AgentThreadFilter;
+  /** Filter by the object’s `threadId` field. */
+  threadId?: UUIDFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
 }
@@ -9944,6 +12360,8 @@ export interface OrgAgentMessageFilter {
   agentId?: UUIDFilter;
   /** Checks for all expressions in this list. */
   and?: OrgAgentMessageFilter[];
+  /** Filter by the object’s `attachments` field. */
+  attachments?: ConstructiveInternalTypeUploadListFilter;
   /** Filter by the object’s `authorRole` field. */
   authorRole?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -10017,6 +12435,10 @@ export interface OrgAgentThreadFilter {
   orgAgentRunsByThreadId?: OrgAgentThreadToManyOrgAgentRunFilter;
   /** `orgAgentRunsByThreadId` exist. */
   orgAgentRunsByThreadIdExist?: boolean;
+  /** Filter by the object’s `orgAgentThreadReadsByThreadId` relation. */
+  orgAgentThreadReadsByThreadId?: OrgAgentThreadToManyOrgAgentThreadReadFilter;
+  /** `orgAgentThreadReadsByThreadId` exist. */
+  orgAgentThreadReadsByThreadIdExist?: boolean;
   /** Filter by the object’s `orgAgentThreadsByParentThreadId` relation. */
   orgAgentThreadsByParentThreadId?: OrgAgentThreadToManyOrgAgentThreadFilter;
   /** `orgAgentThreadsByParentThreadId` exist. */
@@ -10041,6 +12463,12 @@ export interface OrgAgentThreadFilter {
   refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
@@ -10053,6 +12481,41 @@ export interface OrgAgentThreadFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
+}
+/** A filter to be used against `OrgAgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgAgentPersonaResourceFilter {
+  /** Checks for all expressions in this list. */
+  and?: OrgAgentPersonaResourceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: OrgAgentPersonaResourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgAgentPersonaResourceFilter[];
+  /** Filter by the object’s `persona` relation. */
+  persona?: OrgAgentPersonaFilter;
+  /** Filter by the object’s `personaId` field. */
+  personaId?: UUIDFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: OrgAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `OrgAgentTask` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgAgentTaskFilter {
@@ -10104,7 +12567,7 @@ export interface OrgAgentResourceChunkFilter {
   /** Checks for all expressions in this list. */
   and?: OrgAgentResourceChunkFilter[];
   /** Filter by the object’s `body` field. */
-  body?: StringFilter;
+  body?: StringTrgmFilter;
   /** Filter by the object’s `chunkIndex` field. */
   chunkIndex?: IntFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -10116,7 +12579,7 @@ export interface OrgAgentResourceChunkFilter {
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `langCode` field. */
-  langCode?: StringFilter;
+  langCode?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -10127,6 +12590,22 @@ export interface OrgAgentResourceChunkFilter {
   orgAgentResource?: OrgAgentResourceFilter;
   /** Filter by the object’s `orgAgentResourceId` field. */
   orgAgentResourceId?: UUIDFilter;
+  /** Filter by the object’s `search` field. */
+  search?: FullTextFilter;
+  /** TRGM search on the `body` column. */
+  trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `lang_code` column. */
+  trgmLangCode?: TrgmSearchInput;
+  /** TSV search on the `search` column. */
+  tsvSearch?: string;
+  /**
+   * Composite unified search. Provide a search string and it will be dispatched to
+   * all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+   * simultaneously. When the LLM plugin is active, pgvector also participates via
+   * auto-embedding. Rows matching ANY algorithm are returned. All matching score
+   * fields are populated.
+   */
+  unifiedSearch?: string;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** VECTOR search on the `embedding` column. */
@@ -10313,6 +12792,12 @@ export interface OrgAgentRunFilter {
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `thread` relation. */
   thread?: OrgAgentThreadFilter;
   /** Filter by the object’s `threadId` field. */
@@ -10323,6 +12808,29 @@ export interface OrgAgentRunFilter {
   totalCost?: BigFloatFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+/** A filter to be used against `OrgAgentThreadRead` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgAgentThreadReadFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: OrgAgentThreadReadFilter[];
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: OrgAgentThreadReadFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgAgentThreadReadFilter[];
+  /** Filter by the object’s `seenAt` field. */
+  seenAt?: DatetimeFilter;
+  /** Filter by the object’s `thread` relation. */
+  thread?: OrgAgentThreadFilter;
+  /** Filter by the object’s `threadId` field. */
+  threadId?: UUIDFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
 }
@@ -10476,6 +12984,10 @@ export interface PlatformAgentThreadFilter {
   platformAgentRunsByThreadId?: PlatformAgentThreadToManyPlatformAgentRunFilter;
   /** `platformAgentRunsByThreadId` exist. */
   platformAgentRunsByThreadIdExist?: boolean;
+  /** Filter by the object’s `platformAgentThreadReadsByThreadId` relation. */
+  platformAgentThreadReadsByThreadId?: PlatformAgentThreadToManyPlatformAgentThreadReadFilter;
+  /** `platformAgentThreadReadsByThreadId` exist. */
+  platformAgentThreadReadsByThreadIdExist?: boolean;
   /** Filter by the object’s `platformAgentThreadsByParentThreadId` relation. */
   platformAgentThreadsByParentThreadId?: PlatformAgentThreadToManyPlatformAgentThreadFilter;
   /** `platformAgentThreadsByParentThreadId` exist. */
@@ -10490,6 +13002,12 @@ export interface PlatformAgentThreadFilter {
   refs?: JSONFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
   systemPrompt?: StringFilter;
   /** Filter by the object’s `tags` field. */
@@ -10502,6 +13020,39 @@ export interface PlatformAgentThreadFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
+}
+/** A filter to be used against `PlatformAgentPersonaResource` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentPersonaResourceFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentPersonaResourceFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentPersonaResourceFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentPersonaResourceFilter[];
+  /** Filter by the object’s `persona` relation. */
+  persona?: PlatformAgentPersonaFilter;
+  /** Filter by the object’s `personaId` field. */
+  personaId?: UUIDFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: PlatformAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `PlatformAgentTask` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentTaskFilter {
@@ -10551,7 +13102,7 @@ export interface PlatformAgentResourceChunkFilter {
   /** Checks for all expressions in this list. */
   and?: PlatformAgentResourceChunkFilter[];
   /** Filter by the object’s `body` field. */
-  body?: StringFilter;
+  body?: StringTrgmFilter;
   /** Filter by the object’s `chunkIndex` field. */
   chunkIndex?: IntFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -10561,7 +13112,7 @@ export interface PlatformAgentResourceChunkFilter {
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Filter by the object’s `langCode` field. */
-  langCode?: StringFilter;
+  langCode?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -10572,10 +13123,88 @@ export interface PlatformAgentResourceChunkFilter {
   platformAgentResource?: PlatformAgentResourceFilter;
   /** Filter by the object’s `platformAgentResourceId` field. */
   platformAgentResourceId?: UUIDFilter;
+  /** Filter by the object’s `search` field. */
+  search?: FullTextFilter;
+  /** TRGM search on the `body` column. */
+  trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `lang_code` column. */
+  trgmLangCode?: TrgmSearchInput;
+  /** TSV search on the `search` column. */
+  tsvSearch?: string;
+  /**
+   * Composite unified search. Provide a search string and it will be dispatched to
+   * all text-compatible search algorithms (tsvector, BM25, pg_trgm)
+   * simultaneously. When the LLM plugin is active, pgvector also participates via
+   * auto-embedding. Rows matching ANY algorithm are returned. All matching score
+   * fields are populated.
+   */
+  unifiedSearch?: string;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
+}
+/** A filter to be used against `PlatformAgentResourceFile` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentResourceFileFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentResourceFileFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `file` field. */
+  file?: ConstructiveInternalTypeUploadFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentResourceFileFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentResourceFileFilter[];
+  /** Filter by the object’s `path` field. */
+  path?: StringFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: PlatformAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `PlatformAgentResourceRepository` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentResourceRepositoryFilter {
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentResourceRepositoryFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentResourceRepositoryFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentResourceRepositoryFilter[];
+  /** Filter by the object’s `priority` field. */
+  priority?: IntFilter;
+  /** Filter by the object’s `repositoryId` field. */
+  repositoryId?: UUIDFilter;
+  /** Filter by the object’s `resource` relation. */
+  resource?: PlatformAgentResourceFilter;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `PlatformAgentEvent` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentEventFilter {
@@ -10756,6 +13385,12 @@ export interface PlatformAgentRunFilter {
   startedAt?: DatetimeFilter;
   /** Filter by the object’s `status` field. */
   status?: StringFilter;
+  /** Filter by the object’s `statusChangedAt` field. */
+  statusChangedAt?: DatetimeFilter;
+  /** Filter by the object’s `statusNote` field. */
+  statusNote?: StringFilter;
+  /** Filter by the object’s `statusReason` field. */
+  statusReason?: StringFilter;
   /** Filter by the object’s `thread` relation. */
   thread?: PlatformAgentThreadFilter;
   /** Filter by the object’s `threadId` field. */
@@ -10766,6 +13401,27 @@ export interface PlatformAgentRunFilter {
   totalCost?: BigFloatFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `visibility` field. */
+  visibility?: StringFilter;
+}
+/** A filter to be used against `PlatformAgentThreadRead` object types. All fields are combined with a logical ‘and.’ */
+export interface PlatformAgentThreadReadFilter {
+  /** Filter by the object’s `actorId` field. */
+  actorId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: PlatformAgentThreadReadFilter[];
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: PlatformAgentThreadReadFilter;
+  /** Checks for any expressions in this list. */
+  or?: PlatformAgentThreadReadFilter[];
+  /** Filter by the object’s `seenAt` field. */
+  seenAt?: DatetimeFilter;
+  /** Filter by the object’s `thread` relation. */
+  thread?: PlatformAgentThreadFilter;
+  /** Filter by the object’s `threadId` field. */
+  threadId?: UUIDFilter;
   /** Filter by the object’s `visibility` field. */
   visibility?: StringFilter;
 }
@@ -11061,6 +13717,10 @@ export interface StringListFilter {
 }
 /** A filter to be used against `AgentPersona` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentPersonaFilter {
+  /** Filter by the object’s `agentPersonaResourcesByPersonaId` relation. */
+  agentPersonaResourcesByPersonaId?: AgentPersonaToManyAgentPersonaResourceFilter;
+  /** `agentPersonaResourcesByPersonaId` exist. */
+  agentPersonaResourcesByPersonaIdExist?: boolean;
   /** Filter by the object’s `agentsByPersonaId` relation. */
   agentsByPersonaId?: AgentPersonaToManyAgentFilter;
   /** `agentsByPersonaId` exist. */
@@ -11091,8 +13751,6 @@ export interface AgentPersonaFilter {
   or?: AgentPersonaFilter[];
   /** Filter by the object’s `profilePicture` field. */
   profilePicture?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `resources` field. */
-  resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
@@ -11106,16 +13764,36 @@ export interface AgentPersonaFilter {
 }
 /** A filter to be used against `AgentResource` object types. All fields are combined with a logical ‘and.’ */
 export interface AgentResourceFilter {
+  /** Filter by the object’s `agentPersonaResourcesByResourceId` relation. */
+  agentPersonaResourcesByResourceId?: AgentResourceToManyAgentPersonaResourceFilter;
+  /** `agentPersonaResourcesByResourceId` exist. */
+  agentPersonaResourcesByResourceIdExist?: boolean;
   /** Filter by the object’s `agentResourceChunks` relation. */
   agentResourceChunks?: AgentResourceToManyAgentResourceChunkFilter;
   /** `agentResourceChunks` exist. */
   agentResourceChunksExist?: boolean;
+  /** Filter by the object’s `agentResourceFilesByResourceId` relation. */
+  agentResourceFilesByResourceId?: AgentResourceToManyAgentResourceFileFilter;
+  /** `agentResourceFilesByResourceId` exist. */
+  agentResourceFilesByResourceIdExist?: boolean;
+  /** Filter by the object’s `agentResourceRepositoriesByResourceId` relation. */
+  agentResourceRepositoriesByResourceId?: AgentResourceToManyAgentResourceRepositoryFilter;
+  /** `agentResourceRepositoriesByResourceId` exist. */
+  agentResourceRepositoriesByResourceIdExist?: boolean;
+  /** Filter by the object’s `allowedTools` field. */
+  allowedTools?: StringTrgmFilter;
+  /** Filter by the object’s `alwaysOn` field. */
+  alwaysOn?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: AgentResourceFilter[];
   /** Filter by the object’s `archivedAt` field. */
   archivedAt?: DatetimeFilter;
+  /** Filter by the object’s `argumentHint` field. */
+  argumentHint?: StringTrgmFilter;
   /** Filter by the object’s `body` field. */
   body?: StringTrgmFilter;
+  /** Filter by the object’s `compatibility` field. */
+  compatibility?: StringTrgmFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `createdBy` field. */
@@ -11126,6 +13804,8 @@ export interface AgentResourceFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringTrgmFilter;
+  /** Filter by the object’s `disableModelInvocation` field. */
+  disableModelInvocation?: BooleanFilter;
   /** Filter by the object’s `embedding` field. */
   embedding?: VectorFilter;
   /** Filter by the object’s `embeddingModel` field. */
@@ -11142,6 +13822,8 @@ export interface AgentResourceFilter {
   keywords?: StringListFilter;
   /** Filter by the object’s `kind` field. */
   kind?: StringTrgmFilter;
+  /** Filter by the object’s `license` field. */
+  license?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -11154,14 +13836,22 @@ export interface AgentResourceFilter {
   slug?: StringTrgmFilter;
   /** Filter by the object’s `title` field. */
   title?: StringTrgmFilter;
+  /** TRGM search on the `allowed_tools` column. */
+  trgmAllowedTools?: TrgmSearchInput;
+  /** TRGM search on the `argument_hint` column. */
+  trgmArgumentHint?: TrgmSearchInput;
   /** TRGM search on the `body` column. */
   trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `compatibility` column. */
+  trgmCompatibility?: TrgmSearchInput;
   /** TRGM search on the `description` column. */
   trgmDescription?: TrgmSearchInput;
   /** TRGM search on the `embedding_model` column. */
   trgmEmbeddingModel?: TrgmSearchInput;
   /** TRGM search on the `kind` column. */
   trgmKind?: TrgmSearchInput;
+  /** TRGM search on the `license` column. */
+  trgmLicense?: TrgmSearchInput;
   /** TRGM search on the `title` column. */
   trgmTitle?: TrgmSearchInput;
   /** TSV search on the `search` column. */
@@ -11199,6 +13889,25 @@ export interface VectorFilter {
   notEqualTo?: number[];
   /** Not included in the specified list. */
   notIn?: number[][];
+}
+/** A filter to be used against FullText fields. All fields are combined with a logical ‘and.’ */
+export interface FullTextFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Performs a full text search on the field. */
+  matches?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
 }
 /** A filter to be used against BigFloat fields. All fields are combined with a logical ‘and.’ */
 export interface BigFloatFilter {
@@ -11251,14 +13960,16 @@ export interface OrgAgentPersonaFilter {
   not?: OrgAgentPersonaFilter;
   /** Checks for any expressions in this list. */
   or?: OrgAgentPersonaFilter[];
+  /** Filter by the object’s `orgAgentPersonaResourcesByPersonaId` relation. */
+  orgAgentPersonaResourcesByPersonaId?: OrgAgentPersonaToManyOrgAgentPersonaResourceFilter;
+  /** `orgAgentPersonaResourcesByPersonaId` exist. */
+  orgAgentPersonaResourcesByPersonaIdExist?: boolean;
   /** Filter by the object’s `orgAgentsByPersonaId` relation. */
   orgAgentsByPersonaId?: OrgAgentPersonaToManyOrgAgentFilter;
   /** `orgAgentsByPersonaId` exist. */
   orgAgentsByPersonaIdExist?: boolean;
   /** Filter by the object’s `profilePicture` field. */
   profilePicture?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `resources` field. */
-  resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
@@ -11311,12 +14022,20 @@ export interface OrgAgentPromptFilter {
 }
 /** A filter to be used against `OrgAgentResource` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgAgentResourceFilter {
+  /** Filter by the object’s `allowedTools` field. */
+  allowedTools?: StringTrgmFilter;
+  /** Filter by the object’s `alwaysOn` field. */
+  alwaysOn?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: OrgAgentResourceFilter[];
   /** Filter by the object’s `archivedAt` field. */
   archivedAt?: DatetimeFilter;
+  /** Filter by the object’s `argumentHint` field. */
+  argumentHint?: StringTrgmFilter;
   /** Filter by the object’s `body` field. */
   body?: StringTrgmFilter;
+  /** Filter by the object’s `compatibility` field. */
+  compatibility?: StringTrgmFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `createdBy` field. */
@@ -11325,6 +14044,8 @@ export interface OrgAgentResourceFilter {
   createdByPrincipal?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringTrgmFilter;
+  /** Filter by the object’s `disableModelInvocation` field. */
+  disableModelInvocation?: BooleanFilter;
   /** Filter by the object’s `embedding` field. */
   embedding?: VectorFilter;
   /** Filter by the object’s `embeddingModel` field. */
@@ -11343,12 +14064,18 @@ export interface OrgAgentResourceFilter {
   keywords?: StringListFilter;
   /** Filter by the object’s `kind` field. */
   kind?: StringTrgmFilter;
+  /** Filter by the object’s `license` field. */
+  license?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
   not?: OrgAgentResourceFilter;
   /** Checks for any expressions in this list. */
   or?: OrgAgentResourceFilter[];
+  /** Filter by the object’s `orgAgentPersonaResourcesByResourceId` relation. */
+  orgAgentPersonaResourcesByResourceId?: OrgAgentResourceToManyOrgAgentPersonaResourceFilter;
+  /** `orgAgentPersonaResourcesByResourceId` exist. */
+  orgAgentPersonaResourcesByResourceIdExist?: boolean;
   /** Filter by the object’s `orgAgentResourceChunks` relation. */
   orgAgentResourceChunks?: OrgAgentResourceToManyOrgAgentResourceChunkFilter;
   /** `orgAgentResourceChunks` exist. */
@@ -11359,14 +14086,22 @@ export interface OrgAgentResourceFilter {
   slug?: StringTrgmFilter;
   /** Filter by the object’s `title` field. */
   title?: StringTrgmFilter;
+  /** TRGM search on the `allowed_tools` column. */
+  trgmAllowedTools?: TrgmSearchInput;
+  /** TRGM search on the `argument_hint` column. */
+  trgmArgumentHint?: TrgmSearchInput;
   /** TRGM search on the `body` column. */
   trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `compatibility` column. */
+  trgmCompatibility?: TrgmSearchInput;
   /** TRGM search on the `description` column. */
   trgmDescription?: TrgmSearchInput;
   /** TRGM search on the `embedding_model` column. */
   trgmEmbeddingModel?: TrgmSearchInput;
   /** TRGM search on the `kind` column. */
   trgmKind?: TrgmSearchInput;
+  /** TRGM search on the `license` column. */
+  trgmLicense?: TrgmSearchInput;
   /** TRGM search on the `title` column. */
   trgmTitle?: TrgmSearchInput;
   /** TSV search on the `search` column. */
@@ -11412,14 +14147,16 @@ export interface PlatformAgentPersonaFilter {
   not?: PlatformAgentPersonaFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformAgentPersonaFilter[];
+  /** Filter by the object’s `platformAgentPersonaResourcesByPersonaId` relation. */
+  platformAgentPersonaResourcesByPersonaId?: PlatformAgentPersonaToManyPlatformAgentPersonaResourceFilter;
+  /** `platformAgentPersonaResourcesByPersonaId` exist. */
+  platformAgentPersonaResourcesByPersonaIdExist?: boolean;
   /** Filter by the object’s `platformAgentsByPersonaId` relation. */
   platformAgentsByPersonaId?: PlatformAgentPersonaToManyPlatformAgentFilter;
   /** `platformAgentsByPersonaId` exist. */
   platformAgentsByPersonaIdExist?: boolean;
   /** Filter by the object’s `profilePicture` field. */
   profilePicture?: ConstructiveInternalTypeImageFilter;
-  /** Filter by the object’s `resources` field. */
-  resources?: StringListFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
   /** Filter by the object’s `systemPrompt` field. */
@@ -11470,12 +14207,20 @@ export interface PlatformAgentPromptFilter {
 }
 /** A filter to be used against `PlatformAgentResource` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformAgentResourceFilter {
+  /** Filter by the object’s `allowedTools` field. */
+  allowedTools?: StringTrgmFilter;
+  /** Filter by the object’s `alwaysOn` field. */
+  alwaysOn?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: PlatformAgentResourceFilter[];
   /** Filter by the object’s `archivedAt` field. */
   archivedAt?: DatetimeFilter;
+  /** Filter by the object’s `argumentHint` field. */
+  argumentHint?: StringTrgmFilter;
   /** Filter by the object’s `body` field. */
   body?: StringTrgmFilter;
+  /** Filter by the object’s `compatibility` field. */
+  compatibility?: StringTrgmFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
   /** Filter by the object’s `createdBy` field. */
@@ -11484,6 +14229,8 @@ export interface PlatformAgentResourceFilter {
   createdByPrincipal?: UUIDFilter;
   /** Filter by the object’s `description` field. */
   description?: StringTrgmFilter;
+  /** Filter by the object’s `disableModelInvocation` field. */
+  disableModelInvocation?: BooleanFilter;
   /** Filter by the object’s `embedding` field. */
   embedding?: VectorFilter;
   /** Filter by the object’s `embeddingModel` field. */
@@ -11500,30 +14247,52 @@ export interface PlatformAgentResourceFilter {
   keywords?: StringListFilter;
   /** Filter by the object’s `kind` field. */
   kind?: StringTrgmFilter;
+  /** Filter by the object’s `license` field. */
+  license?: StringTrgmFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
   not?: PlatformAgentResourceFilter;
   /** Checks for any expressions in this list. */
   or?: PlatformAgentResourceFilter[];
+  /** Filter by the object’s `platformAgentPersonaResourcesByResourceId` relation. */
+  platformAgentPersonaResourcesByResourceId?: PlatformAgentResourceToManyPlatformAgentPersonaResourceFilter;
+  /** `platformAgentPersonaResourcesByResourceId` exist. */
+  platformAgentPersonaResourcesByResourceIdExist?: boolean;
   /** Filter by the object’s `platformAgentResourceChunks` relation. */
   platformAgentResourceChunks?: PlatformAgentResourceToManyPlatformAgentResourceChunkFilter;
   /** `platformAgentResourceChunks` exist. */
   platformAgentResourceChunksExist?: boolean;
+  /** Filter by the object’s `platformAgentResourceFilesByResourceId` relation. */
+  platformAgentResourceFilesByResourceId?: PlatformAgentResourceToManyPlatformAgentResourceFileFilter;
+  /** `platformAgentResourceFilesByResourceId` exist. */
+  platformAgentResourceFilesByResourceIdExist?: boolean;
+  /** Filter by the object’s `platformAgentResourceRepositoriesByResourceId` relation. */
+  platformAgentResourceRepositoriesByResourceId?: PlatformAgentResourceToManyPlatformAgentResourceRepositoryFilter;
+  /** `platformAgentResourceRepositoriesByResourceId` exist. */
+  platformAgentResourceRepositoriesByResourceIdExist?: boolean;
   /** Filter by the object’s `search` field. */
   search?: FullTextFilter;
   /** Filter by the object’s `slug` field. */
   slug?: StringTrgmFilter;
   /** Filter by the object’s `title` field. */
   title?: StringTrgmFilter;
+  /** TRGM search on the `allowed_tools` column. */
+  trgmAllowedTools?: TrgmSearchInput;
+  /** TRGM search on the `argument_hint` column. */
+  trgmArgumentHint?: TrgmSearchInput;
   /** TRGM search on the `body` column. */
   trgmBody?: TrgmSearchInput;
+  /** TRGM search on the `compatibility` column. */
+  trgmCompatibility?: TrgmSearchInput;
   /** TRGM search on the `description` column. */
   trgmDescription?: TrgmSearchInput;
   /** TRGM search on the `embedding_model` column. */
   trgmEmbeddingModel?: TrgmSearchInput;
   /** TRGM search on the `kind` column. */
   trgmKind?: TrgmSearchInput;
+  /** TRGM search on the `license` column. */
+  trgmLicense?: TrgmSearchInput;
   /** TRGM search on the `title` column. */
   trgmTitle?: TrgmSearchInput;
   /** TSV search on the `search` column. */
@@ -11544,25 +14313,6 @@ export interface PlatformAgentResourceFilter {
   updatedByPrincipal?: UUIDFilter;
   /** VECTOR search on the `embedding` column. */
   vectorEmbedding?: VectorNearbyInput;
-}
-/** A filter to be used against FullText fields. All fields are combined with a logical ‘and.’ */
-export interface FullTextFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: string;
-  /** Equal to the specified value. */
-  equalTo?: string;
-  /** Included in the specified list. */
-  in?: string[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Performs a full text search on the field. */
-  matches?: string;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: string;
-  /** Not equal to the specified value. */
-  notEqualTo?: string;
-  /** Not included in the specified list. */
-  notIn?: string[];
 }
 /** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
@@ -11600,6 +14350,20 @@ export type AgentEventAppendPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
+export interface AgentThreadMarkReadPayload {
+  agentThreadReadEdge?: AgentThreadReadEdge | null;
+  clientMutationId?: string | null;
+  result?: AgentThreadRead | null;
+}
+export type AgentThreadMarkReadPayloadSelect = {
+  agentThreadReadEdge?: {
+    select: AgentThreadReadEdgeSelect;
+  };
+  clientMutationId?: boolean;
+  result?: {
+    select: AgentThreadReadSelect;
+  };
+};
 export interface OrgAgentEventAppendPayload {
   clientMutationId?: string | null;
   result?: Record<string, unknown> | null;
@@ -11608,6 +14372,20 @@ export type OrgAgentEventAppendPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
+export interface OrgAgentThreadMarkReadPayload {
+  clientMutationId?: string | null;
+  orgAgentThreadReadEdge?: OrgAgentThreadReadEdge | null;
+  result?: OrgAgentThreadRead | null;
+}
+export type OrgAgentThreadMarkReadPayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentThreadReadEdge?: {
+    select: OrgAgentThreadReadEdgeSelect;
+  };
+  result?: {
+    select: OrgAgentThreadReadSelect;
+  };
+};
 export interface PlatformAgentEventAppendPayload {
   clientMutationId?: string | null;
   result?: Record<string, unknown> | null;
@@ -11615,6 +14393,20 @@ export interface PlatformAgentEventAppendPayload {
 export type PlatformAgentEventAppendPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
+};
+export interface PlatformAgentThreadMarkReadPayload {
+  clientMutationId?: string | null;
+  platformAgentThreadReadEdge?: PlatformAgentThreadReadEdge | null;
+  result?: PlatformAgentThreadRead | null;
+}
+export type PlatformAgentThreadMarkReadPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentThreadReadEdge?: {
+    select: PlatformAgentThreadReadEdgeSelect;
+  };
+  result?: {
+    select: PlatformAgentThreadReadSelect;
+  };
 };
 export interface ProvisionBucketPayload {
   /** The logical bucket row whose reconciliation was requested. */
@@ -11811,6 +14603,51 @@ export type DeleteAgentPersonaPayloadSelect = {
   };
   clientMutationId?: boolean;
 };
+export interface CreateAgentPersonaResourcePayload {
+  /** The `AgentPersonaResource` that was created by this mutation. */
+  agentPersonaResource?: AgentPersonaResource | null;
+  agentPersonaResourceEdge?: AgentPersonaResourceEdge | null;
+  clientMutationId?: string | null;
+}
+export type CreateAgentPersonaResourcePayloadSelect = {
+  agentPersonaResource?: {
+    select: AgentPersonaResourceSelect;
+  };
+  agentPersonaResourceEdge?: {
+    select: AgentPersonaResourceEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface UpdateAgentPersonaResourcePayload {
+  /** The `AgentPersonaResource` that was updated by this mutation. */
+  agentPersonaResource?: AgentPersonaResource | null;
+  agentPersonaResourceEdge?: AgentPersonaResourceEdge | null;
+  clientMutationId?: string | null;
+}
+export type UpdateAgentPersonaResourcePayloadSelect = {
+  agentPersonaResource?: {
+    select: AgentPersonaResourceSelect;
+  };
+  agentPersonaResourceEdge?: {
+    select: AgentPersonaResourceEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface DeleteAgentPersonaResourcePayload {
+  /** The `AgentPersonaResource` that was deleted by this mutation. */
+  agentPersonaResource?: AgentPersonaResource | null;
+  agentPersonaResourceEdge?: AgentPersonaResourceEdge | null;
+  clientMutationId?: string | null;
+}
+export type DeleteAgentPersonaResourcePayloadSelect = {
+  agentPersonaResource?: {
+    select: AgentPersonaResourceSelect;
+  };
+  agentPersonaResourceEdge?: {
+    select: AgentPersonaResourceEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
 export interface CreateAgentPlanPayload {
   /** The `AgentPlan` that was created by this mutation. */
   agentPlan?: AgentPlan | null;
@@ -11988,6 +14825,96 @@ export type DeleteAgentResourcePayloadSelect = {
   };
   agentResourceEdge?: {
     select: AgentResourceEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface CreateAgentResourceFilePayload {
+  /** The `AgentResourceFile` that was created by this mutation. */
+  agentResourceFile?: AgentResourceFile | null;
+  agentResourceFileEdge?: AgentResourceFileEdge | null;
+  clientMutationId?: string | null;
+}
+export type CreateAgentResourceFilePayloadSelect = {
+  agentResourceFile?: {
+    select: AgentResourceFileSelect;
+  };
+  agentResourceFileEdge?: {
+    select: AgentResourceFileEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface UpdateAgentResourceFilePayload {
+  /** The `AgentResourceFile` that was updated by this mutation. */
+  agentResourceFile?: AgentResourceFile | null;
+  agentResourceFileEdge?: AgentResourceFileEdge | null;
+  clientMutationId?: string | null;
+}
+export type UpdateAgentResourceFilePayloadSelect = {
+  agentResourceFile?: {
+    select: AgentResourceFileSelect;
+  };
+  agentResourceFileEdge?: {
+    select: AgentResourceFileEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface DeleteAgentResourceFilePayload {
+  /** The `AgentResourceFile` that was deleted by this mutation. */
+  agentResourceFile?: AgentResourceFile | null;
+  agentResourceFileEdge?: AgentResourceFileEdge | null;
+  clientMutationId?: string | null;
+}
+export type DeleteAgentResourceFilePayloadSelect = {
+  agentResourceFile?: {
+    select: AgentResourceFileSelect;
+  };
+  agentResourceFileEdge?: {
+    select: AgentResourceFileEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface CreateAgentResourceRepositoryPayload {
+  /** The `AgentResourceRepository` that was created by this mutation. */
+  agentResourceRepository?: AgentResourceRepository | null;
+  agentResourceRepositoryEdge?: AgentResourceRepositoryEdge | null;
+  clientMutationId?: string | null;
+}
+export type CreateAgentResourceRepositoryPayloadSelect = {
+  agentResourceRepository?: {
+    select: AgentResourceRepositorySelect;
+  };
+  agentResourceRepositoryEdge?: {
+    select: AgentResourceRepositoryEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface UpdateAgentResourceRepositoryPayload {
+  /** The `AgentResourceRepository` that was updated by this mutation. */
+  agentResourceRepository?: AgentResourceRepository | null;
+  agentResourceRepositoryEdge?: AgentResourceRepositoryEdge | null;
+  clientMutationId?: string | null;
+}
+export type UpdateAgentResourceRepositoryPayloadSelect = {
+  agentResourceRepository?: {
+    select: AgentResourceRepositorySelect;
+  };
+  agentResourceRepositoryEdge?: {
+    select: AgentResourceRepositoryEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface DeleteAgentResourceRepositoryPayload {
+  /** The `AgentResourceRepository` that was deleted by this mutation. */
+  agentResourceRepository?: AgentResourceRepository | null;
+  agentResourceRepositoryEdge?: AgentResourceRepositoryEdge | null;
+  clientMutationId?: string | null;
+}
+export type DeleteAgentResourceRepositoryPayloadSelect = {
+  agentResourceRepository?: {
+    select: AgentResourceRepositorySelect;
+  };
+  agentResourceRepositoryEdge?: {
+    select: AgentResourceRepositoryEdgeSelect;
   };
   clientMutationId?: boolean;
 };
@@ -12216,6 +15143,51 @@ export type DeleteAgentThreadParticipantPayloadSelect = {
   };
   clientMutationId?: boolean;
 };
+export interface CreateAgentThreadReadPayload {
+  /** The `AgentThreadRead` that was created by this mutation. */
+  agentThreadRead?: AgentThreadRead | null;
+  agentThreadReadEdge?: AgentThreadReadEdge | null;
+  clientMutationId?: string | null;
+}
+export type CreateAgentThreadReadPayloadSelect = {
+  agentThreadRead?: {
+    select: AgentThreadReadSelect;
+  };
+  agentThreadReadEdge?: {
+    select: AgentThreadReadEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface UpdateAgentThreadReadPayload {
+  /** The `AgentThreadRead` that was updated by this mutation. */
+  agentThreadRead?: AgentThreadRead | null;
+  agentThreadReadEdge?: AgentThreadReadEdge | null;
+  clientMutationId?: string | null;
+}
+export type UpdateAgentThreadReadPayloadSelect = {
+  agentThreadRead?: {
+    select: AgentThreadReadSelect;
+  };
+  agentThreadReadEdge?: {
+    select: AgentThreadReadEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
+export interface DeleteAgentThreadReadPayload {
+  /** The `AgentThreadRead` that was deleted by this mutation. */
+  agentThreadRead?: AgentThreadRead | null;
+  agentThreadReadEdge?: AgentThreadReadEdge | null;
+  clientMutationId?: string | null;
+}
+export type DeleteAgentThreadReadPayloadSelect = {
+  agentThreadRead?: {
+    select: AgentThreadReadSelect;
+  };
+  agentThreadReadEdge?: {
+    select: AgentThreadReadEdgeSelect;
+  };
+  clientMutationId?: boolean;
+};
 export interface CreateOrgAgentPayload {
   clientMutationId?: string | null;
   /** The `OrgAgent` that was created by this mutation. */
@@ -12394,6 +15366,51 @@ export type DeleteOrgAgentPersonaPayloadSelect = {
   };
   orgAgentPersonaEdge?: {
     select: OrgAgentPersonaEdgeSelect;
+  };
+};
+export interface CreateOrgAgentPersonaResourcePayload {
+  clientMutationId?: string | null;
+  /** The `OrgAgentPersonaResource` that was created by this mutation. */
+  orgAgentPersonaResource?: OrgAgentPersonaResource | null;
+  orgAgentPersonaResourceEdge?: OrgAgentPersonaResourceEdge | null;
+}
+export type CreateOrgAgentPersonaResourcePayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentPersonaResource?: {
+    select: OrgAgentPersonaResourceSelect;
+  };
+  orgAgentPersonaResourceEdge?: {
+    select: OrgAgentPersonaResourceEdgeSelect;
+  };
+};
+export interface UpdateOrgAgentPersonaResourcePayload {
+  clientMutationId?: string | null;
+  /** The `OrgAgentPersonaResource` that was updated by this mutation. */
+  orgAgentPersonaResource?: OrgAgentPersonaResource | null;
+  orgAgentPersonaResourceEdge?: OrgAgentPersonaResourceEdge | null;
+}
+export type UpdateOrgAgentPersonaResourcePayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentPersonaResource?: {
+    select: OrgAgentPersonaResourceSelect;
+  };
+  orgAgentPersonaResourceEdge?: {
+    select: OrgAgentPersonaResourceEdgeSelect;
+  };
+};
+export interface DeleteOrgAgentPersonaResourcePayload {
+  clientMutationId?: string | null;
+  /** The `OrgAgentPersonaResource` that was deleted by this mutation. */
+  orgAgentPersonaResource?: OrgAgentPersonaResource | null;
+  orgAgentPersonaResourceEdge?: OrgAgentPersonaResourceEdge | null;
+}
+export type DeleteOrgAgentPersonaResourcePayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentPersonaResource?: {
+    select: OrgAgentPersonaResourceSelect;
+  };
+  orgAgentPersonaResourceEdge?: {
+    select: OrgAgentPersonaResourceEdgeSelect;
   };
 };
 export interface CreateOrgAgentPlanPayload {
@@ -12756,6 +15773,51 @@ export type DeleteOrgAgentThreadPayloadSelect = {
     select: OrgAgentThreadEdgeSelect;
   };
 };
+export interface CreateOrgAgentThreadReadPayload {
+  clientMutationId?: string | null;
+  /** The `OrgAgentThreadRead` that was created by this mutation. */
+  orgAgentThreadRead?: OrgAgentThreadRead | null;
+  orgAgentThreadReadEdge?: OrgAgentThreadReadEdge | null;
+}
+export type CreateOrgAgentThreadReadPayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentThreadRead?: {
+    select: OrgAgentThreadReadSelect;
+  };
+  orgAgentThreadReadEdge?: {
+    select: OrgAgentThreadReadEdgeSelect;
+  };
+};
+export interface UpdateOrgAgentThreadReadPayload {
+  clientMutationId?: string | null;
+  /** The `OrgAgentThreadRead` that was updated by this mutation. */
+  orgAgentThreadRead?: OrgAgentThreadRead | null;
+  orgAgentThreadReadEdge?: OrgAgentThreadReadEdge | null;
+}
+export type UpdateOrgAgentThreadReadPayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentThreadRead?: {
+    select: OrgAgentThreadReadSelect;
+  };
+  orgAgentThreadReadEdge?: {
+    select: OrgAgentThreadReadEdgeSelect;
+  };
+};
+export interface DeleteOrgAgentThreadReadPayload {
+  clientMutationId?: string | null;
+  /** The `OrgAgentThreadRead` that was deleted by this mutation. */
+  orgAgentThreadRead?: OrgAgentThreadRead | null;
+  orgAgentThreadReadEdge?: OrgAgentThreadReadEdge | null;
+}
+export type DeleteOrgAgentThreadReadPayloadSelect = {
+  clientMutationId?: boolean;
+  orgAgentThreadRead?: {
+    select: OrgAgentThreadReadSelect;
+  };
+  orgAgentThreadReadEdge?: {
+    select: OrgAgentThreadReadEdgeSelect;
+  };
+};
 export interface CreatePlatformAgentPayload {
   clientMutationId?: string | null;
   /** The `PlatformAgent` that was created by this mutation. */
@@ -12934,6 +15996,51 @@ export type DeletePlatformAgentPersonaPayloadSelect = {
   };
   platformAgentPersonaEdge?: {
     select: PlatformAgentPersonaEdgeSelect;
+  };
+};
+export interface CreatePlatformAgentPersonaResourcePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentPersonaResource` that was created by this mutation. */
+  platformAgentPersonaResource?: PlatformAgentPersonaResource | null;
+  platformAgentPersonaResourceEdge?: PlatformAgentPersonaResourceEdge | null;
+}
+export type CreatePlatformAgentPersonaResourcePayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentPersonaResource?: {
+    select: PlatformAgentPersonaResourceSelect;
+  };
+  platformAgentPersonaResourceEdge?: {
+    select: PlatformAgentPersonaResourceEdgeSelect;
+  };
+};
+export interface UpdatePlatformAgentPersonaResourcePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentPersonaResource` that was updated by this mutation. */
+  platformAgentPersonaResource?: PlatformAgentPersonaResource | null;
+  platformAgentPersonaResourceEdge?: PlatformAgentPersonaResourceEdge | null;
+}
+export type UpdatePlatformAgentPersonaResourcePayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentPersonaResource?: {
+    select: PlatformAgentPersonaResourceSelect;
+  };
+  platformAgentPersonaResourceEdge?: {
+    select: PlatformAgentPersonaResourceEdgeSelect;
+  };
+};
+export interface DeletePlatformAgentPersonaResourcePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentPersonaResource` that was deleted by this mutation. */
+  platformAgentPersonaResource?: PlatformAgentPersonaResource | null;
+  platformAgentPersonaResourceEdge?: PlatformAgentPersonaResourceEdge | null;
+}
+export type DeletePlatformAgentPersonaResourcePayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentPersonaResource?: {
+    select: PlatformAgentPersonaResourceSelect;
+  };
+  platformAgentPersonaResourceEdge?: {
+    select: PlatformAgentPersonaResourceEdgeSelect;
   };
 };
 export interface CreatePlatformAgentPlanPayload {
@@ -13116,6 +16223,96 @@ export type DeletePlatformAgentResourcePayloadSelect = {
     select: PlatformAgentResourceEdgeSelect;
   };
 };
+export interface CreatePlatformAgentResourceFilePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentResourceFile` that was created by this mutation. */
+  platformAgentResourceFile?: PlatformAgentResourceFile | null;
+  platformAgentResourceFileEdge?: PlatformAgentResourceFileEdge | null;
+}
+export type CreatePlatformAgentResourceFilePayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentResourceFile?: {
+    select: PlatformAgentResourceFileSelect;
+  };
+  platformAgentResourceFileEdge?: {
+    select: PlatformAgentResourceFileEdgeSelect;
+  };
+};
+export interface UpdatePlatformAgentResourceFilePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentResourceFile` that was updated by this mutation. */
+  platformAgentResourceFile?: PlatformAgentResourceFile | null;
+  platformAgentResourceFileEdge?: PlatformAgentResourceFileEdge | null;
+}
+export type UpdatePlatformAgentResourceFilePayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentResourceFile?: {
+    select: PlatformAgentResourceFileSelect;
+  };
+  platformAgentResourceFileEdge?: {
+    select: PlatformAgentResourceFileEdgeSelect;
+  };
+};
+export interface DeletePlatformAgentResourceFilePayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentResourceFile` that was deleted by this mutation. */
+  platformAgentResourceFile?: PlatformAgentResourceFile | null;
+  platformAgentResourceFileEdge?: PlatformAgentResourceFileEdge | null;
+}
+export type DeletePlatformAgentResourceFilePayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentResourceFile?: {
+    select: PlatformAgentResourceFileSelect;
+  };
+  platformAgentResourceFileEdge?: {
+    select: PlatformAgentResourceFileEdgeSelect;
+  };
+};
+export interface CreatePlatformAgentResourceRepositoryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentResourceRepository` that was created by this mutation. */
+  platformAgentResourceRepository?: PlatformAgentResourceRepository | null;
+  platformAgentResourceRepositoryEdge?: PlatformAgentResourceRepositoryEdge | null;
+}
+export type CreatePlatformAgentResourceRepositoryPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentResourceRepository?: {
+    select: PlatformAgentResourceRepositorySelect;
+  };
+  platformAgentResourceRepositoryEdge?: {
+    select: PlatformAgentResourceRepositoryEdgeSelect;
+  };
+};
+export interface UpdatePlatformAgentResourceRepositoryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentResourceRepository` that was updated by this mutation. */
+  platformAgentResourceRepository?: PlatformAgentResourceRepository | null;
+  platformAgentResourceRepositoryEdge?: PlatformAgentResourceRepositoryEdge | null;
+}
+export type UpdatePlatformAgentResourceRepositoryPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentResourceRepository?: {
+    select: PlatformAgentResourceRepositorySelect;
+  };
+  platformAgentResourceRepositoryEdge?: {
+    select: PlatformAgentResourceRepositoryEdgeSelect;
+  };
+};
+export interface DeletePlatformAgentResourceRepositoryPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentResourceRepository` that was deleted by this mutation. */
+  platformAgentResourceRepository?: PlatformAgentResourceRepository | null;
+  platformAgentResourceRepositoryEdge?: PlatformAgentResourceRepositoryEdge | null;
+}
+export type DeletePlatformAgentResourceRepositoryPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentResourceRepository?: {
+    select: PlatformAgentResourceRepositorySelect;
+  };
+  platformAgentResourceRepositoryEdge?: {
+    select: PlatformAgentResourceRepositoryEdgeSelect;
+  };
+};
 export interface CreatePlatformAgentRunPayload {
   clientMutationId?: string | null;
   /** The `PlatformAgentRun` that was created by this mutation. */
@@ -13296,6 +16493,51 @@ export type DeletePlatformAgentThreadPayloadSelect = {
     select: PlatformAgentThreadEdgeSelect;
   };
 };
+export interface CreatePlatformAgentThreadReadPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentThreadRead` that was created by this mutation. */
+  platformAgentThreadRead?: PlatformAgentThreadRead | null;
+  platformAgentThreadReadEdge?: PlatformAgentThreadReadEdge | null;
+}
+export type CreatePlatformAgentThreadReadPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentThreadRead?: {
+    select: PlatformAgentThreadReadSelect;
+  };
+  platformAgentThreadReadEdge?: {
+    select: PlatformAgentThreadReadEdgeSelect;
+  };
+};
+export interface UpdatePlatformAgentThreadReadPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentThreadRead` that was updated by this mutation. */
+  platformAgentThreadRead?: PlatformAgentThreadRead | null;
+  platformAgentThreadReadEdge?: PlatformAgentThreadReadEdge | null;
+}
+export type UpdatePlatformAgentThreadReadPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentThreadRead?: {
+    select: PlatformAgentThreadReadSelect;
+  };
+  platformAgentThreadReadEdge?: {
+    select: PlatformAgentThreadReadEdgeSelect;
+  };
+};
+export interface DeletePlatformAgentThreadReadPayload {
+  clientMutationId?: string | null;
+  /** The `PlatformAgentThreadRead` that was deleted by this mutation. */
+  platformAgentThreadRead?: PlatformAgentThreadRead | null;
+  platformAgentThreadReadEdge?: PlatformAgentThreadReadEdge | null;
+}
+export type DeletePlatformAgentThreadReadPayloadSelect = {
+  clientMutationId?: boolean;
+  platformAgentThreadRead?: {
+    select: PlatformAgentThreadReadSelect;
+  };
+  platformAgentThreadReadEdge?: {
+    select: PlatformAgentThreadReadEdgeSelect;
+  };
+};
 /** One version rendered beside a file, with a URL to fetch it. */
 export interface FileVersion {
   format?: string | null;
@@ -13317,6 +16559,8 @@ export type FileVersionSelect = {
 };
 /** A source chunk retrieved during RAG context assembly. */
 export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
   /** The text content of the retrieved chunk. */
   content: string;
   /** The parent row ID this chunk belongs to. */
@@ -13327,10 +16571,47 @@ export interface RagSource {
   tableName?: string | null;
 }
 export type RagSourceSelect = {
+  artifactId?: boolean;
   content?: boolean;
   parentId?: boolean;
   similarity?: boolean;
   tableName?: boolean;
+};
+/** A `AgentThreadRead` edge in the connection. */
+export interface AgentThreadReadEdge {
+  cursor?: string | null;
+  /** The `AgentThreadRead` at the end of the edge. */
+  node?: AgentThreadRead | null;
+}
+export type AgentThreadReadEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: AgentThreadReadSelect;
+  };
+};
+/** A `OrgAgentThreadRead` edge in the connection. */
+export interface OrgAgentThreadReadEdge {
+  cursor?: string | null;
+  /** The `OrgAgentThreadRead` at the end of the edge. */
+  node?: OrgAgentThreadRead | null;
+}
+export type OrgAgentThreadReadEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: OrgAgentThreadReadSelect;
+  };
+};
+/** A `PlatformAgentThreadRead` edge in the connection. */
+export interface PlatformAgentThreadReadEdge {
+  cursor?: string | null;
+  /** The `PlatformAgentThreadRead` at the end of the edge. */
+  node?: PlatformAgentThreadRead | null;
+}
+export type PlatformAgentThreadReadEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlatformAgentThreadReadSelect;
+  };
 };
 /** A `Agent` edge in the connection. */
 export interface AgentEdge {
@@ -13380,6 +16661,18 @@ export type AgentPersonaEdgeSelect = {
     select: AgentPersonaSelect;
   };
 };
+/** A `AgentPersonaResource` edge in the connection. */
+export interface AgentPersonaResourceEdge {
+  cursor?: string | null;
+  /** The `AgentPersonaResource` at the end of the edge. */
+  node?: AgentPersonaResource | null;
+}
+export type AgentPersonaResourceEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: AgentPersonaResourceSelect;
+  };
+};
 /** A `AgentPlan` edge in the connection. */
 export interface AgentPlanEdge {
   cursor?: string | null;
@@ -13426,6 +16719,30 @@ export type AgentResourceEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: AgentResourceSelect;
+  };
+};
+/** A `AgentResourceFile` edge in the connection. */
+export interface AgentResourceFileEdge {
+  cursor?: string | null;
+  /** The `AgentResourceFile` at the end of the edge. */
+  node?: AgentResourceFile | null;
+}
+export type AgentResourceFileEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: AgentResourceFileSelect;
+  };
+};
+/** A `AgentResourceRepository` edge in the connection. */
+export interface AgentResourceRepositoryEdge {
+  cursor?: string | null;
+  /** The `AgentResourceRepository` at the end of the edge. */
+  node?: AgentResourceRepository | null;
+}
+export type AgentResourceRepositoryEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: AgentResourceRepositorySelect;
   };
 };
 /** A `AgentRun` edge in the connection. */
@@ -13534,6 +16851,18 @@ export type OrgAgentPersonaEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: OrgAgentPersonaSelect;
+  };
+};
+/** A `OrgAgentPersonaResource` edge in the connection. */
+export interface OrgAgentPersonaResourceEdge {
+  cursor?: string | null;
+  /** The `OrgAgentPersonaResource` at the end of the edge. */
+  node?: OrgAgentPersonaResource | null;
+}
+export type OrgAgentPersonaResourceEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: OrgAgentPersonaResourceSelect;
   };
 };
 /** A `OrgAgentPlan` edge in the connection. */
@@ -13680,6 +17009,18 @@ export type PlatformAgentPersonaEdgeSelect = {
     select: PlatformAgentPersonaSelect;
   };
 };
+/** A `PlatformAgentPersonaResource` edge in the connection. */
+export interface PlatformAgentPersonaResourceEdge {
+  cursor?: string | null;
+  /** The `PlatformAgentPersonaResource` at the end of the edge. */
+  node?: PlatformAgentPersonaResource | null;
+}
+export type PlatformAgentPersonaResourceEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlatformAgentPersonaResourceSelect;
+  };
+};
 /** A `PlatformAgentPlan` edge in the connection. */
 export interface PlatformAgentPlanEdge {
   cursor?: string | null;
@@ -13726,6 +17067,30 @@ export type PlatformAgentResourceEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: PlatformAgentResourceSelect;
+  };
+};
+/** A `PlatformAgentResourceFile` edge in the connection. */
+export interface PlatformAgentResourceFileEdge {
+  cursor?: string | null;
+  /** The `PlatformAgentResourceFile` at the end of the edge. */
+  node?: PlatformAgentResourceFile | null;
+}
+export type PlatformAgentResourceFileEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlatformAgentResourceFileSelect;
+  };
+};
+/** A `PlatformAgentResourceRepository` edge in the connection. */
+export interface PlatformAgentResourceRepositoryEdge {
+  cursor?: string | null;
+  /** The `PlatformAgentResourceRepository` at the end of the edge. */
+  node?: PlatformAgentResourceRepository | null;
+}
+export type PlatformAgentResourceRepositoryEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: PlatformAgentResourceRepositorySelect;
   };
 };
 /** A `PlatformAgentRun` edge in the connection. */

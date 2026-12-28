@@ -7,7 +7,7 @@ React Query mutation hook for importGraphJson
 ## Usage
 
 ```typescript
-const { mutate } = useImportGraphJsonMutation(); mutate({ input: '<ImportGraphJsonInput>' });
+const { mutate } = useImportGraphJsonMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<ImportGraphJsonInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useImportGraphJsonMutation(); mutate({ input: '<ImportGraphJs
 ### Use useImportGraphJsonMutation
 
 ```typescript
-const { mutate, isLoading } = useImportGraphJsonMutation();
+const { mutate, isPending } = useImportGraphJsonMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<ImportGraphJsonInput>' });
 ```

@@ -9,13 +9,16 @@ import authCmd from './commands/auth';
 import auditLogAuthCmd from './commands/audit-log-auth';
 import cryptoAddressCmd from './commands/crypto-address';
 import emailCmd from './commands/email';
+import getUserAuthDiagnosticsRecordCmd from './commands/get-user-auth-diagnostics-record';
 import identityProviderCmd from './commands/identity-provider';
+import listTrustedDevicesRecordCmd from './commands/list-trusted-devices-record';
 import orgApiKeyListCmd from './commands/org-api-key-list';
 import phoneNumberCmd from './commands/phone-number';
 import principalCmd from './commands/principal';
 import principalEntityCmd from './commands/principal-entity';
 import principalScopeOverrideCmd from './commands/principal-scope-override';
 import roleTypeCmd from './commands/role-type';
+import stepUpOptionsRecordCmd from './commands/step-up-options-record';
 import userConnectedAccountCmd from './commands/user-connected-account';
 import userCmd from './commands/user';
 import userSettingCmd from './commands/user-setting';
@@ -25,16 +28,24 @@ import currentIpAddressCmd from './commands/current-ip-address';
 import currentUserCmd from './commands/current-user';
 import currentUserAgentCmd from './commands/current-user-agent';
 import currentUserIdCmd from './commands/current-user-id';
+import embedTextCmd from './commands/embed-text';
 import getMfaStatusCmd from './commands/get-mfa-status';
+import listMfaRecoveryRequestsCmd from './commands/list-mfa-recovery-requests';
+import mySignInMethodsCmd from './commands/my-sign-in-methods';
+import ragQueryCmd from './commands/rag-query';
 import requireStepUpCmd from './commands/require-step-up';
 import signInOptionsCmd from './commands/sign-in-options';
 import verifyEmailPasswordRequiredCmd from './commands/verify-email-password-required';
 import approveDeviceCmd from './commands/approve-device';
+import beginMfaResetSessionCmd from './commands/begin-mfa-reset-session';
+import cancelMfaResetCmd from './commands/cancel-mfa-reset';
 import cancelSignUpHandoffCmd from './commands/cancel-sign-up-handoff';
 import checkPasswordCmd from './commands/check-password';
 import completeMfaChallengeCmd from './commands/complete-mfa-challenge';
+import completeMfaResetTotpCmd from './commands/complete-mfa-reset-totp';
 import confirmDeleteAccountCmd from './commands/confirm-delete-account';
 import confirmTotpSetupCmd from './commands/confirm-totp-setup';
+import confirmTotpSetupWithBackupCodesCmd from './commands/confirm-totp-setup-with-backup-codes';
 import createApiKeyCmd from './commands/create-api-key';
 import createChildPrincipalCmd from './commands/create-child-principal';
 import createOrgApiKeyCmd from './commands/create-org-api-key';
@@ -49,11 +60,14 @@ import disableSmsMfaCmd from './commands/disable-sms-mfa';
 import disableTotpCmd from './commands/disable-totp';
 import disconnectAccountCmd from './commands/disconnect-account';
 import enableEmailMfaCmd from './commands/enable-email-mfa';
+import enableEmailMfaWithBackupCodesCmd from './commands/enable-email-mfa-with-backup-codes';
 import enableSmsMfaCmd from './commands/enable-sms-mfa';
+import enableSmsMfaWithBackupCodesCmd from './commands/enable-sms-mfa-with-backup-codes';
 import enableTotpCmd from './commands/enable-totp';
 import ensureAuthCsrfCmd from './commands/ensure-auth-csrf';
 import exchangeNativeHandoffCmd from './commands/exchange-native-handoff';
 import extendTokenExpiresCmd from './commands/extend-token-expires';
+import forgetTrustedDeviceCmd from './commands/forget-trusted-device';
 import forgotPasswordCmd from './commands/forgot-password';
 import generateBackupCodesCmd from './commands/generate-backup-codes';
 import linkIdentityCmd from './commands/link-identity';
@@ -64,7 +78,10 @@ import refreshAccessTokenCmd from './commands/refresh-access-token';
 import requestCrossOriginTokenCmd from './commands/request-cross-origin-token';
 import requestDeviceApprovalCmd from './commands/request-device-approval';
 import requestMagicLinkCmd from './commands/request-magic-link';
+import requestMfaResetCmd from './commands/request-mfa-reset';
+import requestSelfServiceMfaResetCmd from './commands/request-self-service-mfa-reset';
 import resetPasswordCmd from './commands/reset-password';
+import reviewMfaRecoveryRequestCmd from './commands/review-mfa-recovery-request';
 import revokeApiKeyCmd from './commands/revoke-api-key';
 import revokeOrgApiKeyCmd from './commands/revoke-org-api-key';
 import revokeSessionCmd from './commands/revoke-session';
@@ -75,8 +92,10 @@ import sendSmsOtpCmd from './commands/send-sms-otp';
 import sendStepUpCodeCmd from './commands/send-step-up-code';
 import sendVerificationEmailCmd from './commands/send-verification-email';
 import setPasswordCmd from './commands/set-password';
+import setPrimaryAuthMethodCmd from './commands/set-primary-auth-method';
 import setPrincipalEntitiesCmd from './commands/set-principal-entities';
 import setPrincipalScopeCmd from './commands/set-principal-scope';
+import setSignInMethodLockCmd from './commands/set-sign-in-method-lock';
 import signInCmd from './commands/sign-in';
 import signInCrossOriginCmd from './commands/sign-in-cross-origin';
 import signInMagicLinkCmd from './commands/sign-in-magic-link';
@@ -85,12 +104,16 @@ import signOutCmd from './commands/sign-out';
 import signUpCmd from './commands/sign-up';
 import signUpMagicLinkCmd from './commands/sign-up-magic-link';
 import signUpSmsCmd from './commands/sign-up-sms';
+import startMfaResetTotpCmd from './commands/start-mfa-reset-totp';
+import submitMfaRecoveryRequestCmd from './commands/submit-mfa-recovery-request';
+import trustDeviceCmd from './commands/trust-device';
 import updatePrincipalCmd from './commands/update-principal';
 import verifyEmailCmd from './commands/verify-email';
 import verifyEmailHandoffCmd from './commands/verify-email-handoff';
 import verifyPasswordCmd from './commands/verify-password';
 import verifyPhoneCmd from './commands/verify-phone';
 import verifyStepUpCodeCmd from './commands/verify-step-up-code';
+import verifyStepUpProofCmd from './commands/verify-step-up-proof';
 import verifyTotpCmd from './commands/verify-totp';
 const createCommandMap: () => Record<
   string,
@@ -105,13 +128,16 @@ const createCommandMap: () => Record<
   'audit-log-auth': auditLogAuthCmd,
   'crypto-address': cryptoAddressCmd,
   email: emailCmd,
+  'get-user-auth-diagnostics-record': getUserAuthDiagnosticsRecordCmd,
   'identity-provider': identityProviderCmd,
+  'list-trusted-devices-record': listTrustedDevicesRecordCmd,
   'org-api-key-list': orgApiKeyListCmd,
   'phone-number': phoneNumberCmd,
   principal: principalCmd,
   'principal-entity': principalEntityCmd,
   'principal-scope-override': principalScopeOverrideCmd,
   'role-type': roleTypeCmd,
+  'step-up-options-record': stepUpOptionsRecordCmd,
   'user-connected-account': userConnectedAccountCmd,
   user: userCmd,
   'user-setting': userSettingCmd,
@@ -121,16 +147,24 @@ const createCommandMap: () => Record<
   'current-user': currentUserCmd,
   'current-user-agent': currentUserAgentCmd,
   'current-user-id': currentUserIdCmd,
+  'embed-text': embedTextCmd,
   'get-mfa-status': getMfaStatusCmd,
+  'list-mfa-recovery-requests': listMfaRecoveryRequestsCmd,
+  'my-sign-in-methods': mySignInMethodsCmd,
+  'rag-query': ragQueryCmd,
   'require-step-up': requireStepUpCmd,
   'sign-in-options': signInOptionsCmd,
   'verify-email-password-required': verifyEmailPasswordRequiredCmd,
   'approve-device': approveDeviceCmd,
+  'begin-mfa-reset-session': beginMfaResetSessionCmd,
+  'cancel-mfa-reset': cancelMfaResetCmd,
   'cancel-sign-up-handoff': cancelSignUpHandoffCmd,
   'check-password': checkPasswordCmd,
   'complete-mfa-challenge': completeMfaChallengeCmd,
+  'complete-mfa-reset-totp': completeMfaResetTotpCmd,
   'confirm-delete-account': confirmDeleteAccountCmd,
   'confirm-totp-setup': confirmTotpSetupCmd,
+  'confirm-totp-setup-with-backup-codes': confirmTotpSetupWithBackupCodesCmd,
   'create-api-key': createApiKeyCmd,
   'create-child-principal': createChildPrincipalCmd,
   'create-org-api-key': createOrgApiKeyCmd,
@@ -145,11 +179,14 @@ const createCommandMap: () => Record<
   'disable-totp': disableTotpCmd,
   'disconnect-account': disconnectAccountCmd,
   'enable-email-mfa': enableEmailMfaCmd,
+  'enable-email-mfa-with-backup-codes': enableEmailMfaWithBackupCodesCmd,
   'enable-sms-mfa': enableSmsMfaCmd,
+  'enable-sms-mfa-with-backup-codes': enableSmsMfaWithBackupCodesCmd,
   'enable-totp': enableTotpCmd,
   'ensure-auth-csrf': ensureAuthCsrfCmd,
   'exchange-native-handoff': exchangeNativeHandoffCmd,
   'extend-token-expires': extendTokenExpiresCmd,
+  'forget-trusted-device': forgetTrustedDeviceCmd,
   'forgot-password': forgotPasswordCmd,
   'generate-backup-codes': generateBackupCodesCmd,
   'link-identity': linkIdentityCmd,
@@ -160,7 +197,10 @@ const createCommandMap: () => Record<
   'request-cross-origin-token': requestCrossOriginTokenCmd,
   'request-device-approval': requestDeviceApprovalCmd,
   'request-magic-link': requestMagicLinkCmd,
+  'request-mfa-reset': requestMfaResetCmd,
+  'request-self-service-mfa-reset': requestSelfServiceMfaResetCmd,
   'reset-password': resetPasswordCmd,
+  'review-mfa-recovery-request': reviewMfaRecoveryRequestCmd,
   'revoke-api-key': revokeApiKeyCmd,
   'revoke-org-api-key': revokeOrgApiKeyCmd,
   'revoke-session': revokeSessionCmd,
@@ -171,8 +211,10 @@ const createCommandMap: () => Record<
   'send-step-up-code': sendStepUpCodeCmd,
   'send-verification-email': sendVerificationEmailCmd,
   'set-password': setPasswordCmd,
+  'set-primary-auth-method': setPrimaryAuthMethodCmd,
   'set-principal-entities': setPrincipalEntitiesCmd,
   'set-principal-scope': setPrincipalScopeCmd,
+  'set-sign-in-method-lock': setSignInMethodLockCmd,
   'sign-in': signInCmd,
   'sign-in-cross-origin': signInCrossOriginCmd,
   'sign-in-magic-link': signInMagicLinkCmd,
@@ -181,16 +223,20 @@ const createCommandMap: () => Record<
   'sign-up': signUpCmd,
   'sign-up-magic-link': signUpMagicLinkCmd,
   'sign-up-sms': signUpSmsCmd,
+  'start-mfa-reset-totp': startMfaResetTotpCmd,
+  'submit-mfa-recovery-request': submitMfaRecoveryRequestCmd,
+  'trust-device': trustDeviceCmd,
   'update-principal': updatePrincipalCmd,
   'verify-email': verifyEmailCmd,
   'verify-email-handoff': verifyEmailHandoffCmd,
   'verify-password': verifyPasswordCmd,
   'verify-phone': verifyPhoneCmd,
   'verify-step-up-code': verifyStepUpCodeCmd,
+  'verify-step-up-proof': verifyStepUpProofCmd,
   'verify-totp': verifyTotpCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  audit-log-auth       auditLogAuth CRUD operations\n  crypto-address       cryptoAddress CRUD operations\n  email                email CRUD operations\n  identity-provider    identityProvider CRUD operations\n  org-api-key-list     orgApiKeyList CRUD operations\n  phone-number         phoneNumber CRUD operations\n  principal            principal CRUD operations\n  principal-entity     principalEntity CRUD operations\n  principal-scope-override principalScopeOverride CRUD operations\n  role-type            roleType CRUD operations\n  user-connected-account userConnectedAccount CRUD operations\n  user                 user CRUD operations\n  user-setting         userSetting CRUD operations\n  user-settings-security userSettingsSecurity CRUD operations\n  webauthn-credential  webauthnCredential CRUD operations\n  current-ip-address   currentIpAddress\n  current-user         currentUser\n  current-user-agent   currentUserAgent\n  current-user-id      currentUserId\n  get-mfa-status       getMfaStatus\n  require-step-up      requireStepUp\n  sign-in-options      signInOptions\n  verify-email-password-required verifyEmailPasswordRequired\n  approve-device       approveDevice\n  cancel-sign-up-handoff cancelSignUpHandoff\n  check-password       checkPassword\n  complete-mfa-challenge completeMfaChallenge\n  confirm-delete-account confirmDeleteAccount\n  confirm-totp-setup   confirmTotpSetup\n  create-api-key       Mint an API key for the current user; the plaintext key is returned once. access_level: full_access (default) or read_only. mfa_level: none (default) or verified; verified needs a fresh MFA proof on the calling session. A key minted while authenticated by another API key never outlives that key.\n  create-child-principal createChildPrincipal\n  create-org-api-key   createOrgApiKey\n  create-org-principal createOrgPrincipal\n  create-principal     createPrincipal\n  create-principal-from-preset createPrincipalFromPreset\n  delete-org-principal deleteOrgPrincipal\n  delete-principal     deletePrincipal\n  delete-unverified-email deleteUnverifiedEmail\n  disable-email-mfa    disableEmailMfa\n  disable-sms-mfa      disableSmsMfa\n  disable-totp         disableTotp\n  disconnect-account   disconnectAccount\n  enable-email-mfa     enableEmailMfa\n  enable-sms-mfa       enableSmsMfa\n  enable-totp          enableTotp\n  ensure-auth-csrf     ensureAuthCsrf\n  exchange-native-handoff exchangeNativeHandoff\n  extend-token-expires extendTokenExpires\n  forgot-password      forgotPassword\n  generate-backup-codes generateBackupCodes\n  link-identity        linkIdentity\n  mint-access-token    mintAccessToken\n  mint-tenant-owner-handoff Sign the owner of `databaseId` into that database's tenant without a\npassword, using the platform sign-in this session already proved.\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  refresh-access-token refreshAccessToken\n  request-cross-origin-token requestCrossOriginToken\n  request-device-approval requestDeviceApproval\n  request-magic-link   requestMagicLink\n  reset-password       resetPassword\n  revoke-api-key       revokeApiKey\n  revoke-org-api-key   revokeOrgApiKey\n  revoke-session       revokeSession\n  send-account-deletion-email sendAccountDeletionEmail\n  send-mfa-challenge-code sendMfaChallengeCode\n  send-phone-verification-code sendPhoneVerificationCode\n  send-sms-otp         sendSmsOtp\n  send-step-up-code    sendStepUpCode\n  send-verification-email sendVerificationEmail\n  set-password         setPassword\n  set-principal-entities setPrincipalEntities\n  set-principal-scope  setPrincipalScope\n  sign-in              signIn\n  sign-in-cross-origin signInCrossOrigin\n  sign-in-magic-link   signInMagicLink\n  sign-in-sms-otp      signInSmsOtp\n  sign-out             signOut\n  sign-up              signUp\n  sign-up-magic-link   signUpMagicLink\n  sign-up-sms          signUpSms\n  update-principal     updatePrincipal\n  verify-email         verifyEmail\n  verify-email-handoff verifyEmailHandoff\n  verify-password      verifyPassword\n  verify-phone         verifyPhone\n  verify-step-up-code  verifyStepUpCode\n  verify-totp          verifyTotp\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  audit-log-auth       auditLogAuth CRUD operations\n  crypto-address       cryptoAddress CRUD operations\n  email                email CRUD operations\n  get-user-auth-diagnostics-record getUserAuthDiagnosticsRecord CRUD operations\n  identity-provider    identityProvider CRUD operations\n  list-trusted-devices-record listTrustedDevicesRecord CRUD operations\n  org-api-key-list     orgApiKeyList CRUD operations\n  phone-number         phoneNumber CRUD operations\n  principal            principal CRUD operations\n  principal-entity     principalEntity CRUD operations\n  principal-scope-override principalScopeOverride CRUD operations\n  role-type            roleType CRUD operations\n  step-up-options-record stepUpOptionsRecord CRUD operations\n  user-connected-account userConnectedAccount CRUD operations\n  user                 user CRUD operations\n  user-setting         userSetting CRUD operations\n  user-settings-security userSettingsSecurity CRUD operations\n  webauthn-credential  webauthnCredential CRUD operations\n  current-ip-address   currentIpAddress\n  current-user         currentUser\n  current-user-agent   currentUserAgent\n  current-user-id      currentUserId\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  get-mfa-status       getMfaStatus\n  list-mfa-recovery-requests listMfaRecoveryRequests\n  my-sign-in-methods   mySignInMethods\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  require-step-up      requireStepUp\n  sign-in-options      signInOptions\n  verify-email-password-required verifyEmailPasswordRequired\n  approve-device       approveDevice\n  begin-mfa-reset-session beginMfaResetSession\n  cancel-mfa-reset     cancelMfaReset\n  cancel-sign-up-handoff cancelSignUpHandoff\n  check-password       checkPassword\n  complete-mfa-challenge completeMfaChallenge\n  complete-mfa-reset-totp completeMfaResetTotp\n  confirm-delete-account confirmDeleteAccount\n  confirm-totp-setup   confirmTotpSetup\n  confirm-totp-setup-with-backup-codes confirmTotpSetupWithBackupCodes\n  create-api-key       Mint an API key for the current user; the plaintext key is returned once. access_level: full_access (default) or read_only. mfa_level: none (default) or verified; verified needs a fresh MFA proof on the calling session. A key minted while authenticated by another API key never outlives that key.\n  create-child-principal createChildPrincipal\n  create-org-api-key   createOrgApiKey\n  create-org-principal createOrgPrincipal\n  create-principal     createPrincipal\n  create-principal-from-preset createPrincipalFromPreset\n  delete-org-principal deleteOrgPrincipal\n  delete-principal     deletePrincipal\n  delete-unverified-email deleteUnverifiedEmail\n  disable-email-mfa    disableEmailMfa\n  disable-sms-mfa      disableSmsMfa\n  disable-totp         disableTotp\n  disconnect-account   disconnectAccount\n  enable-email-mfa     enableEmailMfa\n  enable-email-mfa-with-backup-codes enableEmailMfaWithBackupCodes\n  enable-sms-mfa       enableSmsMfa\n  enable-sms-mfa-with-backup-codes enableSmsMfaWithBackupCodes\n  enable-totp          enableTotp\n  ensure-auth-csrf     ensureAuthCsrf\n  exchange-native-handoff exchangeNativeHandoff\n  extend-token-expires extendTokenExpires\n  forget-trusted-device forgetTrustedDevice\n  forgot-password      forgotPassword\n  generate-backup-codes generateBackupCodes\n  link-identity        linkIdentity\n  mint-access-token    mintAccessToken\n  mint-tenant-owner-handoff Sign the owner of `databaseId` into that database's tenant without a\npassword, using the platform sign-in this session already proved.\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  refresh-access-token refreshAccessToken\n  request-cross-origin-token requestCrossOriginToken\n  request-device-approval requestDeviceApproval\n  request-magic-link   requestMagicLink\n  request-mfa-reset    requestMfaReset\n  request-self-service-mfa-reset requestSelfServiceMfaReset\n  reset-password       resetPassword\n  review-mfa-recovery-request reviewMfaRecoveryRequest\n  revoke-api-key       revokeApiKey\n  revoke-org-api-key   revokeOrgApiKey\n  revoke-session       revokeSession\n  send-account-deletion-email sendAccountDeletionEmail\n  send-mfa-challenge-code sendMfaChallengeCode\n  send-phone-verification-code sendPhoneVerificationCode\n  send-sms-otp         sendSmsOtp\n  send-step-up-code    sendStepUpCode\n  send-verification-email sendVerificationEmail\n  set-password         setPassword\n  set-primary-auth-method setPrimaryAuthMethod\n  set-principal-entities setPrincipalEntities\n  set-principal-scope  setPrincipalScope\n  set-sign-in-method-lock setSignInMethodLock\n  sign-in              signIn\n  sign-in-cross-origin signInCrossOrigin\n  sign-in-magic-link   signInMagicLink\n  sign-in-sms-otp      signInSmsOtp\n  sign-out             signOut\n  sign-up              signUp\n  sign-up-magic-link   signUpMagicLink\n  sign-up-sms          signUpSms\n  start-mfa-reset-totp startMfaResetTotp\n  submit-mfa-recovery-request submitMfaRecoveryRequest\n  trust-device         trustDevice\n  update-principal     updatePrincipal\n  verify-email         verifyEmail\n  verify-email-handoff verifyEmailHandoff\n  verify-password      verifyPassword\n  verify-phone         verifyPhone\n  verify-step-up-code  verifyStepUpCode\n  verify-step-up-proof Verify a step-up proof the server checks itself and record it on the\ncaller's session. The action that asked for the proof can then be retried.\n  verify-totp          verifyTotp\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

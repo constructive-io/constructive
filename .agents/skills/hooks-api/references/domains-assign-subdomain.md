@@ -7,7 +7,7 @@ React Query mutation hook for domainsAssignSubdomain
 ## Usage
 
 ```typescript
-const { mutate } = useDomainsAssignSubdomainMutation(); mutate({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } });
+const { mutate } = useDomainsAssignSubdomainMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDomainsAssignSubdomainMutation(); mutate({ input: { apex: 
 ### Use useDomainsAssignSubdomainMutation
 
 ```typescript
-const { mutate, isLoading } = useDomainsAssignSubdomainMutation();
+const { mutate, isPending } = useDomainsAssignSubdomainMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { apex: '<String>', label: '<String>', maxAttempts: '<Int>' } });
 ```

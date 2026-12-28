@@ -7,7 +7,7 @@ React Query mutation hook for platformSetSitePreview
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSetSitePreviewMutation(); mutate({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } });
+const { mutate } = usePlatformSetSitePreviewMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSetSitePreviewMutation(); mutate({ input: { target
 ### Use usePlatformSetSitePreviewMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSetSitePreviewMutation();
+const { mutate, isPending } = usePlatformSetSitePreviewMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { targetCommitId: '<UUID>', targetName: '<String>', targetSiteId: '<UUID>' } });
 ```

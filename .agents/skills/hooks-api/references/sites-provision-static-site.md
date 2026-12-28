@@ -7,7 +7,7 @@ React Query mutation hook for sitesProvisionStaticSite
 ## Usage
 
 ```typescript
-const { mutate } = useSitesProvisionStaticSiteMutation(); mutate({ input: '<SitesProvisionStaticSiteInput>' });
+const { mutate } = useSitesProvisionStaticSiteMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<SitesProvisionStaticSiteInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSitesProvisionStaticSiteMutation(); mutate({ input: '<Site
 ### Use useSitesProvisionStaticSiteMutation
 
 ```typescript
-const { mutate, isLoading } = useSitesProvisionStaticSiteMutation();
+const { mutate, isPending } = useSitesProvisionStaticSiteMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<SitesProvisionStaticSiteInput>' });
 ```

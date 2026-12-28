@@ -24,6 +24,9 @@ import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   actorId: 'uuid',
   agentId: 'uuid',
+  attachments: 'string',
+  attachmentsUrl: 'string',
+  attachmentsVersions: 'string',
   authorRole: 'string',
   createdAt: 'string',
   deliveredRunId: 'uuid',
@@ -89,6 +92,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
     const defaultSelect = {
       actorId: true,
       agentId: true,
+      attachments: true,
       authorRole: true,
       createdAt: true,
       deliveredRunId: true,
@@ -122,6 +126,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
     const defaultSelect = {
       actorId: true,
       agentId: true,
+      attachments: true,
       authorRole: true,
       createdAt: true,
       deliveredRunId: true,
@@ -167,6 +172,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         select: {
           actorId: true,
           agentId: true,
+          attachments: true,
           authorRole: true,
           createdAt: true,
           deliveredRunId: true,
@@ -205,6 +211,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'agentId',
         message: 'agentId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'attachments',
+        message: 'attachments',
         required: false,
         skipPrompt: true,
       },
@@ -260,6 +273,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         data: {
           actorId: cleanedData.actorId,
           agentId: cleanedData.agentId,
+          attachments: cleanedData.attachments,
           authorRole: cleanedData.authorRole,
           deliveredRunId: cleanedData.deliveredRunId,
           kind: cleanedData.kind,
@@ -270,6 +284,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         select: {
           actorId: true,
           agentId: true,
+          attachments: true,
           authorRole: true,
           createdAt: true,
           deliveredRunId: true,
@@ -314,6 +329,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'agentId',
         message: 'agentId',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'attachments',
+        message: 'attachments',
         required: false,
         skipPrompt: true,
       },
@@ -381,6 +403,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         data: {
           actorId: cleanedData.actorId,
           agentId: cleanedData.agentId,
+          attachments: cleanedData.attachments,
           authorRole: cleanedData.authorRole,
           deliveredRunId: cleanedData.deliveredRunId,
           entityId: cleanedData.entityId,
@@ -393,6 +416,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         select: {
           actorId: true,
           agentId: true,
+          attachments: true,
           authorRole: true,
           createdAt: true,
           deliveredRunId: true,

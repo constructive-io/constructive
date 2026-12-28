@@ -880,6 +880,9 @@ export const customQueryKeys = {
     ['sitesDeepLinkUrl', variables] as const,
   /** Query key for sitesSiteOrigin */ sitesSiteOrigin: (variables?: object) =>
     ['sitesSiteOrigin', variables] as const,
+  /** Query key for sitesSiteOriginForDatabase */ sitesSiteOriginForDatabase: (
+    variables?: object
+  ) => ['sitesSiteOriginForDatabase', variables] as const,
   /** Query key for verifySitePreviewToken */ verifySitePreviewToken: (variables?: object) =>
     ['verifySitePreviewToken', variables] as const,
 } as const;

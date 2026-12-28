@@ -7,7 +7,7 @@ React Query mutation hook for signOut
 ## Usage
 
 ```typescript
-const { mutate } = useSignOutMutation(); mutate({ input: '<SignOutInput>' });
+const { mutate } = useSignOutMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<SignOutInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSignOutMutation(); mutate({ input: '<SignOutInput>' });
 ### Use useSignOutMutation
 
 ```typescript
-const { mutate, isLoading } = useSignOutMutation();
+const { mutate, isPending } = useSignOutMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<SignOutInput>' });
 ```

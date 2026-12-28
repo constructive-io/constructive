@@ -29,7 +29,6 @@ import type {
   NamespaceEventSelect,
   NamespaceEventFilter,
   NamespaceEventOrderBy,
-  CreateNamespaceEventInput,
   UpdateNamespaceEventInput,
   NamespaceEventPatch,
 } from '../input-types';
@@ -142,109 +141,6 @@ export class NamespaceEventModel {
       }) => ({
         namespaceEvent: data.namespaceEvents?.nodes?.[0] ?? null,
       }),
-    });
-  }
-  create<S extends NamespaceEventSelect>(
-    args: CreateArgs<S, CreateNamespaceEventInput['namespaceEvent']> & {
-      select: S;
-    } & StrictSelect<S, NamespaceEventSelect>
-  ): QueryBuilder<{
-    createNamespaceEvent: {
-      namespaceEvent: InferSelectResult<NamespaceEventWithRelations, S>;
-    };
-  }> {
-    const { document, variables } = buildCreateDocument(
-      'NamespaceEvent',
-      'createNamespaceEvent',
-      'namespaceEvent',
-      args.select,
-      args.data,
-      'CreateNamespaceEventInput',
-      connectionFieldsMap
-    );
-    return new QueryBuilder({
-      client: this.client,
-      operation: 'mutation',
-      operationName: 'NamespaceEvent',
-      fieldName: 'createNamespaceEvent',
-      document,
-      variables,
-    });
-  }
-  update<S extends NamespaceEventSelect>(
-    args: UpdateArgs<
-      S,
-      {
-        id: string;
-        createdAt: string;
-      },
-      NamespaceEventPatch
-    > & {
-      select: S;
-    } & StrictSelect<S, NamespaceEventSelect>
-  ): QueryBuilder<{
-    updateNamespaceEvent: {
-      namespaceEvent: InferSelectResult<NamespaceEventWithRelations, S>;
-    };
-  }> {
-    const { document, variables } = buildUpdateByPkDocument(
-      'NamespaceEvent',
-      'updateNamespaceEvent',
-      'namespaceEvent',
-      args.select,
-      args.where.id,
-      args.data,
-      'UpdateNamespaceEventInput',
-      'id',
-      'namespaceEventPatch',
-      connectionFieldsMap,
-      {
-        createdAt: args.where.createdAt,
-      }
-    );
-    return new QueryBuilder({
-      client: this.client,
-      operation: 'mutation',
-      operationName: 'NamespaceEvent',
-      fieldName: 'updateNamespaceEvent',
-      document,
-      variables,
-    });
-  }
-  delete<S extends NamespaceEventSelect>(
-    args: DeleteArgs<
-      {
-        id: string;
-        createdAt: string;
-      },
-      S
-    > & {
-      select: S;
-    } & StrictSelect<S, NamespaceEventSelect>
-  ): QueryBuilder<{
-    deleteNamespaceEvent: {
-      namespaceEvent: InferSelectResult<NamespaceEventWithRelations, S>;
-    };
-  }> {
-    const { document, variables } = buildDeleteByPkDocument(
-      'NamespaceEvent',
-      'deleteNamespaceEvent',
-      'namespaceEvent',
-      {
-        id: args.where.id,
-        createdAt: args.where.createdAt,
-      },
-      'DeleteNamespaceEventInput',
-      args.select,
-      connectionFieldsMap
-    );
-    return new QueryBuilder({
-      client: this.client,
-      operation: 'mutation',
-      operationName: 'NamespaceEvent',
-      fieldName: 'deleteNamespaceEvent',
-      document,
-      variables,
     });
   }
 }

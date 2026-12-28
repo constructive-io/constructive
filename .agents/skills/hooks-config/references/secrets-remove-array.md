@@ -7,7 +7,7 @@ React Query mutation hook for _secretsRemoveArray
 ## Usage
 
 ```typescript
-const { mutate } = use_secretsRemoveArrayMutation(); mutate({ input: { databaseId: '<UUID>', namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } });
+const { mutate } = use_secretsRemoveArrayMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { databaseId: '<UUID>', namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = use_secretsRemoveArrayMutation(); mutate({ input: { databaseI
 ### Use use_secretsRemoveArrayMutation
 
 ```typescript
-const { mutate, isLoading } = use_secretsRemoveArrayMutation();
+const { mutate, isPending } = use_secretsRemoveArrayMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { databaseId: '<UUID>', namespaceId: '<UUID>', realm: '<String>', secretNames: '<String>' } });
 ```

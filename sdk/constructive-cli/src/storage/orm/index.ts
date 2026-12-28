@@ -7,14 +7,23 @@ import { OrmClient } from './client';
 import type { OrmClientConfig } from './client';
 import { BucketModel } from './models/bucket';
 import { FileModel } from './models/file';
+import { FilesArtifactModel } from './models/filesArtifact';
+import { FilesChunkModel } from './models/filesChunk';
+import { OrgBucketModel } from './models/orgBucket';
+import { OrgFileModel } from './models/orgFile';
 import { PlatformBucketModel } from './models/platformBucket';
 import { PlatformFileModel } from './models/platformFile';
+import { PlatformFilesArtifactModel } from './models/platformFilesArtifact';
+import { PlatformFilesChunkModel } from './models/platformFilesChunk';
+import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
+export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
 /**
  * Create an ORM client instance
@@ -44,8 +53,15 @@ export function createClient(config: OrmClientConfig) {
   return {
     bucket: new BucketModel(client),
     file: new FileModel(client),
+    filesArtifact: new FilesArtifactModel(client),
+    filesChunk: new FilesChunkModel(client),
+    orgBucket: new OrgBucketModel(client),
+    orgFile: new OrgFileModel(client),
     platformBucket: new PlatformBucketModel(client),
     platformFile: new PlatformFileModel(client),
+    platformFilesArtifact: new PlatformFilesArtifactModel(client),
+    platformFilesChunk: new PlatformFilesChunkModel(client),
+    query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };
 }

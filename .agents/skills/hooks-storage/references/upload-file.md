@@ -7,7 +7,7 @@ Upload a file: resolves the bucket by key, creates the file row, and returns a p
 ## Usage
 
 ```typescript
-const { mutate } = useUploadFileMutation(); mutate({ input: '<UploadFileInput>' });
+const { mutate } = useUploadFileMutation({ selection: { fields: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } }); mutate({ input: '<UploadFileInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useUploadFileMutation(); mutate({ input: '<UploadFileInput>' 
 ### Use useUploadFileMutation
 
 ```typescript
-const { mutate, isLoading } = useUploadFileMutation();
+const { mutate, isPending } = useUploadFileMutation({ selection: { fields: { deduplicated: true, expiresAt: true, file: true, fileId: true, key: true, uploadHeaders: true, uploadUrl: true } } });
 mutate({ input: '<UploadFileInput>' });
 ```

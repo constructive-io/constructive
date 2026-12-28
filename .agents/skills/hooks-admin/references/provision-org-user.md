@@ -7,7 +7,7 @@ React Query mutation hook for provisionOrgUser
 ## Usage
 
 ```typescript
-const { mutate } = useProvisionOrgUserMutation(); mutate({ input: { email: '<String>', entityId: '<UUID>', isReadOnly: '<Boolean>', phone: '<String>', profileId: '<UUID>' } });
+const { mutate } = useProvisionOrgUserMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { email: '<String>', entityId: '<UUID>', isReadOnly: '<Boolean>', phone: '<String>', profileId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useProvisionOrgUserMutation(); mutate({ input: { email: '<Str
 ### Use useProvisionOrgUserMutation
 
 ```typescript
-const { mutate, isLoading } = useProvisionOrgUserMutation();
+const { mutate, isPending } = useProvisionOrgUserMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { email: '<String>', entityId: '<UUID>', isReadOnly: '<Boolean>', phone: '<String>', profileId: '<UUID>' } });
 ```

@@ -198,4 +198,5 @@ export * from './usePlatformVerifySitePreviewTokenQuery';
 export * from './useRagQueryQuery';
 export * from './useSitesDeepLinkUrlQuery';
 export * from './useSitesSiteOriginQuery';
+export * from './useSitesSiteOriginForDatabaseQuery';
 export * from './useVerifySitePreviewTokenQuery';

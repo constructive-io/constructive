@@ -7,7 +7,7 @@ React Query mutation hook for databaseImportDefinitions
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseImportDefinitionsMutation(); mutate({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } });
+const { mutate } = useDatabaseImportDefinitionsMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseImportDefinitionsMutation(); mutate({ input: { con
 ### Use useDatabaseImportDefinitionsMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseImportDefinitionsMutation();
+const { mutate, isPending } = useDatabaseImportDefinitionsMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { contexts: '<String>', graphId: '<UUID>', sourceCommitId: '<UUID>', sourceScopeId: '<UUID>' } });
 ```

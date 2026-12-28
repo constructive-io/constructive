@@ -7,7 +7,7 @@ React Query mutation hook for databaseGraphSetDataAtPath
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseGraphSetDataAtPathMutation(); mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
+const { mutate } = useDatabaseGraphSetDataAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseGraphSetDataAtPathMutation(); mutate({ input: { da
 ### Use useDatabaseGraphSetDataAtPathMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseGraphSetDataAtPathMutation();
+const { mutate, isPending } = useDatabaseGraphSetDataAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
 ```

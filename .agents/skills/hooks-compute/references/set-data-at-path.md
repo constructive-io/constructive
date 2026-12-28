@@ -7,7 +7,7 @@ React Query mutation hook for setDataAtPath
 ## Usage
 
 ```typescript
-const { mutate } = useSetDataAtPathMutation(); mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
+const { mutate } = useSetDataAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSetDataAtPathMutation(); mutate({ input: { data: '<JSON>',
 ### Use useSetDataAtPathMutation
 
 ```typescript
-const { mutate, isLoading } = useSetDataAtPathMutation();
+const { mutate, isPending } = useSetDataAtPathMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { data: '<JSON>', path: '<String>', root: '<UUID>', sId: '<UUID>' } });
 ```

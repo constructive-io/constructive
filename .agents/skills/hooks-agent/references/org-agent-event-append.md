@@ -7,7 +7,7 @@ React Query mutation hook for orgAgentEventAppend
 ## Usage
 
 ```typescript
-const { mutate } = useOrgAgentEventAppendMutation(); mutate({ input: { events: '<JSON>', targetRunId: '<UUID>' } });
+const { mutate } = useOrgAgentEventAppendMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { events: '<JSON>', targetRunId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useOrgAgentEventAppendMutation(); mutate({ input: { events: '
 ### Use useOrgAgentEventAppendMutation
 
 ```typescript
-const { mutate, isLoading } = useOrgAgentEventAppendMutation();
+const { mutate, isPending } = useOrgAgentEventAppendMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { events: '<JSON>', targetRunId: '<UUID>' } });
 ```

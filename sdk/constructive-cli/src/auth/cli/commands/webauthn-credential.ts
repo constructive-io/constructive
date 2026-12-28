@@ -35,6 +35,7 @@ const fieldSchema: FieldSchema = {
   signCount: 'bigint',
   transports: 'string',
   updatedAt: 'string',
+  userVerified: 'boolean',
   webauthnUserId: 'string',
 };
 const usage =
@@ -101,6 +102,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       signCount: true,
       transports: true,
       updatedAt: true,
+      userVerified: true,
       webauthnUserId: true,
     };
     const findManyArgs = parseFindManyArgs<
@@ -139,6 +141,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       signCount: true,
       transports: true,
       updatedAt: true,
+      userVerified: true,
       webauthnUserId: true,
     };
     const findFirstArgs = parseFindFirstArgs<
@@ -192,6 +195,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           signCount: true,
           transports: true,
           updatedAt: true,
+          userVerified: true,
           webauthnUserId: true,
         },
       })
@@ -277,6 +281,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
+        type: 'boolean',
+        name: 'userVerified',
+        message: 'userVerified',
+        required: false,
+        skipPrompt: true,
+      },
+      {
         type: 'text',
         name: 'webauthnUserId',
         message: 'webauthnUserId',
@@ -302,6 +313,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           publicKey: cleanedData.publicKey,
           signCount: cleanedData.signCount,
           transports: cleanedData.transports,
+          userVerified: cleanedData.userVerified,
           webauthnUserId: cleanedData.webauthnUserId,
         },
         select: {
@@ -318,6 +330,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           signCount: true,
           transports: true,
           updatedAt: true,
+          userVerified: true,
           webauthnUserId: true,
         },
       })
@@ -409,6 +422,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
+        type: 'boolean',
+        name: 'userVerified',
+        message: 'userVerified',
+        required: false,
+        skipPrompt: true,
+      },
+      {
         type: 'text',
         name: 'webauthnUserId',
         message: 'webauthnUserId',
@@ -434,6 +454,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           publicKey: cleanedData.publicKey,
           signCount: cleanedData.signCount,
           transports: cleanedData.transports,
+          userVerified: cleanedData.userVerified,
           webauthnUserId: cleanedData.webauthnUserId,
         },
         select: {
@@ -450,6 +471,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           signCount: true,
           transports: true,
           updatedAt: true,
+          userVerified: true,
           webauthnUserId: true,
         },
       })

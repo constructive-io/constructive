@@ -354,41 +354,6 @@ type CreateDbPresetPayload {
   query: Query
 }
 
-"""All input for the create `NamespaceEvent` mutation."""
-input CreateNamespaceEventInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """The `NamespaceEvent` to be created by this mutation."""
-  namespaceEvent: NamespaceEventInput!
-}
-
-"""The output of our create `NamespaceEvent` mutation."""
-type CreateNamespaceEventPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `NamespaceEvent` that was created by this mutation."""
-  namespaceEvent: NamespaceEvent
-
-  """An edge for our `NamespaceEvent`. May be used by Relay 1."""
-  namespaceEventEdge(
-    """The method to use when ordering `NamespaceEvent`."""
-    orderBy: [NamespaceEventOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): NamespaceEventEdge
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
 """All input for the create `Namespace` mutation."""
 input CreateNamespaceInput {
   """
@@ -557,41 +522,6 @@ type CreatePlatformInfraStorePayload {
     """The method to use when ordering `PlatformInfraStore`."""
     orderBy: [PlatformInfraStoreOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformInfraStoreEdge
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
-"""All input for the create `PlatformNamespaceEvent` mutation."""
-input CreatePlatformNamespaceEventInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """The `PlatformNamespaceEvent` to be created by this mutation."""
-  platformNamespaceEvent: PlatformNamespaceEventInput!
-}
-
-"""The output of our create `PlatformNamespaceEvent` mutation."""
-type CreatePlatformNamespaceEventPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `PlatformNamespaceEvent` that was created by this mutation."""
-  platformNamespaceEvent: PlatformNamespaceEvent
-
-  """An edge for our `PlatformNamespaceEvent`. May be used by Relay 1."""
-  platformNamespaceEventEdge(
-    """The method to use when ordering `PlatformNamespaceEvent`."""
-    orderBy: [PlatformNamespaceEventOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): PlatformNamespaceEventEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -1002,44 +932,6 @@ type DeleteDbPresetPayload {
   query: Query
 }
 
-"""All input for the `deleteNamespaceEvent` mutation."""
-input DeleteNamespaceEventInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime!
-
-  """Unique event identifier"""
-  id: UUID!
-}
-
-"""The output of our delete `NamespaceEvent` mutation."""
-type DeleteNamespaceEventPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `NamespaceEvent` that was deleted by this mutation."""
-  namespaceEvent: NamespaceEvent
-
-  """An edge for our `NamespaceEvent`. May be used by Relay 1."""
-  namespaceEventEdge(
-    """The method to use when ordering `NamespaceEvent`."""
-    orderBy: [NamespaceEventOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): NamespaceEventEdge
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
 """All input for the `deleteNamespace` mutation."""
 input DeleteNamespaceInput {
   """
@@ -1222,44 +1114,6 @@ type DeletePlatformInfraStorePayload {
   query: Query
 }
 
-"""All input for the `deletePlatformNamespaceEvent` mutation."""
-input DeletePlatformNamespaceEventInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime!
-
-  """Unique event identifier"""
-  id: UUID!
-}
-
-"""The output of our delete `PlatformNamespaceEvent` mutation."""
-type DeletePlatformNamespaceEventPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `PlatformNamespaceEvent` that was deleted by this mutation."""
-  platformNamespaceEvent: PlatformNamespaceEvent
-
-  """An edge for our `PlatformNamespaceEvent`. May be used by Relay 1."""
-  platformNamespaceEventEdge(
-    """The method to use when ordering `PlatformNamespaceEvent`."""
-    orderBy: [PlatformNamespaceEventOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): PlatformNamespaceEventEdge
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
 """All input for the `deletePlatformNamespace` mutation."""
 input DeletePlatformNamespaceInput {
   """
@@ -1291,6 +1145,15 @@ type DeletePlatformNamespacePayload {
   Our root query field type. Allows us to run any query from our mutation payload.
   """
   query: Query
+}
+
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
 }
 
 """
@@ -1852,14 +1715,6 @@ type Mutation {
     input: CreateNamespaceInput!
   ): CreateNamespacePayload
 
-  """Creates a single `NamespaceEvent`."""
-  createNamespaceEvent(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: CreateNamespaceEventInput!
-  ): CreateNamespaceEventPayload
-
   """Creates a single `PlatformInfraCommit`."""
   createPlatformInfraCommit(
     """
@@ -1900,14 +1755,6 @@ type Mutation {
     input: CreatePlatformNamespaceInput!
   ): CreatePlatformNamespacePayload
 
-  """Creates a single `PlatformNamespaceEvent`."""
-  createPlatformNamespaceEvent(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: CreatePlatformNamespaceEventInput!
-  ): CreatePlatformNamespaceEventPayload
-
   """Deletes a single `ContentPreset` using a unique key."""
   deleteContentPreset(
     """
@@ -1931,14 +1778,6 @@ type Mutation {
     """
     input: DeleteNamespaceInput!
   ): DeleteNamespacePayload
-
-  """Deletes a single `NamespaceEvent` using a unique key."""
-  deleteNamespaceEvent(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: DeleteNamespaceEventInput!
-  ): DeleteNamespaceEventPayload
 
   """Deletes a single `PlatformInfraCommit` using a unique key."""
   deletePlatformInfraCommit(
@@ -1979,14 +1818,6 @@ type Mutation {
     """
     input: DeletePlatformNamespaceInput!
   ): DeletePlatformNamespacePayload
-
-  """Deletes a single `PlatformNamespaceEvent` using a unique key."""
-  deletePlatformNamespaceEvent(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: DeletePlatformNamespaceEventInput!
-  ): DeletePlatformNamespaceEventPayload
   platformInfraInitEmptyRepo(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -2063,14 +1894,6 @@ type Mutation {
     input: UpdateNamespaceInput!
   ): UpdateNamespacePayload
 
-  """Updates a single `NamespaceEvent` using a unique key and a patch."""
-  updateNamespaceEvent(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: UpdateNamespaceEventInput!
-  ): UpdateNamespaceEventPayload
-
   """Updates a single `PlatformInfraCommit` using a unique key and a patch."""
   updatePlatformInfraCommit(
     """
@@ -2110,16 +1933,6 @@ type Mutation {
     """
     input: UpdatePlatformNamespaceInput!
   ): UpdatePlatformNamespacePayload
-
-  """
-  Updates a single `PlatformNamespaceEvent` using a unique key and a patch.
-  """
-  updatePlatformNamespaceEvent(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: UpdatePlatformNamespaceEventInput!
-  ): UpdatePlatformNamespaceEventPayload
 }
 
 """
@@ -2294,37 +2107,6 @@ input NamespaceEventFilter {
   or: [NamespaceEventFilter!]
 }
 
-"""An input for mutations affecting `NamespaceEvent`"""
-input NamespaceEventInput {
-  """
-  User who triggered this event; NULL only when no human actor was proven
-  """
-  actorId: UUID
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime
-
-  """Database that owns this resource (database-scoped isolation)"""
-  databaseId: UUID!
-
-  """
-  Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed
-  """
-  eventType: String!
-
-  """Unique event identifier"""
-  id: UUID
-
-  """Human-readable description of the event"""
-  message: String
-
-  """Structured context (old/new values, labels diff, etc.)"""
-  metadata: JSON
-
-  """Namespace this event belongs to"""
-  namespaceId: UUID!
-}
-
 """Methods to use when ordering `NamespaceEvent`."""
 enum NamespaceEventOrderBy {
   ACTOR_ID_ASC
@@ -2346,39 +2128,6 @@ enum NamespaceEventOrderBy {
   NATURAL
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
-}
-
-"""
-Represents an update to a `NamespaceEvent`. Fields that are set will be updated.
-"""
-input NamespaceEventPatch {
-  """
-  User who triggered this event; NULL only when no human actor was proven
-  """
-  actorId: UUID
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime
-
-  """Database that owns this resource (database-scoped isolation)"""
-  databaseId: UUID
-
-  """
-  Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed
-  """
-  eventType: String
-
-  """Unique event identifier"""
-  id: UUID
-
-  """Human-readable description of the event"""
-  message: String
-
-  """Structured context (old/new values, labels diff, etc.)"""
-  metadata: JSON
-
-  """Namespace this event belongs to"""
-  namespaceId: UUID
 }
 
 """
@@ -2441,11 +2190,6 @@ input NamespaceFilter {
 input NamespaceInput {
   """Freeform metadata for tooling and operational notes"""
   annotations: JSON
-
-  """
-  Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in
-  """
-  clusterId: UUID
   createdAt: Datetime
 
   """Database that owns this resource (database-scoped isolation)"""
@@ -2458,29 +2202,11 @@ input NamespaceInput {
   """Whether this namespace is active (soft-disable for filtering)"""
   isActive: Boolean
 
-  """
-  true = provisioned by the platform via jobs, false = unmanaged/platform-native (bootstrapped externally)
-  """
-  isManaged: Boolean
-
   """Key/value pairs for selecting and filtering namespaces"""
   labels: JSON
 
-  """Most recent provisioning or reconcile error message"""
-  lastError: String
-
   """Human-readable namespace name (e.g. default, production, oauth)"""
   name: String!
-
-  """
-  Globally unique computed namespace identifier via inflection.underscore
-  """
-  namespaceName: String!
-
-  """
-  Namespace provisioning lifecycle status: pending, provisioning, active, failed
-  """
-  status: String
   updatedAt: Datetime
 }
 
@@ -2525,46 +2251,19 @@ Represents an update to a `Namespace`. Fields that are set will be updated.
 input NamespacePatch {
   """Freeform metadata for tooling and operational notes"""
   annotations: JSON
-
-  """
-  Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in
-  """
-  clusterId: UUID
   createdAt: Datetime
-
-  """Database that owns this resource (database-scoped isolation)"""
-  databaseId: UUID
 
   """Optional human-readable description of this namespace"""
   description: String
-  id: UUID
 
   """Whether this namespace is active (soft-disable for filtering)"""
   isActive: Boolean
 
-  """
-  true = provisioned by the platform via jobs, false = unmanaged/platform-native (bootstrapped externally)
-  """
-  isManaged: Boolean
-
   """Key/value pairs for selecting and filtering namespaces"""
   labels: JSON
 
-  """Most recent provisioning or reconcile error message"""
-  lastError: String
-
   """Human-readable namespace name (e.g. default, production, oauth)"""
   name: String
-
-  """
-  Globally unique computed namespace identifier via inflection.underscore
-  """
-  namespaceName: String
-
-  """
-  Namespace provisioning lifecycle status: pending, provisioning, active, failed
-  """
-  status: String
   updatedAt: Datetime
 }
 
@@ -3677,34 +3376,6 @@ input PlatformNamespaceEventFilter {
   or: [PlatformNamespaceEventFilter!]
 }
 
-"""An input for mutations affecting `PlatformNamespaceEvent`"""
-input PlatformNamespaceEventInput {
-  """
-  User who triggered this event; NULL only when no human actor was proven
-  """
-  actorId: UUID
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime
-
-  """
-  Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed
-  """
-  eventType: String!
-
-  """Unique event identifier"""
-  id: UUID
-
-  """Human-readable description of the event"""
-  message: String
-
-  """Structured context (old/new values, labels diff, etc.)"""
-  metadata: JSON
-
-  """Namespace this event belongs to"""
-  namespaceId: UUID!
-}
-
 """Methods to use when ordering `PlatformNamespaceEvent`."""
 enum PlatformNamespaceEventOrderBy {
   ACTOR_ID_ASC
@@ -3724,36 +3395,6 @@ enum PlatformNamespaceEventOrderBy {
   NATURAL
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
-}
-
-"""
-Represents an update to a `PlatformNamespaceEvent`. Fields that are set will be updated.
-"""
-input PlatformNamespaceEventPatch {
-  """
-  User who triggered this event; NULL only when no human actor was proven
-  """
-  actorId: UUID
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime
-
-  """
-  Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed
-  """
-  eventType: String
-
-  """Unique event identifier"""
-  id: UUID
-
-  """Human-readable description of the event"""
-  message: String
-
-  """Structured context (old/new values, labels diff, etc.)"""
-  metadata: JSON
-
-  """Namespace this event belongs to"""
-  namespaceId: UUID
 }
 
 """
@@ -3813,11 +3454,6 @@ input PlatformNamespaceFilter {
 input PlatformNamespaceInput {
   """Freeform metadata for tooling and operational notes"""
   annotations: JSON
-
-  """
-  Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in
-  """
-  clusterId: UUID
   createdAt: Datetime
 
   """Optional human-readable description of this namespace"""
@@ -3835,21 +3471,8 @@ input PlatformNamespaceInput {
   """Key/value pairs for selecting and filtering namespaces"""
   labels: JSON
 
-  """Most recent provisioning or reconcile error message"""
-  lastError: String
-
   """Human-readable namespace name (e.g. default, production, oauth)"""
   name: String!
-
-  """
-  Globally unique computed namespace identifier via inflection.underscore
-  """
-  namespaceName: String!
-
-  """
-  Namespace provisioning lifecycle status: pending, provisioning, active, failed
-  """
-  status: String
   updatedAt: Datetime
 }
 
@@ -3892,43 +3515,19 @@ Represents an update to a `PlatformNamespace`. Fields that are set will be updat
 input PlatformNamespacePatch {
   """Freeform metadata for tooling and operational notes"""
   annotations: JSON
-
-  """
-  Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in
-  """
-  clusterId: UUID
   createdAt: Datetime
 
   """Optional human-readable description of this namespace"""
   description: String
-  id: UUID
 
   """Whether this namespace is active (soft-disable for filtering)"""
   isActive: Boolean
 
-  """
-  true = provisioned by the platform via jobs, false = unmanaged/platform-native (bootstrapped externally)
-  """
-  isManaged: Boolean
-
   """Key/value pairs for selecting and filtering namespaces"""
   labels: JSON
 
-  """Most recent provisioning or reconcile error message"""
-  lastError: String
-
   """Human-readable namespace name (e.g. default, production, oauth)"""
   name: String
-
-  """
-  Globally unique computed namespace identifier via inflection.underscore
-  """
-  namespaceName: String
-
-  """
-  Namespace provisioning lifecycle status: pending, provisioning, active, failed
-  """
-  status: String
   updatedAt: Datetime
 }
 
@@ -4021,6 +3620,15 @@ type Query {
     """
     where: DbPresetFilter
   ): DbPresetConnection
+
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
 
   """Reads and enables pagination through a set of `NamespaceEvent`."""
   namespaceEvents(
@@ -4275,6 +3883,58 @@ type Query {
     """
     where: PlatformNamespaceFilter
   ): PlatformNamespaceConnection
+
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 """
@@ -4662,49 +4322,6 @@ type UpdateDbPresetPayload {
   query: Query
 }
 
-"""All input for the `updateNamespaceEvent` mutation."""
-input UpdateNamespaceEventInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime!
-
-  """Unique event identifier"""
-  id: UUID!
-
-  """
-  An object where the defined keys will be set on the `NamespaceEvent` being updated.
-  """
-  namespaceEventPatch: NamespaceEventPatch!
-}
-
-"""The output of our update `NamespaceEvent` mutation."""
-type UpdateNamespaceEventPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `NamespaceEvent` that was updated by this mutation."""
-  namespaceEvent: NamespaceEvent
-
-  """An edge for our `NamespaceEvent`. May be used by Relay 1."""
-  namespaceEventEdge(
-    """The method to use when ordering `NamespaceEvent`."""
-    orderBy: [NamespaceEventOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): NamespaceEventEdge
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
 """All input for the `updateNamespace` mutation."""
 input UpdateNamespaceInput {
   """
@@ -4905,49 +4522,6 @@ type UpdatePlatformInfraStorePayload {
     """The method to use when ordering `PlatformInfraStore`."""
     orderBy: [PlatformInfraStoreOrderBy!]! = [PRIMARY_KEY_ASC]
   ): PlatformInfraStoreEdge
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
-"""All input for the `updatePlatformNamespaceEvent` mutation."""
-input UpdatePlatformNamespaceEventInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """Event timestamp (partition key)"""
-  createdAt: Datetime!
-
-  """Unique event identifier"""
-  id: UUID!
-
-  """
-  An object where the defined keys will be set on the `PlatformNamespaceEvent` being updated.
-  """
-  platformNamespaceEventPatch: PlatformNamespaceEventPatch!
-}
-
-"""The output of our update `PlatformNamespaceEvent` mutation."""
-type UpdatePlatformNamespaceEventPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `PlatformNamespaceEvent` that was updated by this mutation."""
-  platformNamespaceEvent: PlatformNamespaceEvent
-
-  """An edge for our `PlatformNamespaceEvent`. May be used by Relay 1."""
-  platformNamespaceEventEdge(
-    """The method to use when ordering `PlatformNamespaceEvent`."""
-    orderBy: [PlatformNamespaceEventOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): PlatformNamespaceEventEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.

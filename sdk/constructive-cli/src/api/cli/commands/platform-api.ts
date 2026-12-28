@@ -29,7 +29,7 @@ const fieldSchema: FieldSchema = {
   isPublished: 'boolean',
   name: 'string',
   roleName: 'string',
-  serviceHostname: 'string',
+  serviceUrl: 'string',
   updatedAt: 'string',
 };
 const usage =

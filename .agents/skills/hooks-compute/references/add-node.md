@@ -7,7 +7,7 @@ React Query mutation hook for addNode
 ## Usage
 
 ```typescript
-const { mutate } = useAddNodeMutation(); mutate({ input: '<AddNodeInput>' });
+const { mutate } = useAddNodeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<AddNodeInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAddNodeMutation(); mutate({ input: '<AddNodeInput>' });
 ### Use useAddNodeMutation
 
 ```typescript
-const { mutate, isLoading } = useAddNodeMutation();
+const { mutate, isPending } = useAddNodeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<AddNodeInput>' });
 ```

@@ -252,7 +252,7 @@ export interface Api {
   name?: string | null;
   /** Authenticated role the API executes as */
   roleName?: string | null;
-  serviceHostname?: string | null;
+  serviceUrl?: string | null;
   updatedAt?: string | null;
 }
 /** Join table linking API surfaces to the metaschema schemas they expose */
@@ -741,6 +741,7 @@ export interface Field {
   id: string;
   identityGeneration?: string | null;
   identityOptions?: Record<string, unknown> | null;
+  immutable?: string | null;
   isRequired?: boolean | null;
   label?: string | null;
   max?: number | null;
@@ -948,7 +949,7 @@ export interface PlatformApi {
   name?: string | null;
   /** Authenticated role the API executes as */
   roleName?: string | null;
-  serviceHostname?: string | null;
+  serviceUrl?: string | null;
   updatedAt?: string | null;
 }
 /** Join table linking API surfaces to the metaschema schemas they expose */
@@ -2618,7 +2619,7 @@ export type ApiSelect = {
   isPublished?: boolean;
   name?: boolean;
   roleName?: boolean;
-  serviceHostname?: boolean;
+  serviceUrl?: boolean;
   updatedAt?: boolean;
   apiSetting?: {
     select: ApiSettingSelect;
@@ -3344,6 +3345,7 @@ export type FieldSelect = {
   id?: boolean;
   identityGeneration?: boolean;
   identityOptions?: boolean;
+  immutable?: boolean;
   isRequired?: boolean;
   label?: boolean;
   max?: boolean;
@@ -3699,7 +3701,7 @@ export type PlatformApiSelect = {
   isPublished?: boolean;
   name?: boolean;
   roleName?: boolean;
-  serviceHostname?: boolean;
+  serviceUrl?: boolean;
   updatedAt?: boolean;
   platformApiSettingByApiId?: {
     select: PlatformApiSettingSelect;
@@ -6335,6 +6337,8 @@ export interface FieldFilter {
   identityGeneration?: StringFilter;
   /** Filter by the object’s `identityOptions` field. */
   identityOptions?: JSONFilter;
+  /** Filter by the object’s `immutable` field. */
+  immutable?: StringFilter;
   /** Filter by the object’s `isRequired` field. */
   isRequired?: BooleanFilter;
   /** Filter by the object’s `label` field. */
@@ -9794,6 +9798,8 @@ export type FieldOrderBy =
   | 'IDENTITY_OPTIONS_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'IMMUTABLE_ASC'
+  | 'IMMUTABLE_DESC'
   | 'IS_REQUIRED_ASC'
   | 'IS_REQUIRED_DESC'
   | 'LABEL_ASC'
@@ -12431,6 +12437,7 @@ export interface CreateFieldInput {
     generationType?: string;
     identityGeneration?: string;
     identityOptions?: Record<string, unknown>;
+    immutable?: string;
     isRequired?: boolean;
     label?: string;
     max?: number;
@@ -12456,6 +12463,7 @@ export interface FieldPatch {
   generationType?: string | null;
   identityGeneration?: string | null;
   identityOptions?: Record<string, unknown> | null;
+  immutable?: string | null;
   isRequired?: boolean | null;
   label?: string | null;
   max?: number | null;
@@ -17246,6 +17254,7 @@ export interface FieldInput {
   id?: string;
   identityGeneration?: string;
   identityOptions?: Record<string, unknown>;
+  immutable?: string;
   isRequired?: boolean;
   label?: string;
   max?: number;
@@ -19032,6 +19041,8 @@ export interface FieldFilter {
   identityGeneration?: StringFilter;
   /** Filter by the object’s `identityOptions` field. */
   identityOptions?: JSONFilter;
+  /** Filter by the object’s `immutable` field. */
+  immutable?: StringFilter;
   /** Filter by the object’s `isRequired` field. */
   isRequired?: BooleanFilter;
   /** Filter by the object’s `label` field. */
@@ -26741,6 +26752,8 @@ export type FileVersionSelect = {
 };
 /** A source chunk retrieved during RAG context assembly. */
 export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
   /** The text content of the retrieved chunk. */
   content: string;
   /** The parent row ID this chunk belongs to. */
@@ -26751,6 +26764,7 @@ export interface RagSource {
   tableName?: string | null;
 }
 export type RagSourceSelect = {
+  artifactId?: boolean;
   content?: boolean;
   parentId?: boolean;
   similarity?: boolean;

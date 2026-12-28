@@ -7,7 +7,7 @@ React Query query hook for requireStepUp
 ## Usage
 
 ```typescript
-useRequireStepUpQuery({ stepUpType: '<String>' })
+useRequireStepUpQuery({ variables: { acceptsShortcuts: '<Boolean>', maxAge: '<IntervalInput>', methods: '<String>', stepUpType: '<String>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useRequireStepUpQuery({ stepUpType: '<String>' })
 ### Use useRequireStepUpQuery
 
 ```typescript
-const { data, isLoading } = useRequireStepUpQuery({ stepUpType: '<String>' });
+const { data, isLoading } = useRequireStepUpQuery({ variables: { acceptsShortcuts: '<Boolean>', maxAge: '<IntervalInput>', methods: '<String>', stepUpType: '<String>' } });
 ```
