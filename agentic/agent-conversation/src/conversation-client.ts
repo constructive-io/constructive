@@ -62,7 +62,6 @@ export interface ConversationPersona {
   slug: string;
   name: string;
   systemPrompt: string | null;
-  resources: (string | null)[] | null;
   config: ConversationPersonaConfig | null;
 }
 

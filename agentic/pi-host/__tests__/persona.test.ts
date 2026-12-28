@@ -11,20 +11,31 @@ import {
 } from '../src/persona';
 
 const DATABASE_ID = '00000000-0000-0000-0000-0000000000db';
-const PERSONA_FIELDS = 'id slug name systemPrompt resources config';
+const PERSONA_FIELDS = 'id slug name systemPrompt config';
+
+interface FakePersonaResourceLink {
+  id: string;
+  personaId: string;
+  position: number;
+  resource: (SkillResource & { isActive: boolean; isArchived: boolean }) | null;
+}
 
 class FakePersonaApi implements GraphQLClient {
   readonly requests: { query: string; variables: Record<string, unknown> }[] = [];
 
   constructor(
     readonly personas: PersonaRow[] = [],
-    readonly resources: SkillResource[] = []
+    readonly personaResources: FakePersonaResourceLink[] = []
   ) {}
 
   async request<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     const name = /\{\s*(\w+)\(/.exec(query)?.[1];
     this.requests.push({ query: query.replace(/\s+/g, ' '), variables });
-    const where = variables.where as { id?: { equalTo: string }; slug?: { equalTo?: string; in?: string[] } };
+    const where = variables.where as {
+      id?: { equalTo: string };
+      personaId?: { equalTo?: string };
+      slug?: { equalTo?: string };
+    };
     switch (name) {
     case 'agentPersonas':
       return {
@@ -34,10 +45,12 @@ class FakePersonaApi implements GraphQLClient {
           )
         }
       } as T;
-    case 'agentResources': {
-      return {
-        agentResources: { nodes: this.resources.filter((r) => where.slug?.in?.includes(r.slug)) }
-      } as T;
+    case 'agentPersonaResources': {
+      const nodes = this.personaResources
+        .filter((link) => link.personaId === where.personaId?.equalTo)
+        .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+        .map((link) => ({ resource: link.resource }));
+      return { agentPersonaResources: { nodes } } as T;
     }
     default:
       throw new Error(`FakePersonaApi does not implement "${name}"`);
@@ -50,7 +63,6 @@ const coder: PersonaRow = {
   slug: 'coder',
   name: 'Coder',
   systemPrompt: 'You change code.',
-  resources: ['house-style'],
   config: { model: 'gpt-5-codex', tools: ['read_file', 'edit_file'], temperature: 0.2 }
 };
 
@@ -103,40 +115,56 @@ describe('loadPersona', () => {
 });
 
 describe('loadPersonaSkills', () => {
-  it('returns the resources the persona names, in order', async () => {
+  it('returns active non-archived resources attached to the persona in position order', async () => {
     const conventions = { ...houseStyle, slug: 'team-conventions' };
-    const api = new FakePersonaApi([coder], [conventions, houseStyle]);
+    const api = new FakePersonaApi([coder], [
+      {
+        id: 'link-2',
+        personaId: coder.id,
+        position: 2,
+        resource: { ...conventions, isActive: true, isArchived: false }
+      },
+      {
+        id: 'link-1',
+        personaId: coder.id,
+        position: 1,
+        resource: { ...houseStyle, isActive: true, isArchived: false }
+      },
+      {
+        id: 'link-3',
+        personaId: coder.id,
+        position: 3,
+        resource: { ...houseStyle, slug: 'inactive', isActive: false, isArchived: false }
+      },
+      {
+        id: 'link-4',
+        personaId: coder.id,
+        position: 4,
+        resource: { ...houseStyle, slug: 'archived', isActive: true, isArchived: true }
+      }
+    ]);
     await expect(
-      loadPersonaSkills({
-        client: api, databaseId: DATABASE_ID,
-        persona: { ...coder, resources: ['house-style', null, 'team-conventions'] }
-      })
+      loadPersonaSkills({ client: api, databaseId: DATABASE_ID, persona: coder })
     ).resolves.toEqual([houseStyle, conventions]);
     expect(api.requests[0]).toEqual({
-      query: expect.stringContaining('agentResources(where: $where) { nodes { slug title kind body }'),
+      query: expect.stringContaining(
+        'agentPersonaResources(where: $where, orderBy: $orderBy) { nodes { resource { slug title kind body isActive isArchived } }'
+      ),
       variables: {
         where: {
           databaseId: { equalTo: DATABASE_ID },
-          slug: { in: ['house-style', 'team-conventions'] },
-          isActive: { equalTo: true }
-        }
+          personaId: { equalTo: coder.id }
+        },
+        orderBy: ['POSITION_ASC', 'ID_ASC']
       }
     });
   });
 
-  it('does not request resources when the persona names none', async () => {
-    const api = new FakePersonaApi();
-    await expect(
-      loadPersonaSkills({ client: api, databaseId: DATABASE_ID, persona: { ...coder, resources: null } })
-    ).resolves.toEqual([]);
-    expect(api.requests).toEqual([]);
-  });
-
-  it('throws when a named resource is missing rather than running without it', async () => {
+  it('returns an empty list when the persona has no attached resources', async () => {
     const api = new FakePersonaApi([coder], []);
     await expect(
       loadPersonaSkills({ client: api, databaseId: DATABASE_ID, persona: coder })
-    ).rejects.toThrow(/absent or inactive: house-style/);
+    ).resolves.toEqual([]);
   });
 });
 
