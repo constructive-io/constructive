@@ -42,7 +42,7 @@
   "dependencies": {
     "@pgsql/quotes": "^18.2.7",
     "pg-ast": "workspace:^",
-    "pgsql-deparser": "^18.5.10",
+    "pgsql-deparser": "^18.5.12",
     "query-spec": "workspace:^"
   }
 }
