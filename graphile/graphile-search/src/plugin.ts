@@ -499,16 +499,19 @@ export function createUnifiedSearchPlugin(
     return requiredFilters;
   }
 
-  /** Filter field names present (non-null) anywhere in a `where` value. */
-  function collectFilterFields(where: unknown, into: Set<string>): Set<string> {
+  function collectFilterFields(where: unknown, trigramFields: Set<string>, into: Set<string>): Set<string> {
     if (Array.isArray(where)) {
-      for (const item of where) collectFilterFields(item, into);
+      for (const item of where) collectFilterFields(item, trigramFields, into);
     } else if (where && typeof where === 'object') {
       for (const [key, value] of Object.entries(where as Record<string, unknown>)) {
         if (value == null) continue;
         if (key === 'and' || key === 'or' || key === 'not') {
-          collectFilterFields(value, into);
+          collectFilterFields(value, trigramFields, into);
         } else {
+          if (trigramFields.has(key)) {
+            const query = (value as { value?: unknown }).value;
+            if (typeof query !== 'string' || !query.trim()) continue;
+          }
           into.add(key);
         }
       }
@@ -660,6 +663,12 @@ export function createUnifiedSearchPlugin(
           if (!codec?.attributes || (codec as any).isAnonymous) return field;
           const requiredFilters = getSearchOrderByRequirements(codec, build);
           if (requiredFilters.size === 0) return field;
+          const filterArgName = build.options.connectionFilterArgumentName ?? 'where';
+          const trigramFields = new Set(getAdapterColumns(codec, build).flatMap(({ adapter, columns }) =>
+            adapter.name === 'trgm'
+              ? columns.map(({ attributeName }) => inflection.camelCase(`${adapter.filterPrefix}_${attributeName}`))
+              : []
+          ));
           const plan = (field as any).plan;
           if (typeof plan !== 'function') return field;
 
@@ -676,11 +685,11 @@ export function createUnifiedSearchPlugin(
               const name = String(value);
               const filters = requiredFilters.get(name);
               if (!filters) continue;
-              present ??= collectFilterFields(where, new Set());
+              present ??= collectFilterFields(where, trigramFields, new Set());
               if (!filters.some((f) => present!.has(f))) {
                 throw new GraphQLError(
                   `Cannot order by ${name} without a search filter that scores it: ` +
-                  `add ${filters.map((f) => `where.${f}`).join(' or ')}.`,
+                  `add ${filters.map((f) => `${filterArgName}.${f}`).join(' or ')}.`,
                   { extensions: { code: 'BAD_USER_INPUT' } },
                 );
               }
@@ -701,7 +710,7 @@ export function createUnifiedSearchPlugin(
               if ($result == null || !argNames.includes('orderBy')) return $result;
               const $select = typeof $result.getSubplan === 'function' ? $result.getSubplan() : $result;
               if (typeof $select?.apply !== 'function') return $result;
-              const $where = argNames.includes('where') ? fieldArgs.getRaw('where') : constant(null);
+              const $where = argNames.includes(filterArgName) ? fieldArgs.getRaw(filterArgName) : constant(null);
               $select.apply(
                 lambda([fieldArgs.getRaw('orderBy'), $where], ([orderBy, where]: readonly [unknown, unknown]) => {
                   validateOrderBy(orderBy, where);

@@ -134,6 +134,19 @@ export const OPERATOR_REGISTRY: Record<string, SpatialOperatorRegistration> = {
     description:
       'Owner and target columns represent the same geometry (ST_Equals).',
   },
+  ...Object.fromEntries([
+    'st_touches',
+    'st_crosses',
+    'st_overlaps',
+    'st_disjoint',
+    'st_orderingequals',
+  ].map((name) => [name, {
+    name,
+    kind: 'function',
+    pgToken: name,
+    parametric: false,
+    description: `Matches when ${name} is true for the owner and target geometries.`,
+  }])),
   st_bbox_intersects: {
     name: 'st_bbox_intersects',
     kind: 'infix',
@@ -141,6 +154,13 @@ export const OPERATOR_REGISTRY: Record<string, SpatialOperatorRegistration> = {
     parametric: false,
     description:
       "Owner column's 2D bounding box intersects the target's 2D bounding box (&&).",
+  },
+  bbox_intersects_3d: {
+    name: 'bbox_intersects_3d',
+    kind: 'infix',
+    pgToken: '&&&',
+    parametric: false,
+    description: "Owner column's bounding box intersects the target's bounding box in N dimensions (&&&).",
   },
   st_dwithin: {
     name: 'st_dwithin',
@@ -152,6 +172,14 @@ export const OPERATOR_REGISTRY: Record<string, SpatialOperatorRegistration> = {
       'Distance is in meters for geography, SRID coordinate units for geometry.',
   },
 };
+
+const GEOGRAPHY_OPERATORS = new Set([
+  'st_intersects',
+  'st_dwithin',
+  'st_covers',
+  'st_coveredby',
+  'st_bbox_intersects',
+]);
 
 export interface SpatialRelationInfo {
   /** GraphQL-facing relation name, derived from the tag. */
@@ -208,7 +236,8 @@ export function parseSpatialRelationTag(raw: string): TagParseResult | TagParseE
       error: `Expected 3 or 4 whitespace-separated tokens; got ${parts.length}`,
     };
   }
-  const [relationName, targetRef, operator, paramName] = parts;
+  const [relationName, targetRef, rawOperator, paramName] = parts;
+  const operator = rawOperator === 'bbox_intersects_2d' ? 'st_bbox_intersects' : rawOperator;
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(relationName)) {
     return { ok: false, error: `Invalid relation name '${relationName}'` };
   }
@@ -222,7 +251,7 @@ export function parseSpatialRelationTag(raw: string): TagParseResult | TagParseE
       error: `Target must be 'table.col' or 'schema.table.col'; got '${targetRef}'`,
     };
   }
-  if (!(operator in OPERATOR_REGISTRY)) {
+  if (!Object.hasOwn(OPERATOR_REGISTRY, operator)) {
     const known = Object.keys(OPERATOR_REGISTRY).sort().join(', ');
     return {
       ok: false,
@@ -315,6 +344,11 @@ function collectTagStrings(tagValue: unknown): string[] {
   return [];
 }
 
+function codecBaseName(codec: any): string | undefined {
+  while (codec?.domainOfCodec) codec = codec.domainOfCodec;
+  return codec?.extensions?.pg?.name;
+}
+
 /**
  * Build the full set of spatial relations from all resources.
  * Validates tags and throws (at schema build) on anything malformed.
@@ -365,11 +399,9 @@ export function collectSpatialRelations(build: any): SpatialRelationInfo[] {
         }
 
         // Validate geometry/geography codec symmetry.
-        const ownerPgExt = attribute.codec?.extensions?.pg;
         const targetAttr = target.resource.codec.attributes[target.attributeName];
-        const targetPgExt = targetAttr?.codec?.extensions?.pg;
-        const ownerBase = ownerPgExt?.name;
-        const targetBase = targetPgExt?.name;
+        const ownerBase = codecBaseName(attribute.codec);
+        const targetBase = codecBaseName(targetAttr?.codec);
         if (
           (ownerBase === 'geometry' || ownerBase === 'geography') &&
           (targetBase === 'geometry' || targetBase === 'geography') &&
@@ -388,6 +420,18 @@ export function collectSpatialRelations(build: any): SpatialRelationInfo[] {
           throw new Error(
             `[graphile-postgis] @spatialRelation requires a geometry or geography column; ` +
             `${resource.codec.name}.${ownerAttributeName} is ${ownerBase ?? 'unknown'}.`
+          );
+        }
+        if (targetBase !== 'geometry' && targetBase !== 'geography') {
+          throw new Error(
+            `[graphile-postgis] @spatialRelation requires a geometry or geography target column; ` +
+            `${target.resource.codec.name}.${target.attributeName} is ${targetBase ?? 'unknown'}.`
+          );
+        }
+        if (ownerBase === 'geography' && !GEOGRAPHY_OPERATORS.has(parsed.operator)) {
+          throw new Error(
+            `[graphile-postgis] @spatialRelation '${parsed.relationName}': ` +
+            `operator '${parsed.operator}' has no native geography overload.`
           );
         }
 
@@ -467,8 +511,11 @@ function buildSpatialJoinFragment(
   const ownerExpr = sql`${outerAlias}.${sql.identifier(rel.ownerAttributeName)}`;
   const targetExpr = sql`${innerAlias}.${sql.identifier(rel.targetAttributeName)}`;
   if (rel.operator.kind === 'infix') {
-    // Only `&&` today — simple inline (symmetric).
-    return sql`${ownerExpr} && ${targetExpr}`;
+    const schema = sql.identifier(schemaName);
+    const operator = rel.operator.pgToken === '&&&'
+      ? sql`OPERATOR(${schema}.&&&)`
+      : sql`OPERATOR(${schema}.&&)`;
+    return sql`${ownerExpr} ${operator} ${targetExpr}`;
   }
   const fn = sql.identifier(schemaName, rel.operator.pgToken);
   if (rel.operator.parametric) {

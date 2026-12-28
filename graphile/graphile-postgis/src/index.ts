@@ -20,6 +20,7 @@ export { GraphilePostgisPreset } from './preset';
 export { PostgisAggregatePlugin } from './plugins/aggregate-functions';
 export { PostgisCodecPlugin } from './plugins/codec';
 export { PostgisExtensionDetectionPlugin } from './plugins/detect-extension';
+export { PostgisDistanceOrderPlugin } from './plugins/distance-order';
 export { PostgisGeometryFieldsPlugin } from './plugins/geometry-fields';
 export { PostgisInflectionPlugin } from './plugins/inflection';
 export { PostgisMeasurementFieldsPlugin } from './plugins/measurement-fields';

@@ -489,6 +489,27 @@ describe('pgvector', () => {
 // POSTGIS SPATIAL FILTERS
 // ============================================================================
 describe('PostGIS spatial filters', () => {
+  it('retains near and withinDistance when configuring the combined filter factories', async () => {
+    const result = await query({
+      query: `
+        query ($point: GeoJSON!) {
+          nearest: locations(where: { geom: { near: $point } }, orderBy: GEOM_DISTANCE_ASC, first: 1) {
+            nodes { name }
+          }
+          nearby: locations(where: { geom: { withinDistance: { point: $point, distance: 0.001 } } }) {
+            nodes { name }
+          }
+        }
+      `,
+      variables: { point: { type: 'Point', coordinates: [-73.968, 40.785] } },
+    });
+    expect(result.errors).toBeUndefined();
+    expect(result.data).toEqual({
+      nearest: { nodes: [{ name: 'Central Park Cafe' }] },
+      nearby: { nodes: [{ name: 'Central Park Cafe' }] },
+    });
+  });
+
   it('geom column is exposed as GeoJSON', async () => {
     const result = await query<{ locations: { nodes: { name: string; geom: unknown }[] } }>({
       query: `

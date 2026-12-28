@@ -7,7 +7,11 @@ import { I18nPreset } from 'graphile-i18n';
 import { GraphileLlmPreset } from 'graphile-llm';
 import { createFolderOperatorFactory, GraphileLtreePreset } from 'graphile-ltree';
 import { PgAggregatesPreset } from 'graphile-pg-aggregates';
-import { createPostgisOperatorFactory,GraphilePostgisPreset } from 'graphile-postgis';
+import {
+  createPostgisOperatorFactory,
+  createWithinDistanceOperatorFactory,
+  GraphilePostgisPreset
+} from 'graphile-postgis';
 import { PresignedUrlPreset } from 'graphile-presigned-url-plugin';
 import { RealtimeSubscriptionsPreset } from 'graphile-realtime-subscriptions';
 import { createMatchesOperatorFactory, createTrgmOperatorFactories,UnifiedSearchPreset } from 'graphile-search';
@@ -231,7 +235,7 @@ export function createConstructivePreset(
       );
     }
     if (opts.enablePostgis) {
-      operatorFactories.push(createPostgisOperatorFactory());
+      operatorFactories.push(createPostgisOperatorFactory(), createWithinDistanceOperatorFactory());
     }
     if (opts.enableLtree) {
       operatorFactories.push(createFolderOperatorFactory());
