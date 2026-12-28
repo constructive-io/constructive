@@ -1,0 +1,66 @@
+extend type Mutation {
+  uploadPlatformSiteFiles(
+    input: UploadPlatformSiteFileBulkInput!
+  ): PlatformSiteFileUploadPayload
+  uploadSiteFiles(input: UploadSiteFileBulkInput!): SiteFileUploadPayload
+}
+
+type PlatformSiteFileUploadPayload {
+  files: [PlatformSiteFileUploadResult!]
+}
+
+type PlatformSiteFileUploadResult {
+  deduplicated: Boolean!
+  expiresAt: String
+  file: JSON
+  fileId: String
+  key: String
+  logicalKey: String!
+  pending: Boolean
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
+type SiteFileUploadPayload {
+  files: [SiteFileUploadResult!]
+}
+
+type SiteFileUploadResult {
+  deduplicated: Boolean!
+  expiresAt: String
+  file: JSON
+  fileId: String
+  key: String
+  logicalKey: String!
+  pending: Boolean
+  uploadHeaders: JSON
+  uploadUrl: String
+}
+
+input UploadPlatformSiteFileBulkInput {
+  checkOnly: Boolean
+  files: [UploadPlatformSiteFileInput!]!
+  siteId: UUID!
+}
+
+input UploadPlatformSiteFileInput {
+  contentHash: String!
+  contentType: String!
+  filename: String
+  route: String
+  size: Int!
+}
+
+input UploadSiteFileBulkInput {
+  checkOnly: Boolean
+  files: [UploadSiteFileInput!]!
+  siteId: UUID!
+}
+
+input UploadSiteFileInput {
+  contentHash: String!
+  contentType: String!
+  filename: String
+  route: String
+  size: Int!
+}

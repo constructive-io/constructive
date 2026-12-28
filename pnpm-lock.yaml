@@ -1755,11 +1755,11 @@ importers:
         specifier: 16.13.0
         version: 16.13.0
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.12
+        version: 18.4.12
     devDependencies:
       '@types/node':
         specifier: ^22.19.11
@@ -2983,8 +2983,8 @@ importers:
         specifier: ^4.1.0
         version: 4.1.1
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
     devDependencies:
       '@types/js-yaml':
         specifier: ^4.0.9
@@ -2993,8 +2993,8 @@ importers:
         specifier: ^0.8.0
         version: 0.8.0
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.12
+        version: 18.4.12
     publishDirectory: dist
 
   packages/errors:
@@ -3220,11 +3220,11 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.12
+        version: 18.4.12
       yanse:
         specifier: ^0.2.2
         version: 0.2.2
@@ -3444,8 +3444,8 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -3548,11 +3548,11 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.12
+        version: 18.4.12
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -3910,8 +3910,8 @@ importers:
         specifier: ^1.32.10
         version: 1.32.10
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
     publishDirectory: dist
 
   postgres/pg-cache:
@@ -4198,8 +4198,8 @@ importers:
         specifier: workspace:^
         version: link:../pg-ast/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.12
+        version: 18.5.12
       query-spec:
         specifier: workspace:^
         version: link:../../packages/query-spec/dist
@@ -6248,6 +6248,9 @@ packages:
 
   '@pgsql/quotes@18.2.7':
     resolution: {integrity: sha512-XChWDlMX4VxrlfDcO78loHJre5fHDN+u14gUK9scvUX3ZqX7ZuCEqdulnBr/6MNBRkb764zBkXxKDtdkGur0wQ==}
+
+  '@pgsql/quotes@18.2.8':
+    resolution: {integrity: sha512-gwfXWvUHHmMHJkwFUF/4X5me358gdvN8Mhx/TOZ6ix0SFq8zsP7FqdhjQsOb09i0XSfscK07i7IT8M6ay20APQ==}
 
   '@pgsql/scripts@18.5.17':
     resolution: {integrity: sha512-jdVpMFfx3+fsqH8Yipo5ToaZzFwTTHJQRfavbtXz88musqt/K90Z8dN4znBTyakXzro6BKe6j33j7oF/Bn5mXQ==}
@@ -10420,8 +10423,14 @@ packages:
   pgsql-deparser@18.5.10:
     resolution: {integrity: sha512-hHkpP7n22TMLy8r6DjGcuih4CEF6OQyhR20GrjtGYxfutf0CAoIPuHkGHnMpwlV1CqkAv6SbmzyxLbVSj5tHGw==}
 
+  pgsql-deparser@18.5.12:
+    resolution: {integrity: sha512-jbF8WZVhXsakbs3M3VwVYLWUGdv60luRrrCOk3JAz/62YH56yFSgflGNc7ks0E0jBLxqLWm5ySY1GDjMgPtYOw==}
+
   pgsql-parser@18.4.10:
     resolution: {integrity: sha512-LilZh0ExCS6A1mq/XcDjsEpkvn+WaIcUS7KUI2DVP2j2Wj53WhFjryumOk4au5wHt4QA5Xf7hDhGfibkttFuSg==}
+
+  pgsql-parser@18.4.12:
+    resolution: {integrity: sha512-cp3GT6CmFt8jtGV5c3j1IC6DX04ynNdumZk58tbkricdPMxpBuiUqfkVXsCkI1TND/mBzJ4IExjAn1JpOwG6QQ==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -14524,6 +14533,8 @@ snapshots:
       pgsql-parser: 18.4.10
 
   '@pgsql/quotes@18.2.7': {}
+
+  '@pgsql/quotes@18.2.8': {}
 
   '@pgsql/scripts@18.5.17':
     dependencies:
@@ -19462,11 +19473,22 @@ snapshots:
       '@pgsql/quotes': 18.2.7
       '@pgsql/types': 18.0.0
 
+  pgsql-deparser@18.5.12:
+    dependencies:
+      '@pgsql/quotes': 18.2.8
+      '@pgsql/types': 18.0.0
+
   pgsql-parser@18.4.10:
     dependencies:
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
       pgsql-deparser: 18.5.10
+
+  pgsql-parser@18.4.12:
+    dependencies:
+      '@pgsql/types': 18.0.0
+      libpg-query: 18.3.0
+      pgsql-deparser: 18.5.12
 
   picocolors@1.1.1: {}
 
