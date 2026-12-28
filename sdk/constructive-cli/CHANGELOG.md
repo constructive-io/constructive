@@ -3,6 +3,63 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.27.1](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.27.0...@constructive-sdk/cli@1.27.1) (2026-12-27)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+# [1.27.0](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.26.1...@constructive-sdk/cli@1.27.0) (2026-12-26)
+
+### Features
+
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
+## [1.26.1](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.26.0...@constructive-sdk/cli@1.26.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+# [1.26.0](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.25.1...@constructive-sdk/cli@1.26.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.25.1](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.25.0...@constructive-sdk/cli@1.25.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+# [1.25.0](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.24...@constructive-sdk/cli@1.25.0) (2026-12-25)
+
+### Features
+
+- **fast-app:** deploy to a bucket-backed app site, never the locked account site ([#2249](https://github.com/constructive-io/constructive/issues/2249)) ([2de1e4e](https://github.com/constructive-io/constructive/commit/2de1e4e5b836b9f64b048f89dad4626f70273960))
+- **sdk:** regenerate agent SDK for thread permissionMode, thinkingLevel, and refs ([#2256](https://github.com/constructive-io/constructive/issues/2256)) ([d3bd0f4](https://github.com/constructive-io/constructive/commit/d3bd0f4473f79dcf050da44f0eccaabc3fcac6d0))
+
+## [1.24.24](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.23...@constructive-sdk/cli@1.24.24) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.24.23](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.22...@constructive-sdk/cli@1.24.23) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.24.22](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.21...@constructive-sdk/cli@1.24.22) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.24.21](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.20...@constructive-sdk/cli@1.24.21) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.24.20](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.19...@constructive-sdk/cli@1.24.20) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.24.19](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.18...@constructive-sdk/cli@1.24.19) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
+## [1.24.18](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.17...@constructive-sdk/cli@1.24.18) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-sdk/cli
+
 ## [1.24.17](https://github.com/constructive-io/constructive/compare/@constructive-sdk/cli@1.24.16...@constructive-sdk/cli@1.24.17) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-sdk/cli

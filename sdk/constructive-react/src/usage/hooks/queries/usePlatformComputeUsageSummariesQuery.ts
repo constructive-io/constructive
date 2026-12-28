@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformComputeUsageSummaryKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformComputeUsageSummariesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformComputeUsageSummarySelect,
     PlatformComputeUsageSummaryFilter,
@@ -92,7 +93,7 @@ export function usePlatformComputeUsageSummariesQuery(
   void _selection;
   return useQuery({
     queryKey: platformComputeUsageSummaryKeys.list(args),
-    queryFn: () => getClient().platformComputeUsageSummary.findMany(args).unwrap(),
+    queryFn: () => client.platformComputeUsageSummary.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

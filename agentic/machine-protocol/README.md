@@ -1,7 +1,7 @@
 # @constructive-db/machine-protocol
 
-The wire protocol shared by the machine relay (`compute/services/machine-relay` in constructive-db)
-and the machine runner (`agentic/machine-runner`): the JSON frames a remote
+The wire protocol shared by the machine relay and the machine runner
+(`agentic/machine-runner`): the JSON frames a remote
 session is made of — `open`, `input`, `resize`, `close` from the client side;
 `output`, `exit`, `error` from the runner side; `attached` from the relay — and
 the codec that encodes them and refuses malformed ones.

@@ -125,7 +125,9 @@ function generateCustomMutationHookInternal(
       true,
     ),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -224,6 +226,7 @@ function generateCustomMutationHookInternal(
     ]);
 
     const body: t.Statement[] = [];
+    body.push(constDecl('client', callExpr('useConstructiveClient', [])));
     body.push(buildSelectionArgsCall(sRef()));
     body.push(destructureParamsWithSelection('mutationOptions'));
     body.push(voidStatement('_selection'));
@@ -272,6 +275,7 @@ function generateCustomMutationHookInternal(
           operation.name,
           [t.identifier('variables')],
           selectArgExpr,
+          t.identifier('client'),
         ),
       );
     } else {
@@ -282,6 +286,7 @@ function generateCustomMutationHookInternal(
           operation.name,
           [],
           selectArgExpr,
+          t.identifier('client'),
         ),
       );
     }
@@ -327,6 +332,7 @@ function generateCustomMutationHookInternal(
     );
 
     const body: t.Statement[] = [];
+    body.push(constDecl('client', callExpr('useConstructiveClient', [])));
     body.push(
       constDecl(
         'mutationOptions',
@@ -356,14 +362,24 @@ function generateCustomMutationHookInternal(
       );
       mutationFnExpr = t.arrowFunctionExpression(
         [variablesParam],
-        getClientCustomCallUnwrap('mutation', operation.name, [
-          t.identifier('variables'),
-        ]),
+        getClientCustomCallUnwrap(
+          'mutation',
+          operation.name,
+          [t.identifier('variables')],
+          undefined,
+          t.identifier('client'),
+        ),
       );
     } else {
       mutationFnExpr = t.arrowFunctionExpression(
         [],
-        getClientCustomCallUnwrap('mutation', operation.name, []),
+        getClientCustomCallUnwrap(
+          'mutation',
+          operation.name,
+          [],
+          undefined,
+          t.identifier('client'),
+        ),
       );
     }
 

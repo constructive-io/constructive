@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { fileRefFieldKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateFileRefFieldMutation(
     selection: SelectionConfig<FileRefFieldSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateFileRefFieldInput['fileRefField']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FileRefFieldSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateFileRefFieldMutation(
   return useMutation({
     mutationKey: fileRefFieldMutationKeys.create(),
     mutationFn: (data: CreateFileRefFieldInput['fileRefField']) =>
-      getClient()
-        .fileRefField.create({
+      client.fileRefField
+        .create({
           data,
           select: args.select,
         })

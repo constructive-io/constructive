@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { registryGrantKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useRegistryGrantsQuery(
     selection: ListSelectionConfig<RegistryGrantSelect, RegistryGrantFilter, RegistryGrantOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     RegistryGrantSelect,
     RegistryGrantFilter,
@@ -81,7 +82,7 @@ export function useRegistryGrantsQuery(
   void _selection;
   return useQuery({
     queryKey: registryGrantKeys.list(args),
-    queryFn: () => getClient().registryGrant.findMany(args).unwrap(),
+    queryFn: () => client.registryGrant.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

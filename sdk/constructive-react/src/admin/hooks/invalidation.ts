@@ -16,7 +16,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import {
   appAdminGrantKeys,
+  appCapabilityKeys,
   appCapabilityDefaultCapabilityKeys,
+  appCapabilityDefaultKeys,
   appCapabilityDefaultGrantKeys,
   appClaimedInviteKeys,
   appGrantKeys,
@@ -28,7 +30,9 @@ import {
   myPendingAppInvitesRecordKeys,
   myPendingOrgInvitesRecordKeys,
   orgAdminGrantKeys,
+  orgCapabilityKeys,
   orgCapabilityDefaultCapabilityKeys,
+  orgCapabilityDefaultKeys,
   orgCapabilityDefaultGrantKeys,
   orgChartEdgeKeys,
   orgChartEdgeGrantKeys,
@@ -81,6 +85,23 @@ export const invalidate = {
         queryKey: appAdminGrantKeys.detail(id),
       }),
   },
+  /** Invalidate appCapability queries */ appCapability: {
+    /** Invalidate all appCapability queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: appCapabilityKeys.all,
+      }),
+    /** Invalidate appCapability list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: appCapabilityKeys.lists(),
+      }),
+    /** Invalidate a specific appCapability */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: appCapabilityKeys.detail(id),
+      }),
+  },
   /** Invalidate appCapabilityDefaultCapability queries */ appCapabilityDefaultCapability: {
     /** Invalidate all appCapabilityDefaultCapability queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -98,6 +119,23 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: appCapabilityDefaultCapabilityKeys.detail(id),
+      }),
+  },
+  /** Invalidate appCapabilityDefault queries */ appCapabilityDefault: {
+    /** Invalidate all appCapabilityDefault queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: appCapabilityDefaultKeys.all,
+      }),
+    /** Invalidate appCapabilityDefault list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: appCapabilityDefaultKeys.lists(),
+      }),
+    /** Invalidate a specific appCapabilityDefault */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: appCapabilityDefaultKeys.detail(id),
       }),
   },
   /** Invalidate appCapabilityDefaultGrant queries */ appCapabilityDefaultGrant: {
@@ -284,6 +322,23 @@ export const invalidate = {
         queryKey: orgAdminGrantKeys.detail(id),
       }),
   },
+  /** Invalidate orgCapability queries */ orgCapability: {
+    /** Invalidate all orgCapability queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgCapabilityKeys.all,
+      }),
+    /** Invalidate orgCapability list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgCapabilityKeys.lists(),
+      }),
+    /** Invalidate a specific orgCapability */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgCapabilityKeys.detail(id),
+      }),
+  },
   /** Invalidate orgCapabilityDefaultCapability queries */ orgCapabilityDefaultCapability: {
     /** Invalidate all orgCapabilityDefaultCapability queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -301,6 +356,23 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: orgCapabilityDefaultCapabilityKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgCapabilityDefault queries */ orgCapabilityDefault: {
+    /** Invalidate all orgCapabilityDefault queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgCapabilityDefaultKeys.all,
+      }),
+    /** Invalidate orgCapabilityDefault list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgCapabilityDefaultKeys.lists(),
+      }),
+    /** Invalidate a specific orgCapabilityDefault */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgCapabilityDefaultKeys.detail(id),
       }),
   },
   /** Invalidate orgCapabilityDefaultGrant queries */ orgCapabilityDefaultGrant: {
@@ -559,12 +631,28 @@ export const remove = {
       queryKey: appAdminGrantKeys.detail(id),
     });
   },
+  /** Remove appCapability from cache */ appCapability: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: appCapabilityKeys.detail(id),
+    });
+  },
   /** Remove appCapabilityDefaultCapability from cache */ appCapabilityDefaultCapability: (
     queryClient: QueryClient,
     id: string | number
   ) => {
     queryClient.removeQueries({
       queryKey: appCapabilityDefaultCapabilityKeys.detail(id),
+    });
+  },
+  /** Remove appCapabilityDefault from cache */ appCapabilityDefault: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: appCapabilityDefaultKeys.detail(id),
     });
   },
   /** Remove appCapabilityDefaultGrant from cache */ appCapabilityDefaultGrant: (
@@ -649,12 +737,28 @@ export const remove = {
       queryKey: orgAdminGrantKeys.detail(id),
     });
   },
+  /** Remove orgCapability from cache */ orgCapability: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgCapabilityKeys.detail(id),
+    });
+  },
   /** Remove orgCapabilityDefaultCapability from cache */ orgCapabilityDefaultCapability: (
     queryClient: QueryClient,
     id: string | number
   ) => {
     queryClient.removeQueries({
       queryKey: orgCapabilityDefaultCapabilityKeys.detail(id),
+    });
+  },
+  /** Remove orgCapabilityDefault from cache */ orgCapabilityDefault: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgCapabilityDefaultKeys.detail(id),
     });
   },
   /** Remove orgCapabilityDefaultGrant from cache */ orgCapabilityDefaultGrant: (

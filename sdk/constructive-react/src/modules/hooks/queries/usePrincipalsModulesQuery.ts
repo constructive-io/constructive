@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { principalsModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function usePrincipalsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PrincipalsModuleSelect,
     PrincipalsModuleFilter,
@@ -85,7 +86,7 @@ export function usePrincipalsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: principalsModuleKeys.list(args),
-    queryFn: () => getClient().principalsModule.findMany(args).unwrap(),
+    queryFn: () => client.principalsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

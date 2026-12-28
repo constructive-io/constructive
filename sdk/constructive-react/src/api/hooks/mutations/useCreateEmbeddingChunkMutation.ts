@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { embeddingChunkKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateEmbeddingChunkMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<EmbeddingChunkSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateEmbeddingChunkMutation(
   return useMutation({
     mutationKey: embeddingChunkMutationKeys.create(),
     mutationFn: (data: CreateEmbeddingChunkInput['embeddingChunk']) =>
-      getClient()
-        .embeddingChunk.create({
+      client.embeddingChunk
+        .create({
           data,
           select: args.select,
         })

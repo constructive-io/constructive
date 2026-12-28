@@ -45,17 +45,13 @@ PGDATABASE=myapp pnpm dev
 
 Set `PGDATABASE` to match the database name you deployed to.
 
-Health check: `curl -s -o /dev/null -w "%{http_code}" http://api.localhost:3000/graphql` → 405
-
-## Endpoint Reference
-
-| Endpoint | Purpose |
-|---|---|
-| `http://auth.localhost:3000/graphql` | Main auth |
-| `http://api.localhost:3000/graphql` | Main public API |
-| `http://auth-<db>.localhost:3000/graphql` | Per-DB auth |
-| `http://app-public-<db>.localhost:3000/graphql` | Per-DB app API |
-| `http://admin-<db>.localhost:3000/graphql` | Per-DB admin |
+Use the configured platform entry URL for this environment. Discover other
+APIs from the backend's `Api.serviceUrl` and `PlatformApi.serviceUrl` records.
+For a health check, point `constructive api query '{ __typename }'` at the
+configured CLI context. Local app dev uses a plugin to serve
+`/.well-known/constructive/config.json` from the CLI context; the browser loads
+it with `loadEndpoints()`. See the
+[`constructive-api-access` skill](../../constructive-api-access/SKILL.md).
 
 ## Related
 

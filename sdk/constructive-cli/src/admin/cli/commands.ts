@@ -7,7 +7,9 @@ import { CLIOptions, Inquirerer, extractFirst } from 'inquirerer';
 import contextCmd from './commands/context';
 import authCmd from './commands/auth';
 import appAdminGrantCmd from './commands/app-admin-grant';
+import appCapabilityCmd from './commands/app-capability';
 import appCapabilityDefaultCapabilityCmd from './commands/app-capability-default-capability';
+import appCapabilityDefaultCmd from './commands/app-capability-default';
 import appCapabilityDefaultGrantCmd from './commands/app-capability-default-grant';
 import appClaimedInviteCmd from './commands/app-claimed-invite';
 import appGrantCmd from './commands/app-grant';
@@ -19,7 +21,9 @@ import membershipTypeCmd from './commands/membership-type';
 import myPendingAppInvitesRecordCmd from './commands/my-pending-app-invites-record';
 import myPendingOrgInvitesRecordCmd from './commands/my-pending-org-invites-record';
 import orgAdminGrantCmd from './commands/org-admin-grant';
+import orgCapabilityCmd from './commands/org-capability';
 import orgCapabilityDefaultCapabilityCmd from './commands/org-capability-default-capability';
+import orgCapabilityDefaultCmd from './commands/org-capability-default';
 import orgCapabilityDefaultGrantCmd from './commands/org-capability-default-grant';
 import orgChartEdgeCmd from './commands/org-chart-edge';
 import orgChartEdgeGrantCmd from './commands/org-chart-edge-grant';
@@ -34,7 +38,15 @@ import orgMembershipCmd from './commands/org-membership';
 import orgMembershipDefaultCmd from './commands/org-membership-default';
 import orgMembershipSettingCmd from './commands/org-membership-setting';
 import orgOwnerGrantCmd from './commands/org-owner-grant';
+import appCapabilitiesGetByMaskCmd from './commands/app-capabilities-get-by-mask';
+import appCapabilitiesGetMaskCmd from './commands/app-capabilities-get-mask';
+import appCapabilitiesGetMaskByNamesCmd from './commands/app-capabilities-get-mask-by-names';
+import appCapabilitiesGetPaddedMaskCmd from './commands/app-capabilities-get-padded-mask';
 import getOrganizationIdCmd from './commands/get-organization-id';
+import orgCapabilitiesGetByMaskCmd from './commands/org-capabilities-get-by-mask';
+import orgCapabilitiesGetMaskCmd from './commands/org-capabilities-get-mask';
+import orgCapabilitiesGetMaskByNamesCmd from './commands/org-capabilities-get-mask-by-names';
+import orgCapabilitiesGetPaddedMaskCmd from './commands/org-capabilities-get-padded-mask';
 import orgIsManagerOfCmd from './commands/org-is-manager-of';
 import acceptAppInviteCmd from './commands/accept-app-invite';
 import acceptOrgInviteCmd from './commands/accept-org-invite';
@@ -56,7 +68,9 @@ const createCommandMap: () => Record<
   context: contextCmd,
   auth: authCmd,
   'app-admin-grant': appAdminGrantCmd,
+  'app-capability': appCapabilityCmd,
   'app-capability-default-capability': appCapabilityDefaultCapabilityCmd,
+  'app-capability-default': appCapabilityDefaultCmd,
   'app-capability-default-grant': appCapabilityDefaultGrantCmd,
   'app-claimed-invite': appClaimedInviteCmd,
   'app-grant': appGrantCmd,
@@ -68,7 +82,9 @@ const createCommandMap: () => Record<
   'my-pending-app-invites-record': myPendingAppInvitesRecordCmd,
   'my-pending-org-invites-record': myPendingOrgInvitesRecordCmd,
   'org-admin-grant': orgAdminGrantCmd,
+  'org-capability': orgCapabilityCmd,
   'org-capability-default-capability': orgCapabilityDefaultCapabilityCmd,
+  'org-capability-default': orgCapabilityDefaultCmd,
   'org-capability-default-grant': orgCapabilityDefaultGrantCmd,
   'org-chart-edge': orgChartEdgeCmd,
   'org-chart-edge-grant': orgChartEdgeGrantCmd,
@@ -83,7 +99,15 @@ const createCommandMap: () => Record<
   'org-membership-default': orgMembershipDefaultCmd,
   'org-membership-setting': orgMembershipSettingCmd,
   'org-owner-grant': orgOwnerGrantCmd,
+  'app-capabilities-get-by-mask': appCapabilitiesGetByMaskCmd,
+  'app-capabilities-get-mask': appCapabilitiesGetMaskCmd,
+  'app-capabilities-get-mask-by-names': appCapabilitiesGetMaskByNamesCmd,
+  'app-capabilities-get-padded-mask': appCapabilitiesGetPaddedMaskCmd,
   'get-organization-id': getOrganizationIdCmd,
+  'org-capabilities-get-by-mask': orgCapabilitiesGetByMaskCmd,
+  'org-capabilities-get-mask': orgCapabilitiesGetMaskCmd,
+  'org-capabilities-get-mask-by-names': orgCapabilitiesGetMaskByNamesCmd,
+  'org-capabilities-get-padded-mask': orgCapabilitiesGetPaddedMaskCmd,
   'org-is-manager-of': orgIsManagerOfCmd,
   'accept-app-invite': acceptAppInviteCmd,
   'accept-org-invite': acceptOrgInviteCmd,
@@ -96,7 +120,7 @@ const createCommandMap: () => Record<
   'submit-org-invite-code': submitOrgInviteCodeCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  app-admin-grant      appAdminGrant CRUD operations\n  app-capability-default-capability appCapabilityDefaultCapability CRUD operations\n  app-capability-default-grant appCapabilityDefaultGrant CRUD operations\n  app-claimed-invite   appClaimedInvite CRUD operations\n  app-grant            appGrant CRUD operations\n  app-invite           appInvite CRUD operations\n  app-membership       appMembership CRUD operations\n  app-membership-default appMembershipDefault CRUD operations\n  app-owner-grant      appOwnerGrant CRUD operations\n  membership-type      membershipType CRUD operations\n  my-pending-app-invites-record myPendingAppInvitesRecord CRUD operations\n  my-pending-org-invites-record myPendingOrgInvitesRecord CRUD operations\n  org-admin-grant      orgAdminGrant CRUD operations\n  org-capability-default-capability orgCapabilityDefaultCapability CRUD operations\n  org-capability-default-grant orgCapabilityDefaultGrant CRUD operations\n  org-chart-edge       orgChartEdge CRUD operations\n  org-chart-edge-grant orgChartEdgeGrant CRUD operations\n  org-claimed-invite   orgClaimedInvite CRUD operations\n  org-get-managers-record orgGetManagersRecord CRUD operations\n  org-get-subordinates-record orgGetSubordinatesRecord CRUD operations\n  org-grant            orgGrant CRUD operations\n  org-invite           orgInvite CRUD operations\n  org-member           orgMember CRUD operations\n  org-member-profile   orgMemberProfile CRUD operations\n  org-membership       orgMembership CRUD operations\n  org-membership-default orgMembershipDefault CRUD operations\n  org-membership-setting orgMembershipSetting CRUD operations\n  org-owner-grant      orgOwnerGrant CRUD operations\n  get-organization-id  getOrganizationId\n  org-is-manager-of    orgIsManagerOf\n  accept-app-invite    acceptAppInvite\n  accept-org-invite    acceptOrgInvite\n  provision-app-user   provisionAppUser\n  provision-app-users-bulk provisionAppUsersBulk\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  provision-org-user   provisionOrgUser\n  provision-org-users-bulk provisionOrgUsersBulk\n  submit-app-invite-code submitAppInviteCode\n  submit-org-invite-code submitOrgInviteCode\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  app-admin-grant      appAdminGrant CRUD operations\n  app-capability       appCapability CRUD operations\n  app-capability-default-capability appCapabilityDefaultCapability CRUD operations\n  app-capability-default appCapabilityDefault CRUD operations\n  app-capability-default-grant appCapabilityDefaultGrant CRUD operations\n  app-claimed-invite   appClaimedInvite CRUD operations\n  app-grant            appGrant CRUD operations\n  app-invite           appInvite CRUD operations\n  app-membership       appMembership CRUD operations\n  app-membership-default appMembershipDefault CRUD operations\n  app-owner-grant      appOwnerGrant CRUD operations\n  membership-type      membershipType CRUD operations\n  my-pending-app-invites-record myPendingAppInvitesRecord CRUD operations\n  my-pending-org-invites-record myPendingOrgInvitesRecord CRUD operations\n  org-admin-grant      orgAdminGrant CRUD operations\n  org-capability       orgCapability CRUD operations\n  org-capability-default-capability orgCapabilityDefaultCapability CRUD operations\n  org-capability-default orgCapabilityDefault CRUD operations\n  org-capability-default-grant orgCapabilityDefaultGrant CRUD operations\n  org-chart-edge       orgChartEdge CRUD operations\n  org-chart-edge-grant orgChartEdgeGrant CRUD operations\n  org-claimed-invite   orgClaimedInvite CRUD operations\n  org-get-managers-record orgGetManagersRecord CRUD operations\n  org-get-subordinates-record orgGetSubordinatesRecord CRUD operations\n  org-grant            orgGrant CRUD operations\n  org-invite           orgInvite CRUD operations\n  org-member           orgMember CRUD operations\n  org-member-profile   orgMemberProfile CRUD operations\n  org-membership       orgMembership CRUD operations\n  org-membership-default orgMembershipDefault CRUD operations\n  org-membership-setting orgMembershipSetting CRUD operations\n  org-owner-grant      orgOwnerGrant CRUD operations\n  app-capabilities-get-by-mask Reads and enables pagination through a set of `AppCapability`.\n  app-capabilities-get-mask appCapabilitiesGetMask\n  app-capabilities-get-mask-by-names appCapabilitiesGetMaskByNames\n  app-capabilities-get-padded-mask appCapabilitiesGetPaddedMask\n  get-organization-id  getOrganizationId\n  org-capabilities-get-by-mask Reads and enables pagination through a set of `OrgCapability`.\n  org-capabilities-get-mask orgCapabilitiesGetMask\n  org-capabilities-get-mask-by-names orgCapabilitiesGetMaskByNames\n  org-capabilities-get-padded-mask orgCapabilitiesGetPaddedMask\n  org-is-manager-of    orgIsManagerOf\n  accept-app-invite    acceptAppInvite\n  accept-org-invite    acceptOrgInvite\n  provision-app-user   provisionAppUser\n  provision-app-users-bulk provisionAppUsersBulk\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  provision-org-user   provisionOrgUser\n  provision-org-users-bulk provisionOrgUsersBulk\n  submit-app-invite-code submitAppInviteCode\n  submit-org-invite-code submitOrgInviteCode\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

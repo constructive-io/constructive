@@ -20,3 +20,5 @@ export * from './useUploadFileMutation';
 export * from './useUploadFilesMutation';
 export * from './useUploadPlatformFileMutation';
 export * from './useUploadPlatformFilesMutation';
+export * from './useUploadPlatformSiteFilesMutation';
+export * from './useUploadSiteFilesMutation';

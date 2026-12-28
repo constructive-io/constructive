@@ -7,7 +7,7 @@ import { expandBlueprintDefaults } from '../src/blueprint/blueprint-defaults';
 import { blueprintProblems } from '../src/blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault, toFieldType } from '../src/blueprint/field-type';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, isDatabaseProbe, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 
 describe('field-type conversions', () => {
   it('round-trips array types', () => {
@@ -146,6 +146,17 @@ describe('expandBlueprintDefaults follows the registry', () => {
     expect(nodeTypes(tableOf([{ $type: 'AuthzComposite', data: composite }]).nodes)).toContain('DataDirectOwner');
   });
 
+  it('names the entity type of a rule in its DataEntityMembership node, and none for an org rule, whose teams are users', () => {
+    expect(tableOf([{ $type: 'AuthzEntityMembership', data: { entity_field: 'room_id', entity_type: 'data_room' } }]).nodes).toContainEqual({
+      $type: 'DataEntityMembership',
+      data: { entity_field_name: 'room_id', entity_type: 'data_room' },
+    });
+    expect(tableOf([{ $type: 'AuthzEntityMembership', data: { entity_field: 'org_id', entity_type: 'org' } }]).nodes).toContainEqual({
+      $type: 'DataEntityMembership',
+      data: { entity_field_name: 'org_id' },
+    });
+  });
+
   it('adds the Data node of AuthzMemberOwner', () => {
     expect(nodeTypes(tableOf([{ $type: 'AuthzMemberOwner', data: { membership_type: 2 } }]).nodes)).toContain('DataOwnershipInEntity');
   });
@@ -166,7 +177,7 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
   // blueprint.
   const USERS_ID = 'b0000000-0000-4000-8000-0000000000a1';
   function answer({ query }: SeenRequest): GraphQLAnswer {
-    if (/ProbeDatabase/.test(query)) return projectAnswer(query, 'ME');
+    if (isDatabaseProbe(query)) return projectAnswer(query, 'ME');
     if (/\bschemas\b/.test(query)) return { data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public', schemaName: 'db-app-public' }, { id: 'schema-2', name: 'sales', schemaName: 'db-sales' }] } } };
     if (/createBlueprint/.test(query)) return { data: null, errors: [{ message: 'the test backend refuses every change' }] };
     if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: USERS_ID, name: 'users', schemaId: 'schema-1', category: 'APP' }] } } };

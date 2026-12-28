@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.36.1](https://github.com/constructive-io/constructive/compare/simple-smtp-server@0.36.0...simple-smtp-server@0.36.1) (2026-12-25)
+
+**Note:** Version bump only for package simple-smtp-server
+
+# [0.36.0](https://github.com/constructive-io/constructive/compare/simple-smtp-server@0.35.12...simple-smtp-server@0.36.0) (2026-12-25)
+
+**Note:** Version bump only for package simple-smtp-server
+
+## [0.35.12](https://github.com/constructive-io/constructive/compare/simple-smtp-server@0.35.11...simple-smtp-server@0.35.12) (2026-12-25)
+
+**Note:** Version bump only for package simple-smtp-server
+
+## [0.35.11](https://github.com/constructive-io/constructive/compare/simple-smtp-server@0.35.10...simple-smtp-server@0.35.11) (2026-12-22)
+
+**Note:** Version bump only for package simple-smtp-server
+
 ## [0.35.10](https://github.com/constructive-io/constructive/compare/simple-smtp-server@0.35.9...simple-smtp-server@0.35.10) (2026-12-19)
 
 **Note:** Version bump only for package simple-smtp-server

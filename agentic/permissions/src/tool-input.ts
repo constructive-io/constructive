@@ -1,7 +1,7 @@
 /**
  * The shape of pi's built-in tool inputs, in one place: `path`, `command` and
  * `glob` strings, a write's `content`, and an edit's `edits[]` of
- * `{ oldText, newText }` (older callers send `oldText`/`newText` at the top).
+ * `{ oldText, newText }`.
  */
 
 import type { BuiltinTool } from './types';
@@ -19,11 +19,9 @@ function editsOf(input: Record<string, unknown>): Record<string, unknown>[] {
 /** The new text a write or edit puts in the file. */
 export function newTexts(toolName: BuiltinTool, input: Record<string, unknown>): string[] {
   if (toolName === 'write') return [stringField(input, 'content') ?? ''];
-  const texts = editsOf(input)
+  return editsOf(input)
     .map((e) => e.newText)
     .filter((t): t is string => typeof t === 'string');
-  const legacy = stringField(input, 'newText');
-  return legacy === undefined ? texts : [...texts, legacy];
 }
 
 function mapFields(target: Record<string, unknown>, keys: readonly string[], fn: (text: string) => string): void {
@@ -35,7 +33,7 @@ function mapFields(target: Record<string, unknown>, keys: readonly string[], fn:
 
 /** Rewrite, in place, every text field of a write or edit input. */
 export function mapWriteTexts(input: Record<string, unknown>, fn: (text: string) => string): void {
-  mapFields(input, ['content', 'oldText', 'newText'], fn);
+  mapFields(input, ['content'], fn);
   for (const edit of editsOf(input)) mapFields(edit, ['oldText', 'newText'], fn);
 }
 

@@ -245,13 +245,17 @@ export interface AgentModule {
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
   hasMachinePlacement?: boolean | null;
+  hasParticipants?: boolean | null;
   hasPlans?: boolean | null;
   hasRepositoryResources?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
   id: string;
+  maxHandoffs?: number | null;
   messageTableId?: string | null;
   messageTableName?: string | null;
+  participantTableId?: string | null;
+  participantTableName?: string | null;
   personaTableId?: string | null;
   personaTableName?: string | null;
   planTableId?: string | null;
@@ -1705,6 +1709,8 @@ export interface MachineModule {
   id: string;
   machineMessagesTableId?: string | null;
   machineMessagesTableName?: string | null;
+  machineProjectLocationsTableId?: string | null;
+  machineProjectLocationsTableName?: string | null;
   machineSessionsTableId?: string | null;
   machineSessionsTableName?: string | null;
   machinesTableId?: string | null;
@@ -2963,13 +2969,17 @@ export type AgentModuleSelect = {
   hasAgents?: boolean;
   hasAttachments?: boolean;
   hasMachinePlacement?: boolean;
+  hasParticipants?: boolean;
   hasPlans?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
   id?: boolean;
+  maxHandoffs?: boolean;
   messageTableId?: boolean;
   messageTableName?: boolean;
+  participantTableId?: boolean;
+  participantTableName?: boolean;
   personaTableId?: boolean;
   personaTableName?: boolean;
   planTableId?: boolean;
@@ -4242,6 +4252,8 @@ export type MachineModuleSelect = {
   id?: boolean;
   machineMessagesTableId?: boolean;
   machineMessagesTableName?: boolean;
+  machineProjectLocationsTableId?: boolean;
+  machineProjectLocationsTableName?: boolean;
   machineSessionsTableId?: boolean;
   machineSessionsTableName?: boolean;
   machinesTableId?: boolean;
@@ -5184,6 +5196,8 @@ export interface AgentModuleFilter {
   hasAttachments?: BooleanFilter;
   /** Filter by the object’s `hasMachinePlacement` field. */
   hasMachinePlacement?: BooleanFilter;
+  /** Filter by the object’s `hasParticipants` field. */
+  hasParticipants?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
   /** Filter by the object’s `hasRepositoryResources` field. */
@@ -5194,6 +5208,8 @@ export interface AgentModuleFilter {
   hasRuns?: BooleanFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `maxHandoffs` field. */
+  maxHandoffs?: IntFilter;
   /** Filter by the object’s `messageTableId` field. */
   messageTableId?: UUIDFilter;
   /** Filter by the object’s `messageTableName` field. */
@@ -5202,6 +5218,10 @@ export interface AgentModuleFilter {
   not?: AgentModuleFilter;
   /** Checks for any expressions in this list. */
   or?: AgentModuleFilter[];
+  /** Filter by the object’s `participantTableId` field. */
+  participantTableId?: UUIDFilter;
+  /** Filter by the object’s `participantTableName` field. */
+  participantTableName?: StringFilter;
   /** Filter by the object’s `personaTableId` field. */
   personaTableId?: UUIDFilter;
   /** Filter by the object’s `personaTableName` field. */
@@ -7774,6 +7794,10 @@ export interface MachineModuleFilter {
   machineMessagesTableId?: UUIDFilter;
   /** Filter by the object’s `machineMessagesTableName` field. */
   machineMessagesTableName?: StringFilter;
+  /** Filter by the object’s `machineProjectLocationsTableId` field. */
+  machineProjectLocationsTableId?: UUIDFilter;
+  /** Filter by the object’s `machineProjectLocationsTableName` field. */
+  machineProjectLocationsTableName?: StringFilter;
   /** Filter by the object’s `machineSessionsTableId` field. */
   machineSessionsTableId?: UUIDFilter;
   /** Filter by the object’s `machineSessionsTableName` field. */
@@ -9661,6 +9685,8 @@ export type AgentModuleOrderBy =
   | 'HAS_ATTACHMENTS_DESC'
   | 'HAS_MACHINE_PLACEMENT_ASC'
   | 'HAS_MACHINE_PLACEMENT_DESC'
+  | 'HAS_PARTICIPANTS_ASC'
+  | 'HAS_PARTICIPANTS_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
   | 'HAS_REPOSITORY_RESOURCES_ASC'
@@ -9671,11 +9697,17 @@ export type AgentModuleOrderBy =
   | 'HAS_RUNS_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'MAX_HANDOFFS_ASC'
+  | 'MAX_HANDOFFS_DESC'
   | 'MESSAGE_TABLE_ID_ASC'
   | 'MESSAGE_TABLE_ID_DESC'
   | 'MESSAGE_TABLE_NAME_ASC'
   | 'MESSAGE_TABLE_NAME_DESC'
   | 'NATURAL'
+  | 'PARTICIPANT_TABLE_ID_ASC'
+  | 'PARTICIPANT_TABLE_ID_DESC'
+  | 'PARTICIPANT_TABLE_NAME_ASC'
+  | 'PARTICIPANT_TABLE_NAME_DESC'
   | 'PERSONA_TABLE_ID_ASC'
   | 'PERSONA_TABLE_ID_DESC'
   | 'PERSONA_TABLE_NAME_ASC'
@@ -11947,6 +11979,10 @@ export type MachineModuleOrderBy =
   | 'MACHINE_MESSAGES_TABLE_ID_DESC'
   | 'MACHINE_MESSAGES_TABLE_NAME_ASC'
   | 'MACHINE_MESSAGES_TABLE_NAME_DESC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_ID_ASC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_ID_DESC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_NAME_ASC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_NAME_DESC'
   | 'MACHINE_SESSIONS_TABLE_ID_ASC'
   | 'MACHINE_SESSIONS_TABLE_ID_DESC'
   | 'MACHINE_SESSIONS_TABLE_NAME_ASC'
@@ -13575,12 +13611,16 @@ export interface CreateAgentModuleInput {
     hasAgents?: boolean;
     hasAttachments?: boolean;
     hasMachinePlacement?: boolean;
+    hasParticipants?: boolean;
     hasPlans?: boolean;
     hasRepositoryResources?: boolean;
     hasResources?: boolean;
     hasRuns?: boolean;
+    maxHandoffs?: number;
     messageTableId?: string;
     messageTableName?: string;
+    participantTableId?: string;
+    participantTableName?: string;
     personaTableId?: string;
     personaTableName?: string;
     planTableId?: string;
@@ -13626,12 +13666,16 @@ export interface AgentModulePatch {
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
   hasMachinePlacement?: boolean | null;
+  hasParticipants?: boolean | null;
   hasPlans?: boolean | null;
   hasRepositoryResources?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
+  maxHandoffs?: number | null;
   messageTableId?: string | null;
   messageTableName?: string | null;
+  participantTableId?: string | null;
+  participantTableName?: string | null;
   personaTableId?: string | null;
   personaTableName?: string | null;
   planTableId?: string | null;
@@ -16325,6 +16369,8 @@ export interface CreateMachineModuleInput {
     entityTableId?: string;
     machineMessagesTableId?: string;
     machineMessagesTableName?: string;
+    machineProjectLocationsTableId?: string;
+    machineProjectLocationsTableName?: string;
     machineSessionsTableId?: string;
     machineSessionsTableName?: string;
     machinesTableId?: string;
@@ -16351,6 +16397,8 @@ export interface MachineModulePatch {
   entityTableId?: string | null;
   machineMessagesTableId?: string | null;
   machineMessagesTableName?: string | null;
+  machineProjectLocationsTableId?: string | null;
+  machineProjectLocationsTableName?: string | null;
   machineSessionsTableId?: string | null;
   machineSessionsTableName?: string | null;
   machinesTableId?: string | null;
@@ -18854,13 +18902,17 @@ export interface AgentModuleInput {
   hasAgents?: boolean;
   hasAttachments?: boolean;
   hasMachinePlacement?: boolean;
+  hasParticipants?: boolean;
   hasPlans?: boolean;
   hasRepositoryResources?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
   id?: string;
+  maxHandoffs?: number;
   messageTableId?: string;
   messageTableName?: string;
+  participantTableId?: string;
+  participantTableName?: string;
   personaTableId?: string;
   personaTableName?: string;
   planTableId?: string;
@@ -20344,6 +20396,8 @@ export interface MachineModuleInput {
   id?: string;
   machineMessagesTableId?: string;
   machineMessagesTableName?: string;
+  machineProjectLocationsTableId?: string;
+  machineProjectLocationsTableName?: string;
   machineSessionsTableId?: string;
   machineSessionsTableName?: string;
   machinesTableId?: string;

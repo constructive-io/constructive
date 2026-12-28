@@ -6,10 +6,10 @@ import { createHash, randomBytes } from 'crypto';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 
-import { appAuthEndpoint, type AppSession, loadAppDeviceToken, saveAppDeviceToken, saveAppSession } from './app-session';
+import { type AppSession, loadAppDeviceToken, saveAppDeviceToken, saveAppSession } from './app-session';
 import { endSignIn, type PasswordSignIn, type SignInResult, signInWithOperation } from './auth';
 import { SignInError, type SignInErrorKind, signInFailure, trackedFetch } from './auth-error';
-import { type BackendConfig, backendConflict, contextNameFor, type Endpoint, hostedPagesOrigin } from './backend-store';
+import { type BackendConfig, backendConflict, checkedEndpoint, contextNameFor, type Endpoint } from './backend-store';
 import { afterStop, OperationStoppedError } from './operation';
 
 const LOOPBACK_HOST = '127.0.0.1';
@@ -67,11 +67,38 @@ type SignInOptionsRecord = {
   nativeSignUpHandoff?: boolean | null;
 };
 
-const SIGN_IN_OPTIONS_BASE_FIELDS = ['allowPasswordSignIn', 'allowIdentitySignIn', 'identityProviders'];
+const SIGN_IN_OPTIONS_SELECT = { allowPasswordSignIn: true, allowIdentitySignIn: true, identityProviders: true, nativeSignUpHandoff: true } as const;
 
-function signInOptionsQuery(withHandoff: boolean): string {
-  const fields = withHandoff ? [...SIGN_IN_OPTIONS_BASE_FIELDS, 'nativeSignUpHandoff'] : SIGN_IN_OPTIONS_BASE_FIELDS;
-  return `query SignInOptions { signInOptions { ${fields.join(' ')} } }`;
+type AuthAdapter = NonNullable<Parameters<typeof auth.createClient>[0]['adapter']>;
+type AuthErrors = Extract<Awaited<ReturnType<AuthAdapter['execute']>>, { ok: false }>['errors'];
+
+/**
+ * The generated auth client of one realm: `bearer` must belong to the realm of `endpoint`. Unlike the SDK's own
+ * FetchAdapter it keeps the errors of a non-2xx answer, which is how an older server names a field it lacks.
+ */
+function realmClient(endpoint: Endpoint, bearer?: string) {
+  const httpClient = trackedFetch(endpoint);
+  const adapter: AuthAdapter = {
+    async execute<T>(document: string, variables?: Record<string, unknown>) {
+      const response = await httpClient.fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {})
+        },
+        body: JSON.stringify({ query: document, variables })
+      });
+      const text = await response.text();
+      const body = (text ? JSON.parse(text) : null) as { data?: T; errors?: AuthErrors } | null;
+      const errors = Array.isArray(body?.errors) && body.errors.length > 0
+        ? body.errors
+        : response.ok ? undefined : [{ message: `HTTP ${response.status}` }];
+      return errors
+        ? { ok: false as const, data: null, errors }
+        : { ok: true as const, data: (body?.data ?? null) as T, errors: undefined };
+    }
+  };
+  return { client: auth.createClient({ adapter }), status: httpClient.status };
 }
 
 function browserSignInError(kind: SignInErrorKind, message: string, code?: string): SignInError {
@@ -151,90 +178,27 @@ function parseSignInOptions(record: SignInOptionsRecord): SignInOptions {
   };
 }
 
-class UnknownGraphQLFieldError extends Error {
-  constructor(
-    readonly field: 'signInOptions' | 'nativeSignUpHandoff',
-    message: string
-  ) {
-    super(message);
-    this.name = 'UnknownGraphQLFieldError';
-  }
-}
-
-function isUnknownField(err: unknown, field: string): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return (message.includes(`"${field}"`) || message.includes(`'${field}'`)) && /Cannot query field|Unknown field|not defined/i.test(message);
-}
-
-async function querySignInOptions(authEndpoint: Endpoint, withHandoff: boolean): Promise<SignInOptions> {
-  const httpClient = trackedFetch(authEndpoint);
-  let response: Response;
-  let body: unknown;
+/** Reads the auth plane's enabled sign-in providers and native handoff flag. */
+export async function fetchSignInOptions(authEndpoint: Endpoint): Promise<SignInOptions> {
+  const { client, status } = realmClient(authEndpoint);
+  let result;
   try {
-    response = await httpClient.fetch(authEndpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query: signInOptionsQuery(withHandoff) })
-    });
-    const text = await response.text();
-    body = text ? (JSON.parse(text) as unknown) : null;
+    result = await client.query
+      .signInOptions({ select: SIGN_IN_OPTIONS_SELECT })
+      .execute();
   } catch (err) {
-    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'sign-in options check');
+    throw browserSignInFailure(err, authEndpoint, status(), 'sign-in options check');
   }
 
-  const parsed = body && typeof body === 'object' && !Array.isArray(body)
-    ? (body as { data?: { signInOptions?: SignInOptionsRecord | null }; errors?: unknown[] })
-    : null;
-
-  if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
-    const messages = parsed.errors
-      .map((entry) => (entry && typeof entry === 'object' && typeof (entry as { message?: unknown }).message === 'string' ? (entry as { message: string }).message : ''))
-      .filter(Boolean);
-    for (const message of messages) {
-      if (isUnknownField(message, 'signInOptions')) {
-        throw new UnknownGraphQLFieldError('signInOptions', message);
-      }
-    }
-    if (withHandoff) {
-      for (const message of messages) {
-        if (isUnknownField(message, 'nativeSignUpHandoff')) {
-          throw new UnknownGraphQLFieldError('nativeSignUpHandoff', message);
-        }
-      }
-    }
-    throw browserSignInFailure({ errors: parsed.errors }, authEndpoint, httpClient.status(), 'sign-in options check');
+  if (!result.ok) {
+    throw browserSignInFailure({ errors: result.errors }, authEndpoint, status(), 'sign-in options check');
   }
 
-  if (!response.ok) {
-    throw browserSignInFailure(new Error(`HTTP ${response.status}`), authEndpoint, response.status, 'sign-in options check');
-  }
-
-  if (!parsed || !parsed.data || typeof parsed.data !== 'object' || !('signInOptions' in parsed.data)) {
+  if (!result.data || typeof result.data !== 'object' || !('signInOptions' in result.data)) {
     throw browserSignInError('server-error', `The server at ${authEndpoint} returned no sign-in options.`);
   }
 
-  return parsed.data.signInOptions ? parseSignInOptions(parsed.data.signInOptions) : parseSignInOptions({});
-}
-
-/**
- * Reads the auth plane's enabled sign-in providers and native handoff flag.
- * Returns null if the server predates `signInOptions`.
- */
-export async function fetchSignInOptions(authEndpoint: Endpoint): Promise<SignInOptions | null> {
-  try {
-    return await querySignInOptions(authEndpoint, true);
-  } catch (err) {
-    if (err instanceof UnknownGraphQLFieldError && err.field === 'nativeSignUpHandoff') {
-      try {
-        return await querySignInOptions(authEndpoint, false);
-      } catch (legacyErr) {
-        if (legacyErr instanceof UnknownGraphQLFieldError && legacyErr.field === 'signInOptions') return null;
-        throw legacyErr;
-      }
-    }
-    if (err instanceof UnknownGraphQLFieldError && err.field === 'signInOptions') return null;
-    throw err;
-  }
+  return parseSignInOptions(result.data.signInOptions ?? {});
 }
 
 /** Exchanges the one-time handoff code and PKCE verifier for a temporary bearer or refresh token. */
@@ -509,7 +473,7 @@ export interface BrowserSignInOptions {
   context?: string;
   /** Identity provider slug (for example `google`). Default: the provider enabled by the backend. */
   provider?: string;
-  /** Override the hosted pages origin (defaults to `hostedPagesOrigin(backend)`). */
+  /** Explicit hosted sign-in site origin, overriding the context's site origin. */
   siteOrigin?: string;
   /** Timeout while waiting for the browser callback in milliseconds (default: 5 minutes). */
   timeoutMs?: number;
@@ -536,10 +500,6 @@ async function resolveProvider(
     );
   }
   const options = await fetchSignInOptions(authEndpoint);
-  if (!options) {
-    const slug = requested?.trim() || 'google';
-    return { slug, displayName: slug === 'google' ? 'Google' : slug };
-  }
   if (!options.identity || options.providers.length === 0) {
     throw browserSignInError(
       'refused',
@@ -637,11 +597,11 @@ export async function browserSignIn({
 }: BrowserSignInOptions): Promise<SignInResult> {
   const conflict = backendConflict(store, backend, context, { replacing: true });
   if (conflict) throw conflict;
-  const origin = siteOrigin ?? hostedPagesOrigin(backend);
+  const origin = siteOrigin ?? backend.siteOrigin;
   if (!origin) {
     throw browserSignInError(
       'refused',
-      `Browser sign-in requires a backend on a standard host grid (api.<domain> -> app.<domain>), which ${backend.apiEndpoint} does not use. Sign in with --email and password instead.`
+      'Browser sign-in requires a configured sign-in site origin. Configure it or sign in with --email and password instead.'
     );
   }
   if (signal?.aborted) throw stoppedBrowserSignIn('browser sign-in');
@@ -675,55 +635,16 @@ export async function browserSignIn({
   }
 }
 
-const MINT_TENANT_OWNER_HANDOFF = `
-  mutation MintTenantOwnerHandoff($input: MintTenantOwnerHandoffInput!) {
-    mintTenantOwnerHandoff(input: $input) {
-      code
-      userId
-      mfaRequired
-      mfaSetupRequired
-      deviceApprovalRequired
-      mfaChallengeToken
-      deviceToken
-    }
-  }
-`;
-
-interface MintTenantOwnerHandoffRecord {
-  code?: string | null;
-  userId?: string | null;
-  mfaRequired?: boolean | null;
-  mfaSetupRequired?: boolean | null;
-  deviceApprovalRequired?: boolean | null;
-  deviceToken?: string | null;
-}
-
-const REQUEST_DEVICE_APPROVAL = `
-  mutation RequestDeviceApproval($input: RequestDeviceApprovalInput!) {
-    requestDeviceApproval(input: $input) {
-      result
-    }
-  }
-`;
-
 async function requestTenantDeviceApproval(
   tenantAuthEndpoint: Endpoint,
   userId: string,
   deviceToken: string
 ): Promise<boolean> {
   try {
-    const httpClient = trackedFetch(tenantAuthEndpoint);
-    const response = await httpClient.fetch(tenantAuthEndpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        query: REQUEST_DEVICE_APPROVAL,
-        variables: { input: { userId, deviceToken } }
-      })
-    });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { data?: { requestDeviceApproval?: { result?: unknown } | null } } | null;
-    return body?.data?.requestDeviceApproval?.result === true;
+    const result = await realmClient(tenantAuthEndpoint)
+      .client.mutation.requestDeviceApproval({ input: { userId, deviceToken } }, { select: { result: true } })
+      .execute();
+    return result.ok === true && result.data.requestDeviceApproval?.result === true;
   } catch {
     return false;
   }
@@ -739,44 +660,31 @@ async function mintTenantOwnerHandoff(
   codeChallenge: string,
   deviceToken?: string
 ): Promise<string> {
-  const httpClient = trackedFetch(authEndpoint);
-  let response: Response;
-  let body: unknown;
+  const { client, status } = realmClient(authEndpoint, platformBearer);
+  let result;
   try {
-    response = await httpClient.fetch(authEndpoint, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${platformBearer}`
-      },
-      body: JSON.stringify({
-        query: MINT_TENANT_OWNER_HANDOFF,
-        variables: {
-          input: {
-            databaseId,
-            codeChallenge,
-            ...(deviceToken ? { deviceToken } : {})
+    result = await client.mutation
+      .mintTenantOwnerHandoff(
+        { input: { databaseId, codeChallenge, ...(deviceToken ? { deviceToken } : {}) } },
+        {
+          select: {
+            code: true,
+            userId: true,
+            mfaRequired: true,
+            mfaSetupRequired: true,
+            deviceApprovalRequired: true,
+            deviceToken: true
           }
         }
-      })
-    });
-    body = (await response.json()) as unknown;
+      )
+      .execute();
   } catch (err) {
-    throw browserSignInFailure(err, authEndpoint, httpClient.status(), 'app owner handoff');
+    throw browserSignInFailure(err, authEndpoint, status(), 'app owner handoff');
   }
-  const parsed = body && typeof body === 'object' && !Array.isArray(body)
-    ? (body as { data?: { mintTenantOwnerHandoff?: MintTenantOwnerHandoffRecord | null }; errors?: unknown[] })
-    : null;
-  if (parsed && Array.isArray(parsed.errors) && parsed.errors.length > 0) {
-    throw browserSignInFailure({ errors: parsed.errors }, authEndpoint, httpClient.status(), 'app owner handoff');
+  if (!result.ok) {
+    throw browserSignInFailure({ errors: result.errors }, authEndpoint, status(), 'app owner handoff');
   }
-  if (!response.ok) {
-    throw browserSignInFailure(new Error(`HTTP ${response.status}`), authEndpoint, response.status, 'app owner handoff');
-  }
-  if (!parsed) {
-    throw browserSignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
-  }
-  const record = parsed.data?.mintTenantOwnerHandoff;
+  const record = result.data?.mintTenantOwnerHandoff;
   if (!record) {
     throw browserSignInError('server-error', `The server at ${authEndpoint} returned no app owner handoff result.`);
   }
@@ -856,8 +764,8 @@ export interface AppBrowserSignInOptions {
   database: { id: string; name: string };
   provider?: string;
   siteOrigin?: string;
-  /** Override tenant auth endpoint (defaults to `appAuthEndpoint(backend, database.name)`). */
-  tenantAuthEndpoint?: Endpoint;
+  /** Published tenant auth endpoint. */
+  tenantAuthEndpoint: Endpoint;
   timeoutMs?: number;
   signal?: AbortSignal;
   onUrl?: BrowserSignInOptions['onUrl'];
@@ -865,7 +773,7 @@ export interface AppBrowserSignInOptions {
 }
 
 /**
- * Signs the database owner into the tenant app (`auth-<db>`) through browser SSO without a password:
+ * Signs the database owner into the tenant app through browser SSO without a password:
  * completes platform browser SSO to record fresh sign-in evidence, invokes `mintTenantOwnerHandoff`,
  * exchanges the tenant handoff code + PKCE verifier for a tenant refresh token, mints a tenant access
  * token, stores the `AppSession` under `context`, and ends the temporary platform session.
@@ -883,14 +791,14 @@ export async function appBrowserSignIn({
   onUrl,
   openBrowser = openSystemBrowser
 }: AppBrowserSignInOptions): Promise<AppSession> {
-  const origin = siteOrigin ?? hostedPagesOrigin(backend);
+  const origin = siteOrigin ?? backend.siteOrigin;
   if (!origin) {
     throw browserSignInError(
       'refused',
-      `Browser app sign-in requires a backend on a standard host grid (api.<domain> -> app.<domain>), which ${backend.apiEndpoint} does not use. Sign in with --email and password instead.`
+      'Browser app sign-in requires a configured sign-in site origin. Configure it or sign in with --email and password instead.'
     );
   }
-  const tenantAuth = tenantAuthEndpoint ?? appAuthEndpoint(backend, database.name);
+  const tenantAuth = checkedEndpoint('auth', tenantAuthEndpoint);
   if (signal?.aborted) throw stoppedBrowserSignIn('app owner sign-in');
 
   let freshPlatform: PasswordSignIn;

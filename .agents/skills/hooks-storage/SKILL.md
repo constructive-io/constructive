@@ -1,13 +1,13 @@
 ---
 name: hooks-storage
-description: React Query hooks for the storage API — provides typed query and mutation hooks for 4 tables and 7 custom operations
+description: React Query hooks for the storage API — provides typed query and mutation hooks for 4 tables and 9 custom operations
 ---
 
 # hooks-storage
 
 <!-- @constructive-io/graphql-codegen - DO NOT EDIT -->
 
-React Query hooks for the storage API — provides typed query and mutation hooks for 4 tables and 7 custom operations
+React Query hooks for the storage API — provides typed query and mutation hooks for 4 tables and 9 custom operations
 
 ## Usage
 
@@ -49,3 +49,5 @@ See the `references/` directory for detailed per-entity API documentation:
 - [upload-files](references/upload-files.md)
 - [upload-platform-file](references/upload-platform-file.md)
 - [upload-platform-files](references/upload-platform-files.md)
+- [upload-platform-site-files](references/upload-platform-site-files.md)
+- [upload-site-files](references/upload-site-files.md)

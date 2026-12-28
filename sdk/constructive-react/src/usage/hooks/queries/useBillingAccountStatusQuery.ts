@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customQueryKeys } from '../query-keys';
@@ -60,6 +60,7 @@ export function useBillingAccountStatusQuery(
     selection: SelectionConfig<BillingAccountStatusRecordSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const variables = params.variables ?? {};
   const args = buildSelectionArgs<BillingAccountStatusRecordSelect>(params.selection);
   const { variables: _variables, selection: _selection, ...queryOptions } = params ?? {};
@@ -68,8 +69,8 @@ export function useBillingAccountStatusQuery(
   return useQuery({
     queryKey: billingAccountStatusQueryKey(variables),
     queryFn: () =>
-      getClient()
-        .query.billingAccountStatus(variables, {
+      client.query
+        .billingAccountStatus(variables, {
           select: args.select,
         })
         .unwrap(),

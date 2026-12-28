@@ -7,6 +7,8 @@ export * from './useMachinesQuery';
 export * from './useMachineQuery';
 export * from './useMachineMessagesQuery';
 export * from './useMachineMessageQuery';
+export * from './useMachineProjectLocationsQuery';
+export * from './useMachineProjectLocationQuery';
 export * from './useMachineSessionsQuery';
 export * from './useMachineSessionQuery';
 export * from './useCurrentDatabaseIdQuery';

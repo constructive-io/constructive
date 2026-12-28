@@ -95,11 +95,13 @@ export function classifyGqlError(
 
 // What the backend answers when the row is missing, or hidden from this caller
 // by RLS (another account's row): the same outcome for this client either way.
+// The server answers NOT_FOUND; an older server passed the database's message
+// through.
 const NOTHING_DELETED_RE = /no values were deleted/i;
 
 /** True when a delete matched no row this caller may delete, so a retry cannot change it. */
 export function isNothingDeleted(err: unknown): boolean {
-  return err instanceof ComputeGqlError && NOTHING_DELETED_RE.test(err.message);
+  return err instanceof ComputeGqlError && (err.code === 'NOT_FOUND' || NOTHING_DELETED_RE.test(err.message));
 }
 
 /** Seconds a `Retry-After` header asks to wait: integer seconds, or an HTTP date. */

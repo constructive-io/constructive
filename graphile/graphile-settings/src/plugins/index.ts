@@ -52,7 +52,7 @@ export {
   getTablesMetaForSchema,
   MetaSchemaPlugin,
   MetaSchemaPreset,
-} from './meta-schema';
+} from 'graphile-meta';
 export type {
   BelongsToRelation,
   ConstraintsMeta,
@@ -81,14 +81,17 @@ export {
 export type { PublicKeyChallengeConfig } from './PublicKeySignature';
 export { PublicKeySignature } from './PublicKeySignature';
 
-// Internal exports for testing
-export { _buildFieldMeta,_pgTypeToGqlType } from './meta-schema';
-
 // Required input plugin - makes @requiredInput tagged fields non-nullable in mutation inputs
 export {
   RequiredInputPlugin,
   RequiredInputPreset,
 } from './required-input-plugin';
+
+// Numeric scalar input - refuses BigInt/BigFloat text PostgreSQL cannot read
+export {
+  NumericScalarInputPlugin,
+  NumericScalarInputPreset,
+} from './numeric-scalar-input';
 
 // Unified search — tsvector + BM25 + pg_trgm + pgvector behind a single adapter architecture
 export type {
@@ -106,7 +109,6 @@ export type {
 export {
   Bm25CodecPlugin,
   Bm25CodecPreset,
-  bm25IndexStore,
   createBm25Adapter,
   // Operator factories for connection filter integration
   createMatchesOperatorFactory,

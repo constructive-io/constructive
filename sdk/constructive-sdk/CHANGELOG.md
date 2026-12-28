@@ -3,6 +3,74 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.30.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.29.0...@constructive-io/sdk@1.30.0) (2026-12-27)
+
+### Features
+
+- **tabular-import,sdk:** upstream workbook/import-choice helpers and storage artifact models ([#2307](https://github.com/constructive-io/constructive/issues/2307)) ([12bb780](https://github.com/constructive-io/constructive/commit/12bb780d4da151e22a9f089cfea8deed678c5675))
+
+# [1.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.28.1...@constructive-io/sdk@1.29.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
+## [1.28.1](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.28.0...@constructive-io/sdk@1.28.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+# [1.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.27.1...@constructive-io/sdk@1.28.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+## [1.27.1](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.27.0...@constructive-io/sdk@1.27.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+# [1.27.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.26.3...@constructive-io/sdk@1.27.0) (2026-12-25)
+
+### Features
+
+- **fast-app:** deploy to a bucket-backed app site, never the locked account site ([#2249](https://github.com/constructive-io/constructive/issues/2249)) ([2de1e4e](https://github.com/constructive-io/constructive/commit/2de1e4e5b836b9f64b048f89dad4626f70273960))
+- **sdk:** regenerate agent SDK for thread permissionMode, thinkingLevel, and refs ([#2256](https://github.com/constructive-io/constructive/issues/2256)) ([d3bd0f4](https://github.com/constructive-io/constructive/commit/d3bd0f4473f79dcf050da44f0eccaabc3fcac6d0))
+
+## [1.26.3](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.26.2...@constructive-io/sdk@1.26.3) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+## [1.26.2](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.26.1...@constructive-io/sdk@1.26.2) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+## [1.26.1](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.26.0...@constructive-io/sdk@1.26.1) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+# [1.26.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.25.1...@constructive-io/sdk@1.26.0) (2026-12-22)
+
+### Features
+
+- **sdk:** regenerate agent and modules from constructive-db ([#2235](https://github.com/constructive-io/constructive/issues/2235)) ([d071af2](https://github.com/constructive-io/constructive/commit/d071af293ad0d76778e62f25cd7435515cc4219a))
+
+## [1.25.1](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.25.0...@constructive-io/sdk@1.25.1) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+# [1.25.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.24.19...@constructive-io/sdk@1.25.0) (2026-12-21)
+
+### Features
+
+- **sdk:** regenerate admin, auth and remote from constructive-db ([#2227](https://github.com/constructive-io/constructive/issues/2227)) ([0a13aba](https://github.com/constructive-io/constructive/commit/0a13abafc44213f966e478be6a8a11111345b0f6)), closes [#4632](https://github.com/constructive-io/constructive/issues/4632)
+
+## [1.24.19](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.24.18...@constructive-io/sdk@1.24.19) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
+## [1.24.18](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.24.17...@constructive-io/sdk@1.24.18) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
 ## [1.24.17](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.24.16...@constructive-io/sdk@1.24.17) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/sdk

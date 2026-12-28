@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { siteErrorPageKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateSiteErrorPageMutation(
     selection: SelectionConfig<SiteErrorPageSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSiteErrorPageInput['siteErrorPage']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SiteErrorPageSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateSiteErrorPageMutation(
   return useMutation({
     mutationKey: siteErrorPageMutationKeys.create(),
     mutationFn: (data: CreateSiteErrorPageInput['siteErrorPage']) =>
-      getClient()
-        .siteErrorPage.create({
+      client.siteErrorPage
+        .create({
           data,
           select: args.select,
         })

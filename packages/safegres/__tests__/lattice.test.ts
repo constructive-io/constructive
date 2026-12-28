@@ -269,8 +269,8 @@ describe('L5 checkUntrustedIndirectAccess', () => {
 describe('computeRoleAccess', () => {
   it('classifies unmediated, mediated, and dead access per role', () => {
     const tables = [
-      // RLS off + PUBLIC SELECT → unmediated (the SPRT shape).
-      table({ name: 'sprt', rlsEnabled: false, grants: [grant('PUBLIC', 'SELECT')] }),
+      // A publicly readable table without RLS has unmediated access.
+      table({ name: 'reference_data', rlsEnabled: false, grants: [grant('PUBLIC', 'SELECT')] }),
       // RLS on + covered grant → mediated.
       table({
         name: 'covered',
@@ -291,7 +291,7 @@ describe('computeRoleAccess', () => {
     expect(entry.unmediated).toEqual([
       {
         schema: 'app',
-        table: 'sprt',
+        table: 'reference_data',
         privileges: ['SELECT'],
         via: 'PUBLIC',
         access: 'unmediated'

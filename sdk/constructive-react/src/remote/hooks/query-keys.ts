@@ -37,6 +37,15 @@ export const machineMessageKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...machineMessageKeys.details(), id] as const,
 } as const;
+export const machineProjectLocationKeys = {
+  /** All machineProjectLocation queries */ all: ['machineprojectlocation'] as const,
+  /** List query keys */ lists: () => [...machineProjectLocationKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...machineProjectLocationKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...machineProjectLocationKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...machineProjectLocationKeys.details(), id] as const,
+} as const;
 export const machineSessionKeys = {
   /** All machineSession queries */ all: ['machinesession'] as const,
   /** List query keys */ lists: () => [...machineSessionKeys.all, 'list'] as const,
@@ -79,6 +88,7 @@ export const customQueryKeys = {
 export const queryKeys = {
   machine: machineKeys,
   machineMessage: machineMessageKeys,
+  machineProjectLocation: machineProjectLocationKeys,
   machineSession: machineSessionKeys,
   custom: customQueryKeys,
 } as const;

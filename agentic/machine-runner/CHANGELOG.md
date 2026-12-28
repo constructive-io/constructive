@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.7.0](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.6.1...@constructive-db/machine-runner@0.7.0) (2026-12-26)
+
+### Features
+
+- **machine-runner:** add supervision configs, DNS self-heal, and webhook alert sink ([#2291](https://github.com/constructive-io/constructive/issues/2291)) ([707c0a3](https://github.com/constructive-io/constructive/commit/707c0a31aa0025ba821e81f688f6764f9dc83153))
+
+## [0.6.1](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.6.0...@constructive-db/machine-runner@0.6.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-db/machine-runner
+
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.5.2...@constructive-db/machine-runner@0.6.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-db/machine-runner
+
+## [0.5.2](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.5.1...@constructive-db/machine-runner@0.5.2) (2026-12-25)
+
+### Bug Fixes
+
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
+## [0.5.1](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.5.0...@constructive-db/machine-runner@0.5.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-db/machine-runner
+
 # [0.5.0](https://github.com/constructive-io/constructive/compare/@constructive-db/machine-runner@0.4.5...@constructive-db/machine-runner@0.5.0) (2026-12-18)
 
 ### Features

@@ -142,10 +142,3 @@ export const getEnvOptions = (
     },
   };
 };
-
-/**
- * @deprecated Use `getEnvOptions()` instead. Kept for backward compatibility.
- */
-export const getLlmEnvOptions = (
-  env: NodeJS.ProcessEnv = process.env
-): ResolvedLlmEnvOptions => getEnvOptions({}, env);

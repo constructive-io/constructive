@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { dataCapabilitiesFieldKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateDataCapabilitiesFieldMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DataCapabilitiesFieldSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateDataCapabilitiesFieldMutation(
   return useMutation({
     mutationKey: dataCapabilitiesFieldMutationKeys.create(),
     mutationFn: (data: CreateDataCapabilitiesFieldInput['dataCapabilitiesField']) =>
-      getClient()
-        .dataCapabilitiesField.create({
+      client.dataCapabilitiesField
+        .create({
           data,
           select: args.select,
         })

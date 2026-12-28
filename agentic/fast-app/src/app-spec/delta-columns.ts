@@ -255,7 +255,7 @@ export function diffKeys(run: Run, name: string, now: ModelTable, was: ModelTabl
         refuse(
           run,
           path,
-          `${name} has rows already, so a new key must be optional: give it onDelete "set_null", or list "${column}" in fields without required`,
+          `${name} has rows already, so a new key must be optional: set required: false or onDelete: "set_null"`,
         );
       } else {
         run.relations.push(belongsToRelation(name, key, false));

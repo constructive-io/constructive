@@ -38,6 +38,19 @@ csdk auth set-token <your-token>
 | `agent-run-workspace` | agentRunWorkspace CRUD operations |
 | `agent-task` | agentTask CRUD operations |
 | `agent-thread` | agentThread CRUD operations |
+| `agent-thread-participant` | agentThreadParticipant CRUD operations |
+| `org-agent` | orgAgent CRUD operations |
+| `org-agent-event` | orgAgentEvent CRUD operations |
+| `org-agent-message` | orgAgentMessage CRUD operations |
+| `org-agent-persona` | orgAgentPersona CRUD operations |
+| `org-agent-plan` | orgAgentPlan CRUD operations |
+| `org-agent-prompt` | orgAgentPrompt CRUD operations |
+| `org-agent-resource-chunk` | orgAgentResourceChunk CRUD operations |
+| `org-agent-resource` | orgAgentResource CRUD operations |
+| `org-agent-run` | orgAgentRun CRUD operations |
+| `org-agent-run-workspace` | orgAgentRunWorkspace CRUD operations |
+| `org-agent-task` | orgAgentTask CRUD operations |
+| `org-agent-thread` | orgAgentThread CRUD operations |
 | `platform-agent` | platformAgent CRUD operations |
 | `platform-agent-event` | platformAgentEvent CRUD operations |
 | `platform-agent-message` | platformAgentMessage CRUD operations |
@@ -50,6 +63,15 @@ csdk auth set-token <your-token>
 | `platform-agent-run-workspace` | platformAgentRunWorkspace CRUD operations |
 | `platform-agent-task` | platformAgentTask CRUD operations |
 | `platform-agent-thread` | platformAgentThread CRUD operations |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
+| `agent-event-append` | agentEventAppend |
+| `org-agent-event-append` | orgAgentEventAppend |
+| `platform-agent-event-append` | platformAgentEventAppend |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
 Records the request on the bucket row via RLS; the bucket's job
 trigger then enqueues the same storage:provision_bucket job used on
@@ -124,12 +146,15 @@ CRUD operations for Agent records.
 | `ownerId` | UUID |
 | `parentId` | UUID |
 | `personaId` | UUID |
+| `profilePicture` | Image |
+| `profilePictureUrl` | String |
+| `profilePictureVersions` | FileVersion |
 | `status` | String |
 | `systemPrompt` | String |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `databaseId`, `name`
-**Optional create fields (backend defaults):** `config`, `isEphemeral`, `ownerId`, `parentId`, `personaId`, `status`, `systemPrompt`
+**Optional create fields (backend defaults):** `config`, `isEphemeral`, `ownerId`, `parentId`, `personaId`, `profilePicture`, `status`, `systemPrompt`
 
 ### `agent-event`
 
@@ -149,6 +174,7 @@ CRUD operations for AgentEvent records.
 | Field | Type |
 |-------|------|
 | `actorId` | UUID |
+| `appendKey` | String |
 | `createdAt` | Datetime |
 | `databaseId` | UUID |
 | `entry` | JSON |
@@ -162,7 +188,7 @@ CRUD operations for AgentEvent records.
 | `visibility` | String |
 
 **Required create fields:** `actorId`, `databaseId`, `entry`, `recordedAt`, `runId`, `seq`, `transcriptVersion`, `visibility`
-**Optional create fields (backend defaults):** `transcriptFormat`
+**Optional create fields (backend defaults):** `appendKey`, `transcriptFormat`
 
 ### `agent-message`
 
@@ -183,6 +209,9 @@ CRUD operations for AgentMessage records.
 |-------|------|
 | `actorId` | UUID |
 | `agentId` | UUID |
+| `attachments` | Upload |
+| `attachmentsUrl` | String |
+| `attachmentsVersions` | FileVersion |
 | `authorRole` | String |
 | `createdAt` | Datetime |
 | `databaseId` | UUID |
@@ -196,7 +225,7 @@ CRUD operations for AgentMessage records.
 | `visibility` | String |
 
 **Required create fields:** `authorRole`, `databaseId`, `threadId`, `visibility`
-**Optional create fields (backend defaults):** `actorId`, `agentId`, `deliveredRunId`, `kind`, `model`, `parts`
+**Optional create fields (backend defaults):** `actorId`, `agentId`, `attachments`, `deliveredRunId`, `kind`, `model`, `parts`
 
 ### `agent-persona`
 
@@ -224,6 +253,9 @@ CRUD operations for AgentPersona records.
 | `id` | UUID |
 | `isActive` | Boolean |
 | `name` | String |
+| `profilePicture` | Image |
+| `profilePictureUrl` | String |
+| `profilePictureVersions` | FileVersion |
 | `resources` | String |
 | `slug` | String |
 | `systemPrompt` | String |
@@ -232,7 +264,7 @@ CRUD operations for AgentPersona records.
 | `updatedByPrincipal` | UUID |
 
 **Required create fields:** `databaseId`, `name`, `slug`
-**Optional create fields (backend defaults):** `config`, `createdBy`, `createdByPrincipal`, `description`, `isActive`, `resources`, `systemPrompt`, `updatedBy`, `updatedByPrincipal`
+**Optional create fields (backend defaults):** `config`, `createdBy`, `createdByPrincipal`, `description`, `isActive`, `profilePicture`, `resources`, `systemPrompt`, `updatedBy`, `updatedByPrincipal`
 
 ### `agent-plan`
 
@@ -325,12 +357,13 @@ CRUD operations for AgentResourceChunk records.
 | `embedding` | Vector |
 | `embeddingVectorDistance` | Float |
 | `id` | UUID |
+| `langCode` | String |
 | `metadata` | JSON |
 | `searchScore` | Float |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `agentResourceId`, `body`
-**Optional create fields (backend defaults):** `chunkIndex`, `databaseId`, `embedding`, `metadata`
+**Optional create fields (backend defaults):** `chunkIndex`, `databaseId`, `embedding`, `langCode`, `metadata`
 > **pgvector embedding fields:** `embedding`
 > High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
@@ -638,20 +671,614 @@ CRUD operations for AgentThread records.
 | `id` | UUID |
 | `isArchived` | Boolean |
 | `machineId` | UUID |
+| `maxHandoffs` | Int |
 | `mode` | String |
 | `model` | String |
 | `ownerId` | UUID |
 | `parentThreadId` | UUID |
+| `permissionMode` | String |
 | `promptTemplateId` | UUID |
+| `refs` | JSON |
 | `status` | String |
 | `systemPrompt` | String |
 | `tags` | String |
+| `thinkingLevel` | String |
 | `title` | String |
 | `updatedAt` | Datetime |
 | `visibility` | String |
 
 **Required create fields:** `databaseId`
-**Optional create fields (backend defaults):** `agentId`, `agentMode`, `archivedAt`, `isArchived`, `machineId`, `mode`, `model`, `ownerId`, `parentThreadId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
+**Optional create fields (backend defaults):** `agentId`, `agentMode`, `archivedAt`, `isArchived`, `machineId`, `maxHandoffs`, `mode`, `model`, `ownerId`, `parentThreadId`, `permissionMode`, `promptTemplateId`, `refs`, `status`, `systemPrompt`, `tags`, `thinkingLevel`, `title`, `visibility`
+
+### `agent-thread-participant`
+
+CRUD operations for AgentThreadParticipant records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all agentThreadParticipant records |
+| `find-first` | Find first matching agentThreadParticipant record |
+| `get` | Get a agentThreadParticipant by id |
+| `create` | Create a new agentThreadParticipant |
+| `update` | Update an existing agentThreadParticipant |
+| `delete` | Delete a agentThreadParticipant |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `agentId` | UUID |
+| `createdAt` | Datetime |
+| `databaseId` | UUID |
+| `id` | UUID |
+| `ownerId` | UUID |
+| `threadId` | UUID |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `agentId`, `databaseId`, `ownerId`, `threadId`, `visibility`
+
+### `org-agent`
+
+CRUD operations for OrgAgent records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgent records |
+| `find-first` | Find first matching orgAgent record |
+| `get` | Get a orgAgent by id |
+| `create` | Create a new orgAgent |
+| `update` | Update an existing orgAgent |
+| `delete` | Delete a orgAgent |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `config` | JSON |
+| `createdAt` | Datetime |
+| `entityId` | UUID |
+| `id` | UUID |
+| `isEphemeral` | Boolean |
+| `name` | String |
+| `ownerId` | UUID |
+| `parentId` | UUID |
+| `personaId` | UUID |
+| `profilePicture` | Image |
+| `profilePictureUrl` | String |
+| `profilePictureVersions` | FileVersion |
+| `status` | String |
+| `systemPrompt` | String |
+| `updatedAt` | Datetime |
+
+**Required create fields:** `entityId`, `name`
+**Optional create fields (backend defaults):** `config`, `isEphemeral`, `ownerId`, `parentId`, `personaId`, `profilePicture`, `status`, `systemPrompt`
+
+### `org-agent-event`
+
+CRUD operations for OrgAgentEvent records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentEvent records |
+| `find-first` | Find first matching orgAgentEvent record |
+| `get` | Get a orgAgentEvent by id |
+| `create` | Create a new orgAgentEvent |
+| `update` | Update an existing orgAgentEvent |
+| `delete` | Delete a orgAgentEvent |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `appendKey` | String |
+| `createdAt` | Datetime |
+| `entityId` | UUID |
+| `entry` | JSON |
+| `id` | UUID |
+| `recordedAt` | Datetime |
+| `runId` | UUID |
+| `seq` | Int |
+| `transcriptFormat` | String |
+| `transcriptVersion` | Int |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `actorId`, `entityId`, `entry`, `recordedAt`, `runId`, `seq`, `transcriptVersion`, `visibility`
+**Optional create fields (backend defaults):** `appendKey`, `transcriptFormat`
+
+### `org-agent-message`
+
+CRUD operations for OrgAgentMessage records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentMessage records |
+| `find-first` | Find first matching orgAgentMessage record |
+| `get` | Get a orgAgentMessage by id |
+| `create` | Create a new orgAgentMessage |
+| `update` | Update an existing orgAgentMessage |
+| `delete` | Delete a orgAgentMessage |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `agentId` | UUID |
+| `authorRole` | String |
+| `createdAt` | Datetime |
+| `deliveredRunId` | UUID |
+| `entityId` | UUID |
+| `id` | UUID |
+| `kind` | String |
+| `model` | String |
+| `parts` | JSON |
+| `threadId` | UUID |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `authorRole`, `entityId`, `threadId`, `visibility`
+**Optional create fields (backend defaults):** `actorId`, `agentId`, `deliveredRunId`, `kind`, `model`, `parts`
+
+### `org-agent-persona`
+
+CRUD operations for OrgAgentPersona records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentPersona records |
+| `find-first` | Find first matching orgAgentPersona record |
+| `get` | Get a orgAgentPersona by id |
+| `create` | Create a new orgAgentPersona |
+| `update` | Update an existing orgAgentPersona |
+| `delete` | Delete a orgAgentPersona |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `config` | JSON |
+| `createdAt` | Datetime |
+| `createdBy` | UUID |
+| `createdByPrincipal` | UUID |
+| `description` | String |
+| `entityId` | UUID |
+| `id` | UUID |
+| `isActive` | Boolean |
+| `name` | String |
+| `profilePicture` | Image |
+| `profilePictureUrl` | String |
+| `profilePictureVersions` | FileVersion |
+| `resources` | String |
+| `slug` | String |
+| `systemPrompt` | String |
+| `updatedAt` | Datetime |
+| `updatedBy` | UUID |
+| `updatedByPrincipal` | UUID |
+
+**Required create fields:** `entityId`, `name`, `slug`
+**Optional create fields (backend defaults):** `config`, `createdBy`, `createdByPrincipal`, `description`, `isActive`, `profilePicture`, `resources`, `systemPrompt`, `updatedBy`, `updatedByPrincipal`
+
+### `org-agent-plan`
+
+CRUD operations for OrgAgentPlan records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentPlan records |
+| `find-first` | Find first matching orgAgentPlan record |
+| `get` | Get a orgAgentPlan by id |
+| `create` | Create a new orgAgentPlan |
+| `update` | Update an existing orgAgentPlan |
+| `delete` | Delete a orgAgentPlan |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `createdAt` | Datetime |
+| `description` | String |
+| `entityId` | UUID |
+| `id` | UUID |
+| `ownerId` | UUID |
+| `status` | String |
+| `threadId` | UUID |
+| `title` | String |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `entityId`, `threadId`, `title`, `visibility`
+**Optional create fields (backend defaults):** `description`, `ownerId`, `status`
+
+### `org-agent-prompt`
+
+CRUD operations for OrgAgentPrompt records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentPrompt records |
+| `find-first` | Find first matching orgAgentPrompt record |
+| `get` | Get a orgAgentPrompt by id |
+| `create` | Create a new orgAgentPrompt |
+| `update` | Update an existing orgAgentPrompt |
+| `delete` | Delete a orgAgentPrompt |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `content` | String |
+| `createdAt` | Datetime |
+| `createdBy` | UUID |
+| `createdByPrincipal` | UUID |
+| `description` | String |
+| `entityId` | UUID |
+| `id` | UUID |
+| `isDefault` | Boolean |
+| `metadata` | JSON |
+| `name` | String |
+| `updatedAt` | Datetime |
+| `updatedBy` | UUID |
+| `updatedByPrincipal` | UUID |
+
+**Required create fields:** `content`, `entityId`, `name`
+**Optional create fields (backend defaults):** `createdBy`, `createdByPrincipal`, `description`, `isDefault`, `metadata`, `updatedBy`, `updatedByPrincipal`
+
+### `org-agent-resource-chunk`
+
+CRUD operations for OrgAgentResourceChunk records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentResourceChunk records |
+| `find-first` | Find first matching orgAgentResourceChunk record |
+| `search <query>` | Search orgAgentResourceChunk records |
+| `get` | Get a orgAgentResourceChunk by id |
+| `create` | Create a new orgAgentResourceChunk |
+| `update` | Update an existing orgAgentResourceChunk |
+| `delete` | Delete a orgAgentResourceChunk |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `body` | String |
+| `chunkIndex` | Int |
+| `createdAt` | Datetime |
+| `embedding` | Vector |
+| `embeddingVectorDistance` | Float |
+| `entityId` | UUID |
+| `id` | UUID |
+| `langCode` | String |
+| `metadata` | JSON |
+| `orgAgentResourceId` | UUID |
+| `searchScore` | Float |
+| `updatedAt` | Datetime |
+
+**Required create fields:** `body`, `orgAgentResourceId`
+**Optional create fields (backend defaults):** `chunkIndex`, `embedding`, `entityId`, `langCode`, `metadata`
+> **pgvector embedding fields:** `embedding`
+> High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
+
+> **Unified Search API fields:** `searchScore`
+> Fields provided by the Unified Search plugin. Includes full-text search (tsvector/BM25), trigram similarity scores, and the combined searchScore. Computed fields are read-only and cannot be set in create/update operations.
+
+**Search Examples:**
+
+*Vector similarity search via `embedding` (manual vector):*
+```bash
+# Pass a pre-computed vector array via dot-notation
+csdk org-agent-resource-chunk list --where.embedding.vector '[0.1,0.2,0.3]' --where.embedding.distance 1.0 --select body,embeddingVectorDistance
+```
+
+*Vector semantic search via `embedding` with --auto-embed:*
+```bash
+# --auto-embed converts text to vectors using the configured embedder (e.g. Ollama nomic-embed-text)
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource-chunk search "semantic query" --auto-embed --select body,embeddingVectorDistance
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource-chunk list --where.embedding.vector "semantic query" --auto-embed --select body,embeddingVectorDistance
+```
+
+*Create/update with auto-embedded `embedding` via --auto-embed:*
+```bash
+# --auto-embed on create/update converts text strings in vector fields to embeddings before saving
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource-chunk create --embedding "text to embed" --auto-embed
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource-chunk update --embedding "new text to embed" --auto-embed
+```
+
+*Search with pagination and field projection:*
+```bash
+csdk org-agent-resource-chunk list --where.unifiedSearch "query" --limit 10 --select id,body,searchScore
+csdk org-agent-resource-chunk search "query" --limit 10 --select id,body,searchScore
+```
+
+
+### `org-agent-resource`
+
+CRUD operations for OrgAgentResource records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentResource records |
+| `find-first` | Find first matching orgAgentResource record |
+| `search <query>` | Search orgAgentResource records |
+| `get` | Get a orgAgentResource by id |
+| `create` | Create a new orgAgentResource |
+| `update` | Update an existing orgAgentResource |
+| `delete` | Delete a orgAgentResource |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `archivedAt` | Datetime |
+| `body` | String |
+| `bodyTrgmSimilarity` | Float |
+| `createdAt` | Datetime |
+| `createdBy` | UUID |
+| `createdByPrincipal` | UUID |
+| `description` | String |
+| `descriptionTrgmSimilarity` | Float |
+| `embedding` | Vector |
+| `embeddingModel` | String |
+| `embeddingModelTrgmSimilarity` | Float |
+| `embeddingUpdatedAt` | Datetime |
+| `embeddingVectorDistance` | Float |
+| `entityId` | UUID |
+| `id` | UUID |
+| `isActive` | Boolean |
+| `isArchived` | Boolean |
+| `keywords` | String |
+| `kind` | String |
+| `kindTrgmSimilarity` | Float |
+| `metadata` | JSON |
+| `search` | FullText |
+| `searchScore` | Float |
+| `searchTsvRank` | Float |
+| `slug` | String |
+| `title` | String |
+| `titleTrgmSimilarity` | Float |
+| `updatedAt` | Datetime |
+| `updatedBy` | UUID |
+| `updatedByPrincipal` | UUID |
+
+**Required create fields:** `body`, `entityId`, `slug`, `title`
+**Optional create fields (backend defaults):** `archivedAt`, `createdBy`, `createdByPrincipal`, `description`, `embedding`, `isActive`, `isArchived`, `keywords`, `kind`, `metadata`, `updatedBy`, `updatedByPrincipal`
+> **pgvector embedding fields:** `embedding`
+> High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
+
+> **Unified Search API fields:** `bodyTrgmSimilarity`, `descriptionTrgmSimilarity`, `embeddingModelTrgmSimilarity`, `kindTrgmSimilarity`, `search`, `searchScore`, `searchTsvRank`, `titleTrgmSimilarity`
+> Fields provided by the Unified Search plugin. Includes full-text search (tsvector/BM25), trigram similarity scores, and the combined searchScore. Computed fields are read-only and cannot be set in create/update operations.
+
+**Search Examples:**
+
+*Vector similarity search via `embedding` (manual vector):*
+```bash
+# Pass a pre-computed vector array via dot-notation
+csdk org-agent-resource list --where.embedding.vector '[0.1,0.2,0.3]' --where.embedding.distance 1.0 --select title,embeddingVectorDistance
+```
+
+*Vector semantic search via `embedding` with --auto-embed:*
+```bash
+# --auto-embed converts text to vectors using the configured embedder (e.g. Ollama nomic-embed-text)
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource search "semantic query" --auto-embed --select title,embeddingVectorDistance
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource list --where.embedding.vector "semantic query" --auto-embed --select title,embeddingVectorDistance
+```
+
+*Create/update with auto-embedded `embedding` via --auto-embed:*
+```bash
+# --auto-embed on create/update converts text strings in vector fields to embeddings before saving
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource create --embedding "text to embed" --auto-embed
+EMBEDDER_PROVIDER=ollama csdk org-agent-resource update --embedding "new text to embed" --auto-embed
+```
+
+*Fuzzy search via trigram similarity (`trgmBody`):*
+```bash
+csdk org-agent-resource list --where.trgmBody.value "approximate query" --where.trgmBody.threshold 0.3 --select title,bodyTrgmSimilarity
+```
+
+*Fuzzy search via trigram similarity (`trgmDescription`):*
+```bash
+csdk org-agent-resource list --where.trgmDescription.value "approximate query" --where.trgmDescription.threshold 0.3 --select title,descriptionTrgmSimilarity
+```
+
+*Fuzzy search via trigram similarity (`trgmEmbeddingModel`):*
+```bash
+csdk org-agent-resource list --where.trgmEmbeddingModel.value "approximate query" --where.trgmEmbeddingModel.threshold 0.3 --select title,embeddingModelTrgmSimilarity
+```
+
+*Fuzzy search via trigram similarity (`trgmKind`):*
+```bash
+csdk org-agent-resource list --where.trgmKind.value "approximate query" --where.trgmKind.threshold 0.3 --select title,kindTrgmSimilarity
+```
+
+*Full-text search via tsvector (`search`):*
+```bash
+csdk org-agent-resource list --where.search "search query" --select title,searchTsvRank
+```
+
+*Fuzzy search via trigram similarity (`trgmTitle`):*
+```bash
+csdk org-agent-resource list --where.trgmTitle.value "approximate query" --where.trgmTitle.threshold 0.3 --select title,titleTrgmSimilarity
+```
+
+*Composite search (unifiedSearch dispatches to all text adapters):*
+```bash
+csdk org-agent-resource list --where.unifiedSearch "search query" --select title,bodyTrgmSimilarity,descriptionTrgmSimilarity,embeddingModelTrgmSimilarity,kindTrgmSimilarity,searchTsvRank,searchScore,titleTrgmSimilarity
+```
+
+*Search with pagination and field projection:*
+```bash
+csdk org-agent-resource list --where.unifiedSearch "query" --limit 10 --select id,title,searchScore
+csdk org-agent-resource search "query" --limit 10 --select id,title,searchScore
+```
+
+
+### `org-agent-run`
+
+CRUD operations for OrgAgentRun records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentRun records |
+| `find-first` | Find first matching orgAgentRun record |
+| `get` | Get a orgAgentRun by id |
+| `create` | Create a new orgAgentRun |
+| `update` | Update an existing orgAgentRun |
+| `delete` | Delete a orgAgentRun |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `artifacts` | JSON |
+| `attempt` | Int |
+| `baseCommit` | String |
+| `branch` | String |
+| `createdAt` | Datetime |
+| `deadlineAt` | Datetime |
+| `entityId` | UUID |
+| `error` | String |
+| `executionId` | UUID |
+| `finishedAt` | Datetime |
+| `headCommit` | String |
+| `id` | UUID |
+| `lastEventSeq` | Int |
+| `parentRunId` | UUID |
+| `placement` | String |
+| `principalId` | UUID |
+| `repoUrl` | String |
+| `startedAt` | Datetime |
+| `status` | String |
+| `threadId` | UUID |
+| `tokenUsage` | JSON |
+| `totalCost` | BigFloat |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `entityId`, `threadId`, `visibility`
+**Optional create fields (backend defaults):** `actorId`, `artifacts`, `attempt`, `baseCommit`, `branch`, `deadlineAt`, `error`, `executionId`, `finishedAt`, `headCommit`, `lastEventSeq`, `parentRunId`, `placement`, `principalId`, `repoUrl`, `startedAt`, `status`, `tokenUsage`, `totalCost`
+
+### `org-agent-run-workspace`
+
+CRUD operations for OrgAgentRunWorkspace records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentRunWorkspace records |
+| `find-first` | Find first matching orgAgentRunWorkspace record |
+| `get` | Get a orgAgentRunWorkspace by id |
+| `create` | Create a new orgAgentRunWorkspace |
+| `update` | Update an existing orgAgentRunWorkspace |
+| `delete` | Delete a orgAgentRunWorkspace |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `artifacts` | JSON |
+| `baseBranch` | String |
+| `baseCommit` | String |
+| `branch` | String |
+| `clonedAt` | Datetime |
+| `createdAt` | Datetime |
+| `entityId` | UUID |
+| `headCommit` | String |
+| `id` | UUID |
+| `lastUsedAt` | Datetime |
+| `ordinal` | Int |
+| `provider` | String |
+| `publication` | String |
+| `repo` | String |
+| `runId` | UUID |
+| `state` | String |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `actorId`, `baseBranch`, `branch`, `entityId`, `provider`, `repo`, `runId`, `visibility`
+**Optional create fields (backend defaults):** `artifacts`, `baseCommit`, `clonedAt`, `headCommit`, `lastUsedAt`, `ordinal`, `publication`, `state`
+
+### `org-agent-task`
+
+CRUD operations for OrgAgentTask records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentTask records |
+| `find-first` | Find first matching orgAgentTask record |
+| `get` | Get a orgAgentTask by id |
+| `create` | Create a new orgAgentTask |
+| `update` | Update an existing orgAgentTask |
+| `delete` | Delete a orgAgentTask |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `actorId` | UUID |
+| `approvalFeedback` | String |
+| `approvalStatus` | String |
+| `approvedAt` | Datetime |
+| `approvedBy` | UUID |
+| `createdAt` | Datetime |
+| `description` | String |
+| `entityId` | UUID |
+| `error` | String |
+| `id` | UUID |
+| `orderIndex` | Int |
+| `planId` | UUID |
+| `requiresApproval` | Boolean |
+| `source` | String |
+| `status` | String |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `description`, `entityId`, `planId`, `visibility`
+**Optional create fields (backend defaults):** `actorId`, `approvalFeedback`, `approvalStatus`, `approvedAt`, `approvedBy`, `error`, `orderIndex`, `requiresApproval`, `source`, `status`
+
+### `org-agent-thread`
+
+CRUD operations for OrgAgentThread records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgAgentThread records |
+| `find-first` | Find first matching orgAgentThread record |
+| `get` | Get a orgAgentThread by id |
+| `create` | Create a new orgAgentThread |
+| `update` | Update an existing orgAgentThread |
+| `delete` | Delete a orgAgentThread |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `agentId` | UUID |
+| `archivedAt` | Datetime |
+| `createdAt` | Datetime |
+| `entityId` | UUID |
+| `id` | UUID |
+| `isArchived` | Boolean |
+| `mode` | String |
+| `model` | String |
+| `ownerId` | UUID |
+| `parentThreadId` | UUID |
+| `permissionMode` | String |
+| `promptTemplateId` | UUID |
+| `refs` | JSON |
+| `status` | String |
+| `systemPrompt` | String |
+| `tags` | String |
+| `thinkingLevel` | String |
+| `title` | String |
+| `updatedAt` | Datetime |
+| `visibility` | String |
+
+**Required create fields:** `entityId`
+**Optional create fields (backend defaults):** `agentId`, `archivedAt`, `isArchived`, `mode`, `model`, `ownerId`, `parentThreadId`, `permissionMode`, `promptTemplateId`, `refs`, `status`, `systemPrompt`, `tags`, `thinkingLevel`, `title`, `visibility`
 
 ### `platform-agent`
 
@@ -678,12 +1305,15 @@ CRUD operations for PlatformAgent records.
 | `ownerId` | UUID |
 | `parentId` | UUID |
 | `personaId` | UUID |
+| `profilePicture` | Image |
+| `profilePictureUrl` | String |
+| `profilePictureVersions` | FileVersion |
 | `status` | String |
 | `systemPrompt` | String |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`
-**Optional create fields (backend defaults):** `config`, `isEphemeral`, `ownerId`, `parentId`, `personaId`, `status`, `systemPrompt`
+**Optional create fields (backend defaults):** `config`, `isEphemeral`, `ownerId`, `parentId`, `personaId`, `profilePicture`, `status`, `systemPrompt`
 
 ### `platform-agent-event`
 
@@ -703,6 +1333,7 @@ CRUD operations for PlatformAgentEvent records.
 | Field | Type |
 |-------|------|
 | `actorId` | UUID |
+| `appendKey` | String |
 | `createdAt` | Datetime |
 | `entry` | JSON |
 | `id` | UUID |
@@ -715,7 +1346,7 @@ CRUD operations for PlatformAgentEvent records.
 | `visibility` | String |
 
 **Required create fields:** `actorId`, `entry`, `recordedAt`, `runId`, `seq`, `transcriptVersion`, `visibility`
-**Optional create fields (backend defaults):** `transcriptFormat`
+**Optional create fields (backend defaults):** `appendKey`, `transcriptFormat`
 
 ### `platform-agent-message`
 
@@ -736,6 +1367,9 @@ CRUD operations for PlatformAgentMessage records.
 |-------|------|
 | `actorId` | UUID |
 | `agentId` | UUID |
+| `attachments` | Upload |
+| `attachmentsUrl` | String |
+| `attachmentsVersions` | FileVersion |
 | `authorRole` | String |
 | `createdAt` | Datetime |
 | `deliveredRunId` | UUID |
@@ -748,7 +1382,7 @@ CRUD operations for PlatformAgentMessage records.
 | `visibility` | String |
 
 **Required create fields:** `authorRole`, `threadId`, `visibility`
-**Optional create fields (backend defaults):** `actorId`, `agentId`, `deliveredRunId`, `kind`, `model`, `parts`
+**Optional create fields (backend defaults):** `actorId`, `agentId`, `attachments`, `deliveredRunId`, `kind`, `model`, `parts`
 
 ### `platform-agent-persona`
 
@@ -775,6 +1409,9 @@ CRUD operations for PlatformAgentPersona records.
 | `id` | UUID |
 | `isActive` | Boolean |
 | `name` | String |
+| `profilePicture` | Image |
+| `profilePictureUrl` | String |
+| `profilePictureVersions` | FileVersion |
 | `resources` | String |
 | `slug` | String |
 | `systemPrompt` | String |
@@ -783,7 +1420,7 @@ CRUD operations for PlatformAgentPersona records.
 | `updatedByPrincipal` | UUID |
 
 **Required create fields:** `name`, `slug`
-**Optional create fields (backend defaults):** `config`, `createdBy`, `createdByPrincipal`, `description`, `isActive`, `resources`, `systemPrompt`, `updatedBy`, `updatedByPrincipal`
+**Optional create fields (backend defaults):** `config`, `createdBy`, `createdByPrincipal`, `description`, `isActive`, `profilePicture`, `resources`, `systemPrompt`, `updatedBy`, `updatedByPrincipal`
 
 ### `platform-agent-plan`
 
@@ -872,13 +1509,14 @@ CRUD operations for PlatformAgentResourceChunk records.
 | `embedding` | Vector |
 | `embeddingVectorDistance` | Float |
 | `id` | UUID |
+| `langCode` | String |
 | `metadata` | JSON |
 | `platformAgentResourceId` | UUID |
 | `searchScore` | Float |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `body`, `platformAgentResourceId`
-**Optional create fields (backend defaults):** `chunkIndex`, `embedding`, `metadata`
+**Optional create fields (backend defaults):** `chunkIndex`, `embedding`, `langCode`, `metadata`
 > **pgvector embedding fields:** `embedding`
 > High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
@@ -1186,17 +1824,88 @@ CRUD operations for PlatformAgentThread records.
 | `model` | String |
 | `ownerId` | UUID |
 | `parentThreadId` | UUID |
+| `permissionMode` | String |
 | `promptTemplateId` | UUID |
+| `refs` | JSON |
 | `status` | String |
 | `systemPrompt` | String |
 | `tags` | String |
+| `thinkingLevel` | String |
 | `title` | String |
 | `updatedAt` | Datetime |
 | `visibility` | String |
 
-**Optional create fields (backend defaults):** `agentId`, `agentMode`, `archivedAt`, `isArchived`, `machineId`, `mode`, `model`, `ownerId`, `parentThreadId`, `promptTemplateId`, `status`, `systemPrompt`, `tags`, `title`, `visibility`
+**Optional create fields (backend defaults):** `agentId`, `agentMode`, `archivedAt`, `isArchived`, `machineId`, `mode`, `model`, `ownerId`, `parentThreadId`, `permissionMode`, `promptTemplateId`, `refs`, `status`, `systemPrompt`, `tags`, `thinkingLevel`, `title`, `visibility`
 
 ## Custom Operations
+
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
+
+### `agent-event-append`
+
+agentEventAppend
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.events` | JSON |
+  | `--input.targetRunId` | UUID |
+
+### `org-agent-event-append`
+
+orgAgentEventAppend
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.events` | JSON |
+  | `--input.targetRunId` | UUID |
+
+### `platform-agent-event-append`
+
+platformAgentEventAppend
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.events` | JSON |
+  | `--input.targetRunId` | UUID |
 
 ### `provision-bucket`
 

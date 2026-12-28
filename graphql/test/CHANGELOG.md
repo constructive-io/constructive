@@ -3,6 +3,64 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.31.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.31.0...@constructive-io/graphql-test@5.31.1) (2026-12-27)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+# [5.31.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.30.1...@constructive-io/graphql-test@5.31.0) (2026-12-26)
+
+### Features
+
+- **graphile:** move site uploads to storage, reserve config path, add _meta.apis ([#2293](https://github.com/constructive-io/constructive/issues/2293)) ([d088c76](https://github.com/constructive-io/constructive/commit/d088c76a42d03dad118d9800828c1d1a6ff3f3b0))
+
+## [5.30.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.30.0...@constructive-io/graphql-test@5.30.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+# [5.30.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.29.2...@constructive-io/graphql-test@5.30.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+## [5.29.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.29.1...@constructive-io/graphql-test@5.29.2) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+## [5.29.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.29.0...@constructive-io/graphql-test@5.29.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+# [5.29.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.28.1...@constructive-io/graphql-test@5.29.0) (2026-12-24)
+
+### Features
+
+- **graphile:** file.artifact(kind) field and artifactId on ragQuery sources ([#2245](https://github.com/constructive-io/constructive/issues/2245)) ([9e91f16](https://github.com/constructive-io/constructive/commit/9e91f16c42a72261368882d5aad2f3862624c408))
+
+## [5.28.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.28.0...@constructive-io/graphql-test@5.28.1) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+# [5.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.27.6...@constructive-io/graphql-test@5.28.0) (2026-12-23)
+
+### Features
+
+- **llm:** enable RAG in ConstructivePreset and route agentic router via AGENTIC_SERVER_URL ([#2242](https://github.com/constructive-io/constructive/issues/2242)) ([5303def](https://github.com/constructive-io/constructive/commit/5303deff06b8d3824b4b1d9131718fbff54ae7db))
+
+## [5.27.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.27.5...@constructive-io/graphql-test@5.27.6) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+## [5.27.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.27.4...@constructive-io/graphql-test@5.27.5) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+## [5.27.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.27.3...@constructive-io/graphql-test@5.27.4) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
+## [5.27.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.27.2...@constructive-io/graphql-test@5.27.3) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/graphql-test
+
 ## [5.27.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-test@5.27.1...@constructive-io/graphql-test@5.27.2) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/graphql-test

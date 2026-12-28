@@ -205,9 +205,8 @@ interface EntityConnectionMaps {
 /**
  * Infer entity <-> connection mappings from schema types.
  *
- * Prefer deriving entity names from the `nodes` field of connection types.
- * This is robust across v4/v5 naming variations (e.g. `UsersConnection` and
- * `UserConnection`).
+ * Prefer the `nodes` field, which identifies the entity independently of the
+ * connection type's name.
  */
 function buildEntityConnectionMaps(
   types: IntrospectionType[],

@@ -1233,6 +1233,18 @@ export interface UploadPlatformFileBulkInput {
   /** Which default bucket to resolve when bucketKey is omitted. Ignored when bucketKey is given. */
   isPublic?: boolean;
 }
+export interface UploadPlatformSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadPlatformSiteFileInput[];
+  siteId: string;
+}
+export interface UploadSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadSiteFileInput[];
+  siteId: string;
+}
 /** A filter to be used against many `Bucket` object types. All fields are combined with a logical ‘and.’ */
 export interface BucketToManyBucketFilter {
   /** Filters to entities where every related entity matches. */
@@ -1490,6 +1502,22 @@ export interface UploadPlatformFileBulkFileInput {
   /** Custom logical key (only when bucket has allow_custom_keys=true) */
   key?: string;
   /** File size in bytes */
+  size: number;
+}
+export interface UploadPlatformSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
+export interface UploadSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
   size: number;
 }
 /** A filter to be used against `Bucket` object types. All fields are combined with a logical ‘and.’ */
@@ -1822,7 +1850,6 @@ export interface DatetimeFilter {
   /** Not included in the specified list. */
   notIn?: string[];
 }
-/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
 export interface StringFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
   distinctFrom?: string;
@@ -2032,6 +2059,23 @@ export interface UploadPlatformFileBulkPayload {
 export type UploadPlatformFileBulkPayloadSelect = {
   files?: {
     select: UploadPlatformFileBulkFilePayloadSelect;
+  };
+};
+export interface PlatformSiteFileUploadPayload {
+  files?: PlatformSiteFileUploadResult[] | null;
+}
+export type PlatformSiteFileUploadPayloadSelect = {
+  files?: {
+    select: PlatformSiteFileUploadResultSelect;
+  };
+};
+/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
+export interface SiteFileUploadPayload {
+  files?: SiteFileUploadResult[] | null;
+}
+export type SiteFileUploadPayloadSelect = {
+  files?: {
+    select: SiteFileUploadResultSelect;
   };
 };
 export interface CreateBucketPayload {
@@ -2264,6 +2308,54 @@ export type UploadPlatformFileBulkFilePayloadSelect = {
   file?: boolean;
   fileId?: boolean;
   key?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface PlatformSiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type PlatformSiteFileUploadResultSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  pending?: boolean;
+  uploadHeaders?: boolean;
+  uploadUrl?: boolean;
+};
+export interface SiteFileUploadResult {
+  deduplicated: boolean;
+  expiresAt?: string | null;
+  /** The projection document for the created file. */
+  file?: Record<string, unknown> | null;
+  fileId?: string | null;
+  key?: string | null;
+  logicalKey: string;
+  pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
+  uploadHeaders?: Record<string, unknown> | null;
+  uploadUrl?: string | null;
+}
+export type SiteFileUploadResultSelect = {
+  deduplicated?: boolean;
+  expiresAt?: boolean;
+  file?: boolean;
+  fileId?: boolean;
+  key?: boolean;
+  logicalKey?: boolean;
+  pending?: boolean;
   uploadHeaders?: boolean;
   uploadUrl?: boolean;
 };

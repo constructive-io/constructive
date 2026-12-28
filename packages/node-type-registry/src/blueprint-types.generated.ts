@@ -72,28 +72,37 @@ export interface CheckOneOfParams {
   /* Array of allowed values for the column */
   values: string[];
 }
-/** Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row, proven through a link table that carries the owner (owner_scope, owner_key) — typically a catalog projection that must never be referenced structurally. Creates one BEFORE INSERT OR UPDATE trigger enforcing the declared arity over the pointers and requiring every pointer that is set to resolve to a same-owner row, so it covers belongs-to / has-one / has-many (key on the row being written) and has-and-belongs-to-many (both keys on the junction row, arity all). Visibility/publication flags are never an authorization input. */
+/** Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row (and optionally satisfying target-row conditions). Supports two proof modes: "catalog" (default), proving ownership through a link table carrying (owner_scope, owner_key), and "direct", proving ownership and target conditions directly against the target table (e.g. metaschema_public.* catalog pointers or cross-tier tables) via BEFORE INSERT and BEFORE UPDATE (WHEN DISTINCT) triggers. */
 export interface CheckOwnedRelationParams {
-  /* Schema holding the link tables the ownership is proven through */
-  link_schema_name: string;
-  /* Scope that owns the referencing rows; matched against the link row's owner_scope (e.g. database, platform) */
-  owner_scope: string;
-  /* Column on the referencing table carrying its scope key, matched against the link row's owner_key. NULL for a global scope, whose owner key is NULL by construction */
+  /* How pointer admissibility is proven: "catalog" (default) resolves through a registered link table; "direct" queries the target table directly with optional scope-key equality and target_conditions */
+  proof_mode?: 'catalog' | 'direct';
+  /* Schema holding the link tables the ownership is proven through (required in catalog mode) */
+  link_schema_name?: string;
+  /* Scope that owns the referencing rows; matched against the link row's owner_scope in catalog mode (e.g. database, platform) */
+  owner_scope?: string;
+  /* Column on the referencing table carrying its scope key, matched against the link row's owner_key (catalog mode) or target_scope_field_name (direct mode). NULL for a global scope */
   owner_key_field_name?: string;
-  /* Typed pointer columns to guard, each resolved through its own link table */
+  /* Direct mode only: when true, jwt_public.current_role_type() = 'system' bypasses the guard (e.g. internal provisioning linking private schemas) */
+  allow_system?: boolean;
+  /* Typed pointer columns to guard, each resolved through its link table (catalog mode) or target table (direct mode) */
   pointers: {
     /* Pointer column on the referencing table */field_name: string;
-    /* Link table in link_schema_name whose ids this column points at */link_table_name: string;
-    /* Optional link column additionally restricted regardless of ownership (e.g. a bucket type) */target_type_field_name?: string;
-    /* Value target_type_field_name must equal */target_type_value?: string;
-    /* Admit the same database's global-scope rows (app/platform, ownerless by construction) for this column, for pointers whose legal target set is a scope hierarchy within one database */allow_owner_tier?: boolean;
-    /* Admit rows owned by any frame on the referencing row's own scope-frame chain (its own scopes, then the platform database's chain) for this column, for pointers naming a definition published UP the hierarchy — the shared platform function image a tenant route targets. Ancestry only: a peer or another keyed owner is on no chain. Requires owner_key_field_name */allow_frame_chain?: boolean;
+    /* Catalog mode: link table in link_schema_name whose ids this column points at */link_table_name?: string;
+    /* Catalog mode: optional link column additionally restricted regardless of ownership (e.g. a bucket type) */target_type_field_name?: string;
+    /* Catalog mode: value target_type_field_name must equal */target_type_value?: string;
+    /* Catalog mode: admit the same database's global-scope rows (app/platform, ownerless by construction) for this column */allow_owner_tier?: boolean;
+    /* Catalog mode: admit rows owned by any frame on the referencing row's own scope-frame chain. Requires owner_key_field_name */allow_frame_chain?: boolean;
+    /* Direct mode: schema of the target table (e.g. metaschema_public or a registered schema) */target_schema_name?: string;
+    /* Direct mode: name of the target table (e.g. schema, table, function, field, or a registered table) */target_table_name?: string;
+    /* Direct mode: key column on the target table matched against NEW.<field_name> (default: id) */target_key_field_name?: string;
+    /* Direct mode: optional scope column on the target table matched against NEW.<owner_key_field_name> (requires owner_key_field_name) */target_scope_field_name?: string;
+    /* Direct mode: optional condition tree over the target row (alias t), compiled via build_condition_expr (e.g. [{"field":"is_public","op":"=","value":true},{"field":"api_exposure","op":"=","value":"exposable"}]) */target_conditions?: any;
   }[];
   /* How many pointers a row must set: exactly_one for a polymorphic target (route → api OR site OR bucket), all for a junction/join row of a has-and-belongs-to-many relation (and for a mandatory belongs-to), any for optional pointers that are only checked when set */
   arity?: 'exactly_one' | 'all' | 'any';
   /* Error code raised when the arity rule over the pointers is violated */
   required_error?: string;
-  /* Error code raised when the target is not owned by the referencing row owner */
+  /* Error code raised when the target is not owned by the referencing row owner or fails target_conditions */
   denied_error?: string;
   /* Schema the guard trigger function is created in; defaults to the table schema */
   trigger_function_schema?: string;
@@ -199,10 +208,12 @@ export interface DataEntityMembershipParams {
   entity_field_name?: string;
   /* If true, also adds a UUID primary key column with auto-generation */
   include_id?: boolean;
-  /* If true, adds a foreign key constraint from entity_id to the users table */
+  /* If true, adds a foreign key constraint from entity_id to the entity type's table: the users table, or the table of the type named by entity_type. A column that already has a foreign key keeps it. */
   include_user_fk?: boolean;
   /* If true, creates a B-tree index on the entity column */
   create_index?: boolean;
+  /* Membership scope of a provisioned entity type (e.g. 'data_room') whose own table the entity column references. Omit for scopes whose entities are users (e.g. 'org'). */
+  entity_type?: string;
 }
 /** Registers an existing upload, image or attachment column as a managed reference to a files row: it records which storage module the file lives in and which bucket an upload resolves to, and the backend generates the sync trigger and the GC index from that. The column must be declared in fields[] first; the node creates no column. */
 export interface DataFileRefParams {
@@ -910,7 +921,7 @@ export interface SearchVectorParams {
   };
   /* Column names that feed the embedding. Used by stale trigger to detect content changes. */
   source_fields?: string[];
-  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -990,6 +1001,37 @@ export interface JobTriggerParams {
  * ===========================================================================
  */
 ;
+/** Produces one kind of machine-made artifact (card, description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded' (or when its card artifact turns ready with a matching family), and generates the lane-guarded writers the task calls back. */
+export interface ProcessArtifactParams {
+  /* Kind of artifact this lane produces. Platform kinds are card (what the file is; written for every file), description, ocr, transcript, text, table_schema and summary; any other lowercase identifier is a tenant-defined kind. */
+  kind: string;
+  /* Task identifier of the function that produces the artifact (namespace:name). Must resolve through the function registry for this database at provisioning time. */
+  task_identifier: string;
+  /* Model identifier the task should use. When omitted the task falls back to the tenant's config, then the platform's; with none the job fails. */
+  model?: string;
+  /* Model provider name. When omitted the task falls back to runtime config. */
+  provider?: string;
+  /* Optional MIME type LIKE patterns to match. Multiple patterns are OR'd together. When omitted every uploaded file is processed. */
+  mime_patterns?: string[];
+  /* Content families this lane processes, as the file's card artifact reports them (data.family). When given, the lane fires when the card turns ready with one of these families instead of when the file is uploaded, so it needs a card lane on the same files table. Not combined with mime_patterns. */
+  families?: ('text' | 'code' | 'document' | 'office' | 'image' | 'audio' | 'video' | 'tabular' | 'archive' | 'unknown')[];
+  /* Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. */
+  trigger_conditions?: TriggerCondition | TriggerCondition[];
+  /* Column on the files table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger. */
+  entity_field?: string;
+  /* FK lookup configuration for resolving entity_id through a related table. Forwarded to the composed JobTrigger. */
+  entity_lookup?: {
+    /* Name of the related table to look up entity_id from */obj_table: string;
+    /* Schema of the related table (user-facing name, optional) */obj_schema?: string;
+    /* Column on the related table that holds the entity_id */obj_field: string;
+  };
+  /* Job queue name for the task */
+  queue_name?: string;
+  /* Maximum number of retry attempts */
+  max_attempts?: number;
+  /* Job priority (lower = higher priority) */
+  priority?: number;
+}
 /** Creates a chunked-embedding child table for any parent table. Provisions the chunks table with content, chunk_index, embedding vector, metadata, HNSW index, inherited RLS, and optional job trigger for automatic text splitting. Composed internally by ProcessFileEmbedding (enabled by default in extract mode) but can also be used standalone. */
 export interface ProcessChunksParams {
   /* Name of the text content column in the chunks table */
@@ -1006,7 +1048,7 @@ export interface ProcessChunksParams {
   dimensions?: number;
   /* Distance metric for the HNSW index on chunk embeddings */
   metric?: 'cosine' | 'l2' | 'ip';
-  /* Embedding model identifier for per-chunk embeddings. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier for per-chunk embeddings. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -1117,7 +1159,7 @@ export interface ProcessFileEmbeddingParams {
   index_options?: {
     [key: string]: unknown;
   };
-  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small", "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small", "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -1194,7 +1236,7 @@ export interface ProcessImageEmbeddingParams {
   index_options?: {
     [key: string]: unknown;
   };
-  /* Embedding model identifier (e.g. "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to runtime config (llm_module / env vars). */
+  /* Embedding model identifier (e.g. "clip-vit-base-patch32"). Included in the job payload so the worker knows which model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL). */
   embedding_model?: string;
   /* Embedding provider name (e.g. "ollama", "openai"). When null, the worker falls back to runtime config. */
   embedding_provider?: string;
@@ -2270,6 +2312,14 @@ export interface BlueprintAgentConfig {
   has_repository_resources?: boolean;
   /** Whether to provision the agent execution surface: agent_run (one supervised run of a thread — placement, cursor, artifacts), agent_event (that run's append-only transcript, agent session entries stored verbatim, append-only by grant with UNIQUE (run_id, seq)) and agent_run_workspace (the repositories a run works in — zero rows for a chat with no clone, one per repository otherwise, UNIQUE (run_id, repo)). Defaults to false. */
   has_runs?: boolean;
+  /** Whether to add machine placement to agent_thread: a nullable machine_id (the enrolled machine the thread runs on, a plain pointer with no foreign key) and a nullable agent_mode (embedded or cli, allowed only on a thread that has a machine_id). Defaults to false. */
+  has_machine_placement?: boolean;
+  /** Whether to provision agent_thread_participant, the agents that take part in a thread besides its own assistant: one row per thread and agent, added and removed by the thread's owner. Requires has_agents. Defaults to false. */
+  has_participants?: boolean;
+  /** How many times the agents in a new thread may hand a turn to each other before one must answer the user. The owner can change it per thread; 0 turns handoffs off. Read only with has_participants. Defaults to 4. */
+  max_handoffs?: number;
+  /** Whether agents may work across threads: provisions agent_thread_link, two threads of one owner that may message each other, and source_thread_id on agent_message, the thread a message was sent from. A lead agent delegates by writing into a linked thread and reads the result as a message written back into its own. Requires has_agents. Defaults to false. */
+  has_delegation?: boolean;
   /** Resource configuration array. First element configures the agent_resource table: vector dimensions (default 768), chunk_size (default 1000), chunk_strategy (default "paragraph"), chunk_overlap (default 200), embedding_model, embedding_provider, search_indexes (default ["bm25"]). */
   resources?: {
     dimensions?: number;
@@ -2623,6 +2673,9 @@ export type BlueprintNodeObject = {
 } | {
   $type: 'LimitWarningRate';
   data: LimitWarningRateParams;
+} | {
+  $type: 'ProcessArtifact';
+  data: ProcessArtifactParams;
 } | {
   $type: 'ProcessChunks';
   data: ProcessChunksParams;

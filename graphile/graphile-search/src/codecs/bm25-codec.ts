@@ -46,23 +46,6 @@ declare global {
   }
 }
 
-/**
- * @deprecated Not read by graphile-search. Each schema build now reads its own
- * BM25 indexes from `build.input.pgBm25Indexes`. This Map only mirrors the
- * most recent gather in the process (concurrent builds overwrite it) and will
- * be removed in the next major version.
- *
- * Key: "schemaName.tableName.columnName"
- */
-export const bm25IndexStore = new Map<string, Bm25IndexInfo>();
-
-/**
- * @deprecated Not read by graphile-search. Whether the most recent gather in
- * the process found the `bm25` access method (pg_textsearch). Will be removed
- * in the next major version.
- */
-export let bm25ExtensionDetected = false;
-
 const BM25_ACCESS_METHOD = 'bm25';
 
 type IntrospectionResults = Awaited<
@@ -96,18 +79,6 @@ function findBm25Indexes(introspection: Introspection): Map<string, Bm25IndexInf
     }
   }
   return indexes;
-}
-
-/** Refresh the deprecated module-level view in one synchronous step. */
-function updateDeprecatedStore(
-  indexesByService: ReadonlyMap<string, Bm25IndexesByColumn>,
-  extensionDetected: boolean
-): void {
-  bm25IndexStore.clear();
-  for (const indexes of indexesByService.values()) {
-    for (const [key, info] of indexes) bm25IndexStore.set(key, info);
-  }
-  bm25ExtensionDetected = extensionDetected;
 }
 
 export const Bm25CodecPlugin: GraphileConfig.Plugin = {
@@ -166,15 +137,10 @@ export const Bm25CodecPlugin: GraphileConfig.Plugin = {
     async main(output, info) {
       const results = await info.helpers.pgIntrospection.getIntrospection();
       const indexesByService = new Map<string, Bm25IndexesByColumn>();
-      let extensionDetected = false;
       for (const { pgService, introspection } of results) {
         indexesByService.set(pgService.name ?? 'main', findBm25Indexes(introspection));
-        if (introspection.am.some((am) => am.amname === BM25_ACCESS_METHOD)) {
-          extensionDetected = true;
-        }
       }
       output.pgBm25Indexes = indexesByService;
-      updateDeprecatedStore(indexesByService, extensionDetected);
     },
   },
 

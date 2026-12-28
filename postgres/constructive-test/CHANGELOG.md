@@ -3,6 +3,42 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.21.2](https://github.com/constructive-io/constructive/compare/constructive-test@1.21.1...constructive-test@1.21.2) (2026-12-26)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.21.1](https://github.com/constructive-io/constructive/compare/constructive-test@1.21.0...constructive-test@1.21.1) (2026-12-25)
+
+**Note:** Version bump only for package constructive-test
+
+# [1.21.0](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.18...constructive-test@1.21.0) (2026-12-25)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.20.18](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.17...constructive-test@1.20.18) (2026-12-25)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.20.17](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.16...constructive-test@1.20.17) (2026-12-25)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.20.16](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.15...constructive-test@1.20.16) (2026-12-22)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.20.15](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.14...constructive-test@1.20.15) (2026-12-21)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.20.14](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.13...constructive-test@1.20.14) (2026-12-21)
+
+**Note:** Version bump only for package constructive-test
+
+## [1.20.13](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.12...constructive-test@1.20.13) (2026-12-19)
+
+**Note:** Version bump only for package constructive-test
+
 ## [1.20.12](https://github.com/constructive-io/constructive/compare/constructive-test@1.20.11...constructive-test@1.20.12) (2026-12-19)
 
 **Note:** Version bump only for package constructive-test

@@ -6,7 +6,7 @@ export const LimitWarningRate: NodeTypeDefinition = {
   category: 'limit_warning',
   display_name: 'Warning Rate Limit',
   description:
-    'Attaches an AFTER INSERT trigger that checks if the actor\'s current request count in the active sliding window has crossed any warning threshold configured in the limit_warnings table. If a threshold is reached for the first time, enqueues a background job (e.g. email notification). Uses limit_warning_state for one-time dedup per warning/actor pair. Requires both a limits_module with limit_warnings enabled and a rate_limit_meters_module.',
+    'Queues a warning job the first time an actor’s request count in the active sliding window reaches a configured threshold. Each warning is sent at most once per actor. Requires limits_module with warnings enabled and rate_limit_meters_module.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -18,7 +18,7 @@ export const LimitWarningRate: NodeTypeDefinition = {
       scope: {
         type: 'string',
         description:
-          'Membership type prefix that determines which limits_module row to use for warnings and warning_state tables. Resolved dynamically via memberships_module — supports any provisioned type (e.g. "app", "org", "data_room", "channel", "team").',
+          'Membership type whose limits apply. Use any configured type supported by the database.',
         default: 'app',
       },
       entity_field: {
@@ -31,7 +31,7 @@ export const LimitWarningRate: NodeTypeDefinition = {
       entity_lookup: {
         type: 'object',
         description:
-          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. The generator validates all fields against metaschema within the same database_id.',
+          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. All fields must belong to the same database.',
         properties: {
           obj_table: {
             type: 'string',

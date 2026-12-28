@@ -23,7 +23,7 @@ import {
 import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
-import { cleanTable, findMetaTable, META_QUERY, type MetaResponse, type RawField, type RawMetaTable } from './meta';
+import { cleanTable, findMetaTable, loadTenantTables, type RawField, type RawMetaTable, tenantExecutor, TenantGraphqlError } from './meta';
 
 export type RecordsDetails = {
   success: boolean;
@@ -127,15 +127,14 @@ export async function appReady(cwd: string, done: string): Promise<Result<AppRea
   const adapter = statusAdapter(ready.value.dataEndpoint, { Authorization: `Bearer ${session.value.token}` });
   let tables: RawMetaTable[];
   try {
-    const meta = await adapter.execute<MetaResponse>(META_QUERY);
-    if (!meta.ok) {
-      const failure = isSuspended(meta.errors)
+    tables = await loadTenantTables(tenantExecutor(adapter));
+  } catch (err) {
+    if (err instanceof TenantGraphqlError) {
+      const failure = isSuspended(err.errors)
         ? { code: 'database-unavailable' as const, message: `${UNAVAILABLE} No rows were ${done}.` }
-        : failureFromErrors(meta.errors, 'Failed to read schema from the app database');
+        : failureFromErrors(err.errors, 'Failed to read schema from the app database');
       return { kind: 'failed', failure };
     }
-    tables = (meta.data._meta?.tables ?? []).filter((t): t is NonNullable<typeof t> => Boolean(t)) as RawMetaTable[];
-  } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to query the app database schema') };
   }
   return { kind: 'ok', value: { context: ready.value, ...session.value, adapter, tables } };

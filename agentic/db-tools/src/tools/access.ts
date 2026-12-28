@@ -3,12 +3,15 @@
 // says who can or cannot reach a row.
 
 import { type HarnessTool, identifierParam, nearestName, type PlanRule, strictObject, type ToolCallSuggestion, type ToolFailure } from '@agentic-kit/harness';
+import { buildSelect, cleanTable } from '@constructive-io/data';
+import { assertName, getOperationAST, Kind, parse, print } from 'graphql';
 import { allNodeTypes, type BlueprintNode, type BlueprintPolicy, policyNodeTypes } from 'node-type-registry';
 import { z } from 'zod';
 
 import {
   type AccessFinding,
   accessFindings,
+  BUILT_IN_SCOPES,
   checkRule,
   columnGaps,
   dataNodesForPolicies,
@@ -39,7 +42,7 @@ import { failedResult, failureFromError, type FailureMeaning, failureText, noRow
 import { statusAdapter } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
-import { findMetaTable, META_QUERY, type MetaResponse, type RawMetaTable } from '../records/meta';
+import { findMetaTable, loadTenantTables, tenantExecutor } from '../records/meta';
 import { storedName, withPhysicalSchemas, withTableIds } from '../schema-resolve';
 import {
   accessInputOf,
@@ -241,6 +244,35 @@ type SetAccessParams = z.infer<typeof SetAccessZod>;
 /** What one change of a table's access installs; `owns` names what it replaces instead of adding to. */
 export type Provision = { nodes: BlueprintNode[]; policies: BlueprintPolicy[]; grants?: unknown; owns?: Array<'policies' | 'grants'> };
 
+function rowPresenceDocument(table: ReturnType<typeof cleanTable>): string {
+  const document = buildSelect(table, [table], { first: 1, fieldSelection: { select: [] } });
+  const operation = getOperationAST(parse(String(document)));
+  const list = operation?.selectionSet.selections[0];
+  if (list?.kind !== Kind.FIELD) throw new Error('Expected a list document');
+  // Presence needs neither a count nor access to any individual column.
+  return print({
+    ...operation,
+    selectionSet: {
+      kind: Kind.SELECTION_SET,
+      selections: [{
+        ...list,
+        name: { kind: Kind.NAME, value: assertName(table.query.all) },
+        selectionSet: {
+          kind: Kind.SELECTION_SET,
+          selections: [{
+            kind: Kind.FIELD,
+            name: { kind: Kind.NAME, value: 'nodes' },
+            selectionSet: {
+              kind: Kind.SELECTION_SET,
+              selections: [{ kind: Kind.FIELD, name: { kind: Kind.NAME, value: '__typename' } }],
+            },
+          }],
+        },
+      }],
+    },
+  });
+}
+
 /** True when the person signed in to the app sees a row of the table, so it certainly has rows; false when this tool cannot tell. */
 async function rowsSeen(context: ProjectContext, table: string): Promise<boolean> {
   if (!context.dataEndpoint) return false;
@@ -248,11 +280,14 @@ async function rowsSeen(context: ProjectContext, table: string): Promise<boolean
   if (session.kind === 'failed') return false;
   try {
     const adapter = statusAdapter(context.dataEndpoint, { Authorization: `Bearer ${session.value.token}` });
-    const meta = await adapter.execute<MetaResponse>(META_QUERY);
-    const all = meta.ok ? findMetaTable((meta.data._meta?.tables ?? []).filter(Boolean) as RawMetaTable[], table)?.query?.all : undefined;
+    const execute = tenantExecutor(adapter);
+    const meta = findMetaTable(await loadTenantTables(execute), table);
+    const all = meta?.query?.all;
     if (!all) return false;
-    const rows = await adapter.execute<Record<string, { nodes?: unknown[] } | undefined>>(`query DbToolsRowsSeen { ${all}(first: 1) { nodes { __typename } } }`);
-    return rows.ok && (rows.data[all]?.nodes?.length ?? 0) > 0;
+    const rows = await execute<Record<string, { nodes?: unknown[] } | undefined>>(
+      rowPresenceDocument(cleanTable(meta)), { first: 1 },
+    );
+    return (rows[all]?.nodes?.length ?? 0) > 0;
   } catch {
     return false;
   }
@@ -458,34 +493,119 @@ const writesOf = (grants: TableAccessInput['grants'] | undefined): Array<'insert
     (privilege): privilege is 'insert' | 'update' | 'delete' => privilege === 'insert' || privilege === 'update' || privilege === 'delete',
   );
 
+// Whether `policy` is a restrictive AuthzNotReadOnly targeting the same entity field, membership type, and role as `team`.
+const matchesTeamReadOnly = (policy: BlueprintPolicy, team: BlueprintPolicy, role: string): boolean => {
+  if (policy.$type !== 'AuthzNotReadOnly' || policy.permissive !== false) return false;
+  const teamData = (team.data ?? {}) as { entity_field?: unknown; membership_type?: unknown };
+  const data = (policy.data ?? {}) as { entity_field?: unknown; membership_type?: unknown };
+  return (
+    data.entity_field === teamData.entity_field &&
+    Number(data.membership_type) === Number(teamData.membership_type) &&
+    (policy.policy_role ?? 'authenticated') === role
+  );
+};
+
+// Mutation privileges granted by `grants` that no matching restrictive AuthzNotReadOnly in `policies` already covers.
+const uncoveredWrites = (
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+  team: BlueprintPolicy,
+  role = team.policy_role ?? 'authenticated',
+): Array<'insert' | 'update' | 'delete'> => {
+  const covered = new Set(
+    policies
+      .filter((policy) => matchesTeamReadOnly(policy, team, role))
+      .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
+  );
+  return writesOf(grants).filter((privilege) => !covered.has(privilege));
+};
+
+// Mutation privileges granted by `grants` that no restrictive AuthzNotReadOnly in `policies` already covers,
+// matching what `provision_table` Step 7b checks on the backend when deciding which auto-restrictions to skip.
+const backendUncoveredWrites = (
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+): Array<'insert' | 'update' | 'delete'> => {
+  const covered = new Set(
+    policies
+      .filter((policy) => policy.$type === 'AuthzNotReadOnly' && policy.permissive === false)
+      .flatMap((policy) => (policy.privileges ?? []).map((privilege) => privilege.toLowerCase())),
+  );
+  return writesOf(grants).filter((privilege) => !covered.has(privilege));
+};
+
 /**
- * The rule the backend adds by itself beside the first team-membership rule of a change that grants writes: a
+ * The rule the backend adds by itself beside the first team-membership rule for uncovered write grants: a
  * restrictive `AuthzNotReadOnly` for those writes. A plan's after state holds it, so the plan and the read-back after
  * the change both count it.
  */
 export function addedByBackend(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): TablePolicy[] {
   const team = teamRule(policies);
-  const writes = writesOf(grants);
-  if (!team || writes.length === 0) return [];
+  if (!team) return [];
+  const role = team.policy_role ?? 'authenticated';
+  const writes = backendUncoveredWrites(policies, grants);
+  if (writes.length === 0) return [];
   const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
-  return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role: team.policy_role ?? 'authenticated', data: { entity_field, membership_type } }];
+  return [{ type: 'AuthzNotReadOnly', privileges: writes, permissive: false, role, data: { entity_field, membership_type } }];
 }
 
-/** What a plan says about the read-only limit beside a team rule: the backend adds it only for a change that grants writes. */
+/** Ensures an explicit restrictive `AuthzNotReadOnly` covers every write grant beside the first team rule. */
+function withReadOnlyLimit(
+  policies: readonly BlueprintPolicy[],
+  grants: TableAccessInput['grants'] | undefined,
+): { policies: BlueprintPolicy[]; added: boolean } {
+  const team = teamRule(policies);
+  if (!team) return { policies: [...policies], added: false };
+  const role = team.policy_role ?? grants?.[0]?.roles?.[0] ?? 'authenticated';
+  const writes = uncoveredWrites(policies, grants, team, role);
+  if (writes.length === 0) return { policies: [...policies], added: false };
+  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role));
+  if (existingIndex >= 0) {
+    const existing = policies[existingIndex];
+    const merged = [...new Set([...(existing.privileges ?? []).map((p) => p.toLowerCase()), ...writes])];
+    return {
+      policies: policies.map((policy, index) => (index === existingIndex ? { ...existing, privileges: merged } : policy)),
+      added: true,
+    };
+  }
+  const { entity_field, membership_type } = team.data as { entity_field: unknown; membership_type: unknown };
+  const writeSet = new Set<string>(writes);
+  const nameTaken = policies.some(
+    (policy) =>
+      policy.policy_name === 'read_only_restriction' &&
+      (policy.policy_role ?? 'authenticated') === role &&
+      (policy.privileges ?? []).some((privilege) => writeSet.has(privilege.toLowerCase())),
+  );
+  const limit: BlueprintPolicy = {
+    $type: 'AuthzNotReadOnly',
+    privileges: writes,
+    permissive: false,
+    policy_role: role,
+    ...(nameTaken ? {} : { policy_name: 'read_only_restriction' }),
+    data: { entity_field, membership_type },
+  };
+  return { policies: [...policies, limit], added: true };
+}
+
+/** What a plan says about the read-only limit beside a team rule. */
 export function readOnlyNotes(policies: readonly BlueprintPolicy[], grants: TableAccessInput['grants'] | undefined): string[] {
   if (!teamRule(policies)) return [];
-  if (writesOf(grants).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
-  if (policies.some((policy) => policy.$type === 'AuthzNotReadOnly')) return [];
-  return [
-    "No read-only limit is added: the backend adds one only for a change that grants writes, and this one keeps the table's grants. Read-only members of the team pass these rules unless a rule here limits them.",
-  ];
+  if (backendUncoveredWrites(policies, grants).length) return ['The backend adds its own read-only limit beside the team rule, for the writes this change grants.'];
+  return [];
 }
 
 const PRIVILEGE_ORDER = ['select', 'insert', 'update', 'delete'];
 
-// The team kinds an entity_type names: the database's entity types, read only when a rule names one.
+// A rule that names a team kind by entity_type, or by a membership_type other than app's and org's, whose scope the
+// Data node of its column needs.
+const namesEntityType = (policy: BlueprintPolicy): boolean => {
+  const text = JSON.stringify([policy.data ?? {}, policy.with_check ?? {}]);
+  return text.includes('"entity_type"') || [...text.matchAll(/"membership_type":(\d+)/g)].some(([, number]) => !BUILT_IN_SCOPES.some((scope) => scope.membership_type === Number(number)));
+};
+
+// The team kinds a rule names: the database's entity types, read only when a rule names one.
 async function scopesFor(context: ProjectContext, policies: readonly BlueprintPolicy[]): Promise<Result<MembershipScope[]>> {
-  if (!policies.some((policy) => JSON.stringify([policy.data ?? {}, policy.with_check ?? {}]).includes('"entity_type"'))) return { kind: 'ok', value: [] };
+  if (!policies.some(namesEntityType)) return { kind: 'ok', value: [] };
   const read = await readEntityTypes(context);
   if (read.kind === 'failed') return read;
   return {
@@ -783,11 +903,15 @@ export function plannedPolicies(kept: TablePolicy[], sent: BlueprintPolicy[], gr
   return resolveEntityTypes([...kept, ...sent.map(tablePolicyFromBlueprint), ...addedByBackend(sent, grants)], scopes).policies;
 }
 
-/** The Data nodes the rules need for the columns `table` lacks, or the failure that says which rule names a column its node cannot add. */
-export function neededNodes(policies: readonly BlueprintPolicy[], table: TableRecord): Result<BlueprintNode[]> {
+/**
+ * The Data nodes the rules need for the columns `table` lacks, or the failure that says which rule names a column its
+ * node cannot add. `scopes` names the entity type of a rule's team kind, which its node takes.
+ */
+export function neededNodes(policies: readonly BlueprintPolicy[], table: TableRecord, scopes: readonly MembershipScope[] = []): Result<BlueprintNode[]> {
   const needed = dataNodesForPolicies(
     policies.map((policy) => ({ type: policy.$type, data: policy.data ?? {} })),
     new Set(table.fields.map((field) => field.name)),
+    scopes,
   );
   if (needed.problems.length > 0) return { kind: 'failed', failure: { code: 'invalid-input', message: needed.problems.join(' ') } };
   return { kind: 'ok', value: needed.nodes as BlueprintNode[] };
@@ -830,20 +954,25 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const prepared = await storedRules(context, params.policies, { live: table });
   if (prepared.kind === 'failed') return prepared;
   const { policies, scopes, related } = prepared.value;
-  const nodes = neededNodes(policies, table);
+  const nodes = neededNodes(policies, table, scopes);
   if (nodes.kind === 'failed') return nodes;
   const grants = ruleRoleGrants(params.policies, table.grants);
-  const provision: Provision = { nodes: nodes.value, policies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
+  const allGrants = [...table.grants, ...grants];
+  const { policies: sentPolicies, added: addedReadOnly } = withReadOnlyLimit(policies, allGrants);
+  const provision: Provision = { nodes: nodes.value, policies: sentPolicies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data as Record<string, unknown> }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
   const after: PlannedAccess = {
-    policies: plannedPolicies([], policies, provision.grants as TableAccessInput['grants'], scopes),
-    grants: [...table.grants, ...grants],
+    policies: plannedPolicies([], sentPolicies, allGrants, scopes),
+    grants: allGrants,
     rls_enabled: true,
     fields: [...table.fields.map(tableField), ...columns.value.fields],
     ...(related ? { related } : {}),
   };
+  const readOnlyNote = addedReadOnly
+    ? ['A read-only limit is included beside the team rule, for the writes the table grants.']
+    : [];
   return {
     kind: 'ok',
     value: {
@@ -851,7 +980,7 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
       table,
       provision,
       after,
-      notes: [...readOnlyNotes(policies, provision.grants as TableAccessInput['grants']), ...columns.value.notes],
+      notes: [...readOnlyNote, ...columns.value.notes],
       columns: columns.value,
       meaning: changeMeaning(table.name, columns.value, rules),
     },

@@ -3,7 +3,7 @@
 
 import { allNodeTypes, type FieldDefault, type NodeTypeDefinition } from 'node-type-registry';
 
-import { CHART_COLUMN_NAMES, effectivePolicy, isObject, type TablePolicy } from './policies';
+import { BUILT_IN_SCOPES, CHART_COLUMN_NAMES, effectivePolicy, isObject, type MembershipScope, type TablePolicy } from './policies';
 
 /**
  * What an Authz node needs on the table: `has-module` (a Data node adds the columns it reads, `data_node`),
@@ -29,6 +29,11 @@ export interface DataNodeNeed {
    * the Data node always gives the column (the rule must name that column).
    */
   columns: Record<string, { param: string } | { name: string }>;
+  /**
+   * The Data node parameter that takes the entity type of the rule's team kind, by its scope: the column the node adds
+   * then references that type's own table instead of users.
+   */
+  team_kind?: string;
 }
 
 /**
@@ -76,7 +81,7 @@ export const TABLE_NEEDS: Record<string, { kind: TableKind; data_node?: DataNode
   AuthzDirectOwnerAny: { kind: 'needs-fields' },
   AuthzEntityMembership: {
     kind: 'has-module',
-    data_node: { type: 'DataEntityMembership', columns: { entity_field: { param: 'entity_field_name' } } }
+    data_node: { type: 'DataEntityMembership', columns: { entity_field: { param: 'entity_field_name' } }, team_kind: 'entity_type' }
   },
   AuthzFilePath: { kind: 'needs-table' },
   AuthzNoPrincipal: { kind: 'no-fields' },
@@ -90,7 +95,7 @@ export const TABLE_NEEDS: Record<string, { kind: TableKind; data_node?: DataNode
   },
   AuthzNotReadOnly: {
     kind: 'has-module',
-    data_node: { type: 'DataEntityMembership', columns: { entity_field: { param: 'entity_field_name' } } }
+    data_node: { type: 'DataEntityMembership', columns: { entity_field: { param: 'entity_field_name' } }, team_kind: 'entity_type' }
   },
   AuthzOrgHierarchy: {
     kind: 'has-module',
@@ -384,20 +389,31 @@ export interface NeededDataNode {
   data: Record<string, unknown>;
 }
 
+// The entity type a rule's team kind names, by its scope: its entity_type, or the scope of its membership_type in
+// `scopes`. None for app and org, whose teams are users, or for a kind the scopes do not name.
+function entityTypeOf(data: Record<string, unknown>, scopes: readonly MembershipScope[]): string | undefined {
+  const scope = typeof data.entity_type === 'string' ? data.entity_type : scopes.find((entry) => entry.membership_type === data.membership_type)?.scope;
+  return scope && !BUILT_IN_SCOPES.some((entry) => entry.scope === scope) ? scope : undefined;
+}
+
 /**
  * The Data nodes a table needs for its rules to have their columns: each rule's Data node with its column names, nested
  * nodes of a combination included. A node is left out when another one adds all its columns, and when the rule reads the
  * row's own id (`ROW_ID`), which no Data node makes. A rule that names a column its Data node adds under another name
  * (the node's columns have fixed names) needs no node when the table has every column the rule reads (`columns`, and
  * the columns the nodes of the other rules add); else it is a problem, not a guess, since the node would add columns the
- * rule does not read.
+ * rule does not read. A rule whose team is an entity type of the database (by entity_type, or by a membership_type that
+ * `scopes` names) gives that type to its node, so the column the node adds references the type's own table.
  */
 export function dataNodesForPolicies(
   policies: Array<Pick<TablePolicy, 'type' | 'data'>>,
-  columns: ReadonlySet<string> = new Set()
+  columns: ReadonlySet<string> = new Set(),
+  scopes: readonly MembershipScope[] = []
 ): { nodes: NeededDataNode[]; problems: string[] } {
   const wanted: NeededDataNode[] = [];
   const problems: string[] = [];
+  // The nodes that take a team kind: each with its node as the rule needs it before the kind is in, and the kind.
+  const teamKinds: Array<{ entry: NeededDataNode; key: string; param: string; scope: string | undefined }> = [];
   // Checked once every node is known, since the node of another rule can add a column such a rule reads.
   const renamedRules: Array<{ type: string; node: string; param: string; column: string; fixed: string; reads: string[] }> = [];
 
@@ -438,10 +454,17 @@ export function dataNodesForPolicies(
       });
       return;
     }
-    wanted.push({ $type: need.type, data: Object.fromEntries(named.flatMap(({ how, column }) => ('param' in how ? [[how.param, column]] : []))) });
+    const entry: NeededDataNode = { $type: need.type, data: Object.fromEntries(named.flatMap(({ how, column }) => ('param' in how ? [[how.param, column]] : []))) };
+    if (need.team_kind) teamKinds.push({ entry, key: JSON.stringify(entry), param: need.team_kind, scope: entityTypeOf(values, scopes) });
+    wanted.push(entry);
   };
 
   for (const entry of policies) visit(entry.type, entry.data);
+
+  // Rules that read one column with different team kinds give its node none, as before: a column references one table.
+  for (const { entry, key, param, scope } of teamKinds) {
+    if (scope !== undefined && teamKinds.every((other) => other.key !== key || other.scope === scope)) entry.data[param] = scope;
+  }
 
   const added = new Set(fieldsAddedByNodes(wanted).fields.map((column) => column.name));
   for (const rule of renamedRules) {

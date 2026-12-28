@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { pubkeySettingKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreatePubkeySettingMutation(
     selection: SelectionConfig<PubkeySettingSelect>;
   } & Omit<UseMutationOptions<any, Error, CreatePubkeySettingInput['pubkeySetting']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PubkeySettingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreatePubkeySettingMutation(
   return useMutation({
     mutationKey: pubkeySettingMutationKeys.create(),
     mutationFn: (data: CreatePubkeySettingInput['pubkeySetting']) =>
-      getClient()
-        .pubkeySetting.create({
+      client.pubkeySetting
+        .create({
           data,
           select: args.select,
         })

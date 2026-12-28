@@ -31,10 +31,6 @@
  * ```
  */
 
-// Environment configuration (re-exported from @constructive-io/llm-env)
-export type { LlmEnvOptions, LlmProviderConfig, ResolvedLlmEnvOptions } from './env';
-export { getEnvOptions, getEnvVars, getLlmEnvOptions, llmDefaults } from './env';
-
 // Preset (recommended entry point)
 export { GraphileLlmPreset } from './preset';
 
@@ -42,7 +38,7 @@ export { GraphileLlmPreset } from './preset';
 export { createLlmModulePlugin } from './plugins/llm-module-plugin';
 export { createLlmRagPlugin } from './plugins/rag-plugin';
 export { createLlmTextMutationPlugin } from './plugins/text-mutation-plugin';
-export { createLlmTextSearchPlugin, embedTextInWhere } from './plugins/text-search-plugin';
+export { createLlmTextSearchPlugin } from './plugins/text-search-plugin';
 
 // Plan-time embedding of tagged input fields
 export type { EmbedRule } from './embed-inputs';
@@ -79,7 +75,6 @@ export type {
   EmbeddingIntent,
   EmbeddingResult,
   GraphileLlmOptions,
-  LlmModuleData,
   LlmUsage,
   RagDefaults
 } from './types';

@@ -17,13 +17,28 @@ import {
   isAssistantMessage,
   isPiBranchSummaryEntry,
   isPiCompactionEntry,
+  isPiCustomMessageEntry,
   isPiMessageEntry,
   isPiSessionHeader,
   isToolResultMessage,
+  type PiCustomMessage,
+  type PiCustomMessageEntry,
   type PiSessionEntry,
   toolCalls
 } from './pi-entry';
 import type { TranscriptReader } from './reader';
+
+const customEvent = (
+  message: PiCustomMessage | PiCustomMessageEntry,
+  base: { entryId?: string; at?: string }
+): TranscriptEvent => ({
+  kind: 'custom',
+  customType: message.customType,
+  text: contentText(message.content),
+  display: message.display !== false,
+  ...(message.details === undefined ? {} : { details: message.details }),
+  ...base
+});
 
 /** What a single pi entry means, in order. */
 export function piEntryToEvents(entry: TranscriptEntry): TranscriptEvent[] {
@@ -55,6 +70,8 @@ export function piEntryToEvents(entry: TranscriptEntry): TranscriptEvent[] {
       { kind: 'summary', reason: 'branch', summary: pi.summary, ...(pi.usage ? { usage: pi.usage } : {}), ...base }
     ];
   }
+
+  if (isPiCustomMessageEntry(pi)) return [customEvent(pi, base)];
 
   if (!isPiMessageEntry(pi)) {
     return [{ kind: 'unknown', entryType: pi.type, entry, ...base }];
@@ -135,18 +152,7 @@ export function piEntryToEvents(entry: TranscriptEntry): TranscriptEvent[] {
     ];
   }
 
-  if (message.role === 'custom') {
-    return [
-      {
-        kind: 'custom',
-        customType: message.customType,
-        text: contentText(message.content),
-        display: message.display !== false,
-        ...(message.details === undefined ? {} : { details: message.details }),
-        ...base
-      }
-    ];
-  }
+  if (message.role === 'custom') return [customEvent(message, base)];
 
   return [
     {

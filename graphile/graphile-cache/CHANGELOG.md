@@ -3,6 +3,44 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.19.2](https://github.com/constructive-io/constructive/compare/graphile-cache@4.19.1...graphile-cache@4.19.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-cache
+
+## [4.19.1](https://github.com/constructive-io/constructive/compare/graphile-cache@4.19.0...graphile-cache@4.19.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-cache
+
+# [4.19.0](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.8...graphile-cache@4.19.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-cache
+
+## [4.18.8](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.7...graphile-cache@4.18.8) (2026-12-25)
+
+### Bug Fixes
+
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
+## [4.18.7](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.6...graphile-cache@4.18.7) (2026-12-25)
+
+**Note:** Version bump only for package graphile-cache
+
+## [4.18.6](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.5...graphile-cache@4.18.6) (2026-12-22)
+
+**Note:** Version bump only for package graphile-cache
+
+## [4.18.5](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.4...graphile-cache@4.18.5) (2026-12-21)
+
+**Note:** Version bump only for package graphile-cache
+
+## [4.18.4](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.3...graphile-cache@4.18.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-cache
+
+## [4.18.3](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.2...graphile-cache@4.18.3) (2026-12-19)
+
+**Note:** Version bump only for package graphile-cache
+
 ## [4.18.2](https://github.com/constructive-io/constructive/compare/graphile-cache@4.18.1...graphile-cache@4.18.2) (2026-12-19)
 
 **Note:** Version bump only for package graphile-cache

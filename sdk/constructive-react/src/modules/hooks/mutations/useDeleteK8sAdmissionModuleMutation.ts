@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { k8sAdmissionModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeleteK8sAdmissionModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<K8sAdmissionModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeleteK8sAdmissionModuleMutation(
   return useMutation({
     mutationKey: k8sAdmissionModuleMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .k8sAdmissionModule.delete({
+      client.k8sAdmissionModule
+        .delete({
           where: {
             id,
           },

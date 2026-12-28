@@ -6,15 +6,15 @@ import { refreshServerCopy, type RouteToucher } from './server-refresh';
 const PROBE_TIMEOUT_MS = 10_000;
 
 export type OriginsBackendTarget = {
-  /** Platform control-plane API endpoint (`api.<domain>/graphql`). */
+  /** Published platform control-plane API endpoint. */
   apiEndpoint: string;
-  /** Platform modules endpoint (`modules.<domain>/graphql`). */
+  /** Published platform modules endpoint. */
   modulesEndpoint: string;
   /** Platform account bearer token (owns the database). */
   platformBearer: string;
   /** Tenant database id. */
   databaseId: string;
-  /** Tenant app data endpoint (`api-<db>.<domain>/graphql`), needed to touch a route for cache refresh. */
+  /** Published tenant app data endpoint, needed to touch a route for cache refresh. */
   dataEndpoint?: string;
   /** Optional lazy provider returning the tenant app owner bearer token. */
   getOwnerToken?: () => Promise<string | null>;

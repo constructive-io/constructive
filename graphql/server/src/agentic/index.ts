@@ -5,9 +5,8 @@
  * logging) mounted by the GraphQL server. Uses @constructive-io/express-context
  * for tenant-scoped database access.
  *
- * LLM provider config is resolved per-database via `ctx.useLlm()` (from the
- * llm_module table), falling back to env vars from @constructive-io/llm-env when the module
- * is not provisioned. Discovery and billing are handled by the shared loaders
+ * The model is resolved per-database via `ctx.useLlm()`, falling back to the
+ * runtime configuration from @constructive-io/llm-env when the database sets none. Discovery and billing are handled by the shared loaders
  * in express-context — no custom caching here.
  *
  * @example

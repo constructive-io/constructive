@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { emailIdentityKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateEmailIdentityMutation(
     selection: SelectionConfig<EmailIdentitySelect>;
   } & Omit<UseMutationOptions<any, Error, CreateEmailIdentityInput['emailIdentity']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<EmailIdentitySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateEmailIdentityMutation(
   return useMutation({
     mutationKey: emailIdentityMutationKeys.create(),
     mutationFn: (data: CreateEmailIdentityInput['emailIdentity']) =>
-      getClient()
-        .emailIdentity.create({
+      client.emailIdentity
+        .create({
           data,
           select: args.select,
         })

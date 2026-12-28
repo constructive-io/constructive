@@ -3,6 +3,68 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.12.0...@agentic-kit/session@0.12.1) (2026-12-27)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+# [0.12.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.11.1...@agentic-kit/session@0.12.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+
+## [0.11.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.11.0...@agentic-kit/session@0.11.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+# [0.11.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.11...@agentic-kit/session@0.11.0) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.11](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.10...@agentic-kit/session@0.10.11) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.10](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.9...@agentic-kit/session@0.10.10) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.9](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.8...@agentic-kit/session@0.10.9) (2026-12-24)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.8](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.7...@agentic-kit/session@0.10.8) (2026-12-24)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.6...@agentic-kit/session@0.10.7) (2026-12-23)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.5...@agentic-kit/session@0.10.6) (2026-12-23)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.4...@agentic-kit/session@0.10.5) (2026-12-22)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.3...@agentic-kit/session@0.10.4) (2026-12-22)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.2...@agentic-kit/session@0.10.3) (2026-12-21)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.1...@agentic-kit/session@0.10.2) (2026-12-21)
+
+**Note:** Version bump only for package @agentic-kit/session
+
+## [0.10.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.10.0...@agentic-kit/session@0.10.1) (2026-12-19)
+
+**Note:** Version bump only for package @agentic-kit/session
+
 # [0.10.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.9.0...@agentic-kit/session@0.10.0) (2026-12-19)
 
 ### Features

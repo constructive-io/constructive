@@ -8,7 +8,7 @@
  */
 
 import { BadRequestError } from '../src/errors';
-import { resolveProvider } from '../src/providers';
+import { buildProviderHeaders, resolveProvider } from '../src/providers';
 import type { AgenticServerOptions } from '../src/types';
 
 const twoOllamas: AgenticServerOptions = {
@@ -75,5 +75,28 @@ describe('resolveProvider by model name', () => {
     };
     expect(resolveProvider(ollamaLast, 'qwen3:8b').type).toBe('ollama');
     expect(resolveProvider(ollamaLast, 'glm-4.6').type).toBe('ollama');
+  });
+});
+
+describe('buildProviderHeaders', () => {
+  it('forwards x-opencode-session when provided and trims whitespace', () => {
+    const headers = buildProviderHeaders(
+      { type: 'openai', baseUrl: 'https://opencode.test', apiKey: 'sk-oc' },
+      { opencodeSession: '  thread-abc-123  ' }
+    );
+    expect(headers).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer sk-oc',
+      'x-opencode-session': 'thread-abc-123'
+    });
+  });
+
+  it('omits x-opencode-session when absent or blank', () => {
+    expect(
+      buildProviderHeaders({ type: 'ollama', baseUrl: 'http://ollama.svc:11434' }, { opencodeSession: '   ' })
+    ).toEqual({ 'Content-Type': 'application/json' });
+    expect(buildProviderHeaders({ type: 'ollama', baseUrl: 'http://ollama.svc:11434' })).toEqual({
+      'Content-Type': 'application/json'
+    });
   });
 });

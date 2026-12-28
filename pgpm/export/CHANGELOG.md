@@ -3,6 +3,56 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.27.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.27.2...@pgpmjs/export@1.27.3) (2026-12-27)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.27.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.27.1...@pgpmjs/export@1.27.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.27.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.27.0...@pgpmjs/export@1.27.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+# [1.27.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.28...@pgpmjs/export@1.27.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.28](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.27...@pgpmjs/export@1.26.28) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.27](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.26...@pgpmjs/export@1.26.27) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.26](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.25...@pgpmjs/export@1.26.26) (2026-12-24)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.25](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.24...@pgpmjs/export@1.26.25) (2026-12-23)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.24](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.23...@pgpmjs/export@1.26.24) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.23](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.22...@pgpmjs/export@1.26.23) (2026-12-21)
+
+### Bug Fixes
+
+- **pgpm:** harden Windows glob discovery and add regression tests ([#2228](https://github.com/constructive-io/constructive/issues/2228)) ([59ecf40](https://github.com/constructive-io/constructive/commit/59ecf40cf42000fff742e81d09c6ea5920cbdd46))
+
+## [1.26.22](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.21...@pgpmjs/export@1.26.22) (2026-12-21)
+
+**Note:** Version bump only for package @pgpmjs/export
+
+## [1.26.21](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.20...@pgpmjs/export@1.26.21) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/export
+
 ## [1.26.20](https://github.com/constructive-io/constructive/compare/@pgpmjs/export@1.26.19...@pgpmjs/export@1.26.20) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/export

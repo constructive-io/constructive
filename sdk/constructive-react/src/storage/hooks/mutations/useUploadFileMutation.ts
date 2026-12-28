@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -37,14 +37,15 @@ export function useUploadFileMutation<S extends UploadFilePayloadSelect>(
   Error,
   UploadFileVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.uploadFile(),
     mutationFn: (variables: UploadFileVariables) =>
-      getClient()
-        .mutation.uploadFile(variables, {
+      client.mutation
+        .uploadFile(variables, {
           select: args.select,
         } as {
           select: S;

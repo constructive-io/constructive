@@ -5,14 +5,14 @@ export const DataForceCurrentUser: NodeTypeDefinition = {
   slug: 'data_force_current_user',
   category: 'data',
   display_name: 'Force Current User',
-  description: 'BEFORE INSERT trigger that forces a field to the value of jwt_public.current_user_id(). Prevents clients from spoofing the actor/uploader identity. The field value is always overwritten regardless of what the client provides.',
+  description: 'Sets the selected field to the current user when a row is created, regardless of the value supplied by the client.',
   parameter_schema: {
     type: 'object',
     properties: {
       field_name: {
         type: 'string',
         format: 'column-ref',
-        description: 'Name of the field to force to current_user_id()',
+        description: 'Name of the field that records the current user',
         default: 'actor_id'
       }
     }

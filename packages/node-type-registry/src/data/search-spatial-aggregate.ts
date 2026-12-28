@@ -5,7 +5,7 @@ export const SearchSpatialAggregate: NodeTypeDefinition = {
   slug: 'search_spatial_aggregate',
   category: 'search',
   display_name: 'Spatial Aggregate Search',
-  description: 'Creates a derived/materialized geometry field on the parent table that automatically aggregates geometries from a source (child) table via triggers. When child rows are inserted/updated/deleted, the parent aggregate field is recalculated using the specified PostGIS aggregation function (ST_Union, ST_Collect, ST_ConvexHull, ST_ConcaveHull). Useful for materializing spatial boundaries from collections of points or polygons.',
+  description: 'Maintains a geometry column on each parent row that summarizes its related child geometries. The aggregate stays up to date as those child rows are added, changed, or removed.',
   parameter_schema: {
     type: 'object',
     properties: {

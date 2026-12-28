@@ -42,6 +42,11 @@ function App() {
 | `useCreateMachineMessageMutation` | Mutation | Partitioned append-only ledger of session input, output and lifecycle |
 | `useUpdateMachineMessageMutation` | Mutation | Partitioned append-only ledger of session input, output and lifecycle |
 | `useDeleteMachineMessageMutation` | Mutation | Partitioned append-only ledger of session input, output and lifecycle |
+| `useMachineProjectLocationsQuery` | Query | Owner-private project working directories, one row per machine and project |
+| `useMachineProjectLocationQuery` | Query | Owner-private project working directories, one row per machine and project |
+| `useCreateMachineProjectLocationMutation` | Mutation | Owner-private project working directories, one row per machine and project |
+| `useUpdateMachineProjectLocationMutation` | Mutation | Owner-private project working directories, one row per machine and project |
+| `useDeleteMachineProjectLocationMutation` | Mutation | Owner-private project working directories, one row per machine and project |
 | `useMachineSessionsQuery` | Query | Command or terminal sessions running on an enrolled machine |
 | `useMachineSessionQuery` | Query | Command or terminal sessions running on an enrolled machine |
 | `useCreateMachineSessionMutation` | Mutation | Command or terminal sessions running on an enrolled machine |
@@ -98,6 +103,27 @@ const { mutate: create } = useCreateMachineMessageMutation({
   selection: { fields: { id: true } },
 });
 create({ actorId: '<UUID>', content: '<JSON>', createdByPrincipal: '<UUID>', entityId: '<UUID>', kind: '<String>', ownerId: '<UUID>', recordedAt: '<Datetime>', seq: '<BigInt>', sessionId: '<UUID>' });
+```
+
+### MachineProjectLocation
+
+```typescript
+// List all machineProjectLocations
+const { data, isLoading } = useMachineProjectLocationsQuery({
+  selection: { fields: { createdAt: true, createdBy: true, createdByPrincipal: true, cwd: true, entityId: true, id: true, machineId: true, projectKey: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+});
+
+// Get one machineProjectLocation
+const { data: item } = useMachineProjectLocationQuery({
+  id: '<UUID>',
+  selection: { fields: { createdAt: true, createdBy: true, createdByPrincipal: true, cwd: true, entityId: true, id: true, machineId: true, projectKey: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } },
+});
+
+// Create a machineProjectLocation
+const { mutate: create } = useCreateMachineProjectLocationMutation({
+  selection: { fields: { id: true } },
+});
+create({ createdBy: '<UUID>', createdByPrincipal: '<UUID>', cwd: '<String>', entityId: '<UUID>', machineId: '<UUID>', projectKey: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' });
 ```
 
 ### MachineSession

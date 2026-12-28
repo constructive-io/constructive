@@ -8,7 +8,7 @@
 
 ## Overview
 
-- **Tables:** 3
+- **Tables:** 4
 - **Custom queries:** 1
 - **Custom mutations:** 2
 

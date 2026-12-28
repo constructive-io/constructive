@@ -368,9 +368,11 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
       }
 
       type WebauthnSignInFinishPayload {
-        accessToken: String!
-        accessTokenExpiresAt: Datetime!
+        accessToken: String
+        accessTokenExpiresAt: Datetime
         userId: UUID!
+        mfaRequired: Boolean!
+        mfaChallengeToken: String
       }
 
       input WebauthnStepUpBeginInput {
@@ -402,7 +404,7 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
         webauthnRegisterFinish(input: WebauthnRegisterFinishInput!): WebauthnRegisterFinishPayload
         """Begin a passkey sign-in (discoverable when signed out)."""
         webauthnSignInBegin(input: WebauthnSignInBeginInput): WebauthnSignInBeginPayload
-        """Verify the browser's assertion and mint a session."""
+        """Verify the browser's assertion and mint a session or return an MFA challenge."""
         webauthnSignInFinish(input: WebauthnSignInFinishInput!): WebauthnSignInFinishPayload
         """Begin a passkey step-up for the signed-in user's own passkeys."""
         webauthnStepUpBegin(input: WebauthnStepUpBeginInput): WebauthnStepUpBeginPayload
@@ -484,11 +486,11 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
               fail('WEBAUTHN_VERIFICATION_FAILED', 'WebAuthn registration verification failed');
             }
 
-            const { credential, credentialDeviceType, credentialBackedUp } = verified.registrationInfo;
+            const { credential, credentialDeviceType, credentialBackedUp, userVerified } = verified.registrationInfo;
             const credentialId = await withVerifierLane(withPgClient, pgSettings, async (tx) => {
               const { rows } = await tx.query({
                 text: `SELECT ${procedure(settings, 'webauthn_finish_registration')}(
-                  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+                  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::boolean
                 ) AS id`,
                 values: [
                   credential.id,
@@ -504,7 +506,8 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
                   userId,
                   // Consume exactly the challenge the attestation was verified against.
                   verifiedChallenge,
-                  name
+                  name,
+                  userVerified
                 ]
               });
               return payloadString('webauthn_finish_registration', rows[0] ?? {}, 'id');
@@ -529,31 +532,36 @@ export const WebauthnPlugin: GraphileConfig.Plugin = {
             }
 
             // One transaction: the challenge read, the counter check and the
-            // session mint see the same state, and a refusal undoes them all.
-            const row = await withVerifierLane(withPgClient, pgSettings, async (tx) => {
+            // sign-in finish see the same state, and a refusal undoes them all.
+            return withVerifierLane(withPgClient, pgSettings, async (tx) => {
               const info = await verifyAssertion(tx, settings, response, challengeId, settings.requireUserVerification);
               const { rows } = await tx.query({
-                text: `SELECT user_id, access_token, access_token_expires_at
-                  FROM ${procedure(settings, 'webauthn_finish_sign_in')}($1, $2, $3, $4, $5::uuid)`,
+                text: `SELECT user_id, access_token, access_token_expires_at, mfa_required, mfa_challenge_token
+                  FROM ${procedure(settings, 'webauthn_finish_sign_in')}($1, $2, $3, $4, $5::uuid, $6::boolean)`,
                 values: [
                   credentialId,
                   info.newCounter,
                   info.credentialBackedUp,
                   'bearer',
-                  challengeId
+                  challengeId,
+                  info.userVerified
                 ]
               });
-              return rows[0];
+              const row = rows[0];
+              const mfaRequired = row?.mfa_required === true;
+              if (!row?.user_id || (!mfaRequired && !row.access_token)) {
+                throw new Error('webauthn_finish_sign_in minted no session');
+              }
+              return {
+                accessToken: mfaRequired ? null : row.access_token,
+                accessTokenExpiresAt: mfaRequired ? null : row.access_token_expires_at,
+                userId: row.user_id,
+                mfaRequired,
+                mfaChallengeToken: mfaRequired
+                  ? payloadString('webauthn_finish_sign_in', row, 'mfa_challenge_token')
+                  : null
+              };
             });
-
-            if (!row?.access_token || !row.user_id) {
-              throw new Error('webauthn_finish_sign_in minted no session');
-            }
-            return {
-              accessToken: row.access_token,
-              accessTokenExpiresAt: row.access_token_expires_at,
-              userId: row.user_id
-            };
           });
         },
 

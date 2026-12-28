@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { userSettingsSecurityKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function useUserSettingsSecurityQuery(
     selection: SelectionConfig<UserSettingsSecuritySelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSettingsSecuritySelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: userSettingsSecurityKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .userSettingsSecurity.findOne({
+      client.userSettingsSecurity
+        .findOne({
           id: params.id,
           select: args.select,
         })

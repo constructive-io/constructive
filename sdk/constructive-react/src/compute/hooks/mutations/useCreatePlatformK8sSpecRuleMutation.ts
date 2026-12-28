@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformK8sSpecRuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformK8sSpecRuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformK8sSpecRuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformK8sSpecRuleMutation(
   return useMutation({
     mutationKey: platformK8sSpecRuleMutationKeys.create(),
     mutationFn: (data: CreatePlatformK8sSpecRuleInput['platformK8sSpecRule']) =>
-      getClient()
-        .platformK8sSpecRule.create({
+      client.platformK8sSpecRule
+        .create({
           data,
           select: args.select,
         })

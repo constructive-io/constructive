@@ -90,7 +90,7 @@ export interface RealtimeTestContext {
   ): Promise<void>;
 
   /**
-   * Fire a legacy INVALIDATE NOTIFY for protocol rejection tests.
+   * Fire an id-less INVALIDATE NOTIFY for protocol rejection tests.
    */
   notifyInvalidate(table: string, schema?: string): Promise<void>;
 

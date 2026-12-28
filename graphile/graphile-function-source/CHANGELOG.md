@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.3](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.6.2...graphile-function-source@0.6.3) (2026-12-27)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.6.2](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.6.1...graphile-function-source@0.6.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.6.1](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.6.0...graphile-function-source@0.6.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-function-source
+
+# [0.6.0](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.7...graphile-function-source@0.6.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.5.7](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.6...graphile-function-source@0.5.7) (2026-12-25)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.5.6](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.5...graphile-function-source@0.5.6) (2026-12-25)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.5.5](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.4...graphile-function-source@0.5.5) (2026-12-22)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.5.4](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.3...graphile-function-source@0.5.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.5.3](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.2...graphile-function-source@0.5.3) (2026-12-21)
+
+**Note:** Version bump only for package graphile-function-source
+
+## [0.5.2](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.1...graphile-function-source@0.5.2) (2026-12-19)
+
+**Note:** Version bump only for package graphile-function-source
+
 ## [0.5.1](https://github.com/constructive-io/constructive/compare/graphile-function-source@0.5.0...graphile-function-source@0.5.1) (2026-12-19)
 
 **Note:** Version bump only for package graphile-function-source

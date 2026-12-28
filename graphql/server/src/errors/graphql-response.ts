@@ -79,7 +79,7 @@ export const isGraphQLPath = (req: Request): boolean =>
  * route, in the shape the route's callers read.
  *
  * `/graphql` gets the GraphQL response above, unchanged. Every other path
- * (`/v1`, `/fn`, `/upload`, `/flush`, ...) is plain HTTP: its callers branch on
+ * (`/v1`, `/fn`, `/upload`, ...) is plain HTTP: its callers branch on
  * the status code, and a 200 carrying a GraphQL error body reads as success.
  * Those get the error's registered status and the JSON error body the error
  * handler already answers them with.

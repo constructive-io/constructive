@@ -6,7 +6,9 @@
 import { OrmClient } from './client';
 import type { OrmClientConfig } from './client';
 import { AppAdminGrantModel } from './models/appAdminGrant';
+import { AppCapabilityModel } from './models/appCapability';
 import { AppCapabilityDefaultCapabilityModel } from './models/appCapabilityDefaultCapability';
+import { AppCapabilityDefaultModel } from './models/appCapabilityDefault';
 import { AppCapabilityDefaultGrantModel } from './models/appCapabilityDefaultGrant';
 import { AppClaimedInviteModel } from './models/appClaimedInvite';
 import { AppGrantModel } from './models/appGrant';
@@ -18,7 +20,9 @@ import { MembershipTypeModel } from './models/membershipType';
 import { MyPendingAppInvitesRecordModel } from './models/myPendingAppInvitesRecord';
 import { MyPendingOrgInvitesRecordModel } from './models/myPendingOrgInvitesRecord';
 import { OrgAdminGrantModel } from './models/orgAdminGrant';
+import { OrgCapabilityModel } from './models/orgCapability';
 import { OrgCapabilityDefaultCapabilityModel } from './models/orgCapabilityDefaultCapability';
+import { OrgCapabilityDefaultModel } from './models/orgCapabilityDefault';
 import { OrgCapabilityDefaultGrantModel } from './models/orgCapabilityDefaultGrant';
 import { OrgChartEdgeModel } from './models/orgChartEdge';
 import { OrgChartEdgeGrantModel } from './models/orgChartEdgeGrant';
@@ -69,7 +73,9 @@ export function createClient(config: OrmClientConfig) {
   const client = new OrmClient(config);
   return {
     appAdminGrant: new AppAdminGrantModel(client),
+    appCapability: new AppCapabilityModel(client),
     appCapabilityDefaultCapability: new AppCapabilityDefaultCapabilityModel(client),
+    appCapabilityDefault: new AppCapabilityDefaultModel(client),
     appCapabilityDefaultGrant: new AppCapabilityDefaultGrantModel(client),
     appClaimedInvite: new AppClaimedInviteModel(client),
     appGrant: new AppGrantModel(client),
@@ -81,7 +87,9 @@ export function createClient(config: OrmClientConfig) {
     myPendingAppInvitesRecord: new MyPendingAppInvitesRecordModel(client),
     myPendingOrgInvitesRecord: new MyPendingOrgInvitesRecordModel(client),
     orgAdminGrant: new OrgAdminGrantModel(client),
+    orgCapability: new OrgCapabilityModel(client),
     orgCapabilityDefaultCapability: new OrgCapabilityDefaultCapabilityModel(client),
+    orgCapabilityDefault: new OrgCapabilityDefaultModel(client),
     orgCapabilityDefaultGrant: new OrgCapabilityDefaultGrantModel(client),
     orgChartEdge: new OrgChartEdgeModel(client),
     orgChartEdgeGrant: new OrgChartEdgeGrantModel(client),

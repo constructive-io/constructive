@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { HarnessSkill, SkillFile } from '../types';
-import { parseFrontmatter } from './frontmatter';
+import { parseSkillFrontmatterLenient } from './frontmatter';
+import { ignoredSkillEntry, isBinaryBuffer, isPathInside, skillResourceEntries } from './paths';
 
 /**
  * A resolvable layer of skills. Implementations: local directory (vendored
@@ -12,6 +13,139 @@ import { parseFrontmatter } from './frontmatter';
 export interface SkillSource {
   name: string;
   load(): Promise<HarnessSkill[]>;
+}
+
+export type SkillDiagnostic = {
+  kind: 'parse-error' | 'io-error' | 'validation' | 'collision';
+  path: string;
+  sourceName: string;
+  message: string;
+  name?: string;
+  winnerPath?: string;
+};
+
+export interface LocatedSkill extends HarnessSkill {
+  baseDir: string;
+  filePath: string;
+  body: string;
+  raw: string;
+}
+
+export type ScanSkillsDirOptions = {
+  dir: string;
+  sourceName: string;
+  containmentRoot?: string;
+  allowExternalRoot?: (realPath: string) => boolean;
+  loadAssets?: boolean;
+  bundledAssets?: boolean;
+  rootsOnly?: boolean;
+  recoverMissingName?: boolean;
+};
+
+export type ScannedSkillsResult = {
+  skills: LocatedSkill[];
+  diagnostics: SkillDiagnostic[];
+  readRoots: string[];
+};
+
+export function scanSkillsDirectory({
+  dir, sourceName, containmentRoot = dir, allowExternalRoot,
+  loadAssets = true, bundledAssets = false, rootsOnly = false, recoverMissingName = true
+}: ScanSkillsDirOptions): ScannedSkillsResult {
+  const skills: LocatedSkill[] = [];
+  const diagnostics: SkillDiagnostic[] = [];
+  const readRoots = new Set<string>();
+  const result = () => ({ skills, diagnostics, readRoots: [...readRoots] });
+  const report = (kind: SkillDiagnostic['kind'], filePath: string, message: string, name?: string) =>
+    diagnostics.push({ kind, path: filePath, sourceName, message, ...(name ? { name } : {}) });
+  if (!dir || !fs.existsSync(dir)) return result();
+  let root: string;
+  let physicalRoot: string;
+  try {
+    root = fs.realpathSync(containmentRoot);
+    physicalRoot = fs.realpathSync(dir);
+  } catch (err) {
+    report('io-error', dir, err instanceof Error ? err.message : String(err));
+    return result();
+  }
+  const visited = new Set<string>();
+  if (allowExternalRoot && !allowExternalRoot(physicalRoot)) {
+    report('validation', dir, 'Skill directory is not an allowed root');
+    return result();
+  }
+  if (!isPathInside(root, physicalRoot)) {
+    report('validation', dir, 'Skill directory escapes its containing root');
+    return result();
+  }
+  readRoots.add(physicalRoot);
+
+  function walk(current: string, boundary: string, depth: number): void {
+    if (depth > 4 || visited.size >= 2000) return;
+    try {
+      const real = fs.realpathSync(current);
+      if (!isPathInside(boundary, real)) {
+        if (depth !== 1 || !allowExternalRoot?.(real)) {
+          report('validation', current, 'Skill directory escapes its containing root');
+          return;
+        }
+        boundary = real;
+      }
+      if (visited.has(real)) return;
+      visited.add(real);
+      const entries = fs.readdirSync(current, { withFileTypes: true })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const marker = entries.find((entry) => entry.name === 'SKILL.md');
+      const filePath = path.join(current, 'SKILL.md');
+      if (marker && (marker.isFile() || marker.isSymbolicLink()) && fs.existsSync(filePath)) {
+        const fileReal = fs.realpathSync(filePath);
+        if (!isPathInside(real, fileReal)) {
+          report('validation', filePath, 'SKILL.md escapes its skill directory');
+          return;
+        }
+        if (!fs.statSync(fileReal).isFile()) return;
+        readRoots.add(real);
+        if (rootsOnly) return;
+        const raw = fs.readFileSync(fileReal, 'utf8');
+        const parsed = parseSkillFrontmatterLenient(raw, {
+          parentDirName: recoverMissingName ? path.basename(current) : undefined
+        });
+        if ('error' in parsed) {
+          report('parse-error', filePath, parsed.error);
+          return;
+        }
+        for (const warning of parsed.warnings) report('validation', filePath, warning, parsed.data.name);
+        const files: SkillFile[] = [{ relPath: 'SKILL.md', contents: raw }];
+        if (loadAssets) {
+          const assets = skillResourceEntries(real, {
+            bundledAssets,
+            onEscape: (file) => report('validation', file, 'Asset escapes its skill directory', parsed.data.name)
+          });
+          for (const { relative, physical } of assets) {
+            try {
+              const bytes = fs.readFileSync(physical);
+              files.push({ relPath: relative, contents: isBinaryBuffer(bytes) ? bytes : bytes.toString('utf8') });
+            } catch (err) {
+              report('io-error', physical, err instanceof Error ? err.message : String(err), parsed.data.name);
+            }
+          }
+        }
+        skills.push({ ...parsed.data, sourceName, baseDir: current, filePath, raw, files });
+        return;
+      }
+      for (const entry of entries) {
+        if (ignoredSkillEntry(entry.name)) continue;
+        const child = path.join(current, entry.name);
+        if (entry.isDirectory() || (entry.isSymbolicLink() && fs.statSync(child, { throwIfNoEntry: false })?.isDirectory())) {
+          walk(child, boundary, depth + 1);
+        }
+      }
+    } catch (err) {
+      report('io-error', current, err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  walk(dir, root, 0);
+  return result();
 }
 
 /**
@@ -29,33 +163,11 @@ export class DirectorySkillSource implements SkillSource {
     if (!fs.existsSync(this.dir)) {
       throw new Error(`Skill source directory not found: ${this.dir}`);
     }
-    const skills: HarnessSkill[] = [];
-    for (const entry of fs.readdirSync(this.dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const skillDir = path.join(this.dir, entry.name);
-      const skillMd = path.join(skillDir, 'SKILL.md');
-      if (!fs.existsSync(skillMd)) continue;
-      const raw = fs.readFileSync(skillMd, 'utf8');
-      const { name, description, requires } = parseFrontmatter(raw);
-      const files: SkillFile[] = [{ relPath: 'SKILL.md', contents: raw }];
-      collectExtraFiles(skillDir, '', files);
-      skills.push({ name, description, requires, files, sourceName: this.name });
-    }
+    const { skills, diagnostics } = scanSkillsDirectory({
+      dir: this.dir, sourceName: this.name, recoverMissingName: false, bundledAssets: true
+    });
+    const failure = diagnostics.find((diagnostic) => diagnostic.kind === 'parse-error' || diagnostic.kind === 'io-error');
+    if (failure) throw new Error(`Skill ${failure.path}: ${failure.message}`);
     return skills;
-  }
-}
-
-function collectExtraFiles(root: string, rel: string, out: SkillFile[]): void {
-  const dir = path.join(root, rel);
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const entryRel = rel ? path.join(rel, entry.name) : entry.name;
-    if (entry.isDirectory()) {
-      collectExtraFiles(root, entryRel, out);
-    } else if (entry.isFile() && entryRel !== 'SKILL.md') {
-      out.push({
-        relPath: entryRel,
-        contents: fs.readFileSync(path.join(root, entryRel), 'utf8'),
-      });
-    }
   }
 }

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { appLimitCreditCodeItemKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useAppLimitCreditCodeItemsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AppLimitCreditCodeItemSelect,
     AppLimitCreditCodeItemFilter,
@@ -92,7 +93,7 @@ export function useAppLimitCreditCodeItemsQuery(
   void _selection;
   return useQuery({
     queryKey: appLimitCreditCodeItemKeys.list(args),
-    queryFn: () => getClient().appLimitCreditCodeItem.findMany(args).unwrap(),
+    queryFn: () => client.appLimitCreditCodeItem.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

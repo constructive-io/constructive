@@ -1,6 +1,6 @@
--- Auth-cookie fixture: a stand-in auth module whose `authenticate` accepts the
--- one token `sign_in`/`sign_up` hand out, plus `sign_out`, so the server's
--- session-cookie lifecycle (AuthCookiePlugin) and CSRF gate run end to end.
+-- Auth-cookie fixture: stand-in `authenticate`, `sign_in`, `sign_up`, and
+-- `sign_out` for the session-cookie lifecycle and CSRF gate. Also recognizes
+-- the WebAuthn fixture's MFA-enrolled user.
 --
 -- Compose after app-schemas/simple-pets/schema.sql and scoped/test-data.sql.
 
@@ -21,7 +21,10 @@ RETURNS TABLE (
 ) AS $$
   SELECT
     'aaaaaaaa-0000-4000-8000-000000000002'::uuid,
-    'bbbbbbbb-0000-4000-8000-000000000002'::uuid,
+    CASE token_str
+      WHEN 'mfa-user-session-token' THEN 'bbbbbbbb-0000-4000-8000-000000000003'::uuid
+      ELSE 'bbbbbbbb-0000-4000-8000-000000000002'::uuid
+    END,
     NULL::uuid,
     'full'::text,
     'session'::text,
@@ -29,7 +32,7 @@ RETURNS TABLE (
     NULL::uuid,
     NULL::uuid,
     NULL::text
-  WHERE token_str = 'session-token';
+  WHERE token_str IN ('session-token', 'mfa-user-session-token');
 $$ LANGUAGE sql STABLE;
 
 CREATE TYPE "simple-pets-public".auth_token AS (

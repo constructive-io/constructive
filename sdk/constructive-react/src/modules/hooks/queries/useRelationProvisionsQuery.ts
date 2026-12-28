@@ -13,7 +13,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { relationProvisionKeys } from '../query-keys';
@@ -90,6 +90,7 @@ export function useRelationProvisionsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     RelationProvisionSelect,
     RelationProvisionFilter,
@@ -99,7 +100,7 @@ export function useRelationProvisionsQuery(
   void _selection;
   return useQuery({
     queryKey: relationProvisionKeys.list(args),
-    queryFn: () => getClient().relationProvision.findMany(args).unwrap(),
+    queryFn: () => client.relationProvision.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -16,6 +16,12 @@ export type AppSchemaOptions = WaitForSchemaOptions & {
   expect?: readonly SchemaExpectation[];
   /** Execute one call, rejecting if it fails. */
   apply: (call: DeltaCall, signal?: AbortSignal) => Promise<void>;
+  /** Install an initial curated blueprint, if this build needs one. */
+  applyInitial?: (signal?: AbortSignal) => Promise<void>;
+  /** Checkpoint the schema applied so far before proceeding or reporting a failure. */
+  onApplied?: (
+    outcome: { ok: true } | { ok: false; error: unknown }, signal?: AbortSignal
+  ) => Promise<void>;
   readMeta: (signal?: AbortSignal) => Promise<LiveMetaTable[]>;
 };
 
@@ -44,14 +50,24 @@ export async function applyAppSchema({
   calls,
   expect = [],
   apply,
+  applyInitial,
+  onApplied,
   readMeta,
   ...wait
 }: AppSchemaOptions): Promise<LiveMetaTable[]> {
   const expected = schemaExpectations(calls, expect);
-  for (const call of calls) {
+  try {
     wait.signal?.throwIfAborted();
-    await apply(call, wait.signal);
+    await applyInitial?.(wait.signal);
+    for (const call of calls) {
+      wait.signal?.throwIfAborted();
+      await apply(call, wait.signal);
+    }
+  } catch (error) {
+    await onApplied?.({ ok: false, error }, wait.signal);
+    throw error;
   }
+  await onApplied?.({ ok: true }, wait.signal);
   const { snapshot, missing } = await waitForSchema(
     readMeta,
     (tables) => missingSchemaChanges(tables, expected),

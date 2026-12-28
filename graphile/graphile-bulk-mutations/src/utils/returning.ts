@@ -2,8 +2,8 @@ import type { PgClient, PgCodec, PgResource } from '@dataplan/pg';
 import { pgSelect, TYPES } from '@dataplan/pg';
 import type { Step } from 'grafast';
 import { lambda } from 'grafast';
-import sql from 'pg-sql2';
 import type { SQL, SQLRawValue } from 'pg-sql2';
+import sql from 'pg-sql2';
 
 function returningAttributes(codec: PgCodec) {
   return Object.entries(codec.attributes).filter(([, attribute]) => !attribute.expression && !attribute.via);
@@ -26,7 +26,15 @@ export async function selectReturningRecords(
   if (pkRows.length === 0) return [];
 
   const alias = sql.identifier('__bulk_returning');
-  const attributes = returningAttributes(codec);
+  // Read only the columns the request role may SELECT, so a column grant does
+  // not fail the whole mutation.
+  const granted = await pgClient.query<{ attname: string }>(sql.compile(sql`
+    SELECT attname FROM pg_catalog.pg_attribute
+    WHERE attrelid = ${sql.value(sql.compile(from).text)}::regclass AND attnum > 0 AND NOT attisdropped
+      AND pg_catalog.has_column_privilege(attrelid, attnum, 'SELECT')
+  `));
+  const selectable = new Set(granted.rows.map((row) => row.attname));
+  const attributes = returningAttributes(codec).filter(([name]) => selectable.has(name));
   const columns = attributes.map(([name, attribute], index) => {
     const column = sql`${alias}.${sql.identifier(name)}`;
     const encoded = attribute.codec.castFromPg

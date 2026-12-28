@@ -7,8 +7,8 @@ Composable SQL seed layers for integration testing. Each layer builds on the pre
 | Layer | Files | What it provides |
 |-------|-------|-----------------|
 | **base** | `base/setup.sql` | `uuid-ossp` extension, `stamps` schema + `timestamps()` trigger |
-| **routing (real modules)** | `seed.pgpm(repoRoot)` | Real `@pgpm/metaschema-modules` (+ deps: `@constructive-db/{catalog,routing,apps,routing-functions}`, `@pgpm/metaschema-schema`, ...) installed into the gitignored root `extensions/` — see `.agents/skills/ephemeral-pgpm-fixtures/SKILL.md`; run `pnpm fixtures:install` first. `@constructive-db/routing-functions` ships the generated `resolve_route()` / `resolve_http_route()` / `api_schema_names()` and the hostname/route binding-sync triggers |
-| **scoped data** | `scoped/test-data.sql` | Example database (`simple-pets`) on the published modules: catalog apis/domains, routing apis/api_schemas/domains/routes, apps + app_components. The compiled hostname/route bindings are maintained by the binding-sync triggers from `@constructive-db/routing-functions` |
+| **routing (real modules)** | `seed.pgpm(repoRoot)` | Published modules for host routing and API discovery. Run `pnpm fixtures:install` first to install them into the gitignored root `extensions/` directory. See `.agents/skills/ephemeral-pgpm-fixtures/SKILL.md` |
+| **scoped data** | `scoped/test-data.sql` | Metadata, hostnames, routes, and apps for the example `simple-pets` database |
 | **app-schemas** | `app-schemas/simple-pets/schema.sql` | `simple-pets-*` schemas, animals table with constraints/indexes/triggers |
 | **app data** | `app-schemas/simple-pets/test-data.sql` | 5 test animals (Buddy, Max, Whiskers, Mittens, Tweety) |
 
@@ -29,9 +29,8 @@ seed.sqlfile([
 
 ### Scoped-routing tests (metaschema + host route resolution)
 
-Real module DDL comes from the pinned `@pgpm/*` / `@constructive-db/*` modules
-installed at the repo root (`pgpm.json` dependencies, populated by
-`pnpm fixtures:install`):
+The tests use the published module versions pinned in the root `pgpm.json`.
+Install them with `pnpm fixtures:install`:
 
 ```typescript
 const REPO_ROOT = path.resolve(__dirname, '../../..');

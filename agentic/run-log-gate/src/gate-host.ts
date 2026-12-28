@@ -34,7 +34,11 @@ export interface RunLogGateDecision {
   actorId?: string;
 }
 
-export interface RunLogGateHostOptions extends Omit<RunLogApprovalsOptions, 'prompt'> {
+type ApprovalRunPatch = { status: 'waiting' | 'running'; statusReason?: string; statusNote?: string };
+
+export interface RunLogGateHostOptions extends Omit<RunLogApprovalsOptions, 'prompt' | 'store'> {
+  store: RunLogApprovalsOptions['store'] & { setState?: (patch: ApprovalRunPatch) => Promise<unknown> };
+  setRunState?: (patch: ApprovalRunPatch) => Promise<unknown>;
   /** Told when a request is pending, so a host with a window can surface it. */
   onRequested?: (request: RunLogGateRequest) => void;
   /** Told what the log settled on, so a host can stop asking. */
@@ -57,8 +61,9 @@ export const gatePrompt = (title: string, message: string, target: PlanTarget): 
 export const SKIPPED_REASON = 'skipped: a repeat of a tool call the user already declined';
 
 export function createRunLogGateHost(options: RunLogGateHostOptions): RunLogGateHost {
-  const { onRequested, onDecided, ...channelOptions } = options;
+  const { onRequested, onDecided, setRunState, ...channelOptions } = options;
   const { store, runId } = options;
+  const writeState = setRunState ?? store.setState?.bind(store);
   const now = options.now ?? (() => new Date());
 
   // Prompts are composed per call and the channel writes one per request, so
@@ -80,8 +85,9 @@ export function createRunLogGateHost(options: RunLogGateHostOptions): RunLogGate
 
     async confirmTool(toolCallId, title, message, _preview, target) {
       prompts.set(toolCallId, gatePrompt(title, message, target));
-      onRequested?.({ toolCallId, title, message, target });
       try {
+        onRequested?.({ toolCallId, title, message, target });
+        await writeState?.({ status: 'waiting', statusReason: 'approval', statusNote: 'Waiting for tool approval' });
         const outcome = await channel.request({
           runId,
           toolCallId,
@@ -101,6 +107,8 @@ export function createRunLogGateHost(options: RunLogGateHostOptions): RunLogGate
           ...(outcome.actorId === undefined ? {} : { actorId: outcome.actorId }),
           decidedAt: now().toISOString()
         });
+        prompts.delete(toolCallId);
+        if (prompts.size === 0) await writeState?.({ status: 'running' });
         onDecided?.({
           toolCallId,
           allowed: outcome.decision === 'allow',

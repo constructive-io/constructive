@@ -10,7 +10,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { integrationProvidersModuleKeys } from '../query-keys';
@@ -86,6 +86,7 @@ export function useDeleteIntegrationProvidersModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<IntegrationProvidersModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -93,8 +94,8 @@ export function useDeleteIntegrationProvidersModuleMutation(
   return useMutation({
     mutationKey: integrationProvidersModuleMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .integrationProvidersModule.delete({
+      client.integrationProvidersModule
+        .delete({
           where: {
             id,
           },

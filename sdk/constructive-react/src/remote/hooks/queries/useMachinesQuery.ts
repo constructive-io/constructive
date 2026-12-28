@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { machineKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useMachinesQuery(
     selection: ListSelectionConfig<MachineSelect, MachineFilter, MachineOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<MachineSelect, MachineFilter, MachineOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useMachinesQuery(
   void _selection;
   return useQuery({
     queryKey: machineKeys.list(args),
-    queryFn: () => getClient().machine.findMany(args).unwrap(),
+    queryFn: () => client.machine.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

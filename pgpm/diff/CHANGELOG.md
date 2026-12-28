@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.12.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.12.1...@pgpmjs/diff@0.12.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/diff
+
+## [0.12.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.12.0...@pgpmjs/diff@0.12.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/diff
+
+# [0.12.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.11.14...@pgpmjs/diff@0.12.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/diff
+
+## [0.11.14](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.11.13...@pgpmjs/diff@0.11.14) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/diff
+
+## [0.11.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.11.12...@pgpmjs/diff@0.11.13) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/diff
+
+## [0.11.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.11.11...@pgpmjs/diff@0.11.12) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/diff
+
 ## [0.11.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/diff@0.11.10...@pgpmjs/diff@0.11.11) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/diff

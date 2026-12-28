@@ -58,7 +58,7 @@ export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
       },
     };
 
-    const instance = await createGraphileInstance({ preset, cacheKey: key });
+    const instance = await createGraphileInstance({ preset, cacheKey: key, database: dbname });
     await cacheGraphileInstance(key, instance);
     return instance;
   };
@@ -145,17 +145,6 @@ export const GraphQLExplorer = (rawOpts: ConstructiveOptions = {}): Express => {
         res.status(500).send(e.message);
         return;
       }
-    }
-    return next();
-  });
-
-  app.use(async (req: Request, res: Response, next: NextFunction) => {
-    if (req.urlDomains?.subdomains.length === 2 && req.url === '/flush') {
-      const [schemaName, dbName] = req.urlDomains.subdomains;
-      const key = `${dbName}.${schemaName}`;
-      graphileCache.delete(key);
-      res.status(200).send('OK');
-      return;
     }
     return next();
   });

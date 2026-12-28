@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { userSettingsSecurityKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateUserSettingsSecurityMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSettingsSecuritySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateUserSettingsSecurityMutation(
   return useMutation({
     mutationKey: userSettingsSecurityMutationKeys.create(),
     mutationFn: (data: CreateUserSettingsSecurityInput['userSettingsSecurity']) =>
-      getClient()
-        .userSettingsSecurity.create({
+      client.userSettingsSecurity
+        .create({
           data,
           select: args.select,
         })

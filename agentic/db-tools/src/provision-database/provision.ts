@@ -15,7 +15,7 @@ import path from 'node:path';
 import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-kit/harness';
 
 import { prewarmAppWorkspaceForHost, run, type RunCommand } from '../app-workspace';
-import { type DatabaseProbe, probeDatabase } from '../db-probe';
+import { awaitDataPlane, DATA_PLANE_PROVISION_DEADLINE_MS, type DatabaseProbe, probeDatabase } from '../db-probe';
 import { failureText, noBackendFailure, type Result, signedOutFailure, suggest } from '../failure';
 import { answersSignedOut, answerWords, type GraphQLError, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
 import { getHost, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
@@ -35,24 +35,23 @@ import {
   updateProjectFile,
 } from '../project-file';
 import { type HostProjectStore, upsertProjectApi } from '../project-store';
-import { derivePlaneEndpoints, projectApiEntry } from '../run-codegen/endpoints';
+import { projectApiEntry } from '../run-codegen/endpoints';
 import { selectProvisionCredential } from './credential';
 import { loadProvisionManifest } from './manifest';
 import { selectProvisionRequest } from './preset-match';
+import { SITE_HOSTING_MODULES } from './presets';
 import {
   createProvisionExecutor,
   isTicketInFlight,
   isTransientProvisionError,
   ProvisionJobError,
   ProvisionPendingError,
-  type ProvisionRequestExecutor,
   ProvisionSignedOutError,
   type ProvisionTicket,
   ProvisionTicketLostError,
   requestDatabaseProvision,
 } from './request-database';
 import { type ProvisionOverlay, resolveProvisionModules } from './resolve';
-import { SITE_HOSTING_MODULES } from './presets';
 
 
 export type ProvisionInput = {
@@ -270,9 +269,7 @@ export async function provisionDatabaseReady(replace: boolean, cwd: string): Pro
   };
 }
 
-// The per-DB endpoints are subdomain.<domain>; the provisioning domain is the api
-// endpoint's host minus its first label (api.example.com -> example.com), so
-// every backend provisions under its own domain.
+// requestDatabase requires the routing domain as input. It does not describe the published URLs.
 function provisionDomain(apiEndpoint: string): string {
   try {
     const { hostname } = new URL(apiEndpoint);
@@ -338,7 +335,8 @@ type Run = {
   endpointNetwork: string | null | undefined;
   projectStore: HostProjectStore;
   viaTool: boolean;
-  executor: ProvisionRequestExecutor;
+  signal?: AbortSignal;
+  executor: ReturnType<typeof createProvisionExecutor>;
   probe(databaseId: string): Promise<DatabaseProbe>;
 };
 
@@ -352,7 +350,7 @@ export async function provisionDatabase(
   ctx: { cwd: string; signal?: AbortSignal },
   exec: RunCommand = run,
 ): Promise<Details> {
-  return withoutFailure(await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, false)));
+  return withoutFailure(await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, false, ctx.signal)));
 }
 
 /**
@@ -365,11 +363,17 @@ export async function provisionFromTool(
   ctx: { cwd: string; signal?: AbortSignal },
   exec: RunCommand = run,
 ): Promise<{ details: Details; failure?: ToolFailure }> {
-  const outcome = await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, true));
+  const outcome = await withProjectLock(ctx.cwd, () => provision(input, ctx.cwd, exec, true, ctx.signal));
   return { details: withoutFailure(outcome), ...(outcome.failure ? { failure: outcome.failure } : {}) };
 }
 
-async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, viaTool: boolean): Promise<Outcome> {
+async function provision(
+  input: ProvisionInput,
+  cwd: string,
+  exec: RunCommand,
+  viaTool: boolean,
+  signal?: AbortSignal,
+): Promise<Outcome> {
   const name = input.databaseName?.trim();
   if (!name) return refuse('invalid-input', { message: 'The database needs a name.' });
 
@@ -417,6 +421,7 @@ async function provision(input: ProvisionInput, cwd: string, exec: RunCommand, v
     endpointNetwork,
     projectStore: storeRead.value,
     viaTool,
+    signal,
     executor: createProvisionExecutor({ apiEndpoint, modulesEndpoint, bearer: credential.bearer }),
     // The probe carries the account bearer, so it only ever targets the
     // app-configured backend.
@@ -717,8 +722,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
   const { abandoned, modules, replaced } = request;
   // requestDatabase claims a warm-pool database when the module set matches a
   // cataloged preset and cold-provisions otherwise; the ticket is polled on the
-  // modules endpoint until the database AND its owner bootstrap complete. An
-  // explicit subdomain (= name) keeps the per-DB endpoints deterministic.
+  // modules endpoint until the database AND its owner bootstrap complete.
   const ticketFor = (ticketId: string): PendingTicket => ({
     ticketId,
     databaseName: r.name,
@@ -995,7 +999,13 @@ async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
 
 // ---- binding ---------------------------------------------------------------
 
-async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, databaseName = r.name): Promise<{ outcome?: Outcome; writeError?: string }> {
+async function saveBinding(
+  r: Run,
+  databaseId: string,
+  ticket?: PendingTicket,
+  databaseName = r.name,
+  waitForDataPlane?: { recovered: boolean },
+): Promise<{ outcome?: Outcome; writeError?: string }> {
   const network = r.endpointNetwork;
   if (!network) {
     return {
@@ -1007,21 +1017,40 @@ async function saveBinding(r: Run, databaseId: string, ticket?: PendingTicket, d
     };
   }
 
-  // The endpoints are derived before anything is written, so a host that cannot carry per-database vhosts leaves no
-  // half binding behind. The entry carries them with the link, in the same write.
+  // Read the published endpoints before writing the link, so a failed lookup leaves the binding unchanged.
   let api;
+  let appEndpoint;
   try {
-    api = projectApiEntry(network, databaseId, databaseName, derivePlaneEndpoints(r.apiEndpoint, databaseName));
+    const targets = await r.executor.databaseEndpoints(databaseId, databaseName);
+    api = projectApiEntry(network, databaseId, databaseName, targets);
+    appEndpoint = targets.app.endpoint;
   } catch (err) {
     return {
       outcome: refuse(
         'binding-not-saved',
         {
-          message: `Database "${r.name}" (ID ${databaseId}) is ready, but its endpoints could not be derived, so its link was not saved and ${PROJECT_FILE} was left unchanged: ${thrownText(err)}`,
+          message: `Database "${databaseName}" (ID ${databaseId}) is ready, but its published endpoints could not be read, so its link was not saved and ${PROJECT_FILE} was left unchanged: ${thrownText(err)}`,
         },
         { databaseId },
       ),
     };
+  }
+
+  if (waitForDataPlane) {
+    try {
+      const readiness = await awaitDataPlane(appEndpoint, {
+        deadlineMs: pollDeadline(r.host.dataPlaneDeadlineMs) ?? DATA_PLANE_PROVISION_DEADLINE_MS,
+        signal: r.signal,
+      });
+      if (readiness.status === 'unrouted') {
+        return { outcome: await dataPlanePendingResult(r, databaseId, ticket, waitForDataPlane.recovered) };
+      }
+    } catch (err) {
+      if (err instanceof NoAnswerError && err.reason === 'stopped') {
+        return { outcome: await dataPlanePendingResult(r, databaseId, ticket, waitForDataPlane.recovered) };
+      }
+      throw err;
+    }
   }
 
   let projectId = '';
@@ -1105,8 +1134,8 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     return refuse('db-suspended', { message: suspendedText(databaseId, owner) });
   }
   // The entry replaces this project's database on the network in one write, endpoints included. A rebind leaves the
-  // old database alone on the platform: nothing is deleted, and nothing is counted.
-  const saved = await saveBinding(r, databaseId, ticket);
+  // old database alone. Wait for the published data API of a new database to start routing before binding it.
+  const saved = await saveBinding(r, databaseId, ticket, owner.name || r.name, bind.adopted ? undefined : { recovered: bind.recovered === true });
   if (saved.outcome) return saved.outcome;
 
   // Settle the concurrent prewarm so the scaffold + install are in place before
@@ -1131,5 +1160,36 @@ async function bindDatabase(r: Run, bind: Bind, prewarm: Prewarm): Promise<Outco
     ...(bind.resumed ? { resumed: true } : {}),
     ...(bind.recovered ? { recovered: true } : {}),
     ...(bind.replaced ? { replaced: bind.replaced } : {}),
+  };
+}
+
+async function dataPlanePendingResult(
+  r: Run,
+  databaseId: string,
+  ticket: PendingTicket | undefined,
+  recovered: boolean,
+): Promise<Outcome> {
+  if (ticket) {
+    await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).catch(noop);
+  }
+  const message =
+    `Database "${r.name}" (${databaseId.slice(0, 8)}) is created, but its API is not routing yet. ` +
+    `Re-run the same command to keep waiting on it. Don't change the name: that starts a second database.`;
+  return {
+    success: false,
+    message,
+    pending: true,
+    databaseId,
+    databaseName: r.name,
+    ownerId: r.ownerId,
+    ...(ticket ? { ticketId: ticket.ticketId } : {}),
+    ...(recovered ? { recovered: true } : {}),
+    failure: {
+      code: 'provision-pending',
+      message,
+      hint: 'Re-run the same command once the API finishes routing.',
+      retryable: true,
+      ...(r.mode === 'ensure' ? { calls: [again(r, 'Wait for the database API to finish routing')] } : {}),
+    },
   };
 }

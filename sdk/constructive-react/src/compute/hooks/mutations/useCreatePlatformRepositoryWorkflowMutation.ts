@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformRepositoryWorkflowKeys } from '../query-keys';
@@ -74,6 +74,7 @@ export function useCreatePlatformRepositoryWorkflowMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformRepositoryWorkflowSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -81,8 +82,8 @@ export function useCreatePlatformRepositoryWorkflowMutation(
   return useMutation({
     mutationKey: platformRepositoryWorkflowMutationKeys.create(),
     mutationFn: (data: CreatePlatformRepositoryWorkflowInput['platformRepositoryWorkflow']) =>
-      getClient()
-        .platformRepositoryWorkflow.create({
+      client.platformRepositoryWorkflow
+        .create({
           data,
           select: args.select,
         })

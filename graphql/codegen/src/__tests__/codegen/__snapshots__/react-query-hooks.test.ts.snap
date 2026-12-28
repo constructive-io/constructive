@@ -201,7 +201,7 @@ exports[`Custom Mutation Hook Generators generateCustomMutationHook generates cu
 
 import { useMutation } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { customMutationKeys } from "../mutation-keys";
@@ -219,6 +219,7 @@ export function useLoginMutation<S extends LoginPayloadSelect>(params: {
 }, Error, LoginVariables>, "mutationFn">): UseMutationResult<{
   login: InferSelectResult<LoginPayload, S> | null;
 }, Error, LoginVariables> {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const {
     selection: _selection,
@@ -227,7 +228,7 @@ export function useLoginMutation<S extends LoginPayloadSelect>(params: {
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.login(),
-    mutationFn: (variables: LoginVariables) => getClient().mutation.login(variables, {
+    mutationFn: (variables: LoginVariables) => client.mutation.login(variables, {
       select: args.select
     } as {
       select: S;
@@ -247,7 +248,7 @@ exports[`Custom Mutation Hook Generators generateCustomMutationHook generates cu
 
 import { useMutation } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { customMutationKeys } from "../mutation-keys";
@@ -265,6 +266,7 @@ export function useRegisterMutation<S extends RegisterPayloadSelect>(params: {
 }, Error, RegisterVariables>, "mutationFn">): UseMutationResult<{
   register: InferSelectResult<RegisterPayload, S> | null;
 }, Error, RegisterVariables> {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const {
     selection: _selection,
@@ -273,7 +275,7 @@ export function useRegisterMutation<S extends RegisterPayloadSelect>(params: {
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.register(),
-    mutationFn: (variables: RegisterVariables) => getClient().mutation.register(variables, {
+    mutationFn: (variables: RegisterVariables) => client.mutation.register(variables, {
       select: args.select
     } as {
       select: S;
@@ -293,7 +295,7 @@ exports[`Custom Mutation Hook Generators generateCustomMutationHook generates cu
 
 import { useMutation } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { customMutationKeys } from "../mutation-keys";
@@ -309,6 +311,7 @@ export function useLogoutMutation<S extends LogoutPayloadSelect>(params: {
 }, Error, void>, "mutationFn">): UseMutationResult<{
   logout: InferSelectResult<LogoutPayload, S> | null;
 }, Error, void> {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const {
     selection: _selection,
@@ -317,7 +320,7 @@ export function useLogoutMutation<S extends LogoutPayloadSelect>(params: {
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.logout(),
-    mutationFn: () => getClient().mutation.logout({
+    mutationFn: () => client.mutation.logout({
       select: args.select
     } as {
       select: S;
@@ -337,7 +340,7 @@ exports[`Custom Mutation Hook Generators generateCustomMutationHook generates cu
 
 import { useMutation } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import type { LoginVariables } from "../../orm/mutation";
@@ -354,6 +357,7 @@ export function useLoginMutation<S extends LoginPayloadSelect>(params: {
 }, Error, LoginVariables>, "mutationFn">): UseMutationResult<{
   login: InferSelectResult<LoginPayload, S> | null;
 }, Error, LoginVariables> {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const {
     selection: _selection,
@@ -361,7 +365,7 @@ export function useLoginMutation<S extends LoginPayloadSelect>(params: {
   } = params ?? {};
   void _selection;
   return useMutation({
-    mutationFn: (variables: LoginVariables) => getClient().mutation.login(variables, {
+    mutationFn: (variables: LoginVariables) => client.mutation.login(variables, {
       select: args.select
     } as {
       select: S;
@@ -381,7 +385,7 @@ exports[`Custom Query Hook Generators generateCustomQueryHook generates custom q
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { customQueryKeys } from "../query-keys";
@@ -418,6 +422,7 @@ export function useSearchUsersQuery(params: {
   variables: SearchUsersVariables;
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const variables = params.variables;
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
@@ -429,7 +434,7 @@ export function useSearchUsersQuery(params: {
   void _selection;
   return useQuery({
     queryKey: searchUsersQueryKey(variables),
-    queryFn: () => getClient().query.searchUsers(variables!, {
+    queryFn: () => client.query.searchUsers(variables!, {
       select: args.select
     }).unwrap(),
     enabled: !!variables && params?.enabled !== false,
@@ -501,7 +506,7 @@ exports[`Custom Query Hook Generators generateCustomQueryHook generates custom q
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { customQueryKeys } from "../query-keys";
@@ -534,6 +539,7 @@ export function useCurrentUserQuery<S extends UserSelect, TData = {
 export function useCurrentUserQuery(params: {
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -542,7 +548,7 @@ export function useCurrentUserQuery(params: {
   void _selection;
   return useQuery({
     queryKey: currentUserQueryKey(),
-    queryFn: () => getClient().query.currentUser({
+    queryFn: () => client.query.currentUser({
       select: args.select
     }).unwrap(),
     ...queryOptions
@@ -607,7 +613,7 @@ exports[`Custom Query Hook Generators generateCustomQueryHook generates custom q
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import type { UserSelect, User } from "../../orm/input-types";
@@ -639,6 +645,7 @@ export function useCurrentUserQuery<S extends UserSelect, TData = {
 export function useCurrentUserQuery(params: {
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -647,7 +654,7 @@ export function useCurrentUserQuery(params: {
   void _selection;
   return useQuery({
     queryKey: currentUserQueryKey(),
-    queryFn: () => getClient().query.currentUser({
+    queryFn: () => client.query.currentUser({
       select: args.select
     }).unwrap(),
     ...queryOptions
@@ -712,7 +719,7 @@ exports[`Mutation Hook Generators generateCreateMutationHook generates create mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { userKeys } from "../query-keys";
@@ -748,6 +755,7 @@ export function useCreateUserMutation<S extends UserSelect>(params: {
 export function useCreateUserMutation(params: {
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseMutationOptions<any, Error, CreateUserInput["user"]>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -757,7 +765,7 @@ export function useCreateUserMutation(params: {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: userMutationKeys.create(),
-    mutationFn: (data: CreateUserInput["user"]) => getClient().user.create({
+    mutationFn: (data: CreateUserInput["user"]) => client.user.create({
       data,
       select: args.select
     }).unwrap(),
@@ -781,7 +789,7 @@ exports[`Mutation Hook Generators generateCreateMutationHook generates create mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { postKeys } from "../query-keys";
@@ -817,6 +825,7 @@ export function useCreatePostMutation<S extends PostSelect>(params: {
 export function useCreatePostMutation(params: {
   selection: SelectionConfig<PostSelect>;
 } & Omit<UseMutationOptions<any, Error, CreatePostInput["post"]>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PostSelect>(params.selection);
   const {
     selection: _selection,
@@ -826,7 +835,7 @@ export function useCreatePostMutation(params: {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: postMutationKeys.create(),
-    mutationFn: (data: CreatePostInput["post"]) => getClient().post.create({
+    mutationFn: (data: CreatePostInput["post"]) => client.post.create({
       data,
       select: args.select
     }).unwrap(),
@@ -850,7 +859,7 @@ exports[`Mutation Hook Generators generateCreateMutationHook generates create mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import type { UserSelect, UserWithRelations, CreateUserInput } from "../../orm/input-types";
@@ -884,6 +893,7 @@ export function useCreateUserMutation<S extends UserSelect>(params: {
 export function useCreateUserMutation(params: {
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseMutationOptions<any, Error, CreateUserInput["user"]>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -892,7 +902,7 @@ export function useCreateUserMutation(params: {
   void _selection;
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: CreateUserInput["user"]) => getClient().user.create({
+    mutationFn: (data: CreateUserInput["user"]) => client.user.create({
       data,
       select: args.select
     }).unwrap(),
@@ -916,7 +926,7 @@ exports[`Mutation Hook Generators generateDeleteMutationHook generates delete mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { userKeys } from "../query-keys";
@@ -958,6 +968,7 @@ export function useDeleteUserMutation(params: {
 } & Omit<UseMutationOptions<any, Error, {
   id: string;
 }>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -971,7 +982,7 @@ export function useDeleteUserMutation(params: {
       id
     }: {
       id: string;
-    }) => getClient().user.delete({
+    }) => client.user.delete({
       where: {
         id
       },
@@ -1000,7 +1011,7 @@ exports[`Mutation Hook Generators generateDeleteMutationHook generates delete mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { postKeys } from "../query-keys";
@@ -1042,6 +1053,7 @@ export function useDeletePostMutation(params: {
 } & Omit<UseMutationOptions<any, Error, {
   id: string;
 }>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PostSelect>(params.selection);
   const {
     selection: _selection,
@@ -1055,7 +1067,7 @@ export function useDeletePostMutation(params: {
       id
     }: {
       id: string;
-    }) => getClient().post.delete({
+    }) => client.post.delete({
       where: {
         id
       },
@@ -1084,7 +1096,7 @@ exports[`Mutation Hook Generators generateDeleteMutationHook generates delete mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import type { UserSelect, UserWithRelations } from "../../orm/input-types";
@@ -1124,6 +1136,7 @@ export function useDeleteUserMutation(params: {
 } & Omit<UseMutationOptions<any, Error, {
   id: string;
 }>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -1136,7 +1149,7 @@ export function useDeleteUserMutation(params: {
       id
     }: {
       id: string;
-    }) => getClient().user.delete({
+    }) => client.user.delete({
       where: {
         id
       },
@@ -1165,7 +1178,7 @@ exports[`Mutation Hook Generators generateUpdateMutationHook generates update mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { userKeys } from "../query-keys";
@@ -1210,6 +1223,7 @@ export function useUpdateUserMutation(params: {
   id: string;
   userPatch: UserPatch;
 }>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -1225,7 +1239,7 @@ export function useUpdateUserMutation(params: {
     }: {
       id: string;
       userPatch: UserPatch;
-    }) => getClient().user.update({
+    }) => client.user.update({
       where: {
         id
       },
@@ -1255,7 +1269,7 @@ exports[`Mutation Hook Generators generateUpdateMutationHook generates update mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { postKeys } from "../query-keys";
@@ -1300,6 +1314,7 @@ export function useUpdatePostMutation(params: {
   id: string;
   postPatch: PostPatch;
 }>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PostSelect>(params.selection);
   const {
     selection: _selection,
@@ -1315,7 +1330,7 @@ export function useUpdatePostMutation(params: {
     }: {
       id: string;
       postPatch: PostPatch;
-    }) => getClient().post.update({
+    }) => client.post.update({
       where: {
         id
       },
@@ -1345,7 +1360,7 @@ exports[`Mutation Hook Generators generateUpdateMutationHook generates update mu
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import type { UserSelect, UserWithRelations, UserPatch } from "../../orm/input-types";
@@ -1388,6 +1403,7 @@ export function useUpdateUserMutation(params: {
   id: string;
   userPatch: UserPatch;
 }>, "mutationFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -1402,7 +1418,7 @@ export function useUpdateUserMutation(params: {
     }: {
       id: string;
       userPatch: UserPatch;
-    }) => getClient().user.update({
+    }) => client.user.update({
       where: {
         id
       },
@@ -1432,7 +1448,7 @@ exports[`Query Hook Generators generateListQueryHook generates list query hook f
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildListSelectionArgs } from "../selection";
 import type { ListSelectionConfig } from "../selection";
 import { userKeys } from "../query-keys";
@@ -1468,6 +1484,7 @@ export function useUsersQuery<S extends UserSelect, TData = {
 export function useUsersQuery(params: {
   selection: ListSelectionConfig<UserSelect, UserFilter, UsersOrderBy>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<UserSelect, UserFilter, UsersOrderBy>(params.selection);
   const {
     selection: _selection,
@@ -1476,7 +1493,7 @@ export function useUsersQuery(params: {
   void _selection;
   return useQuery({
     queryKey: userKeys.list(args),
-    queryFn: () => getClient().user.findMany(args).unwrap(),
+    queryFn: () => client.user.findMany(args).unwrap(),
     ...queryOptions
   });
 }
@@ -1540,7 +1557,7 @@ exports[`Query Hook Generators generateListQueryHook generates list query hook f
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildListSelectionArgs } from "../selection";
 import type { ListSelectionConfig } from "../selection";
 import { postKeys } from "../query-keys";
@@ -1589,6 +1606,7 @@ export function usePostsQuery(params: {
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn"> & {
   scope?: PostScope;
 }) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<PostSelect, PostFilter, PostsOrderBy>(params.selection);
   const {
     scope,
@@ -1598,7 +1616,7 @@ export function usePostsQuery(params: {
   void _selection;
   return useQuery({
     queryKey: postKeys.list(args, scope),
-    queryFn: () => getClient().post.findMany(args).unwrap(),
+    queryFn: () => client.post.findMany(args).unwrap(),
     ...queryOptions
   });
 }
@@ -1666,7 +1684,7 @@ exports[`Query Hook Generators generateListQueryHook generates list query hook w
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildListSelectionArgs } from "../selection";
 import type { ListSelectionConfig } from "../selection";
 import type { UserSelect, UserWithRelations, UserFilter, UsersOrderBy } from "../../orm/input-types";
@@ -1700,6 +1718,7 @@ export function useUsersQuery<S extends UserSelect, TData = {
 export function useUsersQuery(params: {
   selection: ListSelectionConfig<UserSelect, UserFilter, UsersOrderBy>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<UserSelect, UserFilter, UsersOrderBy>(params.selection);
   const {
     selection: _selection,
@@ -1708,7 +1727,7 @@ export function useUsersQuery(params: {
   void _selection;
   return useQuery({
     queryKey: usersQueryKey(args),
-    queryFn: () => getClient().user.findMany(args).unwrap(),
+    queryFn: () => client.user.findMany(args).unwrap(),
     ...queryOptions
   });
 }
@@ -1772,7 +1791,7 @@ exports[`Query Hook Generators generateSingleQueryHook generates single query ho
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { userKeys } from "../query-keys";
@@ -1806,6 +1825,7 @@ export function useUserQuery(params: {
   id: string;
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -1814,7 +1834,7 @@ export function useUserQuery(params: {
   void _selection;
   return useQuery({
     queryKey: userKeys.detail(params.id),
-    queryFn: () => getClient().user.findOne({
+    queryFn: () => client.user.findOne({
       id: params.id,
       select: args.select
     }).unwrap(),
@@ -1889,7 +1909,7 @@ exports[`Query Hook Generators generateSingleQueryHook generates single query ho
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import { postKeys } from "../query-keys";
@@ -1937,6 +1957,7 @@ export function usePostQuery(params: {
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn"> & {
   scope?: PostScope;
 }) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PostSelect>(params.selection);
   const {
     scope,
@@ -1946,7 +1967,7 @@ export function usePostQuery(params: {
   void _selection;
   return useQuery({
     queryKey: postKeys.detail(params.id, scope),
-    queryFn: () => getClient().post.findOne({
+    queryFn: () => client.post.findOne({
       id: params.id,
       select: args.select
     }).unwrap(),
@@ -2025,7 +2046,7 @@ exports[`Query Hook Generators generateSingleQueryHook generates single query ho
 
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions, UseQueryResult, QueryClient } from "@tanstack/react-query";
-import { getClient } from "../client";
+import { getClient, useConstructiveClient } from "../client";
 import { buildSelectionArgs } from "../selection";
 import type { SelectionConfig } from "../selection";
 import type { UserSelect, UserWithRelations } from "../../orm/input-types";
@@ -2057,6 +2078,7 @@ export function useUserQuery(params: {
   id: string;
   selection: SelectionConfig<UserSelect>;
 } & Omit<UseQueryOptions<any, Error, any, any>, "queryKey" | "queryFn">) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserSelect>(params.selection);
   const {
     selection: _selection,
@@ -2065,7 +2087,7 @@ export function useUserQuery(params: {
   void _selection;
   return useQuery({
     queryKey: userQueryKey(params.id),
-    queryFn: () => getClient().user.findOne({
+    queryFn: () => client.user.findOne({
       id: params.id,
       select: args.select
     }).unwrap(),

@@ -53,7 +53,7 @@ export async function addPoliciesReady(params: AddPoliciesParams, cwd: string): 
   const prepared = await storedRules(context, params.policies, { table, grants });
   if (prepared.kind === 'failed') return prepared;
   const { policies, scopes, related } = prepared.value;
-  const nodes = neededNodes(policies, table);
+  const nodes = neededNodes(policies, table, scopes);
   if (nodes.kind === 'failed') return nodes;
   const provision: Provision = { nodes: nodes.value, policies, grants };
   const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data ?? {} }));

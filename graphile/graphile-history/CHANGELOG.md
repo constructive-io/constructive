@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.14.3](https://github.com/constructive-io/constructive/compare/graphile-history@1.14.2...graphile-history@1.14.3) (2026-12-27)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.14.2](https://github.com/constructive-io/constructive/compare/graphile-history@1.14.1...graphile-history@1.14.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.14.1](https://github.com/constructive-io/constructive/compare/graphile-history@1.14.0...graphile-history@1.14.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-history
+
+# [1.14.0](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.7...graphile-history@1.14.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.13.7](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.6...graphile-history@1.13.7) (2026-12-25)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.13.6](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.5...graphile-history@1.13.6) (2026-12-25)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.13.5](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.4...graphile-history@1.13.5) (2026-12-22)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.13.4](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.3...graphile-history@1.13.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.13.3](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.2...graphile-history@1.13.3) (2026-12-21)
+
+**Note:** Version bump only for package graphile-history
+
+## [1.13.2](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.1...graphile-history@1.13.2) (2026-12-19)
+
+**Note:** Version bump only for package graphile-history
+
 ## [1.13.1](https://github.com/constructive-io/constructive/compare/graphile-history@1.13.0...graphile-history@1.13.1) (2026-12-19)
 
 **Note:** Version bump only for package graphile-history

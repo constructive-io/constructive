@@ -4,7 +4,7 @@
  * The typed db tools were extracted from Constructive Desktop, where they read
  * an Electron-side `runtime` singleton (account store, backend config, data-auth
  * broker, preview token). Hosts inject that surface per instance with
- * `createDbTools`, or once at startup with the legacy `configureHost`.
+ * `createDbTools`, or once at startup with `configureHost`.
  *
  * Nothing here is harness-specific: the host is the *application* a tool acts
  * on behalf of, so the same contract serves whichever adapter runs the tools.
@@ -33,7 +33,7 @@ export type HostAccount = {
 
 export type HostBackendConfig = {
   apiEndpoint?: string;
-  /** The auth plane, when the host knows it; without it, it is derived only from an `api.` host. */
+  /** The host-configured platform auth endpoint. */
   authEndpoint?: string;
   modulesEndpoint?: string;
   agentEndpoint?: string;
@@ -106,13 +106,12 @@ export type SecretDelivery = {
 };
 
 /**
- * Context for a host-side step-up: enough to derive the per-database auth
- * endpoint and look up the app session without re-resolving the project.
+ * Context for a host-side step-up using the database's published auth endpoint.
  */
 export type StepUpRequest = {
   databaseId: string;
   databaseName: string;
-  apiEndpoint: string;
+  authEndpoint: string;
 };
 
 export interface ToolsHost {
@@ -160,6 +159,11 @@ export interface ToolsHost {
    * pipeline) can wait longer for a cold provision on a loaded backend.
    */
   provisionPollDeadlineMs?: number;
+  /**
+   * How long a fresh provision waits for the tenant data-plane endpoint
+   * to stop returning 404 after provisioning completes. Default 90s.
+   */
+  dataPlaneDeadlineMs?: number;
   /**
    * Told when provision_database starts to wait for a database, and each time the wait moves to another stage, so
    * the host can show that a slow provision is still going. A CLI prints a line on stderr.

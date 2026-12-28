@@ -1,16 +1,14 @@
 #!/usr/bin/env node
-// constructive-db owns the registry source; this package publishes a copy of it. This script copies src/ from a
-// constructive-db checkout. With --check it changes nothing, lists each file that differs, and exits 1 if one does.
+// Sync shared registry source from the upstream checkout. With --check, list differences without writing files.
 //
-//   node scripts/sync-registry.mjs [--check] <constructive-db checkout>
+//   node scripts/sync-registry.mjs [--check] <upstream-checkout>
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The files under src/ that only one repository has: constructive-db's seed SQL generator and audit, and this
-// package's generators of its JSON files and reference pages. Each repository keeps its own tests.
+// Keep repository-specific files out of the shared source sync.
 const OWN = {
   'constructive-db': ['src/audit/', 'src/generate.ts'],
   constructive: ['src/codegen/generate-json.ts', 'src/codegen/generate-reference.ts']

@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -37,14 +37,15 @@ export function useRevokeSessionMutation<S extends RevokeSessionPayloadSelect>(
   Error,
   RevokeSessionVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.revokeSession(),
     mutationFn: (variables: RevokeSessionVariables) =>
-      getClient()
-        .mutation.revokeSession(variables, {
+      client.mutation
+        .revokeSession(variables, {
           select: args.select,
         } as {
           select: S;

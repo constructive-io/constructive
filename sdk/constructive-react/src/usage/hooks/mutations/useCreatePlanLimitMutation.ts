@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { planLimitKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreatePlanLimitMutation(
     selection: SelectionConfig<PlanLimitSelect>;
   } & Omit<UseMutationOptions<any, Error, CreatePlanLimitInput['planLimit']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlanLimitSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreatePlanLimitMutation(
   return useMutation({
     mutationKey: planLimitMutationKeys.create(),
     mutationFn: (data: CreatePlanLimitInput['planLimit']) =>
-      getClient()
-        .planLimit.create({
+      client.planLimit
+        .create({
           data,
           select: args.select,
         })

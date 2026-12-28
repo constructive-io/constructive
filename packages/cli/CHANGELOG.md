@@ -3,6 +3,82 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [10.15.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.14.0...@constructive-io/cli@10.15.0) (2026-12-27)
+
+### Features
+
+- **tabular-import,sdk:** upstream workbook/import-choice helpers and storage artifact models ([#2307](https://github.com/constructive-io/constructive/issues/2307)) ([12bb780](https://github.com/constructive-io/constructive/commit/12bb780d4da151e22a9f089cfea8deed678c5675))
+
+# [10.14.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.13.1...@constructive-io/cli@10.14.0) (2026-12-26)
+
+### Features
+
+- **fast-app:** add final-origin CORS preflight and deployed-site smoke checks ([#2305](https://github.com/constructive-io/constructive/issues/2305)) ([c488d8e](https://github.com/constructive-io/constructive/commit/c488d8e59da1972acacf04f3c36bf606b91f0a1f))
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
+## [10.13.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.13.0...@constructive-io/cli@10.13.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+# [10.13.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.12.1...@constructive-io/cli@10.13.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+## [10.12.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.12.0...@constructive-io/cli@10.12.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+# [10.12.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.11.0...@constructive-io/cli@10.12.0) (2026-12-25)
+
+### Features
+
+- **fast-app:** deploy to a bucket-backed app site, never the locked account site ([#2249](https://github.com/constructive-io/constructive/issues/2249)) ([2de1e4e](https://github.com/constructive-io/constructive/commit/2de1e4e5b836b9f64b048f89dad4626f70273960))
+
+# [10.11.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.10.3...@constructive-io/cli@10.11.0) (2026-12-24)
+
+### Features
+
+- **fast-app,cli:** share seed executor and run spec.seed in app apply ([#2247](https://github.com/constructive-io/constructive/issues/2247)) ([d2a580d](https://github.com/constructive-io/constructive/commit/d2a580dd178d125150ea009b28acc766e21e3233))
+
+## [10.10.3](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.10.2...@constructive-io/cli@10.10.3) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+## [10.10.2](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.10.1...@constructive-io/cli@10.10.2) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+## [10.10.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.10.0...@constructive-io/cli@10.10.1) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+# [10.10.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.9.1...@constructive-io/cli@10.10.0) (2026-12-22)
+
+### Features
+
+- **sdk:** regenerate agent and modules from constructive-db ([#2235](https://github.com/constructive-io/constructive/issues/2235)) ([d071af2](https://github.com/constructive-io/constructive/commit/d071af293ad0d76778e62f25cd7435515cc4219a))
+
+## [10.9.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.9.0...@constructive-io/cli@10.9.1) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+# [10.9.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.8.0...@constructive-io/cli@10.9.0) (2026-12-21)
+
+### Features
+
+- **sdk:** regenerate admin, auth and remote from constructive-db ([#2227](https://github.com/constructive-io/constructive/issues/2227)) ([0a13aba](https://github.com/constructive-io/constructive/commit/0a13abafc44213f966e478be6a8a11111345b0f6)), closes [#4632](https://github.com/constructive-io/constructive/issues/4632)
+
+# [10.8.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.3...@constructive-io/cli@10.8.0) (2026-12-21)
+
+### Features
+
+- **cli:** add cnc verify-authz command for blueprint and certificate verification ([#2220](https://github.com/constructive-io/constructive/issues/2220)) ([4503b57](https://github.com/constructive-io/constructive/commit/4503b57e85b7b6247c3fac400d6eb19f046ad59f))
+
+## [10.7.3](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.2...@constructive-io/cli@10.7.3) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/cli
+
 ## [10.7.2](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.7.1...@constructive-io/cli@10.7.2) (2026-12-19)
 
 ### Bug Fixes

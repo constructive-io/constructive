@@ -32,10 +32,4 @@ export const GraphileLtreePreset: GraphileConfig.Preset = {
   } as GraphileConfig.Preset['schema'] & Record<string, unknown>
 };
 
-/**
- * @deprecated Use GraphileLtreePreset instead. The folder field plugin is no
- * longer needed — the LTree scalar now handles slash↔ltree conversion directly.
- */
-export const GraphileFolderPreset: GraphileConfig.Preset = GraphileLtreePreset;
-
 export default GraphileLtreePreset;

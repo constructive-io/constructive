@@ -43,6 +43,10 @@ export interface TunnelStreamClientOptions {
   createWs: WebSocketFactory;
   reconnectInitialMs: number;
   reconnectMaxMs: number;
+  /** Reconnect after this many milliseconds without a stream frame. Disabled by default. */
+  deadStreamTimeoutMs?: number;
+  /** Override how often an open stream is checked for inactivity. */
+  watchdogIntervalMs?: number;
 }
 
 export class TunnelStreamClient {
@@ -56,6 +60,8 @@ export class TunnelStreamClient {
   private _lastSeq = 0;
   private socket: StreamSocketLike | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private watchdogTimer: ReturnType<typeof setInterval> | null = null;
+  private checkStreamLiveness?: () => boolean;
   private attempt = 0;
   private hidden = false;
   private disposed = false;
@@ -147,12 +153,7 @@ export class TunnelStreamClient {
     if (this.disposed) return;
     this.started = true;
     if (this.hidden) return;
-    if (
-      this.opening ||
-      (this.socket && (this.socket.readyState === 0 || this.socket.readyState === 1))
-    ) {
-      return;
-    }
+    if (this.opening || this.socket) return;
     void this.openStream();
   }
 
@@ -177,13 +178,14 @@ export class TunnelStreamClient {
     }
     const probedSocket = this.socket;
     if (probedSocket && probedSocket.readyState === 1) {
+      if (this.checkStreamLiveness?.()) return;
       const now = Date.now();
       if (now - this.lastWakeProbeAt < 2000) return;
       this.lastWakeProbeAt = now;
       void this.opts
         .getStatus()
         .then(st => {
-          if (this.socket !== probedSocket) return;
+          if (this.socket !== probedSocket || probedSocket.readyState !== 1) return;
           if (!st.online) {
             probedSocket.close(TUNNEL_CLOSE_OFFLINE, 'host offline on wake probe');
           } else {
@@ -198,8 +200,9 @@ export class TunnelStreamClient {
           }
         })
         .catch(err => {
-          if (this.socket !== probedSocket) return;
+          if (this.socket !== probedSocket || probedSocket.readyState !== 1) return;
           if (this.opts.isAuthError(err)) {
+            this.stopWatchdog();
             this.socket = null;
             probedSocket.close(1000, 'auth refused');
             return;
@@ -208,7 +211,8 @@ export class TunnelStreamClient {
         });
       return;
     }
-    if (this.opening || (this.socket && this.socket.readyState === 0)) return;
+    // A closing socket still owns the cursor until its queued frames have drained.
+    if (this.opening || this.socket) return;
     this.attempt = 0;
     void this.openStream();
   }
@@ -216,6 +220,7 @@ export class TunnelStreamClient {
   dispose(): void {
     this.disposed = true;
     this.started = false;
+    this.stopWatchdog();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -234,6 +239,12 @@ export class TunnelStreamClient {
     this.opts.onCapabilitiesNegotiated?.(this.negotiatedCapabilities);
   }
 
+  private stopWatchdog(): void {
+    if (this.watchdogTimer !== null) clearInterval(this.watchdogTimer);
+    this.watchdogTimer = null;
+    this.checkStreamLiveness = undefined;
+  }
+
   private scheduleReconnect(): void {
     if (this.disposed || !this.started || this.hidden || this.reconnectTimer) return;
     const wait = Math.min(this.opts.reconnectMaxMs, this.opts.reconnectInitialMs * 2 ** this.attempt);
@@ -245,7 +256,7 @@ export class TunnelStreamClient {
   }
 
   private async openStream(): Promise<void> {
-    if (this.opening || this.disposed || !this.started || this.hidden) return;
+    if (this.opening || this.socket || this.disposed || !this.started || this.hidden) return;
     this.opening = true;
     try {
       this.setState({ status: 'connecting', attempt: this.attempt });
@@ -299,20 +310,78 @@ export class TunnelStreamClient {
       if (this.disposed || !this.started || this.hidden) return;
       this.parser.reset();
 
-      const prev = this.socket;
-      if (prev) {
-        this.socket = null;
-        prev.close(1000, 'replaced');
-      }
-
       const ws = this.opts.createWs(
         this.opts.streamWsUrl(this._lastSeq),
         tunnelSubprotocols(bearer)
       );
       this.socket = ws;
+      const decoder = new TextDecoder();
+      let queued: Promise<void> | undefined;
+      let closing = false;
+      let lastFrameAt = 0;
+      const feed = (text: string) => {
+        if (text && this.socket === ws) this.parser.feed(text);
+      };
+      const enqueue = (work: () => void | Promise<void>) => {
+        const next = (queued ?? Promise.resolve()).then(work).catch(() => {
+          // A failed Blob read must not block later frames or close delivery.
+        });
+        queued = next;
+        void next.then(() => {
+          if (queued === next) queued = undefined;
+        });
+      };
+      const close = (ev: { code?: number; reason?: string }) => {
+        if (closing || this.socket !== ws) return;
+        closing = true;
+        this.stopWatchdog();
+        const deliver = () => {
+          if (this.socket !== ws) return;
+          feed(decoder.decode());
+          if (this.socket !== ws) return;
+          this.socket = null;
+          if (this.disposed || !this.started) return;
+          if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED || ev.code === TUNNEL_CLOSE_FORBIDDEN) {
+            const msg = ev.reason || 'Machine access refused';
+            this.setState({ status: 'auth_error', message: msg });
+            if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED) this.opts.onAuthRefused?.(msg);
+            return;
+          }
+          this.setState({
+            status: 'offline',
+            reason: ev.reason || `${this.opts.label} disconnected`,
+            readOnlyHistoryAvailable: this.opts.hasOfflineReader
+          });
+          this.scheduleReconnect();
+        };
+        if (queued) enqueue(deliver);
+        else deliver();
+      };
 
       ws.addEventListener('open', () => {
-        if (this.socket !== ws) return;
+        if (this.socket !== ws || closing) return;
+        lastFrameAt = Date.now();
+        const timeout = this.opts.deadStreamTimeoutMs;
+        if (timeout !== undefined && Number.isFinite(timeout) && timeout > 0) {
+          const interval = this.opts.watchdogIntervalMs;
+          const check = () => {
+            if (
+              this.socket !== ws ||
+              ws.readyState !== 1 ||
+              Date.now() - lastFrameAt < timeout
+            ) return false;
+            ws.close(TUNNEL_CLOSE_OFFLINE, 'stale stream');
+            close({ code: TUNNEL_CLOSE_OFFLINE, reason: 'stale stream' });
+            return true;
+          };
+          this.checkStreamLiveness = check;
+          this.watchdogTimer = setInterval(
+            check,
+            interval !== undefined && Number.isFinite(interval) && interval > 0
+              ? interval
+              : Math.min(timeout, 1000)
+          );
+        }
         this.attempt = 0;
         this.setState({
           status: 'connected',
@@ -324,37 +393,34 @@ export class TunnelStreamClient {
       });
 
       ws.addEventListener('message', ev => {
-        if (this.socket !== ws) return;
-        const text =
-          typeof ev.data === 'string'
-            ? ev.data
-            : ev.data instanceof ArrayBuffer
-              ? new TextDecoder().decode(ev.data)
-              : String(ev.data ?? '');
-        this.parser.feed(text);
+        if (this.socket !== ws || closing) return;
+        lastFrameAt = Date.now();
+        const { data } = ev;
+        if (typeof Blob !== 'undefined' && data instanceof Blob) {
+          enqueue(async () => {
+            if (this.socket !== ws) return;
+            const bytes = await data.arrayBuffer();
+            if (this.socket === ws) feed(decoder.decode(bytes, { stream: true }));
+          });
+          return;
+        }
+        const decode = () => {
+          if (this.socket !== ws) return;
+          if (typeof data === 'string') {
+            feed(decoder.decode() + data);
+          } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+            feed(decoder.decode(data, { stream: true }));
+          }
+        };
+        if (queued) enqueue(decode);
+        else decode();
       });
 
       ws.addEventListener('error', () => {
         // Handled in close listener
       });
 
-      ws.addEventListener('close', ev => {
-        if (this.socket !== ws) return;
-        this.socket = null;
-        if (this.disposed || !this.started) return;
-        if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED || ev.code === TUNNEL_CLOSE_FORBIDDEN) {
-          const msg = ev.reason || 'Machine access refused';
-          this.setState({ status: 'auth_error', message: msg });
-          if (ev.code === TUNNEL_CLOSE_UNAUTHORIZED) this.opts.onAuthRefused?.(msg);
-          return;
-        }
-        this.setState({
-          status: 'offline',
-          reason: ev.reason || `${this.opts.label} disconnected`,
-          readOnlyHistoryAvailable: this.opts.hasOfflineReader
-        });
-        this.scheduleReconnect();
-      });
+      ws.addEventListener('close', close);
     } finally {
       this.opening = false;
     }

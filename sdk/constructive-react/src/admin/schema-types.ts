@@ -6,6 +6,8 @@
 
 import type {
   AppAdminGrant,
+  AppCapability,
+  AppCapabilityDefault,
   AppCapabilityDefaultCapability,
   AppCapabilityDefaultGrant,
   AppClaimedInvite,
@@ -18,6 +20,8 @@ import type {
   MyPendingAppInvitesRecord,
   MyPendingOrgInvitesRecord,
   OrgAdminGrant,
+  OrgCapability,
+  OrgCapabilityDefault,
   OrgCapabilityDefaultCapability,
   OrgCapabilityDefaultGrant,
   OrgChartEdge,
@@ -99,6 +103,32 @@ export type AppCapabilityDefaultGrantOrderBy =
   | 'PRIMARY_KEY_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `AppCapabilityDefault`. */
+export type AppCapabilityDefaultOrderBy =
+  | 'CAPABILITIES_ASC'
+  | 'CAPABILITIES_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+/** Methods to use when ordering `AppCapability`. */
+export type AppCapabilityOrderBy =
+  | 'BITNUM_ASC'
+  | 'BITNUM_DESC'
+  | 'BITSTR_ASC'
+  | 'BITSTR_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'KIND_ASC'
+  | 'KIND_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
 /** Methods to use when ordering `AppClaimedInvite`. */
 export type AppClaimedInviteOrderBy =
   | 'CREATED_AT_ASC'
@@ -321,6 +351,34 @@ export type OrgCapabilityDefaultGrantOrderBy =
   | 'PRIMARY_KEY_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
+/** Methods to use when ordering `OrgCapabilityDefault`. */
+export type OrgCapabilityDefaultOrderBy =
+  | 'CAPABILITIES_ASC'
+  | 'CAPABILITIES_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
+/** Methods to use when ordering `OrgCapability`. */
+export type OrgCapabilityOrderBy =
+  | 'BITNUM_ASC'
+  | 'BITNUM_DESC'
+  | 'BITSTR_ASC'
+  | 'BITSTR_DESC'
+  | 'DESCRIPTION_ASC'
+  | 'DESCRIPTION_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'KIND_ASC'
+  | 'KIND_DESC'
+  | 'NAME_ASC'
+  | 'NAME_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC';
 /** Methods to use when ordering `OrgChartEdgeGrant`. */
 export type OrgChartEdgeGrantOrderBy =
   | 'CHILD_ID_ASC'
@@ -669,6 +727,8 @@ export interface AppAdminGrantPatch {
 export interface AppCapabilityDefaultCapabilityFilter {
   /** Checks for all expressions in this list. */
   and?: AppCapabilityDefaultCapabilityFilter[];
+  /** Filter by the object’s `capability` relation. */
+  capability?: AppCapabilityFilter;
   /** Filter by the object’s `capabilityId` field. */
   capabilityId?: UUIDFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -698,10 +758,25 @@ export interface AppCapabilityDefaultCapabilityPatch {
   id?: string;
   updatedAt?: string;
 }
+/** A filter to be used against `AppCapabilityDefault` object types. All fields are combined with a logical ‘and.’ */
+export interface AppCapabilityDefaultFilter {
+  /** Checks for all expressions in this list. */
+  and?: AppCapabilityDefaultFilter[];
+  /** Filter by the object’s `capabilities` field. */
+  capabilities?: BitStringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: AppCapabilityDefaultFilter;
+  /** Checks for any expressions in this list. */
+  or?: AppCapabilityDefaultFilter[];
+}
 /** A filter to be used against `AppCapabilityDefaultGrant` object types. All fields are combined with a logical ‘and.’ */
 export interface AppCapabilityDefaultGrantFilter {
   /** Checks for all expressions in this list. */
   and?: AppCapabilityDefaultGrantFilter[];
+  /** Filter by the object’s `capability` relation. */
+  capability?: AppCapabilityFilter;
   /** Filter by the object’s `capabilityId` field. */
   capabilityId?: UUIDFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -740,6 +815,84 @@ export interface AppCapabilityDefaultGrantPatch {
   /** True to add the capability to defaults, false to remove it */
   isGrant?: boolean;
   updatedAt?: string;
+}
+/** An input for mutations affecting `AppCapabilityDefault` */
+export interface AppCapabilityDefaultInput {
+  /** Default capability bitmask applied to new members */
+  capabilities?: string;
+  id?: string;
+}
+/** Represents an update to a `AppCapabilityDefault`. Fields that are set will be updated. */
+export interface AppCapabilityDefaultPatch {
+  /** Default capability bitmask applied to new members */
+  capabilities?: string;
+  id?: string;
+}
+/** A filter to be used against `AppCapability` object types. All fields are combined with a logical ‘and.’ */
+export interface AppCapabilityFilter {
+  /** Checks for all expressions in this list. */
+  and?: AppCapabilityFilter[];
+  /** Filter by the object’s `appCapabilityDefaultCapabilityByCapabilityId` relation. */
+  appCapabilityDefaultCapabilityByCapabilityId?: AppCapabilityDefaultCapabilityFilter;
+  /** A related `appCapabilityDefaultCapabilityByCapabilityId` exists. */
+  appCapabilityDefaultCapabilityByCapabilityIdExists?: boolean;
+  /** Filter by the object’s `appCapabilityDefaultGrantsByCapabilityId` relation. */
+  appCapabilityDefaultGrantsByCapabilityId?: AppCapabilityToManyAppCapabilityDefaultGrantFilter;
+  /** `appCapabilityDefaultGrantsByCapabilityId` exist. */
+  appCapabilityDefaultGrantsByCapabilityIdExist?: boolean;
+  /** Filter by the object’s `bitnum` field. */
+  bitnum?: IntFilter;
+  /** Filter by the object’s `bitstr` field. */
+  bitstr?: BitStringFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `kind` field. */
+  kind?: StringFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: AppCapabilityFilter;
+  /** Checks for any expressions in this list. */
+  or?: AppCapabilityFilter[];
+}
+/** An input for mutations affecting `AppCapability` */
+export interface AppCapabilityInput {
+  /** Position of this capability in the bitmask (1-indexed), must be unique per capability set */
+  bitnum?: number;
+  /** Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations */
+  bitstr?: string;
+  /** Human-readable description of what this capability allows */
+  description?: string;
+  id?: string;
+  /** Kind of catalog entry: capability (capability) or level (achievement level) */
+  kind?: string;
+  /** Human-readable capability name (e.g. read, write, manage) */
+  name?: string;
+}
+/** Represents an update to a `AppCapability`. Fields that are set will be updated. */
+export interface AppCapabilityPatch {
+  /** Position of this capability in the bitmask (1-indexed), must be unique per capability set */
+  bitnum?: number;
+  /** Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations */
+  bitstr?: string;
+  /** Human-readable description of what this capability allows */
+  description?: string;
+  id?: string;
+  /** Kind of catalog entry: capability (capability) or level (achievement level) */
+  kind?: string;
+  /** Human-readable capability name (e.g. read, write, manage) */
+  name?: string;
+}
+/** A filter to be used against many `AppCapabilityDefaultGrant` object types. All fields are combined with a logical ‘and.’ */
+export interface AppCapabilityToManyAppCapabilityDefaultGrantFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: AppCapabilityDefaultGrantFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: AppCapabilityDefaultGrantFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: AppCapabilityDefaultGrantFilter;
 }
 /** A filter to be used against `AppClaimedInvite` object types. All fields are combined with a logical ‘and.’ */
 export interface AppClaimedInviteFilter {
@@ -1262,6 +1415,16 @@ export interface CreateAppCapabilityDefaultGrantInput {
   appCapabilityDefaultGrant: AppCapabilityDefaultGrantInput;
   clientMutationId?: string;
 }
+export interface CreateAppCapabilityDefaultInput {
+  /** The `AppCapabilityDefault` to be created by this mutation. */
+  appCapabilityDefault: AppCapabilityDefaultInput;
+  clientMutationId?: string;
+}
+export interface CreateAppCapabilityInput {
+  /** The `AppCapability` to be created by this mutation. */
+  appCapability: AppCapabilityInput;
+  clientMutationId?: string;
+}
 export interface CreateAppClaimedInviteInput {
   /** The `AppClaimedInvite` to be created by this mutation. */
   appClaimedInvite: AppClaimedInviteInput;
@@ -1311,6 +1474,16 @@ export interface CreateOrgCapabilityDefaultGrantInput {
   clientMutationId?: string;
   /** The `OrgCapabilityDefaultGrant` to be created by this mutation. */
   orgCapabilityDefaultGrant: OrgCapabilityDefaultGrantInput;
+}
+export interface CreateOrgCapabilityDefaultInput {
+  clientMutationId?: string;
+  /** The `OrgCapabilityDefault` to be created by this mutation. */
+  orgCapabilityDefault: OrgCapabilityDefaultInput;
+}
+export interface CreateOrgCapabilityInput {
+  clientMutationId?: string;
+  /** The `OrgCapability` to be created by this mutation. */
+  orgCapability: OrgCapabilityInput;
 }
 export interface CreateOrgChartEdgeGrantInput {
   clientMutationId?: string;
@@ -1379,6 +1552,14 @@ export interface DeleteAppCapabilityDefaultGrantInput {
   clientMutationId?: string;
   id: string;
 }
+export interface DeleteAppCapabilityDefaultInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteAppCapabilityInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface DeleteAppClaimedInviteInput {
   clientMutationId?: string;
   id: string;
@@ -1417,6 +1598,14 @@ export interface DeleteOrgCapabilityDefaultCapabilityInput {
   id: string;
 }
 export interface DeleteOrgCapabilityDefaultGrantInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteOrgCapabilityDefaultInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface DeleteOrgCapabilityInput {
   clientMutationId?: string;
   id: string;
 }
@@ -1612,6 +1801,8 @@ export interface OrgAdminGrantPatch {
 export interface OrgCapabilityDefaultCapabilityFilter {
   /** Checks for all expressions in this list. */
   and?: OrgCapabilityDefaultCapabilityFilter[];
+  /** Filter by the object’s `capability` relation. */
+  capability?: OrgCapabilityFilter;
   /** Filter by the object’s `capabilityId` field. */
   capabilityId?: UUIDFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -1647,10 +1838,27 @@ export interface OrgCapabilityDefaultCapabilityPatch {
   id?: string;
   updatedAt?: string;
 }
+/** A filter to be used against `OrgCapabilityDefault` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgCapabilityDefaultFilter {
+  /** Checks for all expressions in this list. */
+  and?: OrgCapabilityDefaultFilter[];
+  /** Filter by the object’s `capabilities` field. */
+  capabilities?: BitStringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Negates the expression. */
+  not?: OrgCapabilityDefaultFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgCapabilityDefaultFilter[];
+}
 /** A filter to be used against `OrgCapabilityDefaultGrant` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgCapabilityDefaultGrantFilter {
   /** Checks for all expressions in this list. */
   and?: OrgCapabilityDefaultGrantFilter[];
+  /** Filter by the object’s `capability` relation. */
+  capability?: OrgCapabilityFilter;
   /** Filter by the object’s `capabilityId` field. */
   capabilityId?: UUIDFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -1695,6 +1903,97 @@ export interface OrgCapabilityDefaultGrantPatch {
   /** True to add the capability to defaults, false to remove it */
   isGrant?: boolean;
   updatedAt?: string;
+}
+/** An input for mutations affecting `OrgCapabilityDefault` */
+export interface OrgCapabilityDefaultInput {
+  /** Default capability bitmask applied to new members */
+  capabilities?: string;
+  /** References the entity these default capabilities apply to */
+  entityId: string;
+  id?: string;
+}
+/** Represents an update to a `OrgCapabilityDefault`. Fields that are set will be updated. */
+export interface OrgCapabilityDefaultPatch {
+  /** Default capability bitmask applied to new members */
+  capabilities?: string;
+  /** References the entity these default capabilities apply to */
+  entityId?: string;
+  id?: string;
+}
+/** A filter to be used against `OrgCapability` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgCapabilityFilter {
+  /** Checks for all expressions in this list. */
+  and?: OrgCapabilityFilter[];
+  /** Filter by the object’s `bitnum` field. */
+  bitnum?: IntFilter;
+  /** Filter by the object’s `bitstr` field. */
+  bitstr?: BitStringFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `kind` field. */
+  kind?: StringFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: OrgCapabilityFilter;
+  /** Checks for any expressions in this list. */
+  or?: OrgCapabilityFilter[];
+  /** Filter by the object’s `orgCapabilityDefaultCapabilitiesByCapabilityId` relation. */
+  orgCapabilityDefaultCapabilitiesByCapabilityId?: OrgCapabilityToManyOrgCapabilityDefaultCapabilityFilter;
+  /** `orgCapabilityDefaultCapabilitiesByCapabilityId` exist. */
+  orgCapabilityDefaultCapabilitiesByCapabilityIdExist?: boolean;
+  /** Filter by the object’s `orgCapabilityDefaultGrantsByCapabilityId` relation. */
+  orgCapabilityDefaultGrantsByCapabilityId?: OrgCapabilityToManyOrgCapabilityDefaultGrantFilter;
+  /** `orgCapabilityDefaultGrantsByCapabilityId` exist. */
+  orgCapabilityDefaultGrantsByCapabilityIdExist?: boolean;
+}
+/** An input for mutations affecting `OrgCapability` */
+export interface OrgCapabilityInput {
+  /** Position of this capability in the bitmask (1-indexed), must be unique per capability set */
+  bitnum?: number;
+  /** Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations */
+  bitstr?: string;
+  /** Human-readable description of what this capability allows */
+  description?: string;
+  id?: string;
+  /** Kind of catalog entry: capability (capability) or level (achievement level) */
+  kind?: string;
+  /** Human-readable capability name (e.g. read, write, manage) */
+  name?: string;
+}
+/** Represents an update to a `OrgCapability`. Fields that are set will be updated. */
+export interface OrgCapabilityPatch {
+  /** Position of this capability in the bitmask (1-indexed), must be unique per capability set */
+  bitnum?: number;
+  /** Pre-computed bitmask with only this capability bit set, used for bitwise OR/AND operations */
+  bitstr?: string;
+  /** Human-readable description of what this capability allows */
+  description?: string;
+  id?: string;
+  /** Kind of catalog entry: capability (capability) or level (achievement level) */
+  kind?: string;
+  /** Human-readable capability name (e.g. read, write, manage) */
+  name?: string;
+}
+/** A filter to be used against many `OrgCapabilityDefaultCapability` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgCapabilityToManyOrgCapabilityDefaultCapabilityFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgCapabilityDefaultCapabilityFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgCapabilityDefaultCapabilityFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgCapabilityDefaultCapabilityFilter;
+}
+/** A filter to be used against many `OrgCapabilityDefaultGrant` object types. All fields are combined with a logical ‘and.’ */
+export interface OrgCapabilityToManyOrgCapabilityDefaultGrantFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: OrgCapabilityDefaultGrantFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: OrgCapabilityDefaultGrantFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: OrgCapabilityDefaultGrantFilter;
 }
 /** A filter to be used against `OrgChartEdge` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgChartEdgeFilter {
@@ -2543,6 +2842,18 @@ export interface UpdateAppCapabilityDefaultGrantInput {
   clientMutationId?: string;
   id: string;
 }
+export interface UpdateAppCapabilityDefaultInput {
+  /** An object where the defined keys will be set on the `AppCapabilityDefault` being updated. */
+  appCapabilityDefaultPatch: AppCapabilityDefaultPatch;
+  clientMutationId?: string;
+  id: string;
+}
+export interface UpdateAppCapabilityInput {
+  /** An object where the defined keys will be set on the `AppCapability` being updated. */
+  appCapabilityPatch: AppCapabilityPatch;
+  clientMutationId?: string;
+  id: string;
+}
 export interface UpdateAppClaimedInviteInput {
   /** An object where the defined keys will be set on the `AppClaimedInvite` being updated. */
   appClaimedInvitePatch: AppClaimedInvitePatch;
@@ -2603,6 +2914,18 @@ export interface UpdateOrgCapabilityDefaultGrantInput {
   id: string;
   /** An object where the defined keys will be set on the `OrgCapabilityDefaultGrant` being updated. */
   orgCapabilityDefaultGrantPatch: OrgCapabilityDefaultGrantPatch;
+}
+export interface UpdateOrgCapabilityDefaultInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `OrgCapabilityDefault` being updated. */
+  orgCapabilityDefaultPatch: OrgCapabilityDefaultPatch;
+}
+export interface UpdateOrgCapabilityInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `OrgCapability` being updated. */
+  orgCapabilityPatch: OrgCapabilityPatch;
 }
 export interface UpdateOrgChartEdgeGrantInput {
   clientMutationId?: string;
@@ -2681,6 +3004,13 @@ export interface AppAdminGrantConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** A connection to a list of `AppCapability` values. */
+export interface AppCapabilityConnection {
+  edges: AppCapabilityEdge[];
+  nodes: AppCapability[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
 /** A connection to a list of `AppCapabilityDefaultCapability` values. */
 export interface AppCapabilityDefaultCapabilityConnection {
   edges: AppCapabilityDefaultCapabilityEdge[];
@@ -2692,6 +3022,13 @@ export interface AppCapabilityDefaultCapabilityConnection {
 export interface AppCapabilityDefaultGrantConnection {
   edges: AppCapabilityDefaultGrantEdge[];
   nodes: AppCapabilityDefaultGrant[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `AppCapabilityDefault` values. */
+export interface AppCapabilityDefaultConnection {
+  edges: AppCapabilityDefaultEdge[];
+  nodes: AppCapabilityDefault[];
   pageInfo: PageInfo;
   totalCount: number;
 }
@@ -2765,6 +3102,13 @@ export interface OrgAdminGrantConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** A connection to a list of `OrgCapability` values. */
+export interface OrgCapabilityConnection {
+  edges: OrgCapabilityEdge[];
+  nodes: OrgCapability[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
 /** A connection to a list of `OrgCapabilityDefaultCapability` values. */
 export interface OrgCapabilityDefaultCapabilityConnection {
   edges: OrgCapabilityDefaultCapabilityEdge[];
@@ -2776,6 +3120,13 @@ export interface OrgCapabilityDefaultCapabilityConnection {
 export interface OrgCapabilityDefaultGrantConnection {
   edges: OrgCapabilityDefaultGrantEdge[];
   nodes: OrgCapabilityDefaultGrant[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `OrgCapabilityDefault` values. */
+export interface OrgCapabilityDefaultConnection {
+  edges: OrgCapabilityDefaultEdge[];
+  nodes: OrgCapabilityDefault[];
   pageInfo: PageInfo;
   totalCount: number;
 }
@@ -2884,6 +3235,18 @@ export interface CreateAppAdminGrantPayload {
   appAdminGrantEdge?: AppAdminGrantEdge | null;
   clientMutationId?: string | null;
 }
+export interface CreateAppCapabilityPayload {
+  /** The `AppCapability` that was created by this mutation. */
+  appCapability?: AppCapability | null;
+  appCapabilityEdge?: AppCapabilityEdge | null;
+  clientMutationId?: string | null;
+}
+export interface CreateAppCapabilityDefaultPayload {
+  /** The `AppCapabilityDefault` that was created by this mutation. */
+  appCapabilityDefault?: AppCapabilityDefault | null;
+  appCapabilityDefaultEdge?: AppCapabilityDefaultEdge | null;
+  clientMutationId?: string | null;
+}
 export interface CreateAppCapabilityDefaultCapabilityPayload {
   /** The `AppCapabilityDefaultCapability` that was created by this mutation. */
   appCapabilityDefaultCapability?: AppCapabilityDefaultCapability | null;
@@ -2943,6 +3306,18 @@ export interface CreateOrgAdminGrantPayload {
   /** The `OrgAdminGrant` that was created by this mutation. */
   orgAdminGrant?: OrgAdminGrant | null;
   orgAdminGrantEdge?: OrgAdminGrantEdge | null;
+}
+export interface CreateOrgCapabilityPayload {
+  clientMutationId?: string | null;
+  /** The `OrgCapability` that was created by this mutation. */
+  orgCapability?: OrgCapability | null;
+  orgCapabilityEdge?: OrgCapabilityEdge | null;
+}
+export interface CreateOrgCapabilityDefaultPayload {
+  clientMutationId?: string | null;
+  /** The `OrgCapabilityDefault` that was created by this mutation. */
+  orgCapabilityDefault?: OrgCapabilityDefault | null;
+  orgCapabilityDefaultEdge?: OrgCapabilityDefaultEdge | null;
 }
 export interface CreateOrgCapabilityDefaultCapabilityPayload {
   clientMutationId?: string | null;
@@ -3028,6 +3403,18 @@ export interface DeleteAppAdminGrantPayload {
   appAdminGrantEdge?: AppAdminGrantEdge | null;
   clientMutationId?: string | null;
 }
+export interface DeleteAppCapabilityPayload {
+  /** The `AppCapability` that was deleted by this mutation. */
+  appCapability?: AppCapability | null;
+  appCapabilityEdge?: AppCapabilityEdge | null;
+  clientMutationId?: string | null;
+}
+export interface DeleteAppCapabilityDefaultPayload {
+  /** The `AppCapabilityDefault` that was deleted by this mutation. */
+  appCapabilityDefault?: AppCapabilityDefault | null;
+  appCapabilityDefaultEdge?: AppCapabilityDefaultEdge | null;
+  clientMutationId?: string | null;
+}
 export interface DeleteAppCapabilityDefaultCapabilityPayload {
   /** The `AppCapabilityDefaultCapability` that was deleted by this mutation. */
   appCapabilityDefaultCapability?: AppCapabilityDefaultCapability | null;
@@ -3087,6 +3474,18 @@ export interface DeleteOrgAdminGrantPayload {
   /** The `OrgAdminGrant` that was deleted by this mutation. */
   orgAdminGrant?: OrgAdminGrant | null;
   orgAdminGrantEdge?: OrgAdminGrantEdge | null;
+}
+export interface DeleteOrgCapabilityPayload {
+  clientMutationId?: string | null;
+  /** The `OrgCapability` that was deleted by this mutation. */
+  orgCapability?: OrgCapability | null;
+  orgCapabilityEdge?: OrgCapabilityEdge | null;
+}
+export interface DeleteOrgCapabilityDefaultPayload {
+  clientMutationId?: string | null;
+  /** The `OrgCapabilityDefault` that was deleted by this mutation. */
+  orgCapabilityDefault?: OrgCapabilityDefault | null;
+  orgCapabilityDefaultEdge?: OrgCapabilityDefaultEdge | null;
 }
 export interface DeleteOrgCapabilityDefaultCapabilityPayload {
   clientMutationId?: string | null;
@@ -3205,6 +3604,18 @@ export interface UpdateAppAdminGrantPayload {
   appAdminGrantEdge?: AppAdminGrantEdge | null;
   clientMutationId?: string | null;
 }
+export interface UpdateAppCapabilityPayload {
+  /** The `AppCapability` that was updated by this mutation. */
+  appCapability?: AppCapability | null;
+  appCapabilityEdge?: AppCapabilityEdge | null;
+  clientMutationId?: string | null;
+}
+export interface UpdateAppCapabilityDefaultPayload {
+  /** The `AppCapabilityDefault` that was updated by this mutation. */
+  appCapabilityDefault?: AppCapabilityDefault | null;
+  appCapabilityDefaultEdge?: AppCapabilityDefaultEdge | null;
+  clientMutationId?: string | null;
+}
 export interface UpdateAppCapabilityDefaultCapabilityPayload {
   /** The `AppCapabilityDefaultCapability` that was updated by this mutation. */
   appCapabilityDefaultCapability?: AppCapabilityDefaultCapability | null;
@@ -3264,6 +3675,18 @@ export interface UpdateOrgAdminGrantPayload {
   /** The `OrgAdminGrant` that was updated by this mutation. */
   orgAdminGrant?: OrgAdminGrant | null;
   orgAdminGrantEdge?: OrgAdminGrantEdge | null;
+}
+export interface UpdateOrgCapabilityPayload {
+  clientMutationId?: string | null;
+  /** The `OrgCapability` that was updated by this mutation. */
+  orgCapability?: OrgCapability | null;
+  orgCapabilityEdge?: OrgCapabilityEdge | null;
+}
+export interface UpdateOrgCapabilityDefaultPayload {
+  clientMutationId?: string | null;
+  /** The `OrgCapabilityDefault` that was updated by this mutation. */
+  orgCapabilityDefault?: OrgCapabilityDefault | null;
+  orgCapabilityDefaultEdge?: OrgCapabilityDefaultEdge | null;
 }
 export interface UpdateOrgCapabilityDefaultCapabilityPayload {
   clientMutationId?: string | null;
@@ -3397,6 +3820,12 @@ export interface PageInfo {
   /** When paginating backwards, the cursor to continue. */
   startCursor?: string | null;
 }
+/** A `AppCapability` edge in the connection. */
+export interface AppCapabilityEdge {
+  cursor?: string | null;
+  /** The `AppCapability` at the end of the edge. */
+  node?: AppCapability | null;
+}
 /** A `AppCapabilityDefaultCapability` edge in the connection. */
 export interface AppCapabilityDefaultCapabilityEdge {
   cursor?: string | null;
@@ -3408,6 +3837,12 @@ export interface AppCapabilityDefaultGrantEdge {
   cursor?: string | null;
   /** The `AppCapabilityDefaultGrant` at the end of the edge. */
   node?: AppCapabilityDefaultGrant | null;
+}
+/** A `AppCapabilityDefault` edge in the connection. */
+export interface AppCapabilityDefaultEdge {
+  cursor?: string | null;
+  /** The `AppCapabilityDefault` at the end of the edge. */
+  node?: AppCapabilityDefault | null;
 }
 /** A `AppClaimedInvite` edge in the connection. */
 export interface AppClaimedInviteEdge {
@@ -3469,6 +3904,12 @@ export interface OrgAdminGrantEdge {
   /** The `OrgAdminGrant` at the end of the edge. */
   node?: OrgAdminGrant | null;
 }
+/** A `OrgCapability` edge in the connection. */
+export interface OrgCapabilityEdge {
+  cursor?: string | null;
+  /** The `OrgCapability` at the end of the edge. */
+  node?: OrgCapability | null;
+}
 /** A `OrgCapabilityDefaultCapability` edge in the connection. */
 export interface OrgCapabilityDefaultCapabilityEdge {
   cursor?: string | null;
@@ -3480,6 +3921,12 @@ export interface OrgCapabilityDefaultGrantEdge {
   cursor?: string | null;
   /** The `OrgCapabilityDefaultGrant` at the end of the edge. */
   node?: OrgCapabilityDefaultGrant | null;
+}
+/** A `OrgCapabilityDefault` edge in the connection. */
+export interface OrgCapabilityDefaultEdge {
+  cursor?: string | null;
+  /** The `OrgCapabilityDefault` at the end of the edge. */
+  node?: OrgCapabilityDefault | null;
 }
 /** A `OrgChartEdgeGrant` edge in the connection. */
 export interface OrgChartEdgeGrantEdge {

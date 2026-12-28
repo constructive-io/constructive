@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { catalogModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useCatalogModulesQuery(
     selection: ListSelectionConfig<CatalogModuleSelect, CatalogModuleFilter, CatalogModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     CatalogModuleSelect,
     CatalogModuleFilter,
@@ -81,7 +82,7 @@ export function useCatalogModulesQuery(
   void _selection;
   return useQuery({
     queryKey: catalogModuleKeys.list(args),
-    queryFn: () => getClient().catalogModule.findMany(args).unwrap(),
+    queryFn: () => client.catalogModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

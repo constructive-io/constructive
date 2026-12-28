@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { i18NModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateI18NModuleMutation(
     selection: SelectionConfig<I18NModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateI18NModuleInput['i18NModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<I18NModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateI18NModuleMutation(
   return useMutation({
     mutationKey: i18NModuleMutationKeys.create(),
     mutationFn: (data: CreateI18NModuleInput['i18NModule']) =>
-      getClient()
-        .i18NModule.create({
+      client.i18NModule
+        .create({
           data,
           select: args.select,
         })

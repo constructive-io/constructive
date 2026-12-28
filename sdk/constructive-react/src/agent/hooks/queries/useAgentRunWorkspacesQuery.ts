@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { agentRunWorkspaceKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useAgentRunWorkspacesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AgentRunWorkspaceSelect,
     AgentRunWorkspaceFilter,
@@ -85,7 +86,7 @@ export function useAgentRunWorkspacesQuery(
   void _selection;
   return useQuery({
     queryKey: agentRunWorkspaceKeys.list(args),
-    queryFn: () => getClient().agentRunWorkspace.findMany(args).unwrap(),
+    queryFn: () => client.agentRunWorkspace.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

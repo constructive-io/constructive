@@ -27,6 +27,15 @@ export const appAdminGrantMutationKeys = {
   /** Delete appAdminGrant mutation key */ delete: (id: string | number) =>
     ['mutation', 'appadmingrant', 'delete', id] as const,
 } as const;
+export const appCapabilityMutationKeys = {
+  /** All appCapability mutation keys */ all: ['mutation', 'appcapability'] as const,
+  /** Create appCapability mutation key */ create: () =>
+    ['mutation', 'appcapability', 'create'] as const,
+  /** Update appCapability mutation key */ update: (id: string | number) =>
+    ['mutation', 'appcapability', 'update', id] as const,
+  /** Delete appCapability mutation key */ delete: (id: string | number) =>
+    ['mutation', 'appcapability', 'delete', id] as const,
+} as const;
 export const appCapabilityDefaultCapabilityMutationKeys = {
   /** All appCapabilityDefaultCapability mutation keys */ all: [
     'mutation',
@@ -38,6 +47,15 @@ export const appCapabilityDefaultCapabilityMutationKeys = {
     ['mutation', 'appcapabilitydefaultcapability', 'update', id] as const,
   /** Delete appCapabilityDefaultCapability mutation key */ delete: (id: string | number) =>
     ['mutation', 'appcapabilitydefaultcapability', 'delete', id] as const,
+} as const;
+export const appCapabilityDefaultMutationKeys = {
+  /** All appCapabilityDefault mutation keys */ all: ['mutation', 'appcapabilitydefault'] as const,
+  /** Create appCapabilityDefault mutation key */ create: () =>
+    ['mutation', 'appcapabilitydefault', 'create'] as const,
+  /** Update appCapabilityDefault mutation key */ update: (id: string | number) =>
+    ['mutation', 'appcapabilitydefault', 'update', id] as const,
+  /** Delete appCapabilityDefault mutation key */ delete: (id: string | number) =>
+    ['mutation', 'appcapabilitydefault', 'delete', id] as const,
 } as const;
 export const appCapabilityDefaultGrantMutationKeys = {
   /** All appCapabilityDefaultGrant mutation keys */ all: [
@@ -145,6 +163,15 @@ export const orgAdminGrantMutationKeys = {
   /** Delete orgAdminGrant mutation key */ delete: (id: string | number) =>
     ['mutation', 'orgadmingrant', 'delete', id] as const,
 } as const;
+export const orgCapabilityMutationKeys = {
+  /** All orgCapability mutation keys */ all: ['mutation', 'orgcapability'] as const,
+  /** Create orgCapability mutation key */ create: () =>
+    ['mutation', 'orgcapability', 'create'] as const,
+  /** Update orgCapability mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgcapability', 'update', id] as const,
+  /** Delete orgCapability mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgcapability', 'delete', id] as const,
+} as const;
 export const orgCapabilityDefaultCapabilityMutationKeys = {
   /** All orgCapabilityDefaultCapability mutation keys */ all: [
     'mutation',
@@ -156,6 +183,15 @@ export const orgCapabilityDefaultCapabilityMutationKeys = {
     ['mutation', 'orgcapabilitydefaultcapability', 'update', id] as const,
   /** Delete orgCapabilityDefaultCapability mutation key */ delete: (id: string | number) =>
     ['mutation', 'orgcapabilitydefaultcapability', 'delete', id] as const,
+} as const;
+export const orgCapabilityDefaultMutationKeys = {
+  /** All orgCapabilityDefault mutation keys */ all: ['mutation', 'orgcapabilitydefault'] as const,
+  /** Create orgCapabilityDefault mutation key */ create: () =>
+    ['mutation', 'orgcapabilitydefault', 'create'] as const,
+  /** Update orgCapabilityDefault mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgcapabilitydefault', 'update', id] as const,
+  /** Delete orgCapabilityDefault mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgcapabilitydefault', 'delete', id] as const,
 } as const;
 export const orgCapabilityDefaultGrantMutationKeys = {
   /** All orgCapabilityDefaultGrant mutation keys */ all: [
@@ -353,7 +389,9 @@ export const customMutationKeys = {
  */
 export const mutationKeys = {
   appAdminGrant: appAdminGrantMutationKeys,
+  appCapability: appCapabilityMutationKeys,
   appCapabilityDefaultCapability: appCapabilityDefaultCapabilityMutationKeys,
+  appCapabilityDefault: appCapabilityDefaultMutationKeys,
   appCapabilityDefaultGrant: appCapabilityDefaultGrantMutationKeys,
   appClaimedInvite: appClaimedInviteMutationKeys,
   appGrant: appGrantMutationKeys,
@@ -365,7 +403,9 @@ export const mutationKeys = {
   myPendingAppInvitesRecord: myPendingAppInvitesRecordMutationKeys,
   myPendingOrgInvitesRecord: myPendingOrgInvitesRecordMutationKeys,
   orgAdminGrant: orgAdminGrantMutationKeys,
+  orgCapability: orgCapabilityMutationKeys,
   orgCapabilityDefaultCapability: orgCapabilityDefaultCapabilityMutationKeys,
+  orgCapabilityDefault: orgCapabilityDefaultMutationKeys,
   orgCapabilityDefaultGrant: orgCapabilityDefaultGrantMutationKeys,
   orgChartEdge: orgChartEdgeMutationKeys,
   orgChartEdgeGrant: orgChartEdgeGrantMutationKeys,

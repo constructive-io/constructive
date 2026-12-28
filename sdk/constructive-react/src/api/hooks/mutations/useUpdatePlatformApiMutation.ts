@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformApiKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdatePlatformApiMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformApiSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdatePlatformApiMutation(
   return useMutation({
     mutationKey: platformApiMutationKeys.all,
     mutationFn: ({ id, platformApiPatch }: { id: string; platformApiPatch: PlatformApiPatch }) =>
-      getClient()
-        .platformApi.update({
+      client.platformApi
+        .update({
           where: {
             id,
           },

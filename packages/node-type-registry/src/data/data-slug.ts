@@ -5,7 +5,7 @@ export const DataSlug: NodeTypeDefinition = {
   slug: 'data_slug',
   category: 'data',
   display_name: 'Slug',
-  description: 'Auto-generates URL-friendly slugs from field values on insert/update. Attaches BEFORE INSERT and BEFORE UPDATE triggers that call inflection.slugify() on the target field. References fields by name in data jsonb.',
+  description: 'Keeps a URL-friendly slug in sync with the selected source value when a row is created or updated.',
   parameter_schema: {
     type: 'object',
     properties: {

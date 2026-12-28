@@ -123,7 +123,12 @@ export function generateCustomQueryHook(
     );
   }
 
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration(
+      '../client',
+      reactQueryEnabled ? ['getClient', 'useConstructiveClient'] : ['getClient'],
+    ),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -359,6 +364,7 @@ export function generateCustomQueryHook(
       );
 
       const body: t.Statement[] = [];
+      body.push(constDecl('client', callExpr('useConstructiveClient', [])));
       if (hasArgs) {
         body.push(
           constDecl(
@@ -433,6 +439,8 @@ export function generateCustomQueryHook(
           'query',
           operation.name,
           queryFnArgs as t.Expression[],
+          undefined,
+          t.identifier('client'),
         ),
       );
 
@@ -522,6 +530,7 @@ export function generateCustomQueryHook(
       ]);
 
       const body: t.Statement[] = [];
+      body.push(constDecl('client', callExpr('useConstructiveClient', [])));
       if (hasArgs) {
         body.push(
           constDecl(
@@ -593,6 +602,8 @@ export function generateCustomQueryHook(
           'query',
           operation.name,
           queryFnArgs as t.Expression[],
+          undefined,
+          t.identifier('client'),
         ),
       );
 

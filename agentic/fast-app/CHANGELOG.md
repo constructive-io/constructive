@@ -3,6 +3,90 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.9.0...@agentic-kit/fast-app@0.10.0) (2026-12-27)
+
+### Features
+
+- **agentic:** upstream Desktop skills and Fast App orchestration into harness and fast-app ([#2308](https://github.com/constructive-io/constructive/issues/2308)) ([effad96](https://github.com/constructive-io/constructive/commit/effad96cefbf7c85c5be09564ece33bbf5c49f0c))
+
+# [0.9.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.8.1...@agentic-kit/fast-app@0.9.0) (2026-12-26)
+
+### Bug Fixes
+
+- **fast-app:** enforce scoped table access during first-build planning ([#2302](https://github.com/constructive-io/constructive/issues/2302)) ([5c5cda6](https://github.com/constructive-io/constructive/commit/5c5cda61f7ea2bba8cf18925c22a3df0fa5615da))
+- **fast-app:** wire org-scoped planning, optional belongsTo, and HTTPS site origins ([#2303](https://github.com/constructive-io/constructive/issues/2303)) ([f44c2b2](https://github.com/constructive-io/constructive/commit/f44c2b229c06975b6dac8580cbc43805a8e1469d))
+
+### Features
+
+- **fast-app:** add final-origin CORS preflight and deployed-site smoke checks ([#2305](https://github.com/constructive-io/constructive/issues/2305)) ([c488d8e](https://github.com/constructive-io/constructive/commit/c488d8e59da1972acacf04f3c36bf606b91f0a1f))
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
+## [0.8.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.8.0...@agentic-kit/fast-app@0.8.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+# [0.8.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.7.1...@agentic-kit/fast-app@0.8.0) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+## [0.7.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.7.0...@agentic-kit/fast-app@0.7.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+# [0.7.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.6.0...@agentic-kit/fast-app@0.7.0) (2026-12-25)
+
+### Bug Fixes
+
+- **fast-app:** restore room-scoped agents block on data_room blueprint ([#2259](https://github.com/constructive-io/constructive/issues/2259)) ([e7ecb32](https://github.com/constructive-io/constructive/commit/e7ecb32077b53e1d1e3924e82c8ec13e294726e7))
+- **fast-app:** sync curated blueprints with constructive-db 5dd2239 and restore sync:blueprints ([#2252](https://github.com/constructive-io/constructive/issues/2252)) ([07f7fce](https://github.com/constructive-io/constructive/commit/07f7fce2132549af4efb457092bdb506387f9205)), closes [constructive-desktop#469](https://github.com/constructive-desktop/issues/469)
+
+### Features
+
+- **fast-app:** deploy to a bucket-backed app site, never the locked account site ([#2249](https://github.com/constructive-io/constructive/issues/2249)) ([2de1e4e](https://github.com/constructive-io/constructive/commit/2de1e4e5b836b9f64b048f89dad4626f70273960))
+
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.9...@agentic-kit/fast-app@0.6.0) (2026-12-24)
+
+### Features
+
+- **fast-app,cli:** share seed executor and run spec.seed in app apply ([#2247](https://github.com/constructive-io/constructive/issues/2247)) ([d2a580d](https://github.com/constructive-io/constructive/commit/d2a580dd178d125150ea009b28acc766e21e3233))
+
+## [0.5.9](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.8...@agentic-kit/fast-app@0.5.9) (2026-12-24)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+## [0.5.8](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.7...@agentic-kit/fast-app@0.5.8) (2026-12-23)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+## [0.5.7](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.6...@agentic-kit/fast-app@0.5.7) (2026-12-23)
+
+### Bug Fixes
+
+- **fast-app:** resolve site origins from backend sitesSiteOrigin without client URL guessing ([#2241](https://github.com/constructive-io/constructive/issues/2241)) ([e88a3c6](https://github.com/constructive-io/constructive/commit/e88a3c605aa183b6e03d88455f2bd50af50fbf33))
+
+## [0.5.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.5...@agentic-kit/fast-app@0.5.6) (2026-12-22)
+
+### Bug Fixes
+
+- **agentic:** include AuthzNotReadOnly in set_access, change_access, and scopedAccess ([#2232](https://github.com/constructive-io/constructive/issues/2232)) ([e67808b](https://github.com/constructive-io/constructive/commit/e67808b4f09ef1cd1b625e0cc00f31f03f1299e5))
+
+## [0.5.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.4...@agentic-kit/fast-app@0.5.5) (2026-12-22)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+## [0.5.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.3...@agentic-kit/fast-app@0.5.4) (2026-12-21)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+## [0.5.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.2...@agentic-kit/fast-app@0.5.3) (2026-12-21)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
+## [0.5.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.1...@agentic-kit/fast-app@0.5.2) (2026-12-19)
+
+**Note:** Version bump only for package @agentic-kit/fast-app
+
 ## [0.5.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.5.0...@agentic-kit/fast-app@0.5.1) (2026-12-19)
 
 ### Bug Fixes

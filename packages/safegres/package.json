@@ -1,6 +1,6 @@
 {
   "name": "safegres",
-  "version": "1.31.12",
+  "version": "1.33.2",
   "author": "Constructive <developers@constructive.io>",
   "description": "Postgres security and performance auditor: RLS, grants and effective-access analysis plus index and policy-cost checks, scored on two independent axes. One connection, no framework.",
   "main": "index.js",
@@ -30,7 +30,8 @@
     "schema": "npm run build:dev && node scripts/write-schema.js",
     "lint": "eslint . --fix",
     "test": "jest --passWithNoTests",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "verify:dafny": "lsc check --backend=dafny src/checks/lattice-model.ts && dafny verify proofs/lattice-laws.dfy"
   },
   "keywords": [
     "postgres",

@@ -9,6 +9,7 @@ jest.mock('@constructive-io/express-context', () => ({
   }))
 }));
 
+import { Logger } from '@pgpmjs/logger';
 import { svcCache } from '@pgpmjs/server-utils';
 import type { Request } from 'express';
 import type { Pool } from 'pg';
@@ -17,7 +18,7 @@ import { getPgPool } from 'pg-cache';
 import type { ApiOptions } from '../../types';
 import { getApiConfig } from '../api';
 import { API_ROLE_VALIDATION_SQL, validateApiRoles } from '../api-roles';
-import { ResolvedRoute, resolveRoute, routeToApiStructure } from '../routing';
+import { activeRoutingPool, ResolvedRoute, resolveRoute, resolveRouteWithShadow, routerDatabasePool, routeToApiStructure, servedDatabasePool } from '../routing';
 
 const mockGetPgPool = getPgPool as jest.MockedFunction<typeof getPgPool>;
 const SERVED_DATABASE = 'constructive';
@@ -53,6 +54,147 @@ const noMatchRoute = (): ResolvedRoute =>
   matchedRoute({ route_binding_id: null, target_module: null, resolved_config: null });
 
 const createPool = (query: jest.Mock): Pool => ({ query } as unknown as Pool);
+
+describe('routerDatabasePool', () => {
+  afterEach(() => mockGetPgPool.mockReset());
+
+  it.each([undefined, {}])('uses the served pool without router overrides (%p)', (routerPg) => {
+    const served = createPool(jest.fn());
+    const opts = { pg: { database: SERVED_DATABASE }, routerPg };
+    mockGetPgPool.mockReturnValue(served);
+
+    expect(routerDatabasePool(opts)).toBe(servedDatabasePool(opts));
+    expect(mockGetPgPool).toHaveBeenCalledWith(opts.pg);
+  });
+
+  it('passes a distinct router host even if it uses the served database name', () => {
+    const served = createPool(jest.fn());
+    const router = createPool(jest.fn());
+    mockGetPgPool.mockImplementation(({ host }) => host === 'router' ? router : served);
+    const opts = {
+      pg: { database: SERVED_DATABASE, host: 'served', pool: { queryTimeoutMillis: 30000, resetSessionOnRelease: true } },
+      routerPg: { host: 'router', pool: { max: 2 } }
+    };
+
+    expect(servedDatabasePool(opts)).toBe(served);
+    expect(routerDatabasePool(opts)).toBe(router);
+    expect(mockGetPgPool).toHaveBeenLastCalledWith({
+      database: SERVED_DATABASE,
+      host: 'router',
+      pool: { queryTimeoutMillis: 30000, resetSessionOnRelease: true, max: 2 }
+    });
+  });
+});
+
+describe('shadow routing', () => {
+  const host = 'api.example.com';
+  const plane = {
+    database_id: 'db-platform',
+    schema_name: 'routing_public',
+    resolver_schema_name: 'routing_public',
+    resolver_function_name: 'resolve_route'
+  };
+  const setup = (
+    routerPg: ApiOptions['routerPg'],
+    servedRoute = matchedRoute(),
+    routerRoute = matchedRoute()
+  ) => {
+    const createQuery = (route: ResolvedRoute) => jest.fn(async (sql: string) => ({
+      rows: sql.includes('routing_planes()') ? [plane] : [route]
+    }));
+    const servedQuery = createQuery(servedRoute);
+    const routerQuery = createQuery(routerRoute);
+    const served = createPool(servedQuery);
+    const router = createPool(routerQuery);
+    mockGetPgPool.mockImplementation(({ database }) => database === 'router' ? router : served);
+    const opts = { pg: { database: SERVED_DATABASE }, routerPg };
+    return { routerQuery, servedQuery, served, router, lookup: () => resolveRouteWithShadow(opts, activeRoutingPool(opts), host) };
+  };
+  const drain = () => new Promise<void>((resolve) => setImmediate(resolve));
+  let warn: jest.SpyInstance;
+
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+    mockGetPgPool.mockReset();
+  });
+
+  it.each([undefined, false])('keeps the configured router live with no comparison (%p)', async (shadowRead) => {
+    const route = matchedRoute();
+    const { servedQuery, routerQuery, lookup } = setup({ database: 'router', shadowRead }, noMatchRoute(), route);
+    expect((await lookup())?.route).toBe(route);
+    expect(servedQuery).not.toHaveBeenCalled();
+    expect(routerQuery).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { shadowRead: true },
+    { shadowRead: true, database: SERVED_DATABASE, pool: { max: 1 } }
+  ])('does not look up a shadow pool on the same connection (%p)', async (routerPg) => {
+    const { servedQuery, routerQuery, lookup } = setup(routerPg);
+    expect(await lookup()).not.toBeNull();
+    expect(servedQuery).toHaveBeenCalledTimes(2);
+    expect(routerQuery).not.toHaveBeenCalled();
+    expect(mockGetPgPool).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the served result and does not warn on equivalent routes', async () => {
+    const route = matchedRoute({ resolved_config: { a: 1, b: { x: 2, y: 3 } } });
+    const equivalent = matchedRoute({ resolved_config: { b: { y: 3, x: 2 }, a: 1 } });
+    const { servedQuery, routerQuery, lookup } = setup({ database: 'router', shadowRead: true }, route, equivalent);
+    expect((await lookup())?.route).toBe(route);
+    await drain();
+    expect(servedQuery).toHaveBeenCalledTimes(2);
+    expect(routerQuery).toHaveBeenCalledWith(expect.stringContaining('resolve_route'), [host]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['router misses the host', matchedRoute(), noMatchRoute()],
+    ['only router matches the host', noMatchRoute(), matchedRoute()],
+    ['different route binding', matchedRoute(), matchedRoute({ route_binding_id: 'rb-2' })],
+    ['different resolved config', matchedRoute(), matchedRoute({ resolved_config: { api_id: 'api-2' } })]
+  ] as const)('warns without changing the response when %s', async (_label, served, router) => {
+    const { lookup } = setup({ database: 'router', shadowRead: true }, served, router);
+    const match = await lookup();
+    if (served.route_binding_id) expect(match?.route).toBe(served);
+    else expect(match).toBeNull();
+    await drain();
+    expect(warn).toHaveBeenCalledWith('[routing-shadow-read]', {
+      host,
+      reason: 'mismatch',
+      served: served.route_binding_id ? expect.objectContaining({ routeBindingId: served.route_binding_id }) : null,
+      router: router.route_binding_id ? expect.objectContaining({ routeBindingId: router.route_binding_id }) : null,
+      resolvedConfigDiffers: served.resolved_config !== null && router.resolved_config !== null
+        ? router.resolved_config.api_id !== served.resolved_config.api_id
+        : true
+    });
+  });
+
+  it('returns the served result before the router settles and warns when it fails', async () => {
+    const route = matchedRoute();
+    const { routerQuery, lookup } = setup({ database: 'router', shadowRead: true }, route);
+    let rejectRouter: (error: Error) => void;
+    routerQuery.mockImplementationOnce(() => new Promise((_, reject) => { rejectRouter = reject; }));
+
+    expect((await lookup())?.route).toBe(route);
+    expect(routerQuery).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+    rejectRouter(new Error('router unavailable'));
+    await drain();
+    expect(warn).toHaveBeenCalledWith('[routing-shadow-read]', {
+      host,
+      reason: 'error',
+      served: expect.objectContaining({ routeBindingId: 'rb-1' }),
+      error: 'router unavailable'
+    });
+  });
+});
 
 describe('resolveRoute', () => {
   it('returns the row when a route matches', async () => {
@@ -200,7 +342,7 @@ describe('getApiConfig with scoped routing enabled', () => {
   const ownPlane = {
     database_id: 'db-platform',
     schema_name: 'routing_public',
-    resolver_schema_name: 'routing_private',
+    resolver_schema_name: 'example_platform_resolver',
     resolver_function_name: 'resolve_route'
   };
 
@@ -209,6 +351,7 @@ describe('getApiConfig with scoped routing enabled', () => {
       if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane] };
+      if (sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'app_public' }] };
       if (sql.includes('resolve_route')) return { rows: [matchedRoute()] };
       throw new Error(`unexpected query: ${sql}`);
     });
@@ -220,7 +363,7 @@ describe('getApiConfig with scoped routing enabled', () => {
     expect(result).toEqual(expect.objectContaining({ apiId: 'api-1', tenantPool: pool }));
     expect(mockGetPgPool).toHaveBeenCalledWith(expect.objectContaining({ database: SERVED_DATABASE }));
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining(`"routing_private".resolve_route($1, '/', NULL)`),
+      expect.stringContaining(`"example_platform_resolver".resolve_route($1, '/', NULL)`),
       ['api.example.com']
     );
   });
@@ -231,7 +374,7 @@ describe('getApiConfig with scoped routing enabled', () => {
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane] };
       if (sql.includes('resolve_route')) return { rows: [noMatchRoute()] };
-      throw new Error(`unexpected query (no legacy fallback): ${sql}`);
+      throw new Error(`unexpected query (no fallback): ${sql}`);
     });
     mockGetPgPool.mockReturnValue(createPool(query) as never);
 
@@ -251,7 +394,7 @@ describe('getApiConfig with scoped routing enabled', () => {
           rows: [ownPlane, {
             database_id: 'db-2',
             schema_name: 'tenant-routing-public',
-            resolver_schema_name: 'tenant-routing-private',
+            resolver_schema_name: 'example-tenant-resolver',
             resolver_function_name: null as string | null
           }]
         };
@@ -286,15 +429,16 @@ describe('getApiConfig with scoped routing enabled', () => {
     const tenantPlane = {
       database_id: 'db-1',
       schema_name: 'tenant-routing-public',
-      resolver_schema_name: 'tenant-routing-private',
+      resolver_schema_name: 'example-tenant-resolver',
       resolver_function_name: 'resolve_route'
     };
     const query = jest.fn(async (sql: string, params: unknown[]) => {
       if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
       if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
       if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane, tenantPlane] };
-      if (sql.includes('"routing_private".resolve_route')) return { rows: [noMatchRoute()] };
-      if (sql.includes('"tenant-routing-private".resolve_route')) return { rows: [matchedRoute()] };
+      if (sql.includes('function_resolution.database_export_catalog')) return { rows: [{ schema_name: 'app_public' }] };
+      if (sql.includes('"example_platform_resolver".resolve_route')) return { rows: [noMatchRoute()] };
+      if (sql.includes('"example-tenant-resolver".resolve_route')) return { rows: [matchedRoute()] };
       throw new Error(`unexpected query: ${sql}`);
     });
     const pool = createPool(query);
@@ -305,6 +449,49 @@ describe('getApiConfig with scoped routing enabled', () => {
     expect(result).toEqual(expect.objectContaining({ apiId: 'api-1', tenantPool: pool }));
     expect(mockGetPgPool).toHaveBeenCalledWith(expect.objectContaining({ database: SERVED_DATABASE }));
     expect(query.mock.calls.some(([sql]) => String(sql).includes('public".resolve_route'))).toBe(false);
+  });
+
+  it.each([
+    ['db-1', ['alpha-app-public'], ['alpha-app-public'], true],
+    ['db-1', ['alpha-app-public', 'beta-app-public'], ['alpha-app-public'], false],
+    ['db-1', ['metaschema_public'], [], false],
+    ['db-1', ['alpha_app_private'], ['alpha_app_private'], false],
+    ['db-1', ['alpha-app-private'], ['alpha-app-private'], false],
+    ['db-platform', ['routing_private'], ['routing_private'], true]
+  ])('checks resolved schema ownership for %s and %j', async (databaseId, schemas, catalogSchemas, allowed) => {
+    const route = matchedRoute({
+      resolved_config: {
+        ...matchedRoute().resolved_config,
+        database_id: databaseId,
+        schemas
+      }
+    });
+    const query = jest.fn(async (sql: string, params: unknown[]) => {
+      if (sql.includes('pg_catalog.pg_roles')) return { rows: [] };
+      if (sql.includes('information_schema.schemata')) return schemaValidationRows(params);
+      if (sql.includes('function_resolution.routing_planes()')) return { rows: [ownPlane] };
+      if (sql.includes('function_resolution.database_export_catalog')) {
+        expect(params).toEqual([databaseId, schemas]);
+        return { rows: catalogSchemas.map((schema_name) => ({ schema_name })) };
+      }
+      if (sql.includes('app_scope.platform_database_id()')) {
+        expect(params).toEqual([databaseId]);
+        return { rows: [{ platform: databaseId === 'db-platform' }] };
+      }
+      if (sql.includes('resolve_route')) return { rows: [route] };
+      throw new Error(`unexpected query: ${sql}`);
+    });
+    mockGetPgPool.mockReturnValue(createPool(query) as never);
+
+    const req = createRequest({ host: 'api.example.com' });
+    const result = getApiConfig(createOptions(), req);
+    if (allowed) {
+      await expect(result).resolves.toMatchObject({ databaseId, schema: schemas });
+      expect(svcCache.has(req.svc_key!)).toBe(true);
+    } else {
+      await expect(result).rejects.toMatchObject({ code: 'API_SCHEMA_FORBIDDEN' });
+      expect(svcCache.has(req.svc_key!)).toBe(false);
+    }
   });
 
   it('throws NO_DATABASE_ID when a route resolves without a database id (no default database)', async () => {

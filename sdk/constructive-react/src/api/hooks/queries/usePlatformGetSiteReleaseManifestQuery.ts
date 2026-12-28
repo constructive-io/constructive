@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customQueryKeys } from '../query-keys';
@@ -63,12 +63,13 @@ export function usePlatformGetSiteReleaseManifestQuery<
     'queryKey' | 'queryFn'
   >
 ): UseQueryResult<TData> {
+  const client = useConstructiveClient();
   const variables = params?.variables ?? {};
   const { variables: _variables, ...queryOptions } = params ?? {};
   void _variables;
   return useQuery({
     queryKey: platformGetSiteReleaseManifestQueryKey(variables),
-    queryFn: () => getClient().query.platformGetSiteReleaseManifest(variables).unwrap(),
+    queryFn: () => client.query.platformGetSiteReleaseManifest(variables).unwrap(),
     ...queryOptions,
   });
 }

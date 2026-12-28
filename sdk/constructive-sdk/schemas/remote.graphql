@@ -159,6 +159,41 @@ type CreateMachinePayload {
   query: Query
 }
 
+"""All input for the create `MachineProjectLocation` mutation."""
+input CreateMachineProjectLocationInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `MachineProjectLocation` to be created by this mutation."""
+  machineProjectLocation: MachineProjectLocationInput!
+}
+
+"""The output of our create `MachineProjectLocation` mutation."""
+type CreateMachineProjectLocationPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `MachineProjectLocation` that was created by this mutation."""
+  machineProjectLocation: MachineProjectLocation
+
+  """An edge for our `MachineProjectLocation`. May be used by Relay 1."""
+  machineProjectLocationEdge(
+    """The method to use when ordering `MachineProjectLocation`."""
+    orderBy: [MachineProjectLocationOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): MachineProjectLocationEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the create `MachineSession` mutation."""
 input CreateMachineSessionInput {
   """
@@ -312,6 +347,39 @@ type DeleteMachinePayload {
     """The method to use when ordering `Machine`."""
     orderBy: [MachineOrderBy!]! = [PRIMARY_KEY_ASC]
   ): MachineEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `deleteMachineProjectLocation` mutation."""
+input DeleteMachineProjectLocationInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+}
+
+"""The output of our delete `MachineProjectLocation` mutation."""
+type DeleteMachineProjectLocationPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `MachineProjectLocation` that was deleted by this mutation."""
+  machineProjectLocation: MachineProjectLocation
+
+  """An edge for our `MachineProjectLocation`. May be used by Relay 1."""
+  machineProjectLocationEdge(
+    """The method to use when ordering `MachineProjectLocation`."""
+    orderBy: [MachineProjectLocationOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): MachineProjectLocationEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -484,6 +552,37 @@ type Machine {
   """Last heartbeat from the runner; online is derived from this"""
   lastSeenAt: Datetime
 
+  """
+  Reads and enables pagination through a set of `MachineProjectLocation`.
+  """
+  machineProjectLocations(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `MachineProjectLocation`."""
+    orderBy: [MachineProjectLocationOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: MachineProjectLocationFilter
+  ): MachineProjectLocationConnection!
+
   """Reads and enables pagination through a set of `MachineSession`."""
   machineSessions(
     """Read all values in the set after (below) this cursor."""
@@ -600,6 +699,12 @@ input MachineFilter {
 
   """Filter by the object’s `lastSeenAt` field."""
   lastSeenAt: DatetimeFilter
+
+  """Filter by the object’s `machineProjectLocations` relation."""
+  machineProjectLocations: MachineToManyMachineProjectLocationFilter
+
+  """`machineProjectLocations` exist."""
+  machineProjectLocationsExist: Boolean
 
   """Filter by the object’s `machineSessions` relation."""
   machineSessions: MachineToManyMachineSessionFilter
@@ -1005,6 +1110,194 @@ input MachinePatch {
 
   """Hash of the enrollment credential the runner presents"""
   tokenHash: String
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""
+Owner-private project working directories, one row per machine and project
+"""
+type MachineProjectLocation {
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Machine-local project working directory, meaningful only on machine_id"""
+  cwd: String!
+
+  """Entity that owns the machine this project location belongs to"""
+  entityId: UUID!
+  id: UUID!
+
+  """
+  Reads a single `Machine` that is related to this `MachineProjectLocation`.
+  """
+  machine: Machine
+
+  """Machine whose local filesystem this path belongs to"""
+  machineId: UUID!
+
+  """
+  Stable client project identifier shared across devices; not a cross-module FK
+  """
+  projectKey: String!
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""A connection to a list of `MachineProjectLocation` values."""
+type MachineProjectLocationConnection {
+  """
+  A list of edges which contains the `MachineProjectLocation` and cursor to aid in pagination.
+  """
+  edges: [MachineProjectLocationEdge]!
+
+  """A list of `MachineProjectLocation` objects."""
+  nodes: [MachineProjectLocation]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `MachineProjectLocation` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `MachineProjectLocation` edge in the connection."""
+type MachineProjectLocationEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `MachineProjectLocation` at the end of the edge."""
+  node: MachineProjectLocation
+}
+
+"""
+A filter to be used against `MachineProjectLocation` object types. All fields are combined with a logical ‘and.’
+"""
+input MachineProjectLocationFilter {
+  """Checks for all expressions in this list."""
+  and: [MachineProjectLocationFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `createdBy` field."""
+  createdBy: UUIDFilter
+
+  """Filter by the object’s `createdByPrincipal` field."""
+  createdByPrincipal: UUIDFilter
+
+  """Filter by the object’s `cwd` field."""
+  cwd: StringFilter
+
+  """Filter by the object’s `entityId` field."""
+  entityId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `machine` relation."""
+  machine: MachineFilter
+
+  """Filter by the object’s `machineId` field."""
+  machineId: UUIDFilter
+
+  """Negates the expression."""
+  not: MachineProjectLocationFilter
+
+  """Checks for any expressions in this list."""
+  or: [MachineProjectLocationFilter!]
+
+  """Filter by the object’s `projectKey` field."""
+  projectKey: StringFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `updatedBy` field."""
+  updatedBy: UUIDFilter
+
+  """Filter by the object’s `updatedByPrincipal` field."""
+  updatedByPrincipal: UUIDFilter
+}
+
+"""An input for mutations affecting `MachineProjectLocation`"""
+input MachineProjectLocationInput {
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Machine-local project working directory, meaningful only on machine_id"""
+  cwd: String!
+  id: UUID
+
+  """Machine whose local filesystem this path belongs to"""
+  machineId: UUID!
+
+  """
+  Stable client project identifier shared across devices; not a cross-module FK
+  """
+  projectKey: String!
+  updatedAt: Datetime
+  updatedBy: UUID
+  updatedByPrincipal: UUID
+}
+
+"""Methods to use when ordering `MachineProjectLocation`."""
+enum MachineProjectLocationOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  CREATED_BY_PRINCIPAL_ASC
+  CREATED_BY_PRINCIPAL_DESC
+  CWD_ASC
+  CWD_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  ID_ASC
+  ID_DESC
+  MACHINE_ID_ASC
+  MACHINE_ID_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROJECT_KEY_ASC
+  PROJECT_KEY_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  UPDATED_BY_ASC
+  UPDATED_BY_DESC
+  UPDATED_BY_PRINCIPAL_ASC
+  UPDATED_BY_PRINCIPAL_DESC
+}
+
+"""
+Represents an update to a `MachineProjectLocation`. Fields that are set will be updated.
+"""
+input MachineProjectLocationPatch {
+  createdAt: Datetime
+  createdBy: UUID
+  createdByPrincipal: UUID
+
+  """Machine-local project working directory, meaningful only on machine_id"""
+  cwd: String
+
+  """Entity that owns the machine this project location belongs to"""
+  entityId: UUID
+  id: UUID
+
+  """Machine whose local filesystem this path belongs to"""
+  machineId: UUID
+
+  """
+  Stable client project identifier shared across devices; not a cross-module FK
+  """
+  projectKey: String
   updatedAt: Datetime
   updatedBy: UUID
   updatedByPrincipal: UUID
@@ -1486,6 +1779,20 @@ input MachineSessionToManyMachineMessageFilter {
 
   """Filters to entities where at least one related entity matches."""
   some: MachineMessageFilter
+}
+
+"""
+A filter to be used against many `MachineProjectLocation` object types. All fields are combined with a logical ‘and.’
+"""
+input MachineToManyMachineProjectLocationFilter {
+  """Filters to entities where every related entity matches."""
+  every: MachineProjectLocationFilter
+
+  """Filters to entities where no related entity matches."""
+  none: MachineProjectLocationFilter
+
+  """Filters to entities where at least one related entity matches."""
+  some: MachineProjectLocationFilter
 }
 
 """
@@ -2020,6 +2327,14 @@ type Mutation {
     input: CreateMachineMessageInput!
   ): CreateMachineMessagePayload
 
+  """Creates a single `MachineProjectLocation`."""
+  createMachineProjectLocation(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateMachineProjectLocationInput!
+  ): CreateMachineProjectLocationPayload
+
   """Creates a single `MachineSession`."""
   createMachineSession(
     """
@@ -2043,6 +2358,14 @@ type Mutation {
     """
     input: DeleteMachineMessageInput!
   ): DeleteMachineMessagePayload
+
+  """Deletes a single `MachineProjectLocation` using a unique key."""
+  deleteMachineProjectLocation(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteMachineProjectLocationInput!
+  ): DeleteMachineProjectLocationPayload
 
   """Deletes a single `MachineSession` using a unique key."""
   deleteMachineSession(
@@ -2088,6 +2411,16 @@ type Mutation {
     """
     input: UpdateMachineMessageInput!
   ): UpdateMachineMessagePayload
+
+  """
+  Updates a single `MachineProjectLocation` using a unique key and a patch.
+  """
+  updateMachineProjectLocation(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateMachineProjectLocationInput!
+  ): UpdateMachineProjectLocationPayload
 
   """Updates a single `MachineSession` using a unique key and a patch."""
   updateMachineSession(
@@ -2174,6 +2507,37 @@ type Query {
     """
     where: MachineMessageFilter
   ): MachineMessageConnection
+
+  """
+  Reads and enables pagination through a set of `MachineProjectLocation`.
+  """
+  machineProjectLocations(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `MachineProjectLocation`."""
+    orderBy: [MachineProjectLocationOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: MachineProjectLocationFilter
+  ): MachineProjectLocationConnection
 
   """Reads and enables pagination through a set of `MachineSession`."""
   machineSessions(
@@ -2550,6 +2914,44 @@ type UpdateMachinePayload {
     """The method to use when ordering `Machine`."""
     orderBy: [MachineOrderBy!]! = [PRIMARY_KEY_ASC]
   ): MachineEdge
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `updateMachineProjectLocation` mutation."""
+input UpdateMachineProjectLocationInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  id: UUID!
+
+  """
+  An object where the defined keys will be set on the `MachineProjectLocation` being updated.
+  """
+  machineProjectLocationPatch: MachineProjectLocationPatch!
+}
+
+"""The output of our update `MachineProjectLocation` mutation."""
+type UpdateMachineProjectLocationPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `MachineProjectLocation` that was updated by this mutation."""
+  machineProjectLocation: MachineProjectLocation
+
+  """An edge for our `MachineProjectLocation`. May be used by Relay 1."""
+  machineProjectLocationEdge(
+    """The method to use when ordering `MachineProjectLocation`."""
+    orderBy: [MachineProjectLocationOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): MachineProjectLocationEdge
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.

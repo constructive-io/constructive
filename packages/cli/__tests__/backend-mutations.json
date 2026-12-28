@@ -29,6 +29,7 @@
       "setFieldOrder",
       "setSitePreview",
       "siteMetadataInstallRobots",
+      "sitesEnsureAuthRoutes",
       "sitesInstallContentPreset",
       "sitesInstallMantra",
       "sitesProvisionStaticSite",
@@ -90,6 +91,7 @@
       "exchangeNativeHandoff",
       "extendTokenExpires",
       "linkIdentity",
+      "mintTenantOwnerHandoff",
       "provisionBucket",
       "refreshAccessToken",
       "requestCrossOriginToken",
@@ -142,6 +144,8 @@
   "agent": {
     "typed": {},
     "generic": [
+      "agentEventAppend",
+      "orgAgentEventAppend",
       "provisionBucket"
     ],
     "not-for-agents": {}
@@ -277,9 +281,13 @@
     "typed": {},
     "generic": [
       "filesRename",
+      "orgFilesRename",
       "provisionBucket",
       "uploadFile",
-      "uploadFiles"
+      "uploadFiles",
+      "uploadOrgFile",
+      "uploadOrgFiles",
+      "uploadSiteFiles"
     ],
     "not-for-agents": {}
   },

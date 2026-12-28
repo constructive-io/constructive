@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { appLimitCapsDefaultKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useAppLimitCapsDefaultsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AppLimitCapsDefaultSelect,
     AppLimitCapsDefaultFilter,
@@ -90,7 +91,7 @@ export function useAppLimitCapsDefaultsQuery(
   void _selection;
   return useQuery({
     queryKey: appLimitCapsDefaultKeys.list(args),
-    queryFn: () => getClient().appLimitCapsDefault.findMany(args).unwrap(),
+    queryFn: () => client.appLimitCapsDefault.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,9 +6,7 @@
  * true)` but does NOT open an explicit transaction around `cb`. When `cb` runs
  * more than one statement, each executes in its own implicit (autocommit)
  * transaction, so a LOCAL setting applied for the set_config statement is gone
- * by the next statement. `jwt_private.current_database_id()` then raised
- * DATABASE_CLAIM_REQUIRED on presigned uploads even though the request carried
- * `jwt.claims.database_id`.
+ * by the next statement, so it does not see the request identity.
  *
  * The fix: withRequestPgClient acquires the client WITHOUT settings, opens ONE
  * explicit transaction, and applies the settings inside it — so every statement

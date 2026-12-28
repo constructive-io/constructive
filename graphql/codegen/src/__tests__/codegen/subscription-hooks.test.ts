@@ -242,9 +242,9 @@ describe('Connection State Hook Generator', () => {
       expect(result.content).toContain('useEffect');
     });
 
-    it('calls getClient for connection state', () => {
+    it('calls useConstructiveClient for connection state', () => {
       const result = generateConnectionStateHook();
-      expect(result.content).toContain('getClient');
+      expect(result.content).toContain('useConstructiveClient');
       expect(result.content).toContain('getConnectionState');
     });
 

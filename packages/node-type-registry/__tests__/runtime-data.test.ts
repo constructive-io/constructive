@@ -1,7 +1,7 @@
 import { buildJsonArtifacts } from '../src/codegen/generate-json';
 import * as registry from '../src/index';
 
-// Private repository paths, backend internals and issue numbers that published data must not carry.
+// Published registry data must not include implementation references.
 const DENIED: Array<[string, RegExp]> = [
   ['a private repository name', /constructive-db/],
   ['a deploy path', /deploy\//],

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { databaseGraphCommitKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useDatabaseGraphCommitsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     DatabaseGraphCommitSelect,
     DatabaseGraphCommitFilter,
@@ -90,7 +91,7 @@ export function useDatabaseGraphCommitsQuery(
   void _selection;
   return useQuery({
     queryKey: databaseGraphCommitKeys.list(args),
-    queryFn: () => getClient().databaseGraphCommit.findMany(args).unwrap(),
+    queryFn: () => client.databaseGraphCommit.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

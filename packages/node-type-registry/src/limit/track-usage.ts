@@ -6,7 +6,7 @@ export const LimitTrackUsage: NodeTypeDefinition = {
   category: 'limit_track',
   display_name: 'Track Usage',
   description:
-    'Declaratively attaches billing usage-recording triggers to a table. On INSERT the named meter is incremented via record_usage; on DELETE it is decremented (reversal). On UPDATE, if the entity_field changes, the old entity is decremented and the new entity is incremented. Requires a provisioned billing_module for the target database.',
+    'Records billable usage for selected row changes. Creation increases usage, deletion reverses it, and changing the billing entity transfers usage from the old entity to the new one. Requires billing_module.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -25,7 +25,7 @@ export const LimitTrackUsage: NodeTypeDefinition = {
       entity_lookup: {
         type: 'object',
         description:
-          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. The generator validates all fields against metaschema within the same database_id.',
+          'FK lookup configuration for resolving entity_id through a related table. Used when entity_field is a FK (e.g., channel_id) rather than a direct entity_id. All fields must belong to the same database.',
         properties: {
           obj_table: {
             type: 'string',
@@ -56,7 +56,7 @@ export const LimitTrackUsage: NodeTypeDefinition = {
           type: 'string',
           enum: ['INSERT', 'DELETE', 'UPDATE'],
         },
-        description: 'Which DML events to attach triggers for',
+        description: 'Which row changes count toward billing usage',
         default: ['INSERT', 'DELETE'],
       },
       enforce: {

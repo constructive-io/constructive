@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { domainTypeKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useDomainTypesQuery(
     selection: ListSelectionConfig<DomainTypeSelect, DomainTypeFilter, DomainTypeOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<DomainTypeSelect, DomainTypeFilter, DomainTypeOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useDomainTypesQuery(
   void _selection;
   return useQuery({
     queryKey: domainTypeKeys.list(args),
-    queryFn: () => getClient().domainType.findMany(args).unwrap(),
+    queryFn: () => client.domainType.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

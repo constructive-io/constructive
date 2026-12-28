@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformRegistryBindingKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformRegistryBindingsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformRegistryBindingSelect,
     PlatformRegistryBindingFilter,
@@ -92,7 +93,7 @@ export function usePlatformRegistryBindingsQuery(
   void _selection;
   return useQuery({
     queryKey: platformRegistryBindingKeys.list(args),
-    queryFn: () => getClient().platformRegistryBinding.findMany(args).unwrap(),
+    queryFn: () => client.platformRegistryBinding.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

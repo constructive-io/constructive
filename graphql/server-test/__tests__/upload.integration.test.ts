@@ -226,8 +226,9 @@ const DELETE_APP_BUCKET = `
  * PostgreSQL RLS denials surface in three ways through PostGraphile:
  *   1. An explicit PG error — message contains "permission denied",
  *      "new row violates row-level security", or "No values were".
- *   2. A structured code — `42501` reaches clients as FORBIDDEN,
- *      unrecognized errors as INTERNAL_SERVER_ERROR.
+ *   2. A structured code — `42501` reaches clients as FORBIDDEN, a delete
+ *      whose row RLS filtered out as NOT_FOUND, unrecognized errors as
+ *      INTERNAL_SERVER_ERROR.
  *   3. The mutation silently affects 0 rows and returns null or an
  *      object with all-null fields (RLS USING clause filtered the row).
  *
@@ -250,6 +251,7 @@ function expectRlsDenied(
         msg.includes('insufficient_privilege') ||
         msg.includes('No values were') ||
         code === 'FORBIDDEN' ||
+        code === 'NOT_FOUND' ||
         code === 'INTERNAL_SERVER_ERROR'
     ).toBe(true);
     return;
@@ -265,6 +267,17 @@ function expectRlsDenied(
   throw new Error(
     `Expected RLS denial but got status=${res.status}, body=${JSON.stringify(res.body)}`
   );
+}
+
+/**
+ * Assert that a delete RLS refused answered NOT_FOUND with the fixed message:
+ * a hidden row and a row the role may not delete read the same, and nothing
+ * names the table or carries an error id.
+ */
+function expectDeleteNotFound(res: supertest.Response): void {
+  expect(res.body.errors).toHaveLength(1);
+  expect(res.body.errors[0]).toMatchObject({ message: 'Not found.', extensions: { code: 'NOT_FOUND', class: 'public' } });
+  expect(res.body.errors[0].extensions.errorId).toBeUndefined();
 }
 
 /** Assert 200 + no GraphQL errors, return the data payload. */
@@ -1049,6 +1062,7 @@ describe('Integration tests (uploads, tenant isolation, RLS)', () => {
         variables: { input: { id: bobSeededPublicFileId } }
       });
       expectRlsDenied(res, 'deleteAppFile');
+      expectDeleteNotFound(res);
     });
 
     it('Mallory: anonymous cannot create a file directly (bypassing presigned URL)', async () => {
@@ -1086,6 +1100,7 @@ describe('Integration tests (uploads, tenant isolation, RLS)', () => {
         variables: { input: { id: malloryPublicFileId } }
       });
       expectRlsDenied(res, 'deleteAppFile');
+      expectDeleteNotFound(res);
     });
 
     it('Bob seeded public file still exists after all attack attempts', async () => {
@@ -1127,6 +1142,7 @@ describe('Integration tests (uploads, tenant isolation, RLS)', () => {
         variables: { input: { id: bobPublicBucketId } }
       });
       expectRlsDenied(res, 'deleteAppBucket');
+      expectDeleteNotFound(res);
     });
 
     it('Mallory: anonymous cannot create a bucket', async () => {

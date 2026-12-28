@@ -5,8 +5,7 @@
  *   @constructive-db/catalog → catalog_private
  *   @constructive-db/routing → routing_public
  *   @constructive-db/apps    → apps_public
- * seeded from `__fixtures__/seed/scoped/*` for the same "simple-pets" tenant
- * that the retired legacy fixture used to model.
+ * seeded from `__fixtures__/seed/scoped/*` for the "simple-pets" tenant.
  *
  * Run tests:
  *   pnpm test -- --testPathPattern=scoped-routing.integration
@@ -136,7 +135,6 @@ describe('simple-seed-scoped: resolve_route (SQL level)', () => {
       anon_role: 'anonymous',
       schemas: [
         'simple-pets-public',
-        'simple-pets-private',
         'simple-pets-pets-public'
       ]
     });
@@ -156,7 +154,7 @@ describe('simple-seed-scoped: resolve_route (SQL level)', () => {
 /**
  * End-to-end scoped plane: the request is resolved solely by
  * routing_private.resolve_route(). There is
- * no legacy fallback, so a successful request proves the scoped path.
+ * no other fallback, so a successful request proves the scoped path.
  */
 describe('simple-seed-scoped: GraphQL over scoped routing (e2e)', () => {
   let request: supertest.Agent;

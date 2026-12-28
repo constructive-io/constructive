@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.36.3](https://github.com/constructive-io/constructive/compare/graphile-settings@6.36.2...graphile-settings@6.36.3) (2026-12-27)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.36.2](https://github.com/constructive-io/constructive/compare/graphile-settings@6.36.1...graphile-settings@6.36.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.36.1](https://github.com/constructive-io/constructive/compare/graphile-settings@6.36.0...graphile-settings@6.36.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-settings
+
+# [6.36.0](https://github.com/constructive-io/constructive/compare/graphile-settings@6.35.3...graphile-settings@6.36.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.35.3](https://github.com/constructive-io/constructive/compare/graphile-settings@6.35.2...graphile-settings@6.35.3) (2026-12-25)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.35.2](https://github.com/constructive-io/constructive/compare/graphile-settings@6.35.1...graphile-settings@6.35.2) (2026-12-25)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.35.1](https://github.com/constructive-io/constructive/compare/graphile-settings@6.35.0...graphile-settings@6.35.1) (2026-12-24)
+
+**Note:** Version bump only for package graphile-settings
+
+# [6.35.0](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.6...graphile-settings@6.35.0) (2026-12-23)
+
+### Features
+
+- **llm:** enable RAG in ConstructivePreset and route agentic router via AGENTIC_SERVER_URL ([#2242](https://github.com/constructive-io/constructive/issues/2242)) ([5303def](https://github.com/constructive-io/constructive/commit/5303deff06b8d3824b4b1d9131718fbff54ae7db))
+
+## [6.34.6](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.5...graphile-settings@6.34.6) (2026-12-22)
+
+### Bug Fixes
+
+- **graphile-settings:** refuse malformed BigInt and BigFloat input as a request error ([#2215](https://github.com/constructive-io/constructive/issues/2215)) ([0687e95](https://github.com/constructive-io/constructive/commit/0687e95546ab9770759bb7db30cb3cc4cc17d20f))
+
+## [6.34.5](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.4...graphile-settings@6.34.5) (2026-12-21)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.34.4](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.3...graphile-settings@6.34.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-settings
+
+## [6.34.3](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.2...graphile-settings@6.34.3) (2026-12-19)
+
+**Note:** Version bump only for package graphile-settings
+
 ## [6.34.2](https://github.com/constructive-io/constructive/compare/graphile-settings@6.34.1...graphile-settings@6.34.2) (2026-12-19)
 
 ### Bug Fixes

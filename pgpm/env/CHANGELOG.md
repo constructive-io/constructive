@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.50.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/env@2.50.0...@pgpmjs/env@2.50.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/env
+
+# [2.50.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/env@2.49.12...@pgpmjs/env@2.50.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/env
+
+## [2.49.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/env@2.49.11...@pgpmjs/env@2.49.12) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/env
+
+## [2.49.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/env@2.49.10...@pgpmjs/env@2.49.11) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/env
+
 ## [2.49.10](https://github.com/constructive-io/constructive/compare/@pgpmjs/env@2.49.9...@pgpmjs/env@2.49.10) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/env

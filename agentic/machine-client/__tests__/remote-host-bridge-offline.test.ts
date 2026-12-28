@@ -1,4 +1,5 @@
 import {
+  type HostChatSnapshot,
   type HostOverview,
   RemoteBridgeError,
   RemoteHostBridge,
@@ -170,7 +171,36 @@ describe('RemoteHostBridge offline handling', () => {
     }
   });
 
-  test('getChatSnapshot does not advance machine-wide lastSeq cursor', async () => {
+  test('getChatSnapshot consults offline history for an ambiguous 404 before connect()', async () => {
+    const cached: HostChatSnapshot = {
+      chat: { id: 'chat-1', workspaceId: 'ws-1', title: 'Chat 1', status: 'idle', createdAt: 1, updatedAt: 1 },
+      messages: [],
+      tools: [],
+      pendingApprovals: [],
+      activeTurnId: null,
+      lastSeq: 42
+    };
+    const getChatSnapshot = jest.fn(async () => cached);
+    const bridge = new RemoteHostBridge({
+      relayUrl: 'http://localhost:7788',
+      databaseId: 'db-1',
+      machineId: 'm-1',
+      label: 'MacBook',
+      getBearer: () => 'tok',
+      offlineReader: { getChatSnapshot },
+      fetchFn: async () => Response.json({ error: 'not found' }, { status: 404 })
+    });
+
+    try {
+      await expect(bridge.getChatSnapshot('chat-1')).resolves.toEqual(cached);
+      expect(getChatSnapshot).toHaveBeenCalledWith('chat-1');
+      expect(bridge.lastSeq).toBe(0);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  test('getChatSnapshot advances the reconnect cursor', async () => {
     const bridge = new RemoteHostBridge({
       relayUrl: 'http://localhost:7788',
       databaseId: 'db-1',
@@ -198,7 +228,7 @@ describe('RemoteHostBridge offline handling', () => {
 
     try {
       await bridge.getChatSnapshot('chat-1');
-      expect(bridge.lastSeq).toBe(0);
+      expect(bridge.lastSeq).toBe(42);
     } finally {
       bridge.dispose();
     }

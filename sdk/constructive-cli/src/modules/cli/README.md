@@ -195,13 +195,17 @@ CRUD operations for AgentModule records.
 | `hasAgents` | Boolean |
 | `hasAttachments` | Boolean |
 | `hasMachinePlacement` | Boolean |
+| `hasParticipants` | Boolean |
 | `hasPlans` | Boolean |
 | `hasRepositoryResources` | Boolean |
 | `hasResources` | Boolean |
 | `hasRuns` | Boolean |
 | `id` | UUID |
+| `maxHandoffs` | Int |
 | `messageTableId` | UUID |
 | `messageTableName` | String |
+| `participantTableId` | UUID |
+| `participantTableName` | String |
 | `personaTableId` | UUID |
 | `personaTableName` | String |
 | `planTableId` | UUID |
@@ -233,7 +237,7 @@ CRUD operations for AgentModule records.
 | `workspaceTableName` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasMachinePlacement`, `hasPlans`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `messageTableId`, `messageTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
+**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasMachinePlacement`, `hasParticipants`, `hasPlans`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `maxHandoffs`, `messageTableId`, `messageTableName`, `participantTableId`, `participantTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
 
 ### `api-surface-module`
 
@@ -1774,8 +1778,6 @@ CRUD operations for HierarchyModule records.
 | `entityTableId` | UUID |
 | `getManagersFunction` | String |
 | `getSubordinatesFunction` | String |
-| `hierarchySprtTableId` | UUID |
-| `hierarchySprtTableName` | String |
 | `id` | UUID |
 | `isManagerOfFunction` | String |
 | `prefix` | String |
@@ -1784,11 +1786,10 @@ CRUD operations for HierarchyModule records.
 | `rebuildHierarchyFunction` | String |
 | `schemaId` | UUID |
 | `scope` | String |
-| `sprtTableName` | String |
 | `usersTableId` | UUID |
 
 **Required create fields:** `databaseId`, `entityTableId`, `scope`, `usersTableId`
-**Optional create fields (backend defaults):** `chartEdgeGrantsTableId`, `chartEdgeGrantsTableName`, `chartEdgesTableId`, `chartEdgesTableName`, `defaultCapabilities`, `entityField`, `getManagersFunction`, `getSubordinatesFunction`, `hierarchySprtTableId`, `hierarchySprtTableName`, `isManagerOfFunction`, `prefix`, `privateSchemaId`, `privateSchemaName`, `rebuildHierarchyFunction`, `schemaId`, `sprtTableName`
+**Optional create fields (backend defaults):** `chartEdgeGrantsTableId`, `chartEdgeGrantsTableName`, `chartEdgesTableId`, `chartEdgesTableName`, `defaultCapabilities`, `entityField`, `getManagersFunction`, `getSubordinatesFunction`, `isManagerOfFunction`, `prefix`, `privateSchemaId`, `privateSchemaName`, `rebuildHierarchyFunction`, `schemaId`
 
 ### `i-18-n-module`
 
@@ -2285,6 +2286,8 @@ CRUD operations for MachineModule records.
 | `id` | UUID |
 | `machineMessagesTableId` | UUID |
 | `machineMessagesTableName` | String |
+| `machineProjectLocationsTableId` | UUID |
+| `machineProjectLocationsTableName` | String |
 | `machineSessionsTableId` | UUID |
 | `machineSessionsTableName` | String |
 | `machinesTableId` | UUID |
@@ -2303,7 +2306,7 @@ CRUD operations for MachineModule records.
 | `scope` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `apiName`, `defaultCapabilities`, `entityField`, `entityTableId`, `machineMessagesTableId`, `machineMessagesTableName`, `machineSessionsTableId`, `machineSessionsTableName`, `machinesTableId`, `machinesTableName`, `partitionInterval`, `policies`, `prefix`, `premake`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `provisions`, `publicSchemaName`, `retention`, `schemaId`
+**Optional create fields (backend defaults):** `apiName`, `defaultCapabilities`, `entityField`, `entityTableId`, `machineMessagesTableId`, `machineMessagesTableName`, `machineProjectLocationsTableId`, `machineProjectLocationsTableName`, `machineSessionsTableId`, `machineSessionsTableName`, `machinesTableId`, `machinesTableName`, `partitionInterval`, `policies`, `prefix`, `premake`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `provisions`, `publicSchemaName`, `retention`, `schemaId`
 
 ### `membership-types-module`
 
@@ -2391,10 +2394,9 @@ CRUD operations for MembershipsModule records.
 | `publicSchemaName` | String |
 | `schemaId` | UUID |
 | `scope` | String |
-| `sprtTableId` | UUID |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`, `sprtTableId`
+**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`
 
 ### `merkle-store-module`
 

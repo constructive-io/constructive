@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseFunctionGraphExecutionOutputKeys } from '../query-keys';
@@ -80,6 +80,7 @@ export function useCreateDatabaseFunctionGraphExecutionOutputMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseFunctionGraphExecutionOutputSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -89,8 +90,8 @@ export function useCreateDatabaseFunctionGraphExecutionOutputMutation(
     mutationFn: (
       data: CreateDatabaseFunctionGraphExecutionOutputInput['databaseFunctionGraphExecutionOutput']
     ) =>
-      getClient()
-        .databaseFunctionGraphExecutionOutput.create({
+      client.databaseFunctionGraphExecutionOutput
+        .create({
           data,
           select: args.select,
         })

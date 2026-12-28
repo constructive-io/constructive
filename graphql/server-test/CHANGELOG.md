@@ -3,6 +3,86 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.54.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.54.0...graphql-server-test@3.54.1) (2026-12-27)
+
+### Bug Fixes
+
+- **graphql:** remove /flush endpoints and API_FLUSH_TOKEN ([#2306](https://github.com/constructive-io/constructive/issues/2306)) ([0a8ed67](https://github.com/constructive-io/constructive/commit/0a8ed67d58df3054ee00b0aa689e671556da692c))
+
+# [3.54.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.53.1...graphql-server-test@3.54.0) (2026-12-26)
+
+### Features
+
+- **agentic:** add thread status helper, approval waiting writers, and chat route status ([#2278](https://github.com/constructive-io/constructive/issues/2278)) ([a81a7e3](https://github.com/constructive-io/constructive/commit/a81a7e3b86e8ff0579b2e6d2b97ec4b8a3196dfe))
+- **auth:** forward passkey user verification and MFA challenges ([#2296](https://github.com/constructive-io/constructive/issues/2296)) ([75a1cb3](https://github.com/constructive-io/constructive/commit/75a1cb3d8ad3ba458cb745949f1e40276bae0ec9))
+- **graphile:** move site uploads to storage, reserve config path, add _meta.apis ([#2293](https://github.com/constructive-io/constructive/issues/2293)) ([d088c76](https://github.com/constructive-io/constructive/commit/d088c76a42d03dad118d9800828c1d1a6ff3f3b0))
+
+## [3.53.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.53.0...graphql-server-test@3.53.1) (2026-12-25)
+
+### Bug Fixes
+
+- **server:** enforce Origin checks on cookie-authenticated requests ([#2281](https://github.com/constructive-io/constructive/issues/2281)) ([0c4479d](https://github.com/constructive-io/constructive/commit/0c4479d8a844184dca47295080f1dc017c598839))
+
+# [3.53.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.52.0...graphql-server-test@3.53.0) (2026-12-25)
+
+**Note:** Version bump only for package graphql-server-test
+
+# [3.52.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.51.0...graphql-server-test@3.52.0) (2026-12-25)
+
+### Bug Fixes
+
+- **graphql-server:** refuse foreign and private tenant schemas ([#2275](https://github.com/constructive-io/constructive/issues/2275)) ([9bc0adf](https://github.com/constructive-io/constructive/commit/9bc0adfb3daa849a726a3b76d648149236a5951d))
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+- **graphql:** add shadow-read route comparison against router database ([#2272](https://github.com/constructive-io/constructive/issues/2272)) ([5f25588](https://github.com/constructive-io/constructive/commit/5f25588224504f72915adf8ddef34dd0f2a1d723))
+
+# [3.51.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.50.0...graphql-server-test@3.51.0) (2026-12-25)
+
+### Features
+
+- **graphql:** add optional router database connection config ([#2263](https://github.com/constructive-io/constructive/issues/2263)) ([4082982](https://github.com/constructive-io/constructive/commit/4082982fa8ed2e4a0e727f00e1b84d34e4e0d9ee))
+
+# [3.50.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.49.1...graphql-server-test@3.50.0) (2026-12-24)
+
+### Features
+
+- **graphile:** file.artifact(kind) field and artifactId on ragQuery sources ([#2245](https://github.com/constructive-io/constructive/issues/2245)) ([9e91f16](https://github.com/constructive-io/constructive/commit/9e91f16c42a72261368882d5aad2f3862624c408))
+
+## [3.49.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.49.0...graphql-server-test@3.49.1) (2026-12-24)
+
+**Note:** Version bump only for package graphql-server-test
+
+# [3.49.0](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.8...graphql-server-test@3.49.0) (2026-12-23)
+
+### Features
+
+- **llm:** enable RAG in ConstructivePreset and route agentic router via AGENTIC_SERVER_URL ([#2242](https://github.com/constructive-io/constructive/issues/2242)) ([5303def](https://github.com/constructive-io/constructive/commit/5303deff06b8d3824b4b1d9131718fbff54ae7db))
+
+## [3.48.8](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.7...graphql-server-test@3.48.8) (2026-12-22)
+
+**Note:** Version bump only for package graphql-server-test
+
+## [3.48.7](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.6...graphql-server-test@3.48.7) (2026-12-22)
+
+### Bug Fixes
+
+- **graphql-server,pg-cache:** reset each pooled connection before another request uses it ([#2226](https://github.com/constructive-io/constructive/issues/2226)) ([a78c009](https://github.com/constructive-io/constructive/commit/a78c009c065fcc9b403a8c56cdf4ebf066926835))
+- **graphql-server:** answer a delete that matches no row as NOT_FOUND ([#2213](https://github.com/constructive-io/constructive/issues/2213)) ([23ead0d](https://github.com/constructive-io/constructive/commit/23ead0d68637d5201f6ddc2611aa192dc885b20a))
+
+## [3.48.6](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.5...graphql-server-test@3.48.6) (2026-12-21)
+
+**Note:** Version bump only for package graphql-server-test
+
+## [3.48.5](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.4...graphql-server-test@3.48.5) (2026-12-21)
+
+**Note:** Version bump only for package graphql-server-test
+
+## [3.48.4](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.3...graphql-server-test@3.48.4) (2026-12-19)
+
+**Note:** Version bump only for package graphql-server-test
+
 ## [3.48.3](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.48.2...graphql-server-test@3.48.3) (2026-12-19)
 
 **Note:** Version bump only for package graphql-server-test

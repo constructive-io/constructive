@@ -13,7 +13,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { relationProvisionKeys } from '../query-keys';
@@ -95,6 +95,7 @@ export function useUpdateRelationProvisionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RelationProvisionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -108,8 +109,8 @@ export function useUpdateRelationProvisionMutation(
       id: string;
       relationProvisionPatch: RelationProvisionPatch;
     }) =>
-      getClient()
-        .relationProvision.update({
+      client.relationProvision
+        .update({
           where: {
             id,
           },

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { managedDomainKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useManagedDomainsQuery(
     selection: ListSelectionConfig<ManagedDomainSelect, ManagedDomainFilter, ManagedDomainOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ManagedDomainSelect,
     ManagedDomainFilter,
@@ -81,7 +82,7 @@ export function useManagedDomainsQuery(
   void _selection;
   return useQuery({
     queryKey: managedDomainKeys.list(args),
-    queryFn: () => getClient().managedDomain.findMany(args).unwrap(),
+    queryFn: () => client.managedDomain.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -13,11 +13,23 @@ export interface AppAdminGrant {
   isGrant: boolean | null;
   updatedAt: string | null;
 }
+export interface AppCapability {
+  bitnum: number | null;
+  bitstr: string | null;
+  description: string | null;
+  id: string | null;
+  kind: string | null;
+  name: string | null;
+}
 export interface AppCapabilityDefaultCapability {
   capabilityId: string | null;
   createdAt: string | null;
   id: string | null;
   updatedAt: string | null;
+}
+export interface AppCapabilityDefault {
+  capabilities: string | null;
+  id: string | null;
 }
 export interface AppCapabilityDefaultGrant {
   capabilityId: string | null;
@@ -132,12 +144,25 @@ export interface OrgAdminGrant {
   isGrant: boolean | null;
   updatedAt: string | null;
 }
+export interface OrgCapability {
+  bitnum: number | null;
+  bitstr: string | null;
+  description: string | null;
+  id: string | null;
+  kind: string | null;
+  name: string | null;
+}
 export interface OrgCapabilityDefaultCapability {
   capabilityId: string | null;
   createdAt: string | null;
   entityId: string | null;
   id: string | null;
   updatedAt: string | null;
+}
+export interface OrgCapabilityDefault {
+  capabilities: string | null;
+  entityId: string | null;
+  id: string | null;
 }
 export interface OrgCapabilityDefaultGrant {
   capabilityId: string | null;

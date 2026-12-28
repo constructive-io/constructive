@@ -5,7 +5,7 @@ export const DataGenerated: NodeTypeDefinition = {
   slug: 'data_generated',
   category: 'data',
   display_name: 'Generated Field',
-  description: 'Creates a native PostgreSQL GENERATED ALWAYS AS (expr) column (STORED or VIRTUAL) from a source field expression, preset, or raw AST. The column is read-only for clients and computed automatically by PostgreSQL.',
+  description: 'Creates a read-only column whose value is computed from a source field expression, preset, or raw AST. The result can be stored or computed on read.',
   parameter_schema: {
     type: 'object',
     properties: {

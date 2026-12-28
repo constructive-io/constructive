@@ -1,6 +1,7 @@
 import { type RunEventRecord, type TranscriptEntry } from '@agentic-kit/run-log';
 
 import {
+  createSyncOrder,
   afterHold,
   afterHoldCleared,
   afterKeep,
@@ -384,6 +385,7 @@ describe('createConversationSync facade', () => {
     };
 
     const handle = createConversationSync({
+      order: createSyncOrder(),
       getTarget: () => ({
         scope,
         endpointKey: 'https://api.test',

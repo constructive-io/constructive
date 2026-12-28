@@ -215,7 +215,7 @@ const POINT_WEST_OF_SF = { type: 'Point', coordinates: [-140.0, 37.7749] };
 const POINT_NORTH_OF_SF = { type: 'Point', coordinates: [-122.4194, 60.0] };
 const POINT_SOUTH_OF_SF = { type: 'Point', coordinates: [-122.4194, 10.0] };
 
-/** GeoJSON with an explicit EPSG:4326 CRS hint (legacy but valid). */
+/** GeoJSON with an explicit EPSG:4326 CRS hint (pre-RFC 7946 but accepted). */
 const BAY_AREA_POLYGON_WITH_CRS = {
   ...BAY_AREA_POLYGON,
   crs: { type: 'name', properties: { name: 'EPSG:4326' } },

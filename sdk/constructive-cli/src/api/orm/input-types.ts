@@ -1265,6 +1265,8 @@ export interface PlatformSite {
   installationId?: string | null;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string | null;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean | null;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean | null;
   /** Owner-local site surface name */
@@ -1617,6 +1619,8 @@ export interface Site {
   installationId?: string | null;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string | null;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean | null;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean | null;
   /** Owner-local site surface name */
@@ -2029,6 +2033,7 @@ export interface ApiRelations {
   apiSetting?: ApiSettingWithRelations | null;
   apiSchemas?: ConnectionResult<ApiSchemaWithRelations>;
   corsSettings?: ConnectionResult<CorsSettingWithRelations>;
+  routesByTargetApiId?: ConnectionResult<RouteWithRelations>;
 }
 export interface ApiSchemaRelations {
   api?: ApiWithRelations | null;
@@ -2115,6 +2120,7 @@ export interface DomainTypeRelations {
 export interface DomainVerificationRelations {
   domain?: DomainWithRelations | null;
   managedDomain?: ManagedDomainWithRelations | null;
+  domainEvents?: ConnectionResult<DomainEventWithRelations>;
 }
 export interface EmailIdentityRelations {
   providerAccount?: EmailProviderAccountWithRelations | null;
@@ -2361,6 +2367,7 @@ export interface SiteRelations {
   siteWebConfig?: SiteWebConfigWithRelations | null;
   pages?: ConnectionResult<PageWithRelations>;
   routesByServingSiteId?: ConnectionResult<RouteWithRelations>;
+  routesByTargetSiteId?: ConnectionResult<RouteWithRelations>;
   siteAppLinks?: ConnectionResult<SiteAppLinkWithRelations>;
   siteDeepLinks?: ConnectionResult<SiteDeepLinkWithRelations>;
   siteErrorPages?: ConnectionResult<SiteErrorPageWithRelations>;
@@ -2627,6 +2634,12 @@ export type ApiSelect = {
     first?: number;
     where?: CorsSettingFilter;
     orderBy?: CorsSettingOrderBy[];
+  };
+  routesByTargetApiId?: {
+    select: RouteSelect;
+    first?: number;
+    where?: RouteFilter;
+    orderBy?: RouteOrderBy[];
   };
 };
 export type ApiSchemaSelect = {
@@ -3151,6 +3164,12 @@ export type DomainVerificationSelect = {
   };
   managedDomain?: {
     select: ManagedDomainSelect;
+  };
+  domainEvents?: {
+    select: DomainEventSelect;
+    first?: number;
+    where?: DomainEventFilter;
+    orderBy?: DomainEventOrderBy[];
   };
 };
 export type EmailIdentitySelect = {
@@ -3961,6 +3980,7 @@ export type PlatformSiteSelect = {
   id?: boolean;
   installationId?: boolean;
   installationMemberSlug?: boolean;
+  isLocked?: boolean;
   isPublished?: boolean;
   name?: boolean;
   resourceId?: boolean;
@@ -4482,6 +4502,7 @@ export type SiteSelect = {
   id?: boolean;
   installationId?: boolean;
   installationMemberSlug?: boolean;
+  isLocked?: boolean;
   isPublished?: boolean;
   name?: boolean;
   resourceId?: boolean;
@@ -4507,6 +4528,12 @@ export type SiteSelect = {
     orderBy?: PageOrderBy[];
   };
   routesByServingSiteId?: {
+    select: RouteSelect;
+    first?: number;
+    where?: RouteFilter;
+    orderBy?: RouteOrderBy[];
+  };
+  routesByTargetSiteId?: {
     select: RouteSelect;
     first?: number;
     where?: RouteFilter;
@@ -5234,6 +5261,10 @@ export interface ApiFilter {
   or?: ApiFilter[];
   /** Filter by the object’s `roleName` field. */
   roleName?: StringFilter;
+  /** Filter by the object’s `routesByTargetApiId` relation. */
+  routesByTargetApiId?: ApiToManyRouteFilter;
+  /** `routesByTargetApiId` exist. */
+  routesByTargetApiIdExist?: boolean;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -5940,6 +5971,10 @@ export interface DomainVerificationFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `domain` relation. */
   domain?: DomainFilter;
+  /** Filter by the object’s `domainEvents` relation. */
+  domainEvents?: DomainVerificationToManyDomainEventFilter;
+  /** `domainEvents` exist. */
+  domainEventsExist?: boolean;
   /** A related `domain` exists. */
   domainExists?: boolean;
   /** Filter by the object’s `domainId` field. */
@@ -7312,6 +7347,8 @@ export interface PlatformSiteFilter {
   installationId?: UUIDFilter;
   /** Filter by the object’s `installationMemberSlug` field. */
   installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
   /** Filter by the object’s `isPublished` field. */
   isPublished?: BooleanFilter;
   /** Filter by the object’s `name` field. */
@@ -8050,6 +8087,8 @@ export interface SiteFilter {
   installationId?: UUIDFilter;
   /** Filter by the object’s `installationMemberSlug` field. */
   installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
   /** Filter by the object’s `isPublished` field. */
   isPublished?: BooleanFilter;
   /** Filter by the object’s `name` field. */
@@ -8068,6 +8107,10 @@ export interface SiteFilter {
   routesByServingSiteId?: SiteToManyRouteFilter;
   /** `routesByServingSiteId` exist. */
   routesByServingSiteIdExist?: boolean;
+  /** Filter by the object’s `routesByTargetSiteId` relation. */
+  routesByTargetSiteId?: SiteToManyRouteFilter;
+  /** `routesByTargetSiteId` exist. */
+  routesByTargetSiteIdExist?: boolean;
   /** Filter by the object’s `siteAppLinks` relation. */
   siteAppLinks?: SiteToManySiteAppLinkFilter;
   /** `siteAppLinks` exist. */
@@ -10487,6 +10530,8 @@ export type PlatformSiteOrderBy =
   | 'INSTALLATION_ID_DESC'
   | 'INSTALLATION_MEMBER_SLUG_ASC'
   | 'INSTALLATION_MEMBER_SLUG_DESC'
+  | 'IS_LOCKED_ASC'
+  | 'IS_LOCKED_DESC'
   | 'IS_PUBLISHED_ASC'
   | 'IS_PUBLISHED_DESC'
   | 'NAME_ASC'
@@ -10935,6 +10980,8 @@ export type SiteOrderBy =
   | 'INSTALLATION_ID_DESC'
   | 'INSTALLATION_MEMBER_SLUG_ASC'
   | 'INSTALLATION_MEMBER_SLUG_DESC'
+  | 'IS_LOCKED_ASC'
+  | 'IS_LOCKED_DESC'
   | 'IS_PUBLISHED_ASC'
   | 'IS_PUBLISHED_DESC'
   | 'NAME_ASC'
@@ -13303,6 +13350,7 @@ export interface CreatePlatformSiteInput {
     description?: string;
     installationId?: string;
     installationMemberSlug?: string;
+    isLocked?: boolean;
     isPublished?: boolean;
     name: string;
     resourceId?: string;
@@ -13317,6 +13365,7 @@ export interface PlatformSitePatch {
   description?: string | null;
   installationId?: string | null;
   installationMemberSlug?: string | null;
+  isLocked?: boolean | null;
   isPublished?: boolean | null;
   name?: string | null;
   resourceId?: string | null;
@@ -13852,6 +13901,7 @@ export interface CreateSiteInput {
     description?: string;
     installationId?: string;
     installationMemberSlug?: string;
+    isLocked?: boolean;
     isPublished?: boolean;
     name: string;
     resourceId?: string;
@@ -13867,6 +13917,7 @@ export interface SitePatch {
   description?: string | null;
   installationId?: string | null;
   installationMemberSlug?: string | null;
+  isLocked?: boolean | null;
   isPublished?: boolean | null;
   name?: string | null;
   resourceId?: string | null;
@@ -14599,6 +14650,7 @@ export const connectionFieldsMap = {
   Api: {
     apiSchemas: 'ApiSchema',
     corsSettings: 'CorsSetting',
+    routesByTargetApiId: 'Route',
     apiSetting: {
       one: 'ApiSetting',
     },
@@ -14722,6 +14774,7 @@ export const connectionFieldsMap = {
     },
   },
   DomainVerification: {
+    domainEvents: 'DomainEvent',
     domain: {
       one: 'Domain',
     },
@@ -15136,6 +15189,7 @@ export const connectionFieldsMap = {
   Site: {
     pages: 'Page',
     routesByServingSiteId: 'Route',
+    routesByTargetSiteId: 'Route',
     siteAppLinks: 'SiteAppLink',
     siteDeepLinks: 'SiteDeepLink',
     siteErrorPages: 'SiteErrorPage',
@@ -15481,6 +15535,12 @@ export interface PlatformSiteMetadataInstallRobotsInput {
   robotsPreset?: string;
   siteId?: string;
 }
+export interface PlatformSitesEnsureAuthRoutesInput {
+  clientMutationId?: string;
+  entityId?: string;
+  routePreset?: string;
+  siteId?: string;
+}
 export interface PlatformSitesInstallContentPresetInput {
   clientMutationId?: string;
   entityId?: string;
@@ -15549,6 +15609,12 @@ export interface SiteMetadataInstallRobotsInput {
   robotsPreset?: string;
   siteId?: string;
 }
+export interface SitesEnsureAuthRoutesInput {
+  clientMutationId?: string;
+  entityId?: string;
+  routePreset?: string;
+  siteId?: string;
+}
 export interface SitesInstallContentPresetInput {
   clientMutationId?: string;
   entityId?: string;
@@ -15605,6 +15671,15 @@ export interface ApiToManyCorsSettingFilter {
   none?: CorsSettingFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: CorsSettingFilter;
+}
+/** A filter to be used against many `Route` object types. All fields are combined with a logical ‘and.’ */
+export interface ApiToManyRouteFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: RouteFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: RouteFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: RouteFilter;
 }
 /** A filter to be used against ObjectCategory fields. All fields are combined with a logical ‘and.’ */
 export interface ObjectCategoryFilter {
@@ -15963,6 +16038,15 @@ export interface DomainToManyRouteFilter {
   none?: RouteFilter;
   /** Filters to entities where at least one related entity matches. */
   some?: RouteFilter;
+}
+/** A filter to be used against many `DomainEvent` object types. All fields are combined with a logical ‘and.’ */
+export interface DomainVerificationToManyDomainEventFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: DomainEventFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: DomainEventFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: DomainEventFilter;
 }
 /** A filter to be used against many `EmailSiteIdentity` object types. All fields are combined with a logical ‘and.’ */
 export interface EmailIdentityToManyEmailSiteIdentityFilter {
@@ -17678,6 +17762,8 @@ export interface PlatformSiteInput {
   installationId?: string;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean;
   /** Owner-local site surface name */
@@ -18018,6 +18104,8 @@ export interface SiteInput {
   installationId?: string;
   /** Slug of the release member (a Service resource) that serves this site; set iff installation_id is set */
   installationMemberSlug?: string;
+  /** Whether this record is locked against accidental deletion or modification */
+  isLocked?: boolean;
   /** Whether other scopes may see and route to this site surface */
   isPublished?: boolean;
   /** Owner-local site surface name */
@@ -18440,6 +18528,71 @@ export interface CorsSettingFilter {
   not?: CorsSettingFilter;
   /** Checks for any expressions in this list. */
   or?: CorsSettingFilter[];
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+}
+/** A filter to be used against `Route` object types. All fields are combined with a logical ‘and.’ */
+export interface RouteFilter {
+  /** Checks for all expressions in this list. */
+  and?: RouteFilter[];
+  /** Filter by the object’s `anonymous` field. */
+  anonymous?: BooleanFilter;
+  /** Filter by the object’s `config` field. */
+  config?: JSONFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `domain` relation. */
+  domain?: DomainFilter;
+  /** Filter by the object’s `domainId` field. */
+  domainId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isActive` field. */
+  isActive?: BooleanFilter;
+  /** Filter by the object’s `method` field. */
+  method?: StringFilter;
+  /** Negates the expression. */
+  not?: RouteFilter;
+  /** Checks for any expressions in this list. */
+  or?: RouteFilter[];
+  /** Filter by the object’s `path` field. */
+  path?: StringFilter;
+  /** Filter by the object’s `previewRef` field. */
+  previewRef?: StringFilter;
+  /** Filter by the object’s `priority` field. */
+  priority?: IntFilter;
+  /** Filter by the object’s `servingSite` relation. */
+  servingSite?: SiteFilter;
+  /** A related `servingSite` exists. */
+  servingSiteExists?: boolean;
+  /** Filter by the object’s `servingSiteId` field. */
+  servingSiteId?: UUIDFilter;
+  /** Filter by the object’s `targetApi` relation. */
+  targetApi?: ApiFilter;
+  /** A related `targetApi` exists. */
+  targetApiExists?: boolean;
+  /** Filter by the object’s `targetApiId` field. */
+  targetApiId?: UUIDFilter;
+  /** Filter by the object’s `targetBucketId` field. */
+  targetBucketId?: UUIDFilter;
+  /** Filter by the object’s `targetFunctionId` field. */
+  targetFunctionId?: UUIDFilter;
+  /** Filter by the object’s `targetRedirect` relation. */
+  targetRedirect?: RedirectFilter;
+  /** A related `targetRedirect` exists. */
+  targetRedirectExists?: boolean;
+  /** Filter by the object’s `targetRedirectId` field. */
+  targetRedirectId?: UUIDFilter;
+  /** Filter by the object’s `targetServiceId` field. */
+  targetServiceId?: UUIDFilter;
+  /** Filter by the object’s `targetSite` relation. */
+  targetSite?: SiteFilter;
+  /** A related `targetSite` exists. */
+  targetSiteExists?: boolean;
+  /** Filter by the object’s `targetSiteId` field. */
+  targetSiteId?: UUIDFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -20110,6 +20263,10 @@ export interface DomainVerificationFilter {
   databaseId?: UUIDFilter;
   /** Filter by the object’s `domain` relation. */
   domain?: DomainFilter;
+  /** Filter by the object’s `domainEvents` relation. */
+  domainEvents?: DomainVerificationToManyDomainEventFilter;
+  /** `domainEvents` exist. */
+  domainEventsExist?: boolean;
   /** A related `domain` exists. */
   domainExists?: boolean;
   /** Filter by the object’s `domainId` field. */
@@ -20146,71 +20303,6 @@ export interface DomainVerificationFilter {
   updatedAt?: DatetimeFilter;
   /** Filter by the object’s `verifiedAt` field. */
   verifiedAt?: DatetimeFilter;
-}
-/** A filter to be used against `Route` object types. All fields are combined with a logical ‘and.’ */
-export interface RouteFilter {
-  /** Checks for all expressions in this list. */
-  and?: RouteFilter[];
-  /** Filter by the object’s `anonymous` field. */
-  anonymous?: BooleanFilter;
-  /** Filter by the object’s `config` field. */
-  config?: JSONFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `domain` relation. */
-  domain?: DomainFilter;
-  /** Filter by the object’s `domainId` field. */
-  domainId?: UUIDFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `isActive` field. */
-  isActive?: BooleanFilter;
-  /** Filter by the object’s `method` field. */
-  method?: StringFilter;
-  /** Negates the expression. */
-  not?: RouteFilter;
-  /** Checks for any expressions in this list. */
-  or?: RouteFilter[];
-  /** Filter by the object’s `path` field. */
-  path?: StringFilter;
-  /** Filter by the object’s `previewRef` field. */
-  previewRef?: StringFilter;
-  /** Filter by the object’s `priority` field. */
-  priority?: IntFilter;
-  /** Filter by the object’s `servingSite` relation. */
-  servingSite?: SiteFilter;
-  /** A related `servingSite` exists. */
-  servingSiteExists?: boolean;
-  /** Filter by the object’s `servingSiteId` field. */
-  servingSiteId?: UUIDFilter;
-  /** Filter by the object’s `targetApi` relation. */
-  targetApi?: ApiFilter;
-  /** A related `targetApi` exists. */
-  targetApiExists?: boolean;
-  /** Filter by the object’s `targetApiId` field. */
-  targetApiId?: UUIDFilter;
-  /** Filter by the object’s `targetBucketId` field. */
-  targetBucketId?: UUIDFilter;
-  /** Filter by the object’s `targetFunctionId` field. */
-  targetFunctionId?: UUIDFilter;
-  /** Filter by the object’s `targetRedirect` relation. */
-  targetRedirect?: RedirectFilter;
-  /** A related `targetRedirect` exists. */
-  targetRedirectExists?: boolean;
-  /** Filter by the object’s `targetRedirectId` field. */
-  targetRedirectId?: UUIDFilter;
-  /** Filter by the object’s `targetServiceId` field. */
-  targetServiceId?: UUIDFilter;
-  /** Filter by the object’s `targetSite` relation. */
-  targetSite?: SiteFilter;
-  /** A related `targetSite` exists. */
-  targetSiteExists?: boolean;
-  /** Filter by the object’s `targetSiteId` field. */
-  targetSiteId?: UUIDFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
 }
 /** A filter to be used against `EmailSiteIdentity` object types. All fields are combined with a logical ‘and.’ */
 export interface EmailSiteIdentityFilter {
@@ -21028,6 +21120,10 @@ export interface ApiFilter {
   or?: ApiFilter[];
   /** Filter by the object’s `roleName` field. */
   roleName?: StringFilter;
+  /** Filter by the object’s `routesByTargetApiId` relation. */
+  routesByTargetApiId?: ApiToManyRouteFilter;
+  /** `routesByTargetApiId` exist. */
+  routesByTargetApiIdExist?: boolean;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -21119,6 +21215,345 @@ export interface StringListFilter {
   notEqualTo?: string[];
   /** Overlaps the specified list of values. */
   overlaps?: string[];
+}
+/** A filter to be used against Boolean fields. All fields are combined with a logical ‘and.’ */
+export interface BooleanFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: boolean;
+  /** Equal to the specified value. */
+  equalTo?: boolean;
+  /** Greater than the specified value. */
+  greaterThan?: boolean;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: boolean;
+  /** Included in the specified list. */
+  in?: boolean[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: boolean;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: boolean;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: boolean;
+  /** Not equal to the specified value. */
+  notEqualTo?: boolean;
+  /** Not included in the specified list. */
+  notIn?: boolean[];
+}
+/** A filter to be used against JSON fields. All fields are combined with a logical ‘and.’ */
+export interface JSONFilter {
+  /** Contained by the specified JSON. */
+  containedBy?: Record<string, unknown>;
+  /** Contains the specified JSON. */
+  contains?: Record<string, unknown>;
+  /** Contains all of the specified keys. */
+  containsAllKeys?: string[];
+  /** Contains any of the specified keys. */
+  containsAnyKeys?: string[];
+  /** Contains the specified key. */
+  containsKey?: string;
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: Record<string, unknown>;
+  /** Equal to the specified value. */
+  equalTo?: Record<string, unknown>;
+  /** Greater than the specified value. */
+  greaterThan?: Record<string, unknown>;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: Record<string, unknown>;
+  /** Included in the specified list. */
+  in?: Record<string, unknown>[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: Record<string, unknown>;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: Record<string, unknown>;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: Record<string, unknown>;
+  /** Not equal to the specified value. */
+  notEqualTo?: Record<string, unknown>;
+  /** Not included in the specified list. */
+  notIn?: Record<string, unknown>[];
+}
+/** A filter to be used against `Domain` object types. All fields are combined with a logical ‘and.’ */
+export interface DomainFilter {
+  /** Checks for all expressions in this list. */
+  and?: DomainFilter[];
+  /** Filter by the object’s `config` field. */
+  config?: JSONFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `domainEvents` relation. */
+  domainEvents?: DomainToManyDomainEventFilter;
+  /** `domainEvents` exist. */
+  domainEventsExist?: boolean;
+  /** Filter by the object’s `domainVerifications` relation. */
+  domainVerifications?: DomainToManyDomainVerificationFilter;
+  /** `domainVerifications` exist. */
+  domainVerificationsExist?: boolean;
+  /** Filter by the object’s `hostname` field. */
+  hostname?: StringFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isPublished` field. */
+  isPublished?: BooleanFilter;
+  /** Filter by the object’s `isWildcard` field. */
+  isWildcard?: BooleanFilter;
+  /** Filter by the object’s `managed` field. */
+  managed?: BooleanFilter;
+  /** Negates the expression. */
+  not?: DomainFilter;
+  /** Checks for any expressions in this list. */
+  or?: DomainFilter[];
+  /** Filter by the object’s `parentHostname` field. */
+  parentHostname?: StringFilter;
+  /** Filter by the object’s `routes` relation. */
+  routes?: DomainToManyRouteFilter;
+  /** `routes` exist. */
+  routesExist?: boolean;
+  /** Filter by the object’s `tlsReadyAt` field. */
+  tlsReadyAt?: DatetimeFilter;
+  /** Filter by the object’s `tlsSecretName` field. */
+  tlsSecretName?: StringFilter;
+  /** Filter by the object’s `tlsStatus` field. */
+  tlsStatus?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `verificationStatus` field. */
+  verificationStatus?: StringFilter;
+  /** Filter by the object’s `verifiedAt` field. */
+  verifiedAt?: DatetimeFilter;
+}
+/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
+export interface StringFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
+  distinctFromInsensitive?: string;
+  /** Ends with the specified string (case-sensitive). */
+  endsWith?: string;
+  /** Ends with the specified string (case-insensitive). */
+  endsWithInsensitive?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Equal to the specified value (case-insensitive). */
+  equalToInsensitive?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than the specified value (case-insensitive). */
+  greaterThanInsensitive?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Greater than or equal to the specified value (case-insensitive). */
+  greaterThanOrEqualToInsensitive?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Included in the specified list (case-insensitive). */
+  inInsensitive?: string[];
+  /** Contains the specified string (case-sensitive). */
+  includes?: string;
+  /** Contains the specified string (case-insensitive). */
+  includesInsensitive?: string;
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than the specified value (case-insensitive). */
+  lessThanInsensitive?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Less than or equal to the specified value (case-insensitive). */
+  lessThanOrEqualToInsensitive?: string;
+  /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  like?: string;
+  /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  likeInsensitive?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
+  notDistinctFromInsensitive?: string;
+  /** Does not end with the specified string (case-sensitive). */
+  notEndsWith?: string;
+  /** Does not end with the specified string (case-insensitive). */
+  notEndsWithInsensitive?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not equal to the specified value (case-insensitive). */
+  notEqualToInsensitive?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+  /** Not included in the specified list (case-insensitive). */
+  notInInsensitive?: string[];
+  /** Does not contain the specified string (case-sensitive). */
+  notIncludes?: string;
+  /** Does not contain the specified string (case-insensitive). */
+  notIncludesInsensitive?: string;
+  /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  notLike?: string;
+  /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
+  notLikeInsensitive?: string;
+  /** Does not start with the specified string (case-sensitive). */
+  notStartsWith?: string;
+  /** Does not start with the specified string (case-insensitive). */
+  notStartsWithInsensitive?: string;
+  /** Starts with the specified string (case-sensitive). */
+  startsWith?: string;
+  /** Starts with the specified string (case-insensitive). */
+  startsWithInsensitive?: string;
+}
+/** A filter to be used against Int fields. All fields are combined with a logical ‘and.’ */
+export interface IntFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: number;
+  /** Equal to the specified value. */
+  equalTo?: number;
+  /** Greater than the specified value. */
+  greaterThan?: number;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: number;
+  /** Included in the specified list. */
+  in?: number[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: number;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: number;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: number;
+  /** Not equal to the specified value. */
+  notEqualTo?: number;
+  /** Not included in the specified list. */
+  notIn?: number[];
+}
+/** A filter to be used against `Site` object types. All fields are combined with a logical ‘and.’ */
+export interface SiteFilter {
+  /** Filter by the object’s `activeCommitId` field. */
+  activeCommitId?: UUIDFilter;
+  /** Checks for all expressions in this list. */
+  and?: SiteFilter[];
+  /** Filter by the object’s `bucketId` field. */
+  bucketId?: UUIDFilter;
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `description` field. */
+  description?: StringFilter;
+  /** Filter by the object’s `emailSiteIdentity` relation. */
+  emailSiteIdentity?: EmailSiteIdentityFilter;
+  /** A related `emailSiteIdentity` exists. */
+  emailSiteIdentityExists?: boolean;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `installationId` field. */
+  installationId?: UUIDFilter;
+  /** Filter by the object’s `installationMemberSlug` field. */
+  installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
+  /** Filter by the object’s `isPublished` field. */
+  isPublished?: BooleanFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: SiteFilter;
+  /** Checks for any expressions in this list. */
+  or?: SiteFilter[];
+  /** Filter by the object’s `pages` relation. */
+  pages?: SiteToManyPageFilter;
+  /** `pages` exist. */
+  pagesExist?: boolean;
+  /** Filter by the object’s `resourceId` field. */
+  resourceId?: UUIDFilter;
+  /** Filter by the object’s `routesByServingSiteId` relation. */
+  routesByServingSiteId?: SiteToManyRouteFilter;
+  /** `routesByServingSiteId` exist. */
+  routesByServingSiteIdExist?: boolean;
+  /** Filter by the object’s `routesByTargetSiteId` relation. */
+  routesByTargetSiteId?: SiteToManyRouteFilter;
+  /** `routesByTargetSiteId` exist. */
+  routesByTargetSiteIdExist?: boolean;
+  /** Filter by the object’s `siteAppLinks` relation. */
+  siteAppLinks?: SiteToManySiteAppLinkFilter;
+  /** `siteAppLinks` exist. */
+  siteAppLinksExist?: boolean;
+  /** Filter by the object’s `siteDeepLinks` relation. */
+  siteDeepLinks?: SiteToManySiteDeepLinkFilter;
+  /** `siteDeepLinks` exist. */
+  siteDeepLinksExist?: boolean;
+  /** Filter by the object’s `siteErrorPages` relation. */
+  siteErrorPages?: SiteToManySiteErrorPageFilter;
+  /** `siteErrorPages` exist. */
+  siteErrorPagesExist?: boolean;
+  /** Filter by the object’s `siteMetadatum` relation. */
+  siteMetadatum?: SiteMetadatumFilter;
+  /** A related `siteMetadatum` exists. */
+  siteMetadatumExists?: boolean;
+  /** Filter by the object’s `siteModules` relation. */
+  siteModules?: SiteToManySiteModuleFilter;
+  /** `siteModules` exist. */
+  siteModulesExist?: boolean;
+  /** Filter by the object’s `siteRelease` relation. */
+  siteRelease?: SiteReleaseFilter;
+  /** A related `siteRelease` exists. */
+  siteReleaseExists?: boolean;
+  /** Filter by the object’s `siteThemes` relation. */
+  siteThemes?: SiteToManySiteThemeFilter;
+  /** `siteThemes` exist. */
+  siteThemesExist?: boolean;
+  /** Filter by the object’s `siteWebConfig` relation. */
+  siteWebConfig?: SiteWebConfigFilter;
+  /** A related `siteWebConfig` exists. */
+  siteWebConfigExists?: boolean;
+  /** Filter by the object’s `title` field. */
+  title?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+/** A filter to be used against `Redirect` object types. All fields are combined with a logical ‘and.’ */
+export interface RedirectFilter {
+  /** Checks for all expressions in this list. */
+  and?: RedirectFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `name` field. */
+  name?: StringFilter;
+  /** Negates the expression. */
+  not?: RedirectFilter;
+  /** Checks for any expressions in this list. */
+  or?: RedirectFilter[];
+  /** Filter by the object’s `preservePath` field. */
+  preservePath?: BooleanFilter;
+  /** Filter by the object’s `preserveQuery` field. */
+  preserveQuery?: BooleanFilter;
+  /** Filter by the object’s `routesByTargetRedirectId` relation. */
+  routesByTargetRedirectId?: RedirectToManyRouteFilter;
+  /** `routesByTargetRedirectId` exist. */
+  routesByTargetRedirectIdExist?: boolean;
+  /** Filter by the object’s `statusCode` field. */
+  statusCode?: IntFilter;
+  /** Filter by the object’s `toHost` field. */
+  toHost?: StringFilter;
+  /** Filter by the object’s `toPath` field. */
+  toPath?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
 }
 /** A filter to be used against `Database` object types. All fields are combined with a logical ‘and.’ */
 export interface DatabaseFilter {
@@ -21285,41 +21720,6 @@ export interface DatabaseFilter {
   /** `views` exist. */
   viewsExist?: boolean;
 }
-/** A filter to be used against JSON fields. All fields are combined with a logical ‘and.’ */
-export interface JSONFilter {
-  /** Contained by the specified JSON. */
-  containedBy?: Record<string, unknown>;
-  /** Contains the specified JSON. */
-  contains?: Record<string, unknown>;
-  /** Contains all of the specified keys. */
-  containsAllKeys?: string[];
-  /** Contains any of the specified keys. */
-  containsAnyKeys?: string[];
-  /** Contains the specified key. */
-  containsKey?: string;
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: Record<string, unknown>;
-  /** Equal to the specified value. */
-  equalTo?: Record<string, unknown>;
-  /** Greater than the specified value. */
-  greaterThan?: Record<string, unknown>;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: Record<string, unknown>;
-  /** Included in the specified list. */
-  in?: Record<string, unknown>[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: Record<string, unknown>;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: Record<string, unknown>;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: Record<string, unknown>;
-  /** Not equal to the specified value. */
-  notEqualTo?: Record<string, unknown>;
-  /** Not included in the specified list. */
-  notIn?: Record<string, unknown>[];
-}
 /** A filter to be used against UUID List fields. All fields are combined with a logical ‘and.’ */
 export interface UUIDListFilter {
   /** Any array item is equal to the specified value. */
@@ -21359,133 +21759,6 @@ export interface UUIDListFilter {
   /** Overlaps the specified list of values. */
   overlaps?: string[];
 }
-/** A filter to be used against Boolean fields. All fields are combined with a logical ‘and.’ */
-export interface BooleanFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: boolean;
-  /** Equal to the specified value. */
-  equalTo?: boolean;
-  /** Greater than the specified value. */
-  greaterThan?: boolean;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: boolean;
-  /** Included in the specified list. */
-  in?: boolean[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: boolean;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: boolean;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: boolean;
-  /** Not equal to the specified value. */
-  notEqualTo?: boolean;
-  /** Not included in the specified list. */
-  notIn?: boolean[];
-}
-/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
-export interface StringFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: string;
-  /** Not equal to the specified value, treating null like an ordinary value (case-insensitive). */
-  distinctFromInsensitive?: string;
-  /** Ends with the specified string (case-sensitive). */
-  endsWith?: string;
-  /** Ends with the specified string (case-insensitive). */
-  endsWithInsensitive?: string;
-  /** Equal to the specified value. */
-  equalTo?: string;
-  /** Equal to the specified value (case-insensitive). */
-  equalToInsensitive?: string;
-  /** Greater than the specified value. */
-  greaterThan?: string;
-  /** Greater than the specified value (case-insensitive). */
-  greaterThanInsensitive?: string;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: string;
-  /** Greater than or equal to the specified value (case-insensitive). */
-  greaterThanOrEqualToInsensitive?: string;
-  /** Included in the specified list. */
-  in?: string[];
-  /** Included in the specified list (case-insensitive). */
-  inInsensitive?: string[];
-  /** Contains the specified string (case-sensitive). */
-  includes?: string;
-  /** Contains the specified string (case-insensitive). */
-  includesInsensitive?: string;
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: string;
-  /** Less than the specified value (case-insensitive). */
-  lessThanInsensitive?: string;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: string;
-  /** Less than or equal to the specified value (case-insensitive). */
-  lessThanOrEqualToInsensitive?: string;
-  /** Matches the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  like?: string;
-  /** Matches the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  likeInsensitive?: string;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: string;
-  /** Equal to the specified value, treating null like an ordinary value (case-insensitive). */
-  notDistinctFromInsensitive?: string;
-  /** Does not end with the specified string (case-sensitive). */
-  notEndsWith?: string;
-  /** Does not end with the specified string (case-insensitive). */
-  notEndsWithInsensitive?: string;
-  /** Not equal to the specified value. */
-  notEqualTo?: string;
-  /** Not equal to the specified value (case-insensitive). */
-  notEqualToInsensitive?: string;
-  /** Not included in the specified list. */
-  notIn?: string[];
-  /** Not included in the specified list (case-insensitive). */
-  notInInsensitive?: string[];
-  /** Does not contain the specified string (case-sensitive). */
-  notIncludes?: string;
-  /** Does not contain the specified string (case-insensitive). */
-  notIncludesInsensitive?: string;
-  /** Does not match the specified pattern (case-sensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  notLike?: string;
-  /** Does not match the specified pattern (case-insensitive). An underscore (_) matches any single character; a percent sign (%) matches any sequence of zero or more characters. */
-  notLikeInsensitive?: string;
-  /** Does not start with the specified string (case-sensitive). */
-  notStartsWith?: string;
-  /** Does not start with the specified string (case-insensitive). */
-  notStartsWithInsensitive?: string;
-  /** Starts with the specified string (case-sensitive). */
-  startsWith?: string;
-  /** Starts with the specified string (case-insensitive). */
-  startsWithInsensitive?: string;
-}
-/** A filter to be used against Int fields. All fields are combined with a logical ‘and.’ */
-export interface IntFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: number;
-  /** Equal to the specified value. */
-  equalTo?: number;
-  /** Greater than the specified value. */
-  greaterThan?: number;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: number;
-  /** Included in the specified list. */
-  in?: number[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: number;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: number;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: number;
-  /** Not equal to the specified value. */
-  notEqualTo?: number;
-  /** Not included in the specified list. */
-  notIn?: number[];
-}
 /** A filter to be used against Float fields. All fields are combined with a logical ‘and.’ */
 export interface FloatFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
@@ -21510,61 +21783,6 @@ export interface FloatFilter {
   notEqualTo?: number;
   /** Not included in the specified list. */
   notIn?: number[];
-}
-/** A filter to be used against `Domain` object types. All fields are combined with a logical ‘and.’ */
-export interface DomainFilter {
-  /** Checks for all expressions in this list. */
-  and?: DomainFilter[];
-  /** Filter by the object’s `config` field. */
-  config?: JSONFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdByPrincipal` field. */
-  createdByPrincipal?: UUIDFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `domainEvents` relation. */
-  domainEvents?: DomainToManyDomainEventFilter;
-  /** `domainEvents` exist. */
-  domainEventsExist?: boolean;
-  /** Filter by the object’s `domainVerifications` relation. */
-  domainVerifications?: DomainToManyDomainVerificationFilter;
-  /** `domainVerifications` exist. */
-  domainVerificationsExist?: boolean;
-  /** Filter by the object’s `hostname` field. */
-  hostname?: StringFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `isPublished` field. */
-  isPublished?: BooleanFilter;
-  /** Filter by the object’s `isWildcard` field. */
-  isWildcard?: BooleanFilter;
-  /** Filter by the object’s `managed` field. */
-  managed?: BooleanFilter;
-  /** Negates the expression. */
-  not?: DomainFilter;
-  /** Checks for any expressions in this list. */
-  or?: DomainFilter[];
-  /** Filter by the object’s `parentHostname` field. */
-  parentHostname?: StringFilter;
-  /** Filter by the object’s `routes` relation. */
-  routes?: DomainToManyRouteFilter;
-  /** `routes` exist. */
-  routesExist?: boolean;
-  /** Filter by the object’s `tlsReadyAt` field. */
-  tlsReadyAt?: DatetimeFilter;
-  /** Filter by the object’s `tlsSecretName` field. */
-  tlsSecretName?: StringFilter;
-  /** Filter by the object’s `tlsStatus` field. */
-  tlsStatus?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `updatedByPrincipal` field. */
-  updatedByPrincipal?: UUIDFilter;
-  /** Filter by the object’s `verificationStatus` field. */
-  verificationStatus?: StringFilter;
-  /** Filter by the object’s `verifiedAt` field. */
-  verifiedAt?: DatetimeFilter;
 }
 /** A filter to be used against `ManagedDomain` object types. All fields are combined with a logical ‘and.’ */
 export interface ManagedDomainFilter {
@@ -21614,122 +21832,6 @@ export interface ManagedDomainFilter {
   verificationStatus?: StringFilter;
   /** Filter by the object’s `verifiedAt` field. */
   verifiedAt?: DatetimeFilter;
-}
-/** A filter to be used against `Site` object types. All fields are combined with a logical ‘and.’ */
-export interface SiteFilter {
-  /** Filter by the object’s `activeCommitId` field. */
-  activeCommitId?: UUIDFilter;
-  /** Checks for all expressions in this list. */
-  and?: SiteFilter[];
-  /** Filter by the object’s `bucketId` field. */
-  bucketId?: UUIDFilter;
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdByPrincipal` field. */
-  createdByPrincipal?: UUIDFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `description` field. */
-  description?: StringFilter;
-  /** Filter by the object’s `emailSiteIdentity` relation. */
-  emailSiteIdentity?: EmailSiteIdentityFilter;
-  /** A related `emailSiteIdentity` exists. */
-  emailSiteIdentityExists?: boolean;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `installationId` field. */
-  installationId?: UUIDFilter;
-  /** Filter by the object’s `installationMemberSlug` field. */
-  installationMemberSlug?: StringFilter;
-  /** Filter by the object’s `isPublished` field. */
-  isPublished?: BooleanFilter;
-  /** Filter by the object’s `name` field. */
-  name?: StringFilter;
-  /** Negates the expression. */
-  not?: SiteFilter;
-  /** Checks for any expressions in this list. */
-  or?: SiteFilter[];
-  /** Filter by the object’s `pages` relation. */
-  pages?: SiteToManyPageFilter;
-  /** `pages` exist. */
-  pagesExist?: boolean;
-  /** Filter by the object’s `resourceId` field. */
-  resourceId?: UUIDFilter;
-  /** Filter by the object’s `routesByServingSiteId` relation. */
-  routesByServingSiteId?: SiteToManyRouteFilter;
-  /** `routesByServingSiteId` exist. */
-  routesByServingSiteIdExist?: boolean;
-  /** Filter by the object’s `siteAppLinks` relation. */
-  siteAppLinks?: SiteToManySiteAppLinkFilter;
-  /** `siteAppLinks` exist. */
-  siteAppLinksExist?: boolean;
-  /** Filter by the object’s `siteDeepLinks` relation. */
-  siteDeepLinks?: SiteToManySiteDeepLinkFilter;
-  /** `siteDeepLinks` exist. */
-  siteDeepLinksExist?: boolean;
-  /** Filter by the object’s `siteErrorPages` relation. */
-  siteErrorPages?: SiteToManySiteErrorPageFilter;
-  /** `siteErrorPages` exist. */
-  siteErrorPagesExist?: boolean;
-  /** Filter by the object’s `siteMetadatum` relation. */
-  siteMetadatum?: SiteMetadatumFilter;
-  /** A related `siteMetadatum` exists. */
-  siteMetadatumExists?: boolean;
-  /** Filter by the object’s `siteModules` relation. */
-  siteModules?: SiteToManySiteModuleFilter;
-  /** `siteModules` exist. */
-  siteModulesExist?: boolean;
-  /** Filter by the object’s `siteRelease` relation. */
-  siteRelease?: SiteReleaseFilter;
-  /** A related `siteRelease` exists. */
-  siteReleaseExists?: boolean;
-  /** Filter by the object’s `siteThemes` relation. */
-  siteThemes?: SiteToManySiteThemeFilter;
-  /** `siteThemes` exist. */
-  siteThemesExist?: boolean;
-  /** Filter by the object’s `siteWebConfig` relation. */
-  siteWebConfig?: SiteWebConfigFilter;
-  /** A related `siteWebConfig` exists. */
-  siteWebConfigExists?: boolean;
-  /** Filter by the object’s `title` field. */
-  title?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `updatedByPrincipal` field. */
-  updatedByPrincipal?: UUIDFilter;
-}
-/** A filter to be used against `Redirect` object types. All fields are combined with a logical ‘and.’ */
-export interface RedirectFilter {
-  /** Checks for all expressions in this list. */
-  and?: RedirectFilter[];
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `databaseId` field. */
-  databaseId?: UUIDFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `name` field. */
-  name?: StringFilter;
-  /** Negates the expression. */
-  not?: RedirectFilter;
-  /** Checks for any expressions in this list. */
-  or?: RedirectFilter[];
-  /** Filter by the object’s `preservePath` field. */
-  preservePath?: BooleanFilter;
-  /** Filter by the object’s `preserveQuery` field. */
-  preserveQuery?: BooleanFilter;
-  /** Filter by the object’s `routesByTargetRedirectId` relation. */
-  routesByTargetRedirectId?: RedirectToManyRouteFilter;
-  /** `routesByTargetRedirectId` exist. */
-  routesByTargetRedirectIdExist?: boolean;
-  /** Filter by the object’s `statusCode` field. */
-  statusCode?: IntFilter;
-  /** Filter by the object’s `toHost` field. */
-  toHost?: StringFilter;
-  /** Filter by the object’s `toPath` field. */
-  toPath?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
 }
 /** A filter to be used against `EmailProviderAccount` object types. All fields are combined with a logical ‘and.’ */
 export interface EmailProviderAccountFilter {
@@ -21952,6 +22054,8 @@ export interface PlatformSiteFilter {
   installationId?: UUIDFilter;
   /** Filter by the object’s `installationMemberSlug` field. */
   installationMemberSlug?: StringFilter;
+  /** Filter by the object’s `isLocked` field. */
+  isLocked?: BooleanFilter;
   /** Filter by the object’s `isPublished` field. */
   isPublished?: BooleanFilter;
   /** Filter by the object’s `name` field. */
@@ -22401,7 +22505,34 @@ export interface PlatformSiteWebConfigFilter {
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
+/** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
+};
 export interface AcceptDatabaseTransferPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
@@ -22541,6 +22672,20 @@ export type PlatformSiteMetadataInstallRobotsPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
+export interface PlatformSitesEnsureAuthRoutesPayload {
+  clientMutationId?: string | null;
+  platformSiteEdge?: PlatformSiteEdge | null;
+  result?: PlatformSite | null;
+}
+export type PlatformSitesEnsureAuthRoutesPayloadSelect = {
+  clientMutationId?: boolean;
+  platformSiteEdge?: {
+    select: PlatformSiteEdgeSelect;
+  };
+  result?: {
+    select: PlatformSiteSelect;
+  };
+};
 export interface PlatformSitesInstallContentPresetPayload {
   clientMutationId?: string | null;
   result?: Record<string, unknown> | null;
@@ -22641,6 +22786,20 @@ export interface SiteMetadataInstallRobotsPayload {
 export type SiteMetadataInstallRobotsPayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
+};
+export interface SitesEnsureAuthRoutesPayload {
+  clientMutationId?: string | null;
+  result?: Site | null;
+  siteEdge?: SiteEdge | null;
+}
+export type SitesEnsureAuthRoutesPayloadSelect = {
+  clientMutationId?: boolean;
+  result?: {
+    select: SiteSelect;
+  };
+  siteEdge?: {
+    select: SiteEdgeSelect;
+  };
 };
 export interface SitesInstallContentPresetPayload {
   clientMutationId?: string | null;
@@ -26579,6 +26738,23 @@ export type FileVersionSelect = {
   size?: boolean;
   url?: boolean;
   width?: boolean;
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 /** A `Function` edge in the connection. */
 export interface FunctionEdge {

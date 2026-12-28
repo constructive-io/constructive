@@ -121,9 +121,6 @@ exports.QueryBuilder = QueryBuilder;
 const OP_QUERY = 'query';
 const OP_MUTATION = 'mutation';
 const ENUM_VALUE_KIND = 'EnumValue';
-// ============================================================================
-// Selection Builders
-// ============================================================================
 function buildSelections(select, connectionFieldsMap, entityType) {
     if (!select) {
         return [];
@@ -147,9 +144,7 @@ function buildSelections(select, connectionFieldsMap, entityType) {
                 const fieldArgs = Object.entries(nested.args).map(([argName, argValue]) => t.argument({ name: argName, value: buildValueAst(argValue) }));
                 const nestedSelect = nested.select;
                 if (nestedSelect && typeof nestedSelect === 'object') {
-                    const subSelections = Object.entries(nestedSelect)
-                        .filter(([, v]) => v)
-                        .map(([name]) => t.field({ name }));
+                    const subSelections = buildSelections(nestedSelect, connectionFieldsMap);
                     fields.push(t.field({
                         name: key,
                         args: fieldArgs.length ? fieldArgs : undefined,
@@ -169,18 +164,19 @@ function buildSelections(select, connectionFieldsMap, entityType) {
             if (!nested.select || typeof nested.select !== 'object') {
                 throw new Error(`Invalid selection for field "${key}": nested selections must include a "select" object.`);
             }
-            const relatedEntityType = entityConnections?.[key];
+            const relation = entityConnections?.[key];
+            const relatedEntityType = typeof relation === 'string' ? relation : relation?.one;
             const nestedSelections = buildSelections(nested.select, connectionFieldsMap, relatedEntityType);
             const isConnection = nested.connection === true ||
                 nested.first !== undefined ||
-                nested.filter !== undefined ||
-                relatedEntityType !== undefined;
+                nested.where !== undefined ||
+                typeof relation === 'string';
             const args = buildArgs([
                 buildOptionalArg('first', nested.first),
-                nested.filter
+                nested.where
                     ? t.argument({
-                        name: 'filter',
-                        value: buildValueAst(nested.filter),
+                        name: 'where',
+                        value: buildValueAst(nested.where),
                     })
                     : null,
                 buildEnumListArg('orderBy', nested.orderBy),

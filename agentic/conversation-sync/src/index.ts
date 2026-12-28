@@ -26,7 +26,6 @@ export {
   isThreadGone,
   type LinkFields,
   type LinkFlags,
-  nextSyncStep,
   pushLands,
   type PushStart,
   sameLinkFields,
@@ -156,7 +155,6 @@ export {
   type ThreadDeletionStore,
 } from './thread-deletions';
 export {
-  machineTags,
   parseThreadTags,
   projectTags,
   type ThreadMachine,

@@ -4,11 +4,13 @@ import {
   type CommandContext,
   type CommandDefinition,
   ExitCode,
+  isCliError,
   type Planned,
   type ReadCommand
 } from '@agentic-kit/command';
 import {
   appTokenExpiry,
+  type ProjectApi,
   provisionBlueprintTool,
   provisionDatabaseTool
 } from '@agentic-kit/db-tools';
@@ -17,10 +19,13 @@ import {
   appDirOf,
   type AppEndpointsConfig,
   type AppFramework,
+  type AppSpec,
   assertToolchain,
   createOriginsBackend,
   deployStaticApp,
+  describeCorsFailure,
   detectAppOutDir,
+  fetchLiveMeta,
   frameworkDescriptor,
   generateApp,
   initAppProject,
@@ -29,11 +34,18 @@ import {
   loadAppSpecSchemaWithSource,
   originOf,
   parseAppFramework,
+  pendingSeedRowCount,
   planAppSpec,
   readAppSpecFile,
+  writeAppSpecFile,
   readBuildRecord,
   runAppDoctor,
+  runSeedStep,
   runSubcommand,
+  type SeedStepResult,
+  skippedSeedText,
+  smokeDeployedSite,
+  type SmokeDeployedSiteResult,
   ToolchainError,
   verifyApp,
   writeBuildRecord
@@ -42,7 +54,9 @@ import {
   type AnyHarnessTool,
   defineHarnessTool,
   failureText,
+  type GateDecision,
   type HarnessToolResult,
+  requireApproval,
   type ToolFailure
 } from '@agentic-kit/harness';
 import { appEndpoint, loadAppSession } from '@agentic-kit/session';
@@ -172,25 +186,14 @@ function mapToolchainError(err: unknown): never {
   throw err;
 }
 
-function appEndpointsOf(
-  backend: NonNullable<ReturnType<typeof activeBackend>>,
-  databaseName: string,
-  databaseId?: string
-): AppEndpointsConfig {
-  const safeEndpoint = (plane: 'api' | 'auth' | 'admin' | 'storage'): string | undefined => {
-    try {
-      return appEndpoint(backend, databaseName, plane);
-    } catch {
-      return undefined;
-    }
-  };
+function appEndpointsOf(api: ProjectApi): AppEndpointsConfig {
   return {
-    databaseName,
-    ...(databaseId ? { databaseId } : {}),
-    appEndpoint: appEndpoint(backend, databaseName, 'api'),
-    authEndpoint: appEndpoint(backend, databaseName, 'auth'),
-    adminEndpoint: safeEndpoint('admin'),
-    storageEndpoint: safeEndpoint('storage')
+    databaseName: api.name,
+    databaseId: api.app,
+    appEndpoint: appEndpoint(api, 'app'),
+    authEndpoint: appEndpoint(api, 'auth'),
+    adminEndpoint: api.endpoints.find(({ name }) => name === 'admin')?.url,
+    storageEndpoint: api.endpoints.find(({ name }) => name === 'storage')?.url
   };
 }
 
@@ -535,8 +538,8 @@ function appSignedOutForDeploy(
   return new CliError<CliCode>({
     code: 'app-signed-out',
     message: expired
-      ? `The app owner sign-in for "${databaseName}" has expired. Deploying the site requires a fresh app owner sign-in on auth-${databaseName}.`
-      : `Deploying the site for "${databaseName}" requires an app owner sign-in on auth-${databaseName}.`,
+      ? `The app owner sign-in for "${databaseName}" has expired. Deploying the site requires a fresh app owner sign-in.`
+      : `Deploying the site for "${databaseName}" requires an app owner sign-in.`,
     hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app deploy".`,
     exitCode: ExitCode.signInRequired,
     userActionRequired: true,
@@ -549,11 +552,37 @@ function appSignedOutForDeploy(
   });
 }
 
+function appSignedOutForSeed(
+  ctx: CommandContext,
+  databaseName: string,
+  email: string | undefined,
+  expired: boolean
+): CliError {
+  return new CliError<CliCode>({
+    code: 'app-signed-out',
+    message: expired
+      ? `The app owner sign-in for "${databaseName}" has expired. Seeding sample rows requires a fresh app owner sign-in.`
+      : `Seeding sample rows for "${databaseName}" requires an app owner sign-in.`,
+    hint: `Sign in to the app as its owner first ("${CLI_NAME} app login --email <email>" for password accounts, or "${CLI_NAME} app login --browser" for Google/SSO accounts), then re-run "${CLI_NAME} app seed".`,
+    exitCode: ExitCode.signInRequired,
+    userActionRequired: true,
+    next: [
+      ...appSignInSteps(
+        ctx,
+        email,
+        `Sign in to app ${databaseName} as its owner with email and password`,
+        `Or sign in to app ${databaseName} as its owner through your browser (for Google/SSO accounts)`
+      ),
+      ctx.next(['app', 'seed'], 'Insert AppSpec sample rows into the database', { drop: ['--as'] })
+    ]
+  });
+}
+
 const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknown>, AppApplyPlan> = {
   name: 'app apply',
   summary: 'Build a full Constructive fast-app end-to-end from an AppSpec',
   description:
-    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, writes packages/app/.env.local, and runs codegen + resource UI generation.',
+    'Validates an AppSpec, scaffolds packages/app/ if needed, provisions a database with static site hosting enabled (or reuses the bound database), applies the schema blueprint, inserts spec.seed sample rows when an app owner sign-in is stored, and runs codegen + resource UI generation.',
   effect: 'write',
   input: AppApplyInput,
   examples: changeExamples('app apply --spec @app-spec.json', { plan: 'Preview database, schema, and UI generation steps' }),
@@ -628,7 +657,12 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
     }
     lines.push(`+ schema  apply ${plan.summary.tables.length} tables and ${plan.summary.relationsCount} relations`);
     if (!input.skip_generate) {
-      lines.push('~ codegen & UI  write .env.local, fetch _meta, run codegen + gen:resources');
+      lines.push('~ codegen & UI  fetch _meta, run codegen + gen:resources');
+    }
+    const seedTables = Object.entries(plan.spec.seed ?? {}).filter(([, rows]) => Array.isArray(rows) && rows.length > 0);
+    if (seedTables.length > 0) {
+      const seedRowTotal = seedTables.reduce((sum, [, rows]) => sum + rows.length, 0);
+      lines.push(`+ seed  insert up to ${seedRowTotal} sample rows across ${seedTables.length} tables (requires app login)`);
     }
 
     return {
@@ -759,17 +793,27 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         exitCode: ExitCode.failure
       });
     }
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const sameDatabase = existingBuild?.databaseId === databaseId;
+    const priorSeeded = sameDatabase ? (existingBuild?.seeded ?? {}) : {};
     writeBuildRecord(ctx.cwd, {
       databaseId,
       databaseName,
       specName: planned.specName,
+      ...(sameDatabase ? {} : { seeded: {} }),
       steps: { schema: 'done' }
     });
 
+    const endpoints = databaseId ? appEndpointsOf((await readBoundDatabase(ctx)).api) : undefined;
+    const rawAppSignIn = !session.agent && session.context && databaseId
+      ? loadAppSession(session.store, session.context, databaseId)
+      : null;
+    const appSignIn = rawAppSignIn && appTokenExpiry(rawAppSignIn.accessTokenExpiresAt).usable
+      ? rawAppSignIn
+      : null;
+
     let generated: Awaited<ReturnType<typeof generateApp>> | undefined;
-    if (!input.skip_generate && databaseName && fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'))) {
-      const endpoints = appEndpointsOf(backend, databaseName, databaseId);
-      const appSignIn = !session.agent && session.context && databaseId ? loadAppSession(session.store, session.context, databaseId) : null;
+    if (!input.skip_generate && endpoints && fs.existsSync(path.join(appDirOf(ctx.cwd), 'package.json'))) {
       generated = await generateApp(ctx.cwd, {
         endpoints,
         spec: planned.spec as never,
@@ -777,7 +821,93 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         env: ctx.env,
         signal: ctx.signal
       });
+    } else {
+      writeAppSpecFile(ctx.cwd, planned.spec as unknown as AppSpec);
     }
+
+    const appSpec = planned.spec as unknown as AppSpec;
+    const hasSeedRows = Object.values(appSpec.seed ?? {}).some((rows) => Array.isArray(rows) && rows.length > 0);
+    const remainingSeedRows = pendingSeedRowCount(appSpec, priorSeeded);
+    let seedData: 'pending' | { status: 'done'; inserted: number; tables: string[]; skipped: SeedStepResult['skipped'] } | undefined;
+    let seedText = '';
+    const warnings: string[] = [];
+
+    if (hasSeedRows && remainingSeedRows === 0) {
+      writeBuildRecord(ctx.cwd, { steps: { seed: 'done' } });
+      seedData = { status: 'done', inserted: 0, tables: [], skipped: [] };
+    } else if (remainingSeedRows > 0) {
+      if (!appSignIn || !endpoints) {
+        writeBuildRecord(ctx.cwd, { steps: { seed: 'pending' } });
+        seedData = 'pending';
+        seedText = ` Seed: pending (run "${CLI_NAME} app login" then "${CLI_NAME} app seed").`;
+      } else {
+        try {
+          const metaTables = generated?.metaTables
+            ?? await fetchLiveMeta(endpoints.appEndpoint, appSignIn.accessToken);
+          const seedResult = await runSeedStep({
+            spec: appSpec,
+            tables: metaTables,
+            session: {
+              endpoint: endpoints.appEndpoint,
+              token: appSignIn.accessToken,
+              userId: appSignIn.userId
+            },
+            seeded: priorSeeded,
+            signal: ctx.signal,
+            onSkipped: (_skipped, ids) => {
+              writeBuildRecord(ctx.cwd, { seeded: ids });
+            },
+            onLevel: (_landed, ids) => {
+              writeBuildRecord(ctx.cwd, { seeded: ids });
+            }
+          });
+          writeBuildRecord(ctx.cwd, {
+            seeded: seedResult.ids,
+            steps: { seed: 'done' }
+          });
+          seedData = {
+            status: 'done',
+            inserted: seedResult.inserted,
+            tables: seedResult.seeded,
+            skipped: seedResult.skipped
+          };
+          if (seedResult.inserted > 0) {
+            seedText = ` Seeded ${seedResult.inserted} rows across ${seedResult.seeded.length} tables.`;
+          }
+          if (seedResult.skipped.length > 0) {
+            warnings.push(skippedSeedText(seedResult.skipped));
+          }
+        } catch (err) {
+          writeBuildRecord(ctx.cwd, { steps: { seed: 'failed' } });
+          throw new CliError<CliCode>({
+            code: 'backend-error',
+            message: err instanceof Error ? err.message : String(err),
+            hint: `Fix the seed data or re-run "${CLI_NAME} app seed" to resume from already-landed rows.`,
+            exitCode: ExitCode.failure
+          });
+        }
+      }
+    }
+
+    const postSignInSteps = seedData === 'pending'
+      ? [
+        ctx.next(['app', 'seed'], 'Insert AppSpec sample rows into the database', { drop: ['--as'] }),
+        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting', { drop: ['--as'] })
+      ]
+      : [
+        ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
+      ];
+    const signInAndAfter = seedData === 'pending' && session.agent
+      ? [
+        ...appSignInSteps(
+          ctx,
+          activeAccount(session)?.email,
+          `Sign in to app ${databaseName} as its owner with email and password`,
+          `Or sign in to app ${databaseName} as its owner through your browser (for Google/SSO accounts)`
+        ),
+        ...postSignInSteps
+      ]
+      : await afterAppSignIn(ctx, postSignInSteps);
 
     return {
       data: {
@@ -785,18 +915,181 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         database: { id: databaseId, name: databaseName, siteHosting: planned.willProvision ? true : undefined },
         tables: planned.tables,
         ...(initResult ? { init: { mode: initResult.mode, framework: initResult.framework, outDir: initResult.outDir, appDir: initResult.appDir } } : {}),
-        ...(generated ? { generated: { tablesDiscovered: generated.tablesDiscovered, codegenRan: generated.codegenRan, resourcesRan: generated.resourcesRan } } : {})
+        ...(generated ? { generated: { tablesDiscovered: generated.tablesDiscovered, codegenRan: generated.codegenRan, resourcesRan: generated.resourcesRan } } : {}),
+        ...(seedData !== undefined ? { seed: seedData } : {})
       },
       text:
         `Built fast-app "${planned.specName}" on database ${databaseName} (${planned.tables.length} tables).` +
-        (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : ''),
+        (generated ? ` Codegen and resource screens generated in ${generated.appDir}.` : '') +
+        seedText,
+      ...(warnings.length > 0 ? { warnings } : {}),
       next: [
+        ...(seedData === 'pending' ? signInAndAfter : []),
         ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally'),
-        ...(await afterAppSignIn(ctx, [
-          ctx.next(['app', 'deploy'], 'Build static bundle and publish live to Constructive static hosting')
-        ]))
+        ...(seedData === 'pending' ? [] : signInAndAfter)
       ]
     };
+  }
+};
+
+const AppSeedInput = z.object({
+  spec: z.string().optional().describe('AppSpec JSON string or @path/to/app-spec.json (defaults to packages/app/.constructive/app-spec.json)')
+});
+
+type AppSeedPlan = Planned & {
+  specName: string;
+  databaseId: string;
+  databaseName: string;
+  pendingRows: number;
+  spec: AppSpec;
+};
+
+const appSeedCommand: ChangeCommand<typeof AppSeedInput, Record<string, unknown>, AppSeedPlan> = {
+  name: 'app seed',
+  summary: 'Insert AppSpec sample rows into the bound database',
+  description:
+    'Runs only the seed phase of an AppSpec against the bound database using your app owner sign-in ("constructive app login"). Skips tables that already hold rows and records landed row IDs in .constructive/build.json so re-runs never double-insert.',
+  effect: 'write',
+  input: AppSeedInput,
+  examples: changeExamples('app seed', { plan: 'Preview sample rows to insert into the bound database' }),
+  async plan(input, ctx) {
+    personOnly(ctx, 'app seed', 'inserts sample rows using your app owner sign-in, which an agent cannot use');
+    const session = await refuseRejectedCredential(ctx);
+    const app = await boundApp(session, ctx);
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForSeed(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
+    }
+
+    const raw = loadSpecInput(input.spec, ctx.cwd);
+    const plan = await planAppSpec(ctx.cwd, raw, { schema: { env: ctx.env } });
+    if ('errors' in plan) {
+      throw new CliError<CliCode>({
+        code: 'invalid-input',
+        message: `AppSpec validation failed:\n${plan.formattedErrors}`,
+        hint: `Inspect the contract with "${CLI_NAME} app spec-schema" and fix the reported paths.`,
+        exitCode: ExitCode.usage,
+        details: { errors: plan.errors }
+      });
+    }
+
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const priorSeeded = existingBuild?.databaseId === app.database.id ? (existingBuild?.seeded ?? {}) : {};
+    const pendingRows = pendingSeedRowCount(plan.spec, priorSeeded);
+    const seedTableCount = Object.entries(plan.spec.seed ?? {}).filter(
+      ([, rows]) => Array.isArray(rows) && rows.length > 0
+    ).length;
+
+    const message = pendingRows > 0
+      ? `+ seed  insert up to ${pendingRows} sample rows across ${seedTableCount} tables on ${app.database.name}`
+      : `= seed  no unseeded sample rows remaining for "${plan.summary.name}" on ${app.database.name}`;
+
+    return {
+      plan: {
+        title: `Seed sample rows for "${plan.summary.name}"`,
+        message,
+        target: { kind: 'workspace', cwd: ctx.cwd }
+      },
+      specName: plan.summary.name,
+      databaseId: app.database.id,
+      databaseName: app.database.name,
+      pendingRows,
+      spec: plan.spec
+    };
+  },
+  async apply(_input, planned, ctx) {
+    personOnly(ctx, 'app seed', 'inserts sample rows using your app owner sign-in, which an agent cannot use');
+    const session = await openSession(ctx);
+    const app = await boundApp(session, ctx);
+    if (!app.signIn || !appTokenExpiry(app.signIn.accessTokenExpiresAt).usable) {
+      throw appSignedOutForSeed(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
+    }
+
+    const existingBuild = readBuildRecord(ctx.cwd);
+    const priorSeeded = existingBuild?.databaseId === app.database.id ? (existingBuild?.seeded ?? {}) : {};
+    if (pendingSeedRowCount(planned.spec, priorSeeded) === 0) {
+      writeBuildRecord(ctx.cwd, {
+        databaseId: app.database.id,
+        databaseName: app.database.name,
+        specName: planned.specName,
+        steps: { seed: 'done' }
+      });
+      return {
+        data: {
+          specName: planned.specName,
+          database: { id: app.database.id, name: app.database.name },
+          status: 'done',
+          inserted: 0,
+          requests: 0,
+          tables: [],
+          skipped: []
+        },
+        text: `No unseeded sample rows remaining for "${planned.specName}" on ${app.database.name}.`,
+        next: [ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally')]
+      };
+    }
+
+    const endpoints = appEndpointsOf(app.api);
+    try {
+      const metaTables = await fetchLiveMeta(endpoints.appEndpoint, app.signIn.accessToken);
+      const seedResult = await runSeedStep({
+        spec: planned.spec,
+        tables: metaTables,
+        session: {
+          endpoint: endpoints.appEndpoint,
+          token: app.signIn.accessToken,
+          userId: app.signIn.userId
+        },
+        seeded: priorSeeded,
+        signal: ctx.signal,
+        onSkipped: (_skipped, ids) => {
+          writeBuildRecord(ctx.cwd, {
+            databaseId: app.database.id,
+            databaseName: app.database.name,
+            seeded: ids
+          });
+        },
+        onLevel: (_landed, ids) => {
+          writeBuildRecord(ctx.cwd, {
+            databaseId: app.database.id,
+            databaseName: app.database.name,
+            seeded: ids
+          });
+        }
+      });
+      writeBuildRecord(ctx.cwd, {
+        databaseId: app.database.id,
+        databaseName: app.database.name,
+        specName: planned.specName,
+        seeded: seedResult.ids,
+        steps: { seed: 'done' }
+      });
+
+      const warnings = seedResult.skipped.length > 0 ? [skippedSeedText(seedResult.skipped)] : undefined;
+      return {
+        data: {
+          specName: planned.specName,
+          database: { id: app.database.id, name: app.database.name },
+          status: 'done',
+          inserted: seedResult.inserted,
+          requests: seedResult.requests,
+          tables: seedResult.seeded,
+          skipped: seedResult.skipped
+        },
+        text: seedResult.inserted > 0
+          ? `Seeded ${seedResult.inserted} rows across ${seedResult.seeded.length} tables on ${app.database.name}.`
+          : `No sample rows inserted on ${app.database.name}.`,
+        ...(warnings ? { warnings } : {}),
+        next: [ctx.next(['app', 'verify'], 'Typecheck and verify rendered routes locally')]
+      };
+    } catch (err) {
+      writeBuildRecord(ctx.cwd, { steps: { seed: 'failed' } });
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        message: err instanceof Error ? err.message : String(err),
+        hint: `Fix the seed data or re-run "${CLI_NAME} app seed" to resume from already-landed rows.`,
+        exitCode: ExitCode.failure
+      });
+    }
   }
 };
 
@@ -812,7 +1105,7 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
   name: 'app generate',
   summary: 'Generate typed GraphQL SDK and React resource screens from live schema',
   description:
-    'Writes packages/app/.env.local from the bound database endpoints, fetches live _meta into packages/app/.constructive/meta.json, and runs pnpm codegen + pnpm gen:resources.',
+    'Uses the bound database endpoints to fetch live _meta into packages/app/.constructive/meta.json and runs pnpm codegen + pnpm gen:resources.',
   effect: 'write',
   input: AppGenerateInput,
   examples: changeExamples('app generate', { plan: 'Preview codegen and UI generation' }),
@@ -827,7 +1120,6 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
       plan: {
         title: `Generate GraphQL SDK and React screens for ${db.name}`,
         message: [
-          `~ packages/app/.env.local  endpoints for ${db.name}`,
           '~ SDK & screens  pnpm codegen + pnpm gen:resources'
         ].join('\n'),
         target: { kind: 'workspace', cwd: ctx.cwd }
@@ -840,7 +1132,7 @@ const appGenerateCommand: ChangeCommand<typeof AppGenerateInput, Record<string, 
     const backend = activeBackend(session);
     if (!backend) throw signedOutError(session);
     const db = await readBoundDatabase(ctx);
-    const endpoints = appEndpointsOf(backend, db.name, db.id);
+    const endpoints = appEndpointsOf(db.api);
     const appSignIn = !session.agent && session.context ? loadAppSession(session.store, session.context, db.id) : null;
     const res = await generateApp(ctx.cwd, {
       endpoints,
@@ -1016,7 +1308,7 @@ const appDoctorCommand: ChangeCommand<typeof AppDoctorInput, Record<string, unkn
     const backend = activeBackend(session);
     if (!backend) throw signedOutError(session);
     const db = await readBoundDatabase(ctx);
-    const endpoints = appEndpointsOf(backend, db.name, db.id);
+    const endpoints = appEndpointsOf(db.api);
     const build = readBuildRecord(ctx.cwd);
     const appSignIn = !session.agent && session.context ? loadAppSession(session.store, session.context, db.id) : null;
 
@@ -1057,7 +1349,7 @@ const AppDeployInput = z.object({
   skip_build: z.boolean().optional().describe('Skip running pnpm build before uploading'),
   preview: z.string().optional().describe('Also point preview/<name> at this release'),
   no_publish: z.boolean().optional().describe('Upload and commit the release without moving the live activeCommitId'),
-  skip_live_check: z.boolean().optional().describe('Skip HTTP 200 verification of the deployed site URL'),
+  skip_live_check: z.boolean().optional().describe('Skip live site and CORS verification'),
   preview_origin: z.string().optional().describe('Optional local dev origin to keep listed in CORS alongside the deployed site')
 });
 
@@ -1067,7 +1359,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
   name: 'app deploy',
   summary: 'Build and publish the static fast-app to Constructive site hosting',
   description:
-    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a single auth-ready site with canonical URL, publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live URL. ' +
+    'Builds the static app bundle (packages/app/out for Next.js, packages/app/dist for Vite/TanStack), ensures the database has a bucket-backed app site of its own (never the locked account site that serves its auth pages), publishes an immutable content-addressed release, updates CORS and storage origins, and verifies the live site and its CORS preflights. ' +
     `Requires a bound database with static site hosting enabled and an app owner sign-in ("${CLI_NAME} app login --email <email>" or "${CLI_NAME} app login --browser").`,
   effect: 'write',
   input: AppDeployInput,
@@ -1081,6 +1373,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
     }
 
+    appEndpoint(app.api, 'storage');
     const appDir = appDirOf(ctx.cwd);
     const detectedOut = detectAppOutDir(appDir);
     const outDir = path.resolve(ctx.cwd, input.out_dir ?? path.join('packages', 'app', detectedOut));
@@ -1093,7 +1386,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     }
     const lines = [
       ...(input.skip_build ? [] : [`~ static build  pnpm run build -> packages/app/${detectedOut}`]),
-      `~ site release  ensureAuthSite + publish immutable CAS release on ${app.database.name}`,
+      `~ site release  ensure the app site (not the locked account site) + publish immutable CAS release on ${app.database.name}`,
       '~ CORS origins  add deployed site origin to cors_settings and storage_module'
     ];
     return {
@@ -1118,6 +1411,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       throw appSignedOutForDeploy(ctx, app.database.name, activeAccount(session)?.email, Boolean(app.signIn));
     }
 
+    const storageEndpoint = appEndpoint(app.api, 'storage');
     const existingBuild = readBuildRecord(ctx.cwd);
     const deployRevision = planned.willBuild ? (existingBuild?.revision ?? 0) : undefined;
     if (planned.willBuild) {
@@ -1137,7 +1431,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       }
     }
 
-    const endpoints = appEndpointsOf(app.backend, app.database.name, app.database.id);
+    const endpoints = appEndpointsOf(app.api);
     const originsBackend = createOriginsBackend({
       apiEndpoint: app.backend.apiEndpoint,
       modulesEndpoint: app.backend.modulesEndpoint,
@@ -1152,12 +1446,11 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
       databaseId: app.database.id,
       databaseName: app.database.name,
       dataEndpoint: endpoints.appEndpoint,
+      authEndpoint: endpoints.authEndpoint,
+      storageEndpoint,
       ownerBearer: app.signIn.accessToken,
       projectName: existingBuild?.specName ?? app.database.name,
-      boundSite:
-        existingBuild?.siteName && existingBuild?.siteUrl
-          ? { siteName: existingBuild.siteName, siteUrl: existingBuild.siteUrl }
-          : null,
+      boundSite: existingBuild?.siteId ? { siteId: existingBuild.siteId } : null,
       originsBackend,
       origins: { preview: originOf(input.preview_origin ?? null) },
       publish: !input.no_publish,
@@ -1167,6 +1460,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
     });
 
     const liveFailed = Boolean(deployed.liveCheck && !deployed.liveCheck.ok);
+    const corsFailures = deployed.corsChecks?.filter((check) => !check.ok) ?? [];
     const publishSkipped = !input.no_publish && !deployed.deploy.published && !deployed.deploy.unchanged;
     if (!publishSkipped) {
       writeBuildRecord(ctx.cwd, {
@@ -1177,7 +1471,7 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         siteUrl: deployed.site.siteUrl,
         lastCommitId: deployed.deploy.commitId,
         ...(deployRevision !== undefined && !input.no_publish ? { deployRevision } : {}),
-        steps: { deploy: liveFailed ? 'failed' : 'done' }
+        steps: { deploy: liveFailed || corsFailures.length ? 'failed' : 'done' }
       });
     }
 
@@ -1186,13 +1480,27 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         ? `Live check OK (HTTP ${deployed.liveCheck.status})`
         : `Live check failed (${deployed.liveCheck.error ?? `HTTP ${deployed.liveCheck.status}`})`
       : 'Live check skipped';
-    const warnings = publishSkipped
-      ? ['Activation was skipped because a newer release was already committed.']
-      : liveFailed
-        ? [
-          `Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`
-        ]
-        : undefined;
+    const corsNote = deployed.corsChecks?.length ? ` CORS checks passed (${deployed.corsChecks.length} endpoints).` : '';
+    const warnings: string[] = [];
+    if (publishSkipped) {
+      warnings.push('Activation was skipped because a newer release was already committed.');
+    } else if (liveFailed) {
+      warnings.push(`Site files were uploaded, but live verification failed for ${deployed.site.siteUrl} (${deployed.liveCheck?.error ?? `HTTP ${deployed.liveCheck?.status}`}). Inspect routing or run \`${CLI_NAME} app doctor --site ${deployed.site.siteUrl}\`.`);
+    }
+    if (deployed.originMismatch) {
+      const { reported, final } = deployed.originMismatch;
+      const mismatch = deployed.liveCheck?.finalOrigin === final ? `the site redirected to ${final}` : `deploy is using ${final}`;
+      const added = deployed.origins?.some((finding) => finding.added.includes(final));
+      warnings.push(`The backend reported ${reported}, but ${mismatch}.${added ? ' The final origin was added to the allowed origins.' : ''}`);
+    }
+    if (corsFailures.length) {
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        exitCode: ExitCode.failure,
+        message: [...warnings, 'Deployed site CORS verification failed:', ...corsFailures.map(describeCorsFailure)].join('\n'),
+        details: { corsChecks: deployed.corsChecks }
+      });
+    }
 
     return {
       data: {
@@ -1204,14 +1512,83 @@ const appDeployCommand: ChangeCommand<typeof AppDeployInput, Record<string, unkn
         uploaded: deployed.deploy.uploaded,
         skipped: deployed.deploy.skipped,
         ...(deployed.origins ? { origins: deployed.origins } : {}),
-        ...(deployed.liveCheck ? { liveCheck: deployed.liveCheck } : {})
+        ...(deployed.liveCheck ? { liveCheck: deployed.liveCheck } : {}),
+        ...(deployed.originMismatch ? { originMismatch: deployed.originMismatch } : {}),
+        ...(deployed.corsChecks ? { corsChecks: deployed.corsChecks } : {})
       },
       text:
         `Deployed "${deployed.site.siteName}" to ${deployed.site.siteUrl} (${deployed.mode}, ${deployed.deploy.commitId}, ` +
-        `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.`,
-      ...(warnings ? { warnings } : {}),
+        `${deployed.deploy.manifest.file_count} files, ${deployed.deploy.uploaded} uploaded / ${deployed.deploy.skipped} deduplicated). ${liveNote}.${corsNote}`,
+      ...(warnings.length ? { warnings } : {}),
       next: [ctx.next(['app', 'doctor', '--site', deployed.site.siteUrl], 'Verify CORS and storage origins for the deployed site')]
     };
+  }
+};
+
+const AppSmokeInput = z.object({
+  site: z.string().optional().describe('Deployed site URL (defaults to the last deployed site in this project)'),
+  skip_signup: z.boolean().optional().describe('Skip submitting a test signup'),
+  email: z.email().optional().describe('Disposable email address to use for the test signup')
+});
+
+function smokeSummary(res: SmokeDeployedSiteResult): string {
+  const signup = res.signupCheck;
+  const signupNote = signup?.ran === false ? `signup skipped (${signup.skippedReason})` : signup ? 'signup request completed' : 'signup skipped';
+  return `Smoke check passed for ${res.finalOrigin} (HTTP ${res.liveCheck.status}, ${res.corsChecks.length} CORS checks, ${signupNote}).`;
+}
+
+const smokeFailure = (res: SmokeDeployedSiteResult) => `Deployed site smoke check failed:\n- ${res.failures.join('\n- ')}`;
+
+function smokeSiteUrl(input: z.output<typeof AppSmokeInput>, cwd: string): string {
+  const siteUrl = input.site ?? readBuildRecord(cwd)?.siteUrl;
+  if (!siteUrl || !originOf(siteUrl)) {
+    throw new CliError<CliCode>({
+      code: siteUrl ? 'invalid-input' : 'missing-input',
+      message: siteUrl ? 'The site must be an HTTP or HTTPS URL.' : 'No deployed site is recorded in this project. Pass --site.',
+      exitCode: ExitCode.usage
+    });
+  }
+  return siteUrl;
+}
+
+async function smokeEndpoints(ctx: CommandContext, site: string | undefined) {
+  if (site !== undefined && originOf(site) !== originOf(readBuildRecord(ctx.cwd)?.siteUrl)) return undefined;
+  const database = await readBoundDatabase(ctx).catch((err): undefined => {
+    if (isCliError(err) && err.code === 'not-bound') return undefined;
+    throw err;
+  });
+  const targets = database?.api.endpoints;
+  const data = targets?.find(({ name }) => name === 'app')?.url;
+  const auth = targets?.find(({ name }) => name === 'auth')?.url;
+  const storage = targets?.find(({ name }) => name === 'storage')?.url;
+  return data || auth || storage ? { data, auth, storage } : undefined;
+}
+
+const appSmokeCommand: ReadCommand<typeof AppSmokeInput, SmokeDeployedSiteResult> = {
+  name: 'app smoke',
+  summary: 'Check a deployed site and its browser access to the app APIs',
+  description: 'Checks the live site, tests CORS from its final origin, and submits a disposable signup when a browser and signup form are available.',
+  effect: 'read',
+  input: AppSmokeInput,
+  examples: [{ command: `${CLI_NAME} app smoke --site https://app.example.com --skip-signup`, description: 'Check delivery and CORS without submitting a signup' }],
+  async run(input, ctx) {
+    const res = await smokeDeployedSite({
+      siteUrl: smokeSiteUrl(input, ctx.cwd),
+      endpoints: await smokeEndpoints(ctx, input.site),
+      skipSignup: input.skip_signup,
+      email: input.email,
+      env: ctx.env,
+      signal: ctx.signal
+    });
+    if (!res.ok) {
+      throw new CliError<CliCode>({
+        code: 'backend-error',
+        exitCode: ExitCode.failure,
+        message: smokeFailure(res),
+        details: res
+      });
+    }
+    return { text: smokeSummary(res), data: res };
   }
 };
 
@@ -1222,10 +1599,12 @@ export const fastAppCommands: CommandDefinition[] = [
   appInitCommand,
   appPlanCommand,
   appApplyCommand,
+  appSeedCommand,
   appGenerateCommand,
   appVerifyCommand,
   appDoctorCommand,
-  appDeployCommand
+  appDeployCommand,
+  appSmokeCommand
 ];
 
 const getAppSpecSchemaTool = defineHarnessTool({
@@ -1382,11 +1761,69 @@ const verifyAppTool = defineHarnessTool({
   }
 });
 
+function createSmokeAppTool(ctx?: CommandContext) {
+  return requireApproval(defineHarnessTool({
+    name: 'smoke_app',
+    label: 'Smoke Test Deployed App',
+    description: 'Checks a deployed site and CORS from its final origin. Submits a disposable signup unless signup is skipped or no browser or signup form is available.',
+    effect: 'write',
+    parameters: AppSmokeInput,
+    async execute(params, context) {
+      try {
+        const res = await smokeDeployedSite({
+          siteUrl: smokeSiteUrl(params, context.cwd),
+          endpoints: ctx ? await smokeEndpoints(ctx, params.site) : undefined,
+          skipSignup: params.skip_signup,
+          email: params.email,
+          env: ctx?.env,
+          signal: context.signal
+        });
+        return res.ok
+          ? okTool(smokeSummary(res), res)
+          : failTool({ code: 'backend-error', message: smokeFailure(res), retryable: false });
+      } catch (err) {
+        return failTool({
+          code: isCliError(err) && (err.code === 'invalid-input' || err.code === 'missing-input') ? 'invalid-input' : 'backend-error',
+          message: err instanceof Error ? err.message : String(err),
+          retryable: false
+        });
+      }
+    }
+  }));
+}
+
+export const smokeAppTool = createSmokeAppTool();
+
+export function resolveSmokeAppPrompt(input: unknown, cwd: string): GateDecision {
+  try {
+    const params = AppSmokeInput.parse(input ?? {});
+    const site = smokeSiteUrl(params, cwd);
+    return {
+      kind: 'ask',
+      prompt: {
+        title: 'Check a deployed app',
+        target: { kind: 'workspace', cwd },
+        message: [
+          `= Check the live page and API access for ${site}`,
+          ...(params.skip_signup ? [] : ['+ Submit a disposable signup if the site has a signup form'])
+        ].join('\n')
+      },
+      input: { ...params, site }
+    };
+  } catch (err) {
+    return { kind: 'blocked', failure: { code: 'invalid-input', message: err instanceof Error ? err.message : String(err) } };
+  }
+}
+
 export const fastAppMcpTools: AnyHarnessTool[] = [
   getAppSpecSchemaTool,
   listCuratedBlueprintsTool,
   listAppFrameworksTool,
   planAppTool,
   initAppTool,
-  verifyAppTool
+  verifyAppTool,
+  smokeAppTool
 ];
+
+export const fastAppMcpToolsFor = (ctx: CommandContext): AnyHarnessTool[] =>
+  fastAppMcpTools.map((tool) => tool === smokeAppTool ? createSmokeAppTool(ctx) : tool);

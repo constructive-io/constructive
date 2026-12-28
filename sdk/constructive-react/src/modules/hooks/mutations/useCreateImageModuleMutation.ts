@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { imageModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateImageModuleMutation(
     selection: SelectionConfig<ImageModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateImageModuleInput['imageModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ImageModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateImageModuleMutation(
   return useMutation({
     mutationKey: imageModuleMutationKeys.create(),
     mutationFn: (data: CreateImageModuleInput['imageModule']) =>
-      getClient()
-        .imageModule.create({
+      client.imageModule
+        .create({
           data,
           select: args.select,
         })

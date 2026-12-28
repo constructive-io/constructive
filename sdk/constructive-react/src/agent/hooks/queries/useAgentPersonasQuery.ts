@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { agentPersonaKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAgentPersonasQuery(
     selection: ListSelectionConfig<AgentPersonaSelect, AgentPersonaFilter, AgentPersonaOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<AgentPersonaSelect, AgentPersonaFilter, AgentPersonaOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useAgentPersonasQuery(
   void _selection;
   return useQuery({
     queryKey: agentPersonaKeys.list(args),
-    queryFn: () => getClient().agentPersona.findMany(args).unwrap(),
+    queryFn: () => client.agentPersona.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

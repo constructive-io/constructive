@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseFunctionGraphExecutionNodeStateKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useDeleteDatabaseFunctionGraphExecutionNodeStateMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseFunctionGraphExecutionNodeStateSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useDeleteDatabaseFunctionGraphExecutionNodeStateMutation(
   return useMutation({
     mutationKey: databaseFunctionGraphExecutionNodeStateMutationKeys.all,
     mutationFn: ({ id, createdAt }: { id: string; createdAt: string }) =>
-      getClient()
-        .databaseFunctionGraphExecutionNodeState.delete({
+      client.databaseFunctionGraphExecutionNodeState
+        .delete({
           where: {
             id,
             createdAt,

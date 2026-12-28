@@ -744,6 +744,7 @@ export interface PlatformSite {
   id: string | null;
   installationId: string | null;
   installationMemberSlug: string | null;
+  isLocked: boolean | null;
   isPublished: boolean | null;
   name: string | null;
   resourceId: string | null;
@@ -976,6 +977,7 @@ export interface Site {
   id: string | null;
   installationId: string | null;
   installationMemberSlug: string | null;
+  isLocked: boolean | null;
   isPublished: boolean | null;
   name: string | null;
   resourceId: string | null;

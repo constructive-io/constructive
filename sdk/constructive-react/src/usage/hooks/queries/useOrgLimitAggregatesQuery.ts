@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { orgLimitAggregateKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useOrgLimitAggregatesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     OrgLimitAggregateSelect,
     OrgLimitAggregateFilter,
@@ -85,7 +86,7 @@ export function useOrgLimitAggregatesQuery(
   void _selection;
   return useQuery({
     queryKey: orgLimitAggregateKeys.list(args),
-    queryFn: () => getClient().orgLimitAggregate.findMany(args).unwrap(),
+    queryFn: () => client.orgLimitAggregate.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { internalConfigModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateInternalConfigModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InternalConfigModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateInternalConfigModuleMutation(
   return useMutation({
     mutationKey: internalConfigModuleMutationKeys.create(),
     mutationFn: (data: CreateInternalConfigModuleInput['internalConfigModule']) =>
-      getClient()
-        .internalConfigModule.create({
+      client.internalConfigModule
+        .create({
           data,
           select: args.select,
         })

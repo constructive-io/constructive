@@ -286,6 +286,24 @@ export interface MachineMessage {
   /** Session this message belongs to */
   sessionId?: string | null;
 }
+/** Owner-private project working directories, one row per machine and project */
+export interface MachineProjectLocation {
+  createdAt?: string | null;
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  /** Machine-local project working directory, meaningful only on machine_id */
+  cwd?: string | null;
+  /** Entity that owns the machine this project location belongs to */
+  entityId?: string | null;
+  id: string;
+  /** Machine whose local filesystem this path belongs to */
+  machineId?: string | null;
+  /** Stable client project identifier shared across devices; not a cross-module FK */
+  projectKey?: string | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
 /** Command or terminal sessions running on an enrolled machine */
 export interface MachineSession {
   /** How a bound session runs the agent: cli (the user's installed CLI) or embedded (our loop) */
@@ -352,10 +370,14 @@ export interface PageInfo {
 }
 // ============ Entity Relation Types ============
 export interface MachineRelations {
+  machineProjectLocations?: ConnectionResult<MachineProjectLocationWithRelations>;
   machineSessions?: ConnectionResult<MachineSessionWithRelations>;
 }
 export interface MachineMessageRelations {
   session?: MachineSessionWithRelations | null;
+}
+export interface MachineProjectLocationRelations {
+  machine?: MachineWithRelations | null;
 }
 export interface MachineSessionRelations {
   machine?: MachineWithRelations | null;
@@ -364,6 +386,8 @@ export interface MachineSessionRelations {
 // ============ Entity Types With Relations ============
 export type MachineWithRelations = Machine & MachineRelations;
 export type MachineMessageWithRelations = MachineMessage & MachineMessageRelations;
+export type MachineProjectLocationWithRelations = MachineProjectLocation &
+  MachineProjectLocationRelations;
 export type MachineSessionWithRelations = MachineSession & MachineSessionRelations;
 // ============ Entity Select Types ============
 export type MachineSelect = {
@@ -385,6 +409,12 @@ export type MachineSelect = {
   updatedAt?: boolean;
   updatedBy?: boolean;
   updatedByPrincipal?: boolean;
+  machineProjectLocations?: {
+    select: MachineProjectLocationSelect;
+    first?: number;
+    where?: MachineProjectLocationFilter;
+    orderBy?: MachineProjectLocationOrderBy[];
+  };
   machineSessions?: {
     select: MachineSessionSelect;
     first?: number;
@@ -405,6 +435,22 @@ export type MachineMessageSelect = {
   sessionId?: boolean;
   session?: {
     select: MachineSessionSelect;
+  };
+};
+export type MachineProjectLocationSelect = {
+  createdAt?: boolean;
+  createdBy?: boolean;
+  createdByPrincipal?: boolean;
+  cwd?: boolean;
+  entityId?: boolean;
+  id?: boolean;
+  machineId?: boolean;
+  projectKey?: boolean;
+  updatedAt?: boolean;
+  updatedBy?: boolean;
+  updatedByPrincipal?: boolean;
+  machine?: {
+    select: MachineSelect;
   };
 };
 export type MachineSessionSelect = {
@@ -468,6 +514,10 @@ export interface MachineFilter {
   label?: StringFilter;
   /** Filter by the object’s `lastSeenAt` field. */
   lastSeenAt?: DatetimeFilter;
+  /** Filter by the object’s `machineProjectLocations` relation. */
+  machineProjectLocations?: MachineToManyMachineProjectLocationFilter;
+  /** `machineProjectLocations` exist. */
+  machineProjectLocationsExist?: boolean;
   /** Filter by the object’s `machineSessions` relation. */
   machineSessions?: MachineToManyMachineSessionFilter;
   /** `machineSessions` exist. */
@@ -524,6 +574,38 @@ export interface MachineMessageFilter {
   session?: MachineSessionFilter;
   /** Filter by the object’s `sessionId` field. */
   sessionId?: UUIDFilter;
+}
+export interface MachineProjectLocationFilter {
+  /** Checks for all expressions in this list. */
+  and?: MachineProjectLocationFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `cwd` field. */
+  cwd?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `machine` relation. */
+  machine?: MachineFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: MachineProjectLocationFilter;
+  /** Checks for any expressions in this list. */
+  or?: MachineProjectLocationFilter[];
+  /** Filter by the object’s `projectKey` field. */
+  projectKey?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 export interface MachineSessionFilter {
   /** Filter by the object’s `agentMode` field. */
@@ -660,6 +742,32 @@ export type MachineMessageOrderBy =
   | 'SEQ_DESC'
   | 'SESSION_ID_ASC'
   | 'SESSION_ID_DESC';
+export type MachineProjectLocationOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'CWD_ASC'
+  | 'CWD_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MACHINE_ID_ASC'
+  | 'MACHINE_ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROJECT_KEY_ASC'
+  | 'PROJECT_KEY_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
 export type MachineSessionOrderBy =
   | 'AGENT_MODE_ASC'
   | 'AGENT_MODE_DESC'
@@ -799,6 +907,37 @@ export interface DeleteMachineMessageInput {
   clientMutationId?: string;
   id: string;
 }
+export interface CreateMachineProjectLocationInput {
+  clientMutationId?: string;
+  machineProjectLocation: {
+    createdBy?: string;
+    createdByPrincipal?: string;
+    cwd: string;
+    machineId: string;
+    projectKey: string;
+    updatedBy?: string;
+    updatedByPrincipal?: string;
+  };
+}
+export interface MachineProjectLocationPatch {
+  createdBy?: string | null;
+  createdByPrincipal?: string | null;
+  cwd?: string | null;
+  entityId?: string | null;
+  machineId?: string | null;
+  projectKey?: string | null;
+  updatedBy?: string | null;
+  updatedByPrincipal?: string | null;
+}
+export interface UpdateMachineProjectLocationInput {
+  clientMutationId?: string;
+  id: string;
+  machineProjectLocationPatch: MachineProjectLocationPatch;
+}
+export interface DeleteMachineProjectLocationInput {
+  clientMutationId?: string;
+  id: string;
+}
 export interface CreateMachineSessionInput {
   clientMutationId?: string;
   machineSession: {
@@ -867,11 +1006,17 @@ export interface DeleteMachineSessionInput {
 // ============ Connection Fields Map ============
 export const connectionFieldsMap = {
   Machine: {
+    machineProjectLocations: 'MachineProjectLocation',
     machineSessions: 'MachineSession',
   },
   MachineMessage: {
     session: {
       one: 'MachineSession',
+    },
+  },
+  MachineProjectLocation: {
+    machine: {
+      one: 'Machine',
     },
   },
   MachineSession: {
@@ -907,6 +1052,15 @@ export interface ProvisionBucketInput {
    * Omit for app-level (database-wide) storage.
    */
   ownerId?: string;
+}
+/** A filter to be used against many `MachineProjectLocation` object types. All fields are combined with a logical ‘and.’ */
+export interface MachineToManyMachineProjectLocationFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: MachineProjectLocationFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: MachineProjectLocationFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: MachineProjectLocationFilter;
 }
 /** A filter to be used against many `MachineSession` object types. All fields are combined with a logical ‘and.’ */
 export interface MachineToManyMachineSessionFilter {
@@ -977,6 +1131,22 @@ export interface MachineMessageInput {
   /** Session this message belongs to */
   sessionId: string;
 }
+/** An input for mutations affecting `MachineProjectLocation` */
+export interface MachineProjectLocationInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  /** Machine-local project working directory, meaningful only on machine_id */
+  cwd: string;
+  id?: string;
+  /** Machine whose local filesystem this path belongs to */
+  machineId: string;
+  /** Stable client project identifier shared across devices; not a cross-module FK */
+  projectKey: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
 /** An input for mutations affecting `MachineSession` */
 export interface MachineSessionInput {
   /** How a bound session runs the agent: cli (the user's installed CLI) or embedded (our loop) */
@@ -1026,6 +1196,39 @@ export interface MachineSessionInput {
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
+}
+/** A filter to be used against `MachineProjectLocation` object types. All fields are combined with a logical ‘and.’ */
+export interface MachineProjectLocationFilter {
+  /** Checks for all expressions in this list. */
+  and?: MachineProjectLocationFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `cwd` field. */
+  cwd?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `machine` relation. */
+  machine?: MachineFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: MachineProjectLocationFilter;
+  /** Checks for any expressions in this list. */
+  or?: MachineProjectLocationFilter[];
+  /** Filter by the object’s `projectKey` field. */
+  projectKey?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
 }
 /** A filter to be used against `MachineSession` object types. All fields are combined with a logical ‘and.’ */
 export interface MachineSessionFilter {
@@ -1129,6 +1332,56 @@ export interface MachineMessageFilter {
   /** Filter by the object’s `sessionId` field. */
   sessionId?: UUIDFilter;
 }
+/** A filter to be used against Datetime fields. All fields are combined with a logical ‘and.’ */
+export interface DatetimeFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
+/** A filter to be used against UUID fields. All fields are combined with a logical ‘and.’ */
+export interface UUIDFilter {
+  /** Not equal to the specified value, treating null like an ordinary value. */
+  distinctFrom?: string;
+  /** Equal to the specified value. */
+  equalTo?: string;
+  /** Greater than the specified value. */
+  greaterThan?: string;
+  /** Greater than or equal to the specified value. */
+  greaterThanOrEqualTo?: string;
+  /** Included in the specified list. */
+  in?: string[];
+  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
+  isNull?: boolean;
+  /** Less than the specified value. */
+  lessThan?: string;
+  /** Less than or equal to the specified value. */
+  lessThanOrEqualTo?: string;
+  /** Equal to the specified value, treating null like an ordinary value. */
+  notDistinctFrom?: string;
+  /** Not equal to the specified value. */
+  notEqualTo?: string;
+  /** Not included in the specified list. */
+  notIn?: string[];
+}
 /** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
 export interface StringFilter {
   /** Not equal to the specified value, treating null like an ordinary value. */
@@ -1206,6 +1459,59 @@ export interface StringFilter {
   /** Starts with the specified string (case-insensitive). */
   startsWithInsensitive?: string;
 }
+/** A filter to be used against `Machine` object types. All fields are combined with a logical ‘and.’ */
+export interface MachineFilter {
+  /** Checks for all expressions in this list. */
+  and?: MachineFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `facts` field. */
+  facts?: JSONFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `isShared` field. */
+  isShared?: BooleanFilter;
+  /** Filter by the object’s `label` field. */
+  label?: StringFilter;
+  /** Filter by the object’s `lastSeenAt` field. */
+  lastSeenAt?: DatetimeFilter;
+  /** Filter by the object’s `machineProjectLocations` relation. */
+  machineProjectLocations?: MachineToManyMachineProjectLocationFilter;
+  /** `machineProjectLocations` exist. */
+  machineProjectLocationsExist?: boolean;
+  /** Filter by the object’s `machineSessions` relation. */
+  machineSessions?: MachineToManyMachineSessionFilter;
+  /** `machineSessions` exist. */
+  machineSessionsExist?: boolean;
+  /** Negates the expression. */
+  not?: MachineFilter;
+  /** Checks for any expressions in this list. */
+  or?: MachineFilter[];
+  /** Filter by the object’s `ownerId` field. */
+  ownerId?: UUIDFilter;
+  /** Filter by the object’s `policy` field. */
+  policy?: JSONFilter;
+  /** Filter by the object’s `principalId` field. */
+  principalId?: UUIDFilter;
+  /** Filter by the object’s `relayUrl` field. */
+  relayUrl?: StringFilter;
+  /** Filter by the object’s `revokedAt` field. */
+  revokedAt?: DatetimeFilter;
+  /** Filter by the object’s `tokenHash` field. */
+  tokenHash?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
 /** A filter to be used against String List fields. All fields are combined with a logical ‘and.’ */
 export interface StringListFilter {
   /** Any array item is equal to the specified value. */
@@ -1269,56 +1575,6 @@ export interface IntFilter {
   notEqualTo?: number;
   /** Not included in the specified list. */
   notIn?: number[];
-}
-/** A filter to be used against Datetime fields. All fields are combined with a logical ‘and.’ */
-export interface DatetimeFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: string;
-  /** Equal to the specified value. */
-  equalTo?: string;
-  /** Greater than the specified value. */
-  greaterThan?: string;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: string;
-  /** Included in the specified list. */
-  in?: string[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: string;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: string;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: string;
-  /** Not equal to the specified value. */
-  notEqualTo?: string;
-  /** Not included in the specified list. */
-  notIn?: string[];
-}
-/** A filter to be used against UUID fields. All fields are combined with a logical ‘and.’ */
-export interface UUIDFilter {
-  /** Not equal to the specified value, treating null like an ordinary value. */
-  distinctFrom?: string;
-  /** Equal to the specified value. */
-  equalTo?: string;
-  /** Greater than the specified value. */
-  greaterThan?: string;
-  /** Greater than or equal to the specified value. */
-  greaterThanOrEqualTo?: string;
-  /** Included in the specified list. */
-  in?: string[];
-  /** Is null (if `true` is specified) or is not null (if `false` is specified). */
-  isNull?: boolean;
-  /** Less than the specified value. */
-  lessThan?: string;
-  /** Less than or equal to the specified value. */
-  lessThanOrEqualTo?: string;
-  /** Equal to the specified value, treating null like an ordinary value. */
-  notDistinctFrom?: string;
-  /** Not equal to the specified value. */
-  notEqualTo?: string;
-  /** Not included in the specified list. */
-  notIn?: string[];
 }
 /** A filter to be used against JSON fields. All fields are combined with a logical ‘and.’ */
 export interface JSONFilter {
@@ -1404,55 +1660,6 @@ export interface BigIntFilter {
   notEqualTo?: string;
   /** Not included in the specified list. */
   notIn?: string[];
-}
-/** A filter to be used against `Machine` object types. All fields are combined with a logical ‘and.’ */
-export interface MachineFilter {
-  /** Checks for all expressions in this list. */
-  and?: MachineFilter[];
-  /** Filter by the object’s `createdAt` field. */
-  createdAt?: DatetimeFilter;
-  /** Filter by the object’s `createdBy` field. */
-  createdBy?: UUIDFilter;
-  /** Filter by the object’s `createdByPrincipal` field. */
-  createdByPrincipal?: UUIDFilter;
-  /** Filter by the object’s `entityId` field. */
-  entityId?: UUIDFilter;
-  /** Filter by the object’s `facts` field. */
-  facts?: JSONFilter;
-  /** Filter by the object’s `id` field. */
-  id?: UUIDFilter;
-  /** Filter by the object’s `isShared` field. */
-  isShared?: BooleanFilter;
-  /** Filter by the object’s `label` field. */
-  label?: StringFilter;
-  /** Filter by the object’s `lastSeenAt` field. */
-  lastSeenAt?: DatetimeFilter;
-  /** Filter by the object’s `machineSessions` relation. */
-  machineSessions?: MachineToManyMachineSessionFilter;
-  /** `machineSessions` exist. */
-  machineSessionsExist?: boolean;
-  /** Negates the expression. */
-  not?: MachineFilter;
-  /** Checks for any expressions in this list. */
-  or?: MachineFilter[];
-  /** Filter by the object’s `ownerId` field. */
-  ownerId?: UUIDFilter;
-  /** Filter by the object’s `policy` field. */
-  policy?: JSONFilter;
-  /** Filter by the object’s `principalId` field. */
-  principalId?: UUIDFilter;
-  /** Filter by the object’s `relayUrl` field. */
-  relayUrl?: StringFilter;
-  /** Filter by the object’s `revokedAt` field. */
-  revokedAt?: DatetimeFilter;
-  /** Filter by the object’s `tokenHash` field. */
-  tokenHash?: StringFilter;
-  /** Filter by the object’s `updatedAt` field. */
-  updatedAt?: DatetimeFilter;
-  /** Filter by the object’s `updatedBy` field. */
-  updatedBy?: UUIDFilter;
-  /** Filter by the object’s `updatedByPrincipal` field. */
-  updatedByPrincipal?: UUIDFilter;
 }
 // ============ Payload/Return Types (for custom operations) ============
 export interface MachinesEnrollPayload {
@@ -1568,6 +1775,51 @@ export type DeleteMachineMessagePayloadSelect = {
     select: MachineMessageEdgeSelect;
   };
 };
+export interface CreateMachineProjectLocationPayload {
+  clientMutationId?: string | null;
+  /** The `MachineProjectLocation` that was created by this mutation. */
+  machineProjectLocation?: MachineProjectLocation | null;
+  machineProjectLocationEdge?: MachineProjectLocationEdge | null;
+}
+export type CreateMachineProjectLocationPayloadSelect = {
+  clientMutationId?: boolean;
+  machineProjectLocation?: {
+    select: MachineProjectLocationSelect;
+  };
+  machineProjectLocationEdge?: {
+    select: MachineProjectLocationEdgeSelect;
+  };
+};
+export interface UpdateMachineProjectLocationPayload {
+  clientMutationId?: string | null;
+  /** The `MachineProjectLocation` that was updated by this mutation. */
+  machineProjectLocation?: MachineProjectLocation | null;
+  machineProjectLocationEdge?: MachineProjectLocationEdge | null;
+}
+export type UpdateMachineProjectLocationPayloadSelect = {
+  clientMutationId?: boolean;
+  machineProjectLocation?: {
+    select: MachineProjectLocationSelect;
+  };
+  machineProjectLocationEdge?: {
+    select: MachineProjectLocationEdgeSelect;
+  };
+};
+export interface DeleteMachineProjectLocationPayload {
+  clientMutationId?: string | null;
+  /** The `MachineProjectLocation` that was deleted by this mutation. */
+  machineProjectLocation?: MachineProjectLocation | null;
+  machineProjectLocationEdge?: MachineProjectLocationEdge | null;
+}
+export type DeleteMachineProjectLocationPayloadSelect = {
+  clientMutationId?: boolean;
+  machineProjectLocation?: {
+    select: MachineProjectLocationSelect;
+  };
+  machineProjectLocationEdge?: {
+    select: MachineProjectLocationEdgeSelect;
+  };
+};
 export interface CreateMachineSessionPayload {
   clientMutationId?: string | null;
   /** The `MachineSession` that was created by this mutation. */
@@ -1635,6 +1887,18 @@ export type MachineMessageEdgeSelect = {
   cursor?: boolean;
   node?: {
     select: MachineMessageSelect;
+  };
+};
+/** A `MachineProjectLocation` edge in the connection. */
+export interface MachineProjectLocationEdge {
+  cursor?: string | null;
+  /** The `MachineProjectLocation` at the end of the edge. */
+  node?: MachineProjectLocation | null;
+}
+export type MachineProjectLocationEdgeSelect = {
+  cursor?: boolean;
+  node?: {
+    select: MachineProjectLocationSelect;
   };
 };
 /** A `MachineSession` edge in the connection. */

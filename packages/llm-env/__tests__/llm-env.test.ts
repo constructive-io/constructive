@@ -1,4 +1,4 @@
-import { getEnvOptions, getEnvVars, getLlmEnvOptions, llmDefaults } from '../src';
+import { getEnvOptions, getEnvVars, llmDefaults } from '../src';
 
 describe('getEnvVars', () => {
   it('returns empty object when no env vars are set', () => {
@@ -99,21 +99,6 @@ describe('getEnvOptions', () => {
     expect(result.chat.provider).toBe('anthropic');
     expect(result.chat.model).toBe('claude-4');
     expect(result.chat.baseUrl).toBe('http://localhost:11434');
-  });
-});
-
-describe('getLlmEnvOptions (backward compat)', () => {
-  it('returns resolved options using getEnvOptions', () => {
-    const result = getLlmEnvOptions({});
-    expect(result).toEqual(llmDefaults);
-  });
-
-  it('respects env parameter', () => {
-    const result = getLlmEnvOptions({
-      EMBEDDER_PROVIDER: 'openai',
-    });
-    expect(result.embedding.provider).toBe('openai');
-    expect(result.embedding.model).toBe('embeddinggemma-2:440m');
   });
 });
 

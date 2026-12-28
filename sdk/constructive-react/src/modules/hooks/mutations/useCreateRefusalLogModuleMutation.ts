@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { refusalLogModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateRefusalLogModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RefusalLogModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateRefusalLogModuleMutation(
   return useMutation({
     mutationKey: refusalLogModuleMutationKeys.create(),
     mutationFn: (data: CreateRefusalLogModuleInput['refusalLogModule']) =>
-      getClient()
-        .refusalLogModule.create({
+      client.refusalLogModule
+        .create({
           data,
           select: args.select,
         })

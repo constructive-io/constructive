@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.24.3](https://github.com/constructive-io/constructive/compare/graphile-search@2.24.2...graphile-search@2.24.3) (2026-12-27)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.24.2](https://github.com/constructive-io/constructive/compare/graphile-search@2.24.1...graphile-search@2.24.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.24.1](https://github.com/constructive-io/constructive/compare/graphile-search@2.24.0...graphile-search@2.24.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-search
+
+# [2.24.0](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.8...graphile-search@2.24.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.23.8](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.7...graphile-search@2.23.8) (2026-12-25)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.23.7](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.6...graphile-search@2.23.7) (2026-12-25)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.23.6](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.5...graphile-search@2.23.6) (2026-12-22)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.23.5](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.4...graphile-search@2.23.5) (2026-12-21)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.23.4](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.3...graphile-search@2.23.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-search
+
+## [2.23.3](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.2...graphile-search@2.23.3) (2026-12-19)
+
+**Note:** Version bump only for package graphile-search
+
 ## [2.23.2](https://github.com/constructive-io/constructive/compare/graphile-search@2.23.1...graphile-search@2.23.2) (2026-12-19)
 
 **Note:** Version bump only for package graphile-search

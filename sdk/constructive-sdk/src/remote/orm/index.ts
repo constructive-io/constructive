@@ -7,6 +7,7 @@ import { OrmClient } from './client';
 import type { OrmClientConfig } from './client';
 import { MachineModel } from './models/machine';
 import { MachineMessageModel } from './models/machineMessage';
+import { MachineProjectLocationModel } from './models/machineProjectLocation';
 import { MachineSessionModel } from './models/machineSession';
 import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
@@ -45,6 +46,7 @@ export function createClient(config: OrmClientConfig) {
   return {
     machine: new MachineModel(client),
     machineMessage: new MachineMessageModel(client),
+    machineProjectLocation: new MachineProjectLocationModel(client),
     machineSession: new MachineSessionModel(client),
     query: createQueryOperations(client),
     mutation: createMutationOperations(client),

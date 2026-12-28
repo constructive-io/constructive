@@ -20,6 +20,7 @@
     "build": "pnpm -r run build",
     "build:dev": "pnpm -r run build:dev",
     "lint": "pnpm -r run lint",
+    "check:endpoints": "node scripts/check-endpoint-guardrail.cjs",
     "internal:deps": "makage update-workspace",
     "deps": "pnpm up -r -i -L",
     "deps:pgsql-parser": "makage deps pgsql-parser",

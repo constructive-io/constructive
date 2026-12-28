@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { rateLimitMetersModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateRateLimitMetersModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RateLimitMetersModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateRateLimitMetersModuleMutation(
       id: string;
       rateLimitMetersModulePatch: RateLimitMetersModulePatch;
     }) =>
-      getClient()
-        .rateLimitMetersModule.update({
+      client.rateLimitMetersModule
+        .update({
           where: {
             id,
           },

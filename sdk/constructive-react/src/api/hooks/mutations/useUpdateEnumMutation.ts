@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { enumKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useUpdateEnumMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<EnumSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useUpdateEnumMutation(
   return useMutation({
     mutationKey: enumMutationKeys.all,
     mutationFn: ({ id, enumPatch }: { id: string; enumPatch: EnumPatch }) =>
-      getClient()
-        .enum.update({
+      client.enum
+        .update({
           where: {
             id,
           },

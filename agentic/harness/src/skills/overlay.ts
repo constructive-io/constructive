@@ -1,6 +1,9 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
 import { HarnessSkill } from '../types';
 import { layerAllowsSkill, SkillsManifest, validateManifest } from './manifest';
-import { SkillSource } from './source';
+import { LocatedSkill, scanSkillsDirectory, ScanSkillsDirOptions, SkillDiagnostic, SkillSource } from './source';
 
 export interface ResolveSkillsOptions {
   /**
@@ -9,6 +12,7 @@ export interface ResolveSkillsOptions {
    * throw — a skill may legitimately depend on one the host bundles itself.
    */
   onMissingRequire?: (skillName: string, requiredName: string) => void;
+  onCollision?: (shadowed: HarnessSkill, winner: HarnessSkill) => void;
 }
 
 /**
@@ -43,6 +47,8 @@ export async function resolveSkills(
       if (ref.exclude?.includes(skill.name)) continue;
       requirePool.set(skill.name, skill);
       if (!layerAllowsSkill(ref, skill.name)) continue;
+      const previous = resolved.get(skill.name);
+      if (previous) options.onCollision?.(previous, skill);
       resolved.set(skill.name, skill);
     }
   }
@@ -61,4 +67,52 @@ export async function resolveSkills(
     }
   }
   return [...resolved.values()];
+}
+
+export type EffectiveSkillOptions = {
+  harnessSkills: readonly LocatedSkill[];
+  harnessDiagnostics?: readonly SkillDiagnostic[];
+  projectCwd?: string;
+  userSources?: readonly ScanSkillsDirOptions[];
+};
+
+export function resolveEffectiveSkills({
+  harnessSkills, harnessDiagnostics = [], projectCwd, userSources = []
+}: EffectiveSkillOptions): { skills: LocatedSkill[]; diagnostics: SkillDiagnostic[]; harnessSkills: LocatedSkill[] } {
+  const diagnostics = [...harnessDiagnostics];
+  const skills = new Map<string, LocatedSkill>();
+  const add = (skill: LocatedSkill) => {
+    const winner = skills.get(skill.name);
+    if (!winner) {
+      skills.set(skill.name, skill);
+    } else if (realpath(winner.filePath) !== realpath(skill.filePath)) {
+      diagnostics.push({
+        kind: 'collision', name: skill.name, sourceName: skill.sourceName,
+        path: skill.filePath, winnerPath: winner.filePath,
+        message: `Skill "${skill.name}" from ${skill.sourceName} was shadowed by ${winner.sourceName}`
+      });
+    }
+  };
+  harnessSkills.forEach(add);
+  const projectSources = projectCwd ? ['.agents', '.claude', '.pi'].map((namespace) => ({
+    sourceName: `${namespace}/skills`, dir: path.join(projectCwd, namespace, 'skills'),
+    containmentRoot: projectCwd, loadAssets: false
+  })) : [];
+  for (const source of [...projectSources, ...userSources]) {
+    const scanned = scanSkillsDirectory({ loadAssets: false, ...source });
+    diagnostics.push(...scanned.diagnostics);
+    scanned.skills.forEach(add);
+  }
+  return {
+    skills: [...skills.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    diagnostics, harnessSkills: [...harnessSkills]
+  };
+}
+
+function realpath(filePath: string): string {
+  try {
+    return fs.realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
 }

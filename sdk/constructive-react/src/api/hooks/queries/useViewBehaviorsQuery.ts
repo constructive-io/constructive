@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { viewBehaviorKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useViewBehaviorsQuery(
     selection: ListSelectionConfig<ViewBehaviorSelect, ViewBehaviorFilter, ViewBehaviorOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<ViewBehaviorSelect, ViewBehaviorFilter, ViewBehaviorOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useViewBehaviorsQuery(
   void _selection;
   return useQuery({
     queryKey: viewBehaviorKeys.list(args),
-    queryFn: () => getClient().viewBehavior.findMany(args).unwrap(),
+    queryFn: () => client.viewBehavior.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

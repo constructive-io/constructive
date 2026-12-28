@@ -1,6 +1,6 @@
 {
   "name": "@constructive-db/coding-host",
-  "version": "0.2.1",
+  "version": "0.4.3",
   "description": "Headless Pi coding sessions over the Constructive machine runner's agent stdio contract.",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",
@@ -36,7 +36,12 @@
   },
   "dependencies": {
     "@agentic-kit/pi": "workspace:^",
-    "@constructive-db/machine-protocol": "workspace:^",
+    "@constructive-db/machine-protocol": "workspace:^"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0"
+  },
+  "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.7.0"
   }
 }

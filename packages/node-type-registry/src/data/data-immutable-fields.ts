@@ -5,7 +5,7 @@ export const DataImmutableFields: NodeTypeDefinition = {
   slug: 'data_immutable_fields',
   category: 'data',
   display_name: 'Immutable Fields',
-  description: 'BEFORE UPDATE trigger that prevents changes to a list of specified fields after INSERT. Raises an exception if any of the listed fields have changed. Unlike FieldImmutable (single-field), this handles multiple fields in a single trigger for efficiency.',
+  description: 'Prevents changes to the selected fields once a row has been created.',
   parameter_schema: {
     type: 'object',
     properties: {

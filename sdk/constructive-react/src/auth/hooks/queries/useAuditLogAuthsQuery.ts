@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { auditLogAuthKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAuditLogAuthsQuery(
     selection: ListSelectionConfig<AuditLogAuthSelect, AuditLogAuthFilter, AuditLogAuthOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<AuditLogAuthSelect, AuditLogAuthFilter, AuditLogAuthOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useAuditLogAuthsQuery(
   void _selection;
   return useQuery({
     queryKey: auditLogAuthKeys.list(args),
-    queryFn: () => getClient().auditLogAuth.findMany(args).unwrap(),
+    queryFn: () => client.auditLogAuth.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformRefusalLogKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function usePlatformRefusalLogsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformRefusalLogSelect,
     PlatformRefusalLogFilter,
@@ -90,7 +91,7 @@ export function usePlatformRefusalLogsQuery(
   void _selection;
   return useQuery({
     queryKey: platformRefusalLogKeys.list(args),
-    queryFn: () => getClient().platformRefusalLog.findMany(args).unwrap(),
+    queryFn: () => client.platformRefusalLog.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

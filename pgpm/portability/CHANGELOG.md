@@ -3,6 +3,42 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.14.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.14.1...@pgpmjs/portability@0.14.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.14.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.14.0...@pgpmjs/portability@0.14.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+# [0.14.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.18...@pgpmjs/portability@0.14.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.18](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.17...@pgpmjs/portability@0.13.18) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.17](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.16...@pgpmjs/portability@0.13.17) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.16](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.15...@pgpmjs/portability@0.13.16) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.15](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.14...@pgpmjs/portability@0.13.15) (2026-12-21)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.14](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.13...@pgpmjs/portability@0.13.14) (2026-12-21)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
+## [0.13.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.12...@pgpmjs/portability@0.13.13) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/portability
+
 ## [0.13.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/portability@0.13.11...@pgpmjs/portability@0.13.12) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/portability

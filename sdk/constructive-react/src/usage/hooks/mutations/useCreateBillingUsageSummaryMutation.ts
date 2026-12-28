@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { billingUsageSummaryKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateBillingUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<BillingUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateBillingUsageSummaryMutation(
   return useMutation({
     mutationKey: billingUsageSummaryMutationKeys.create(),
     mutationFn: (data: CreateBillingUsageSummaryInput['billingUsageSummary']) =>
-      getClient()
-        .billingUsageSummary.create({
+      client.billingUsageSummary
+        .create({
           data,
           select: args.select,
         })

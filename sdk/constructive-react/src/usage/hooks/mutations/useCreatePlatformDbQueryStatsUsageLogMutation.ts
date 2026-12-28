@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformDbQueryStatsUsageLogKeys } from '../query-keys';
@@ -77,6 +77,7 @@ export function useCreatePlatformDbQueryStatsUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformDbQueryStatsUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -84,8 +85,8 @@ export function useCreatePlatformDbQueryStatsUsageLogMutation(
   return useMutation({
     mutationKey: platformDbQueryStatsUsageLogMutationKeys.create(),
     mutationFn: (data: CreatePlatformDbQueryStatsUsageLogInput['platformDbQueryStatsUsageLog']) =>
-      getClient()
-        .platformDbQueryStatsUsageLog.create({
+      client.platformDbQueryStatsUsageLog
+        .create({
           data,
           select: args.select,
         })

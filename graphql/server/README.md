@@ -69,7 +69,7 @@ production server (`NODE_ENV=production`) refuses every API with HTTP 500 and
 logs `SERVER_LOGIN_FORBIDDEN`; other environments log a warning once, since
 local development often connects as a superuser.
 
-Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostGraphile into a single GraphQL endpoint. It serves `/graphql` and `/graphiql`, injects per-request `pgSettings`, and flushes cached schemas on demand or via database notifications. When meta API is enabled, it resolves API config (schemas, roles, modules) from the meta schema using the request host and enforces `api.isPublic`, with optional header overrides in private mode; when meta API is disabled, it serves the fixed schemas and roles from `api.exposedSchemas`, `api.anonRole`, and `api.roleName`.
+Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostGraphile into a single GraphQL endpoint. It serves `/graphql` and `/graphiql`, injects per-request `pgSettings`, and flushes cached schemas via database notifications. When meta API is enabled, it resolves API config (schemas, roles, modules) from the meta schema using the request host and enforces `api.isPublic`, with optional header overrides in private mode; when meta API is disabled, it serves the fixed schemas and roles from `api.exposedSchemas`, `api.anonRole`, and `api.roleName`.
 
 ## Key Features
 
@@ -77,12 +77,42 @@ Runs an Express server that wires CORS, uploads, domain parsing, auth, and PostG
 - RLS-aware authentication and per-request `pgSettings`
 - Meta-schema routing by domain + subdomain
 - GraphiQL and health check endpoints
-- Schema cache flush via `/flush` or database notifications
+- Schema cache invalidation via database notifications (`LISTEN/NOTIFY`)
 - Opt-in observability for memory, DB activity, and Graphile build debugging
+
+## Router database connection
+
+The server uses the served `pg` connection for routing by default. Set
+`routerPg` in `pgpm.json` or in the server options to read routes and routing
+settings from a different connection. You can also set `ROUTER_PGHOST`,
+`ROUTER_PGPORT`, `ROUTER_PGUSER`, `ROUTER_PGPASSWORD`, and `ROUTER_PGDATABASE`.
+Unset router settings inherit their values from `pg`; on the same PostgreSQL
+instance, setting only `ROUTER_PGDATABASE` is enough if the login can access both
+databases. GraphQL schemas and queries still use the served database.
+
+To compare routes before switching traffic, set `routerPg.shadowRead: true` or
+`ROUTER_PG_SHADOW_READ=true` (off by default). Live routing and routing
+settings use the served database in this mode. On an uncached host lookup, a
+separate router database is queried in the background. The server logs
+`[routing-shadow-read]` warnings for mismatches and router query errors
+without changing the response. Disable shadow reads to use the configured
+router database for live routing.
+
+Set `routerPg.placementRouting: true` or `ROUTER_PG_PLACEMENT_ROUTING=true`
+to serve GraphQL from the tenant placement returned by the router database.
+The router login needs access to `router_private.resolve_placement(uuid)`.
+Requests recheck the active placement on every request, including cached
+routes. A missing, inactive, or stale placement returns HTTP 503 instead of
+using the served database. An updated generation invalidates the cached route
+and handler; a changed connection replaces the old pool. Placement TLS is
+enforced when enabled in the directory. By default tenant connections use the
+served database credentials; programmatic callers can supply
+`routerPg.resolvePlacementCredentials` to look up a placement's secret reference.
 
 ## Schema notification recovery
 
-`GraphQLServer()` starts a dedicated `LISTEN "schema:update"` session. When
+`GraphQLServer()` starts a dedicated `LISTEN "schema:update"` session on the
+served database. When
 embedding `Server` directly, call `addEventListener()` once; repeated calls
 coalesce. Close it with `await server.close()` during shutdown.
 
@@ -137,7 +167,6 @@ For the operational workflow, sampler output, and heap snapshot usage, see [docs
 - `GET /healthz` -> health check
 - `GET /graphiql` -> GraphiQL UI (disabled by default when `NODE_ENV=production`; override with `GRAPHILE_GRAPHIQL`)
 - `GET /graphql` / `POST /graphql` -> GraphQL endpoint
-- `POST /flush` -> clears cached Graphile schema for the current API; mounted only when `API_FLUSH_TOKEN` is set, and requires `Authorization: Bearer $API_FLUSH_TOKEN`. Without the variable the route is not served (404) — operators deploying a schema-cache flush must set it on the server and on every caller. The `LISTEN/NOTIFY` invalidation path is unaffected.
 - `GET /debug/memory` -> memory/process/Graphile debug snapshot when observability is enabled
 - `GET /debug/db` -> PostgreSQL activity/locks/pool debug snapshot when observability is enabled
 
@@ -148,7 +177,7 @@ Browsers authenticate with the `constructive_session` cookie; every other client
 - A successful sign-in mutation (`signIn`, `signInSso`, `signInMagicLink`, `signInEmailOtp`, `completeMfaChallenge`, …) returns the access token in the response body and also sets `constructive_session` (plus `constructive_device_token` when the mutation returns a device id). `Max-Age` comes from the API's auth settings (default 86400 s; `rememberMe: true` uses the remember-me duration).
 - `signUp` never signs anyone in: it returns no access token and sets no session cookie, so its answer is the same whether or not the address already has an account. Verify the email (`verifyEmail`), then call `signIn`.
 - `signOut` always answers with expired `constructive_session` and `constructive_device_token` cookies (`Max-Age=0`), however the request authenticated and whether or not the mutation succeeded. `revokeSession` / `revokeAllSessions` clear them on success.
-- Every request gets a `csrf_token` cookie (readable by JS, one day). A `POST /graphql` that carries `constructive_session` and no Bearer header must echo that value in `X-CSRF-Token`, or it is refused with 403 `CSRF_TOKEN_MISSING` / `CSRF_TOKEN_INVALID`. Bearer requests and requests without a session cookie skip the check.
+- Every request gets a `csrf_token` cookie (readable by JS, one day). On methods other than GET, HEAD, and OPTIONS, requests to `/graphql`, `/fn`, and `/v1` that carry `constructive_session` without a Bearer token must echo the token in `X-CSRF-Token` and send an allowed `Origin`. Allowed origins are the request's own origin, the routed API's CORS origins, and the explicit `server.origin` fallback. A CORS wildcard does not bypass CSRF. Invalid or missing tokens or origins are refused with a JSON 403.
 
 ### Non-browser clients (native apps, CLIs, servers)
 
@@ -187,7 +216,6 @@ Configuration is merged from defaults, config files, and env vars via `@construc
 | `API_META_SCHEMAS`             | Meta schemas to query                 | `routing_public,metaschema_public,metaschema_modules_public` |
 | `API_ANON_ROLE`                | Anonymous role name                   | `administrator`                                               |
 | `API_ROLE_NAME`                | Authenticated role name               | `administrator`                                               |
-| `API_FLUSH_TOKEN`              | Bearer token required by `POST /flush`; route is not mounted when unset | empty                        |
 | `API_INTROSPECTION_ROLE`       | Role PostGraphile introspects as; unset means the pool's connecting role. Naming a role with fewer grants removes fields from the schema | empty |
 | `GRAPHQL_OBSERVABILITY_ENABLED` | Master switch for debug routes and sampler | `false`                                                  |
 | `GRAPHQL_DEBUG_SAMPLER_ENABLED` | Enables periodic NDJSON sampling when observability is on | `true`                                   |

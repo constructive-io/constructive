@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseProvisionModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateDatabaseProvisionModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseProvisionModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateDatabaseProvisionModuleMutation(
   return useMutation({
     mutationKey: databaseProvisionModuleMutationKeys.create(),
     mutationFn: (data: CreateDatabaseProvisionModuleInput['databaseProvisionModule']) =>
-      getClient()
-        .databaseProvisionModule.create({
+      client.databaseProvisionModule
+        .create({
           data,
           select: args.select,
         })

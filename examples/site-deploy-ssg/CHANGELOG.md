@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.7.1](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-site-deploy-ssg@0.7.0...@constructive-io/examples-site-deploy-ssg@0.7.1) (2026-12-27)
+
+**Note:** Version bump only for package @constructive-io/examples-site-deploy-ssg
+
+# [0.7.0](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-site-deploy-ssg@0.6.1...@constructive-io/examples-site-deploy-ssg@0.7.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+- **site-deploy:** deploy through the generated api and storage clients ([#2299](https://github.com/constructive-io/constructive/issues/2299)) ([49924d9](https://github.com/constructive-io/constructive/commit/49924d91633eae50040a53e58fb851a6280fa8d5))
+
+## [0.6.1](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-site-deploy-ssg@0.6.0...@constructive-io/examples-site-deploy-ssg@0.6.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/examples-site-deploy-ssg
+
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-site-deploy-ssg@0.5.3...@constructive-io/examples-site-deploy-ssg@0.6.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/examples-site-deploy-ssg
+
 ## [0.5.3](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-site-deploy-ssg@0.5.2...@constructive-io/examples-site-deploy-ssg@0.5.3) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/examples-site-deploy-ssg

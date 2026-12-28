@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.22.3](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.22.2...@constructive-io/test-codegen-app@2.22.3) (2026-12-27)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.22.2](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.22.1...@constructive-io/test-codegen-app@2.22.2) (2026-12-26)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.22.1](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.22.0...@constructive-io/test-codegen-app@2.22.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+# [2.22.0](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.31...@constructive-io/test-codegen-app@2.22.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.31](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.30...@constructive-io/test-codegen-app@2.21.31) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.30](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.29...@constructive-io/test-codegen-app@2.21.30) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.29](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.28...@constructive-io/test-codegen-app@2.21.29) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.28](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.27...@constructive-io/test-codegen-app@2.21.28) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.27](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.26...@constructive-io/test-codegen-app@2.21.27) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.26](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.25...@constructive-io/test-codegen-app@2.21.26) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.25](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.24...@constructive-io/test-codegen-app@2.21.25) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.24](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.23...@constructive-io/test-codegen-app@2.21.24) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
+## [2.21.23](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.22...@constructive-io/test-codegen-app@2.21.23) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/test-codegen-app
+
 ## [2.21.22](https://github.com/constructive-io/constructive/compare/@constructive-io/test-codegen-app@2.21.21...@constructive-io/test-codegen-app@2.21.22) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/test-codegen-app

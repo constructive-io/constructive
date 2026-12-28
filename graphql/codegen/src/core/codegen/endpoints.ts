@@ -27,7 +27,10 @@ function endpointsModule(targetNames: string[]): string {
   const targetType = t.tsTypeReference(t.identifier('Target'));
 
   const importRegistry = t.importDeclaration(
-    [t.importSpecifier(t.identifier('createEndpointRegistry'), t.identifier('createEndpointRegistry'))],
+    [
+      t.importSpecifier(t.identifier('createEndpointRegistry'), t.identifier('createEndpointRegistry')),
+      t.importSpecifier(t.identifier('loadEndpointContext'), t.identifier('loadEndpointContext'))
+    ],
     t.stringLiteral(REGISTRY_MODULE)
   );
   const importTypes = t.importDeclaration(
@@ -58,14 +61,36 @@ function endpointsModule(targetNames: string[]): string {
   define.returnType = t.tsTypeAnnotation(t.tsTypeReference(t.identifier('EndpointRegistry'), t.tsTypeParameterInstantiation([targetType])));
   const defineExport = t.exportNamedDeclaration(define);
   addJSDocComment(defineExport, [
-    'The endpoints of one app, checked against the targets of this project: data that lacks one of them',
-    'does not compile, and does not load.',
-    '',
-    "  import data from '@constructive/endpoints-data';",
-    '  export const endpoints = defineEndpoints(data);'
+    'Check a supplied EndpointContext against the targets of this project for SSR or build-time use.',
+    'For browser apps served by the gateway, call loadEndpoints() at runtime instead.'
   ]);
 
-  const body = generateCode([importRegistry, importTypes, t.exportAllDeclaration(t.stringLiteral(REGISTRY_MODULE)), targetsConst, targetAlias, defineExport]);
+  const url = t.identifier('url');
+  url.optional = true;
+  url.typeAnnotation = t.tsTypeAnnotation(t.tsStringKeyword());
+  const fetchImpl = t.identifier('fetchImpl');
+  fetchImpl.optional = true;
+  fetchImpl.typeAnnotation = t.tsTypeAnnotation(t.tsTypeQuery(t.identifier('fetch')));
+  const load = t.functionDeclaration(
+    t.identifier('loadEndpoints'),
+    [url, fetchImpl],
+    t.blockStatement([
+      t.returnStatement(
+        t.callExpression(t.identifier('defineEndpoints'), [
+          t.awaitExpression(t.callExpression(t.identifier('loadEndpointContext'), [t.identifier('url'), t.identifier('fetchImpl')]))
+        ])
+      )
+    ]),
+    false,
+    true
+  );
+  load.returnType = t.tsTypeAnnotation(t.tsTypeReference(t.identifier('Promise'), t.tsTypeParameterInstantiation([
+    t.tsTypeReference(t.identifier('EndpointRegistry'), t.tsTypeParameterInstantiation([targetType]))
+  ])));
+  const loadExport = t.exportNamedDeclaration(load);
+  addJSDocComment(loadExport, ['Load the gateway endpoint config at runtime and check this project\'s required targets.']);
+
+  const body = generateCode([importRegistry, importTypes, t.exportAllDeclaration(t.stringLiteral(REGISTRY_MODULE)), targetsConst, targetAlias, defineExport, loadExport]);
   return `${getGeneratedFileHeader('Typed endpoints of this project')}\n${body}`;
 }
 

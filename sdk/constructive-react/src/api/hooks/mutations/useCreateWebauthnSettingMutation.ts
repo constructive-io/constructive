@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { webauthnSettingKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateWebauthnSettingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<WebauthnSettingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateWebauthnSettingMutation(
   return useMutation({
     mutationKey: webauthnSettingMutationKeys.create(),
     mutationFn: (data: CreateWebauthnSettingInput['webauthnSetting']) =>
-      getClient()
-        .webauthnSetting.create({
+      client.webauthnSetting
+        .create({
           data,
           select: args.select,
         })

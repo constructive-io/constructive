@@ -16,6 +16,12 @@
  * the subscription is optional everywhere in this package.
  */
 
+import {
+  buildRealtimeSubscription,
+  toRealtimeSubscriptionName,
+} from '@constructive-io/graphql-query/generators';
+
+import { eventTableModel } from './documents';
 import type { RunLogNames } from './names';
 
 interface WsSink {
@@ -38,7 +44,7 @@ export interface RunLogWsClient {
  * (`MetaRealtime.subscriptionFieldName`) can pass it instead.
  */
 export const changedSubscriptionField = (names: RunLogNames): string =>
-  `on${names.eventType}Changed`;
+  toRealtimeSubscriptionName(names.eventType, eventTableModel(names));
 
 /**
  * The generated subscription takes no arguments and is per-table, not per-run, so
@@ -48,13 +54,12 @@ export const changedSubscriptionField = (names: RunLogNames): string =>
 export const changedSubscriptionDocument = (
   names: RunLogNames,
   field: string = changedSubscriptionField(names)
-): string => `
-subscription RunEventChanged {
-  ${field} {
-    event
-    ${names.event} { __typename }
-  }
-}`;
+): string =>
+  buildRealtimeSubscription(eventTableModel(names), {
+    operationName: 'RunEventChanged',
+    subscriptionField: field,
+    rowFields: ['__typename'],
+  }).toString();
 
 export interface RealtimeWakeupOptions {
   client: RunLogWsClient;

@@ -9,7 +9,7 @@
  *
  * PREREQUISITES: a running PostgreSQL instance via standard PG* env vars.
  */
-import { diffCatalogSnapshots, loadModule, snapshotCatalog, withoutColumnOrder } from '@pgpmjs/transform';
+import { diffCatalogSnapshots, diffSchemas, loadModule, snapshotCatalog, withoutColumnOrder } from '@pgpmjs/transform';
 import * as fs from 'fs';
 import * as path from 'path';
 import { teardownPgPools } from 'pg-cache';
@@ -226,6 +226,37 @@ describe('pgpm diff e2e: hardening', () => {
       { id: 1, code: '42', nm: 'alice' },
       { id: 2, code: null, nm: 'bob' }
     ]);
+  });
+
+  it('rebuilds a mixed-statement view and matches fresh ACLs on deploy and revert', async () => {
+    const side = (arg: string, value: number): string => `
+CREATE SCHEMA replay;
+CREATE FUNCTION replay.f(${arg}) RETURNS int LANGUAGE sql AS 'SELECT ${value}';
+CREATE VIEW replay.v AS SELECT ${value} AS id;
+SET statement_timeout = 0;
+GRANT SELECT ON replay.v TO pg_read_all_settings;
+ALTER DEFAULT PRIVILEGES IN SCHEMA replay GRANT EXECUTE ON FUNCTIONS TO pg_read_all_settings;
+ALTER DEFAULT PRIVILEGES IN SCHEMA replay GRANT SELECT, UPDATE ON TABLES TO pg_read_all_settings;
+`;
+    const from = side('integer', 1);
+    const to = side('text', 2);
+    const testDb = await fixture.setupTestDatabase();
+    const freshDb = await fixture.setupTestDatabase();
+    await testDb.query(from);
+    await freshDb.query(to);
+    const original = await snapshotCatalog(testDb);
+    const fresh = await snapshotCatalog(freshDb);
+    const { changes } = diffSchemas(from, to, { allowIncomplete: true });
+
+    for (const step of changes) await testDb.query(step.deploy);
+    expect((await testDb.query('SELECT id FROM replay.v')).rows).toEqual([{ id: 2 }]);
+    expect(diffCatalogSnapshots(await snapshotCatalog(testDb), fresh)).toEqual([]);
+
+    for (const step of [...changes].reverse()) {
+      if (step.revert) await testDb.query(step.revert);
+    }
+    expect((await testDb.query('SELECT id FROM replay.v')).rows).toEqual([{ id: 1 }]);
+    expect(diffCatalogSnapshots(await snapshotCatalog(testDb), original)).toEqual([]);
   });
 
   it('live-database sides diff equal to their module (type spellings, default casts, identity)', async () => {

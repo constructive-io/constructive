@@ -33,6 +33,7 @@ Object.defineProperty(exports, "FetchAdapter", { enumerable: true, get: function
 var query_builder_1 = require("./query-builder");
 Object.defineProperty(exports, "QueryBuilder", { enumerable: true, get: function () { return query_builder_1.QueryBuilder; } });
 __exportStar(require("./select-types"), exports);
+__exportStar(require("./sync"), exports);
 __exportStar(require("./models"), exports);
 /**
  * Create an ORM client instance

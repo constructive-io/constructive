@@ -61,7 +61,7 @@ const PART_NOT_DESCRIBED = (effect: string) => `A part that these words do not d
 const ORGANIZATION = 'The team is an organization (each person also has one of their own).';
 const ENTITY_MEMBERS = 'Members of the team named in the row\'s entity_id column.';
 // A composite whose data is one Authz node is that node.
-const TEAM_DATA = { entity_field: 'entity_id', membership_type: 2, is_owner: true, sprt_table: 'org_sprt', sprt_schema: 's' };
+const TEAM_DATA = { entity_field: 'entity_id', membership_type: 2, is_owner: true, sprt_table: 'workspace_members', sprt_schema: 'example' };
 const MEMBER_OWNER = 'The person whose id is in the row\'s owner_id column, while they are a member of the team named in its entity_id column.';
 
 const MEMBER_LIMIT_CAPABILITIES =
@@ -101,10 +101,10 @@ const CASES: [string, Record<string, unknown>, string][] = [
   ['AuthzEntityMembership', { entity_field: 'entity_id', membership_type: 2 }, `${ENTITY_MEMBERS} ${ORGANIZATION}`],
   [
     'AuthzAppMembership',
-    { sprt_table: 'org_memberships_sprt', sprt_schema: 'memberships', membership_type: 2 },
+    { sprt_table: 'workspace_members', sprt_schema: 'example', membership_type: 2 },
     'Any active member of any organization (each person also has one of their own), for every row.'
   ],
-  ['AuthzAppMembership', { sprt_table: 'app_memberships_sprt', sprt_schema: 'memberships', membership_type: 1 }, 'Any active member of the app, for every row.'],
+  ['AuthzAppMembership', { sprt_table: 'project_members', sprt_schema: 'example', membership_type: 1 }, 'Any active member of the app, for every row.'],
   ['AuthzEntityMembership', { entity_field: 'entity_id', membership_type: 3 }, `${ENTITY_MEMBERS} The team is a custom kind of group (number 3).`],
   [
     'AuthzEntityMembership',
@@ -285,7 +285,7 @@ const CASES: [string, Record<string, unknown>, string][] = [
   ['AuthzComposite', { AuthzEntityMembership: TEAM_DATA }, `${ENTITY_MEMBERS} ${ORGANIZATION} Only owners pass.`],
   [
     'AuthzComposite',
-    { BoolExpr: { boolop: 'AND_EXPR', args: [{ AuthzDenyAll: {} }, { A_Expr: { kind: 'AEXPR_OP' } }] } },
+    { BoolExpr: { boolop: 'AND_EXPR', args: [{ AuthzDenyAll: {} }, { A_Expr: {} }] } },
     `Combines other rules. All of these must pass: (1) Nobody. (2) ${PART_NOT_DESCRIBED('narrower')}`
   ],
   [

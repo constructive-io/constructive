@@ -42,6 +42,8 @@ errors. |
 | `upload-files` | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
 | `upload-platform-file` | Upload a file: resolves the bucket by key, creates the file row, and returns a presigned PUT URL. |
 | `upload-platform-files` | Upload multiple files: resolves the bucket by key, creates file rows, and returns presigned PUT URLs for each. Accepts at most the bucket's `maxBulkFiles` files per call. |
+| `upload-platform-site-files` | uploadPlatformSiteFiles |
+| `upload-site-files` | uploadSiteFiles |
 
 ## Infrastructure Commands
 
@@ -356,6 +358,32 @@ Upload multiple files: resolves the bucket by key, creates file rows, and return
   | `--input.bucketKey` | String |
   | `--input.files` | UploadPlatformFileBulkFileInput (required) |
   | `--input.isPublic` | Boolean |
+
+### `upload-platform-site-files`
+
+uploadPlatformSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.checkOnly` | Boolean |
+  | `--input.files` | UploadPlatformSiteFileInput (required) |
+  | `--input.siteId` | UUID (required) |
+
+### `upload-site-files`
+
+uploadSiteFiles
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.checkOnly` | Boolean |
+  | `--input.files` | UploadSiteFileInput (required) |
+  | `--input.siteId` | UUID (required) |
 
 ## Output
 

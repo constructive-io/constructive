@@ -1,27 +1,21 @@
-/** A site of the project's database, as the tenant API lists it. */
+/** A site of the project's database, with its backend-resolved origin. */
 export type SiteRow = {
   id: string;
   name: string;
-  isPublished: boolean;
-  hasBucket: boolean;
-  metadata: { id: string; canonicalUrl: string | null } | null;
-  hostnames: string[];
+  isLocked: boolean;
+  bucketId: string | null;
+  origin: string | null;
 };
 
 /** The tenant API calls the step makes, run as the database owner. */
 export type AuthSiteApi = {
   listSites(): Promise<SiteRow[]>;
-  provisionSite(name: string): Promise<{ siteId: string; hostname: string }>;
-  createCanonicalUrl(siteId: string, canonicalUrl: string): Promise<void>;
-  updateCanonicalUrl(metadataId: string, canonicalUrl: string): Promise<void>;
-  deleteSite(siteId: string): Promise<void>;
+  provisionSite(name: string): Promise<{ siteId: string; origin: string }>;
 };
 
 export type AuthSiteInput = {
-  bound: { siteName: string; siteUrl: string } | null;
-  databaseName: string;
+  bound: { siteId: string } | null;
   newSiteName: () => string;
-  siteUrl: (hostname: string) => string;
 };
 
 export type AuthSite = {
@@ -32,88 +26,51 @@ export type AuthSite = {
   extraSites: string[];
 };
 
-export function isPlaceholderSite(site: SiteRow, databaseName: string): boolean {
-  return (
-    site.name === databaseName &&
-    !site.isPublished &&
-    !site.hasBucket &&
-    site.hostnames.length === 0
-  );
-}
-
-function sameOrigin(a: string | null, b: string): boolean {
-  if (!a) return false;
-  try {
-    return new URL(a).origin === new URL(b).origin;
-  } catch {
-    return false;
-  }
-}
-
-function addressOf(site: SiteRow, input: AuthSiteInput): string {
-  const bound = input.bound?.siteName === site.name ? input.bound.siteUrl : null;
-  if (bound && site.hostnames.some((hostname) => sameOrigin(input.siteUrl(hostname), bound))) {
-    return bound;
-  }
-  const hostname = site.hostnames[0];
-  if (!hostname) {
-    throw new Error(`The site ${site.name} has no hostname, so it has no address to link to.`);
-  }
-  return input.siteUrl(hostname);
-}
-
 /**
- * Ensures the database has one published-ready app site whose canonical URL is its
- * own address, deleting only the empty placeholder site created during provisioning.
+ * Ensures the database has a bucket-backed app site and returns its backend-resolved origin
+ * (via `sites_site_origin`), without constructing URLs on the client. Locked sites (the default
+ * account site) and sites without a bucket cannot hold a static release, so they are never a target.
  */
 export async function ensureAuthSite(api: AuthSiteApi, input: AuthSiteInput): Promise<AuthSite> {
   const changes: string[] = [];
-  const sites = await api.listSites();
-  const placeholders = sites.filter((site) => isPlaceholderSite(site, input.databaseName));
-  const candidates = sites.filter((site) => !placeholders.includes(site));
-  const existing =
-    candidates.find((site) => site.name === input.bound?.siteName) ??
-    (candidates.length === 1 ? candidates[0] : undefined);
+  const sites = (await api.listSites()).filter((site) => !site.isLocked && site.bucketId);
+  // A bound site that is gone gets a new site: a remaining one may serve another app.
+  const existing = input.bound
+    ? sites.find((site) => site.id === input.bound.siteId)
+    : sites.length === 1
+      ? sites[0]
+      : undefined;
 
-  if (!existing && candidates.length > 1) {
-    throw new Error(extraSitesMessage(candidates.map((site) => site.name)));
+  if (!existing && !input.bound && sites.length > 1) {
+    throw new Error(extraSitesMessage(sites.map((site) => site.name)));
   }
 
-  let app: { id: string; name: string; url: string; metadata: SiteRow['metadata'] };
+  let siteId: string;
+  let siteName: string;
+  let siteUrl: string;
   if (existing) {
-    app = {
-      id: existing.id,
-      name: existing.name,
-      url: addressOf(existing, input),
-      metadata: existing.metadata
-    };
+    if (!existing.origin) {
+      throw new Error(`The site ${existing.name} has no backend-resolved origin.`);
+    }
+    siteId = existing.id;
+    siteName = existing.name;
+    siteUrl = existing.origin;
   } else {
     const name = input.newSiteName();
-    const { siteId, hostname } = await api.provisionSite(name);
+    const provisioned = await api.provisionSite(name);
     changes.push(`provisioned the site ${name}`);
-    app = { id: siteId, name, url: input.siteUrl(hostname), metadata: null };
+    siteId = provisioned.siteId;
+    siteName = name;
+    siteUrl = provisioned.origin;
   }
 
-  if (!app.metadata) {
-    await api.createCanonicalUrl(app.id, app.url);
-    changes.push(`set the canonical URL to ${app.url}`);
-  } else if (!sameOrigin(app.metadata.canonicalUrl, app.url)) {
-    await api.updateCanonicalUrl(app.metadata.id, app.url);
-    changes.push(`changed the canonical URL to ${app.url}`);
-  }
-
-  for (const placeholder of placeholders) {
-    await api.deleteSite(placeholder.id);
-    changes.push(`deleted the placeholder site ${placeholder.name}`);
-  }
-
-  const extraSites = candidates.filter((site) => site.id !== app.id).map((site) => site.name);
-  return { siteId: app.id, siteName: app.name, siteUrl: app.url, changes, extraSites };
+  const extraSites = sites.filter((site) => site.id !== siteId).map((site) => site.name);
+  return { siteId, siteName, siteUrl, changes, extraSites };
 }
 
 export function extraSitesMessage(extraSites: string[]): string {
   return (
-    `This app's database has other sites besides its app site (${extraSites.join(', ')}). ` +
-    'Its emails cannot build links until only one site is left.'
+    `This app's database has several app sites (${extraSites.join(', ')}) and this project is bound to none of them. ` +
+    'Deploy from the project that owns one, or delete the ones you do not need.'
   );
 }

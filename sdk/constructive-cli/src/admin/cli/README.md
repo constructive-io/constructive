@@ -27,7 +27,9 @@ csdk auth set-token <your-token>
 | `auth` | Manage authentication tokens |
 | `config` | Manage config key-value store (per-context) |
 | `app-admin-grant` | appAdminGrant CRUD operations |
+| `app-capability` | appCapability CRUD operations |
 | `app-capability-default-capability` | appCapabilityDefaultCapability CRUD operations |
+| `app-capability-default` | appCapabilityDefault CRUD operations |
 | `app-capability-default-grant` | appCapabilityDefaultGrant CRUD operations |
 | `app-claimed-invite` | appClaimedInvite CRUD operations |
 | `app-grant` | appGrant CRUD operations |
@@ -39,7 +41,9 @@ csdk auth set-token <your-token>
 | `my-pending-app-invites-record` | myPendingAppInvitesRecord CRUD operations |
 | `my-pending-org-invites-record` | myPendingOrgInvitesRecord CRUD operations |
 | `org-admin-grant` | orgAdminGrant CRUD operations |
+| `org-capability` | orgCapability CRUD operations |
 | `org-capability-default-capability` | orgCapabilityDefaultCapability CRUD operations |
+| `org-capability-default` | orgCapabilityDefault CRUD operations |
 | `org-capability-default-grant` | orgCapabilityDefaultGrant CRUD operations |
 | `org-chart-edge` | orgChartEdge CRUD operations |
 | `org-chart-edge-grant` | orgChartEdgeGrant CRUD operations |
@@ -54,7 +58,15 @@ csdk auth set-token <your-token>
 | `org-membership-default` | orgMembershipDefault CRUD operations |
 | `org-membership-setting` | orgMembershipSetting CRUD operations |
 | `org-owner-grant` | orgOwnerGrant CRUD operations |
+| `app-capabilities-get-by-mask` | Reads and enables pagination through a set of `AppCapability`. |
+| `app-capabilities-get-mask` | appCapabilitiesGetMask |
+| `app-capabilities-get-mask-by-names` | appCapabilitiesGetMaskByNames |
+| `app-capabilities-get-padded-mask` | appCapabilitiesGetPaddedMask |
 | `get-organization-id` | getOrganizationId |
+| `org-capabilities-get-by-mask` | Reads and enables pagination through a set of `OrgCapability`. |
+| `org-capabilities-get-mask` | orgCapabilitiesGetMask |
+| `org-capabilities-get-mask-by-names` | orgCapabilitiesGetMaskByNames |
+| `org-capabilities-get-padded-mask` | orgCapabilitiesGetPaddedMask |
 | `org-is-manager-of` | orgIsManagerOf |
 | `accept-app-invite` | acceptAppInvite |
 | `accept-org-invite` | acceptOrgInvite |
@@ -138,6 +150,32 @@ CRUD operations for AppAdminGrant records.
 
 **Optional create fields (backend defaults):** `actorId`, `grantorId`, `isGrant`
 
+### `app-capability`
+
+CRUD operations for AppCapability records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all appCapability records |
+| `find-first` | Find first matching appCapability record |
+| `get` | Get a appCapability by id |
+| `create` | Create a new appCapability |
+| `update` | Update an existing appCapability |
+| `delete` | Delete a appCapability |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `bitnum` | Int |
+| `bitstr` | BitString |
+| `description` | String |
+| `id` | UUID |
+| `kind` | String |
+| `name` | String |
+
+**Optional create fields (backend defaults):** `bitnum`, `bitstr`, `description`, `kind`, `name`
+
 ### `app-capability-default-capability`
 
 CRUD operations for AppCapabilityDefaultCapability records.
@@ -161,6 +199,28 @@ CRUD operations for AppCapabilityDefaultCapability records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `capabilityId`
+
+### `app-capability-default`
+
+CRUD operations for AppCapabilityDefault records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all appCapabilityDefault records |
+| `find-first` | Find first matching appCapabilityDefault record |
+| `get` | Get a appCapabilityDefault by id |
+| `create` | Create a new appCapabilityDefault |
+| `update` | Update an existing appCapabilityDefault |
+| `delete` | Delete a appCapabilityDefault |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `capabilities` | BitString |
+| `id` | UUID |
+
+**Optional create fields (backend defaults):** `capabilities`
 
 ### `app-capability-default-grant`
 
@@ -475,6 +535,32 @@ CRUD operations for OrgAdminGrant records.
 **Required create fields:** `entityId`
 **Optional create fields (backend defaults):** `actorId`, `grantorId`, `isGrant`
 
+### `org-capability`
+
+CRUD operations for OrgCapability records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgCapability records |
+| `find-first` | Find first matching orgCapability record |
+| `get` | Get a orgCapability by id |
+| `create` | Create a new orgCapability |
+| `update` | Update an existing orgCapability |
+| `delete` | Delete a orgCapability |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `bitnum` | Int |
+| `bitstr` | BitString |
+| `description` | String |
+| `id` | UUID |
+| `kind` | String |
+| `name` | String |
+
+**Optional create fields (backend defaults):** `bitnum`, `bitstr`, `description`, `kind`, `name`
+
 ### `org-capability-default-capability`
 
 CRUD operations for OrgCapabilityDefaultCapability records.
@@ -499,6 +585,30 @@ CRUD operations for OrgCapabilityDefaultCapability records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `capabilityId`, `entityId`
+
+### `org-capability-default`
+
+CRUD operations for OrgCapabilityDefault records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all orgCapabilityDefault records |
+| `find-first` | Find first matching orgCapabilityDefault record |
+| `get` | Get a orgCapabilityDefault by id |
+| `create` | Create a new orgCapabilityDefault |
+| `update` | Update an existing orgCapabilityDefault |
+| `delete` | Delete a orgCapabilityDefault |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `capabilities` | BitString |
+| `entityId` | UUID |
+| `id` | UUID |
+
+**Required create fields:** `entityId`
+**Optional create fields (backend defaults):** `capabilities`
 
 ### `org-capability-default-grant`
 
@@ -924,6 +1034,53 @@ CRUD operations for OrgOwnerGrant records.
 
 ## Custom Operations
 
+### `app-capabilities-get-by-mask`
+
+Reads and enables pagination through a set of `AppCapability`.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--after` | Cursor |
+  | `--first` | Int |
+  | `--mask` | BitString |
+  | `--offset` | Int |
+
+### `app-capabilities-get-mask`
+
+appCapabilitiesGetMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--ids` | UUID |
+
+### `app-capabilities-get-mask-by-names`
+
+appCapabilitiesGetMaskByNames
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--names` | String |
+
+### `app-capabilities-get-padded-mask`
+
+appCapabilitiesGetPaddedMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--mask` | BitString |
+
 ### `get-organization-id`
 
 getOrganizationId
@@ -935,6 +1092,53 @@ getOrganizationId
   |----------|------|
   | `--entityId` | UUID |
   | `--entityType` | String |
+
+### `org-capabilities-get-by-mask`
+
+Reads and enables pagination through a set of `OrgCapability`.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--after` | Cursor |
+  | `--first` | Int |
+  | `--mask` | BitString |
+  | `--offset` | Int |
+
+### `org-capabilities-get-mask`
+
+orgCapabilitiesGetMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--ids` | UUID |
+
+### `org-capabilities-get-mask-by-names`
+
+orgCapabilitiesGetMaskByNames
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--names` | String |
+
+### `org-capabilities-get-padded-mask`
+
+orgCapabilitiesGetPaddedMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--mask` | BitString |
 
 ### `org-is-manager-of`
 

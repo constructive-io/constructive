@@ -23,23 +23,24 @@ exports.createClient = createClient;
  */
 const client_1 = require("./client");
 const citiesGeog_1 = require("./models/citiesGeog");
-const regionsGeog_1 = require("./models/regionsGeog");
+const citiesGeom_1 = require("./models/citiesGeom");
 const collectionsGeom_1 = require("./models/collectionsGeom");
 const county_1 = require("./models/county");
 const networksGeom_1 = require("./models/networksGeom");
+const regionsGeog_1 = require("./models/regionsGeog");
 const regionsGeom_1 = require("./models/regionsGeom");
 const routesGeom_1 = require("./models/routesGeom");
 const swarmsGeom_1 = require("./models/swarmsGeom");
+const telemedicineClinic_1 = require("./models/telemedicineClinic");
 const territoriesGeom_1 = require("./models/territoriesGeom");
 const towersGeom_1 = require("./models/towersGeom");
-const telemedicineClinic_1 = require("./models/telemedicineClinic");
-const citiesGeom_1 = require("./models/citiesGeom");
 var client_2 = require("./client");
 Object.defineProperty(exports, "GraphQLRequestError", { enumerable: true, get: function () { return client_2.GraphQLRequestError; } });
 Object.defineProperty(exports, "FetchAdapter", { enumerable: true, get: function () { return client_2.FetchAdapter; } });
 var query_builder_1 = require("./query-builder");
 Object.defineProperty(exports, "QueryBuilder", { enumerable: true, get: function () { return query_builder_1.QueryBuilder; } });
 __exportStar(require("./select-types"), exports);
+__exportStar(require("./sync"), exports);
 __exportStar(require("./models"), exports);
 /**
  * Create an ORM client instance
@@ -68,16 +69,16 @@ function createClient(config) {
     const client = new client_1.OrmClient(config);
     return {
         citiesGeog: new citiesGeog_1.CitiesGeogModel(client),
-        regionsGeog: new regionsGeog_1.RegionsGeogModel(client),
+        citiesGeom: new citiesGeom_1.CitiesGeomModel(client),
         collectionsGeom: new collectionsGeom_1.CollectionsGeomModel(client),
         county: new county_1.CountyModel(client),
         networksGeom: new networksGeom_1.NetworksGeomModel(client),
+        regionsGeog: new regionsGeog_1.RegionsGeogModel(client),
         regionsGeom: new regionsGeom_1.RegionsGeomModel(client),
         routesGeom: new routesGeom_1.RoutesGeomModel(client),
         swarmsGeom: new swarmsGeom_1.SwarmsGeomModel(client),
-        territoriesGeom: new territoriesGeom_1.TerritoriesGeomModel(client),
-        towersGeom: new towersGeom_1.TowersGeomModel(client),
         telemedicineClinic: new telemedicineClinic_1.TelemedicineClinicModel(client),
-        citiesGeom: new citiesGeom_1.CitiesGeomModel(client)
+        territoriesGeom: new territoriesGeom_1.TerritoriesGeomModel(client),
+        towersGeom: new towersGeom_1.TowersGeomModel(client)
     };
 }

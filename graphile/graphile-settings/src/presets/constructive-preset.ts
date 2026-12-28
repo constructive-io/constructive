@@ -21,6 +21,7 @@ import {
   MetaSchemaPreset,
   MinimalPreset,
   NoUniqueLookupPreset,
+  NumericScalarInputPreset,
   PgTypeMappingsPreset,
   RequiredInputPreset
 } from '../plugins';
@@ -102,6 +103,7 @@ const DEFAULTS: Required<ConstructivePresetOptions> = {
  * - MetaSchemaPreset (_meta introspection)
  * - PgTypeMappingsPreset (email, url, etc.)
  * - RequiredInputPreset (@requiredInput support)
+ * - NumericScalarInputPreset (refuses BigInt/BigFloat text PostgreSQL cannot read)
  *
  * FLAG-CONTROLLED PRESETS:
  * - enableConnectionFilter  -> ConnectionFilterPreset, EnableAllFilterColumnsPreset
@@ -154,7 +156,8 @@ export function createConstructivePreset(
     NoUniqueLookupPreset,
     MetaSchemaPreset,
     PgTypeMappingsPreset,
-    RequiredInputPreset
+    RequiredInputPreset,
+    NumericScalarInputPreset
   ];
 
   if (opts.enableConnectionFilter) {
@@ -212,7 +215,7 @@ export function createConstructivePreset(
   }
 
   if (opts.enableLlm) {
-    presets.push(GraphileLlmPreset());
+    presets.push(GraphileLlmPreset({ enableRag: true }));
   }
 
   // ----- connectionFilterOperatorFactories -----

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { roleTypeKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useRoleTypesQuery(
     selection: ListSelectionConfig<RoleTypeSelect, RoleTypeFilter, RoleTypeOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<RoleTypeSelect, RoleTypeFilter, RoleTypeOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useRoleTypesQuery(
   void _selection;
   return useQuery({
     queryKey: roleTypeKeys.list(args),
-    queryFn: () => getClient().roleType.findMany(args).unwrap(),
+    queryFn: () => client.roleType.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

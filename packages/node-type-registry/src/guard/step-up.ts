@@ -7,13 +7,7 @@ export const GuardStepUp: NodeTypeDefinition = {
   category: 'guard',
   display_name: 'Guard Step-Up',
   description:
-    'Attaches a BEFORE trigger that calls require_step_up() to enforce recent ' +
-    'strong verification (password, MFA, or identity-provider assertion) before ' +
-    'allowing mutations. Requires a ' +
-    'provisioned sessions_module (with app_settings_auth) for the target database. ' +
-    'The step_up_window is read from app_settings_auth at runtime (default 30 minutes). ' +
-    'Supports compound conditions (AND/OR/NOT), watch_fields (fire only when specific ' +
-    'fields change), and simple condition_field/condition_value leaf conditions.',
+    'Requires recent strong verification (password, MFA, or identity-provider assertion) for selected writes. Requires the sessions module with authentication settings; its verification window defaults to 30 minutes. Conditions and watched fields can limit which writes require verification.',
   parameter_schema: {
     type: 'object',
     $defs: conditionDefs,
@@ -23,9 +17,7 @@ export const GuardStepUp: NodeTypeDefinition = {
         pattern: '^[a-z][a-z0-9_]*$',
         description:
           'The attribute a recent proof must carry, such as mfa or fresh_auth, ' +
-          'named as a lowercase identifier. Each attribute is a row of ' +
-          'step_up_attributes in the target database, and require_step_up ' +
-          'refuses a name that has no row when the guard runs.',
+          'named as a lowercase identifier. Verification fails if the attribute is not configured for the database.',
         default: 'fresh_auth',
       },
       events: {

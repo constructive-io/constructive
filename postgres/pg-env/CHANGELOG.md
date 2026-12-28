@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.34.1](https://github.com/constructive-io/constructive/compare/pg-env@1.34.0...pg-env@1.34.1) (2026-12-25)
+
+**Note:** Version bump only for package pg-env
+
+# [1.34.0](https://github.com/constructive-io/constructive/compare/pg-env@1.33.5...pg-env@1.34.0) (2026-12-25)
+
+**Note:** Version bump only for package pg-env
+
+## [1.33.5](https://github.com/constructive-io/constructive/compare/pg-env@1.33.4...pg-env@1.33.5) (2026-12-22)
+
+### Bug Fixes
+
+- **graphql-server,pg-cache:** reset each pooled connection before another request uses it ([#2226](https://github.com/constructive-io/constructive/issues/2226)) ([a78c009](https://github.com/constructive-io/constructive/commit/a78c009c065fcc9b403a8c56cdf4ebf066926835))
+
 ## [1.33.4](https://github.com/constructive-io/constructive/compare/pg-env@1.33.3...pg-env@1.33.4) (2026-12-04)
 
 **Note:** Version bump only for package pg-env

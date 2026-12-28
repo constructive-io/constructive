@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { notificationsModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useNotificationsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     NotificationsModuleSelect,
     NotificationsModuleFilter,
@@ -90,7 +91,7 @@ export function useNotificationsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: notificationsModuleKeys.list(args),
-    queryFn: () => getClient().notificationsModule.findMany(args).unwrap(),
+    queryFn: () => client.notificationsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

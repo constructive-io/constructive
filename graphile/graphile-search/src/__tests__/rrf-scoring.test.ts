@@ -121,65 +121,59 @@ type QueryFn = <TResult = unknown>(
   variables?: Record<string, unknown>
 ) => Promise<GraphQLResponse<TResult>>;
 
+let defaultFixture: Awaited<ReturnType<typeof createDefaultFixture>> | undefined;
+
+async function createDefaultFixture() {
+  const unifiedPlugin = createUnifiedSearchPlugin({
+    adapters: [
+      createTsvectorAdapter(),
+      createBm25Adapter(),
+      createTrgmAdapter({ defaultThreshold: 0.1 }),
+      createPgvectorAdapter(),
+    ],
+    enableSearchScore: true,
+    enableUnifiedSearch: true,
+    rrfK: 60,
+  });
+
+  const testPreset = {
+    extends: [ConnectionFilterPreset()],
+    plugins: [
+      TsvectorCodecPlugin,
+      Bm25CodecPlugin,
+      VectorCodecPlugin,
+      unifiedPlugin,
+    ],
+  };
+
+  return getConnections({
+    schemas: ['unified_search_test'],
+    preset: testPreset,
+    useRoot: true,
+    authRole: 'postgres',
+  }, [
+    seed.sqlfile([join(__dirname, './setup.sql')])
+  ]);
+}
+
+afterAll(async () => {
+  await defaultFixture?.teardown();
+});
+
+function useDefaultFixture(): QueryFn {
+  let fixture: Awaited<ReturnType<typeof createDefaultFixture>>;
+  beforeAll(async () => {
+    fixture = defaultFixture ??= await createDefaultFixture();
+  });
+  beforeEach(async () => { await fixture.db.beforeEach(); });
+  afterEach(async () => { await fixture.db.afterEach(); });
+  return (query, variables) => fixture.query(query, variables);
+}
+
 // ─── Test Suite: Single Adapter RRF Scenarios ────────────────────────────────
 
 describe('RRF scoring — single adapter scenarios', () => {
-  let db: PgTestClient;
-  let teardown: () => Promise<void>;
-  let query: QueryFn;
-
-  beforeAll(async () => {
-    const unifiedPlugin = createUnifiedSearchPlugin({
-      adapters: [
-        createTsvectorAdapter(),
-        createBm25Adapter(),
-        createTrgmAdapter({ defaultThreshold: 0.1 }),
-        createPgvectorAdapter(),
-      ],
-      enableSearchScore: true,
-      enableUnifiedSearch: true,
-      rrfK: 60,
-    });
-
-    const testPreset = {
-      extends: [ConnectionFilterPreset()],
-      plugins: [
-        TsvectorCodecPlugin,
-        Bm25CodecPlugin,
-        VectorCodecPlugin,
-        unifiedPlugin,
-      ],
-    };
-
-    const connections = await getConnections({
-      schemas: ['unified_search_test'],
-      preset: testPreset,
-      useRoot: true,
-      authRole: 'postgres',
-    }, [
-      seed.sqlfile([join(__dirname, './setup.sql')])
-    ]);
-
-    db = connections.db;
-    teardown = connections.teardown;
-    query = connections.query;
-
-    await db.client.query('BEGIN');
-  });
-
-  afterAll(async () => {
-    if (db) {
-      try {
-        await db.client.query('ROLLBACK');
-      } catch {
-        // ignore
-      }
-    }
-    if (teardown) await teardown();
-  });
-
-  beforeEach(async () => { await db.beforeEach(); });
-  afterEach(async () => { await db.afterEach(); });
+  const query = useDefaultFixture();
 
   it('tsvector only — searchScore is 0..1 and correctly ranked', async () => {
     const result = await query<AllDocumentsResult>(`
@@ -321,62 +315,7 @@ describe('RRF scoring — single adapter scenarios', () => {
 // ─── Test Suite: Multi-Adapter RRF Combinations ──────────────────────────────
 
 describe('RRF scoring — multi-adapter combinations', () => {
-  let db: PgTestClient;
-  let teardown: () => Promise<void>;
-  let query: QueryFn;
-
-  beforeAll(async () => {
-    const unifiedPlugin = createUnifiedSearchPlugin({
-      adapters: [
-        createTsvectorAdapter(),
-        createBm25Adapter(),
-        createTrgmAdapter({ defaultThreshold: 0.1 }),
-        createPgvectorAdapter(),
-      ],
-      enableSearchScore: true,
-      enableUnifiedSearch: true,
-      rrfK: 60,
-    });
-
-    const testPreset = {
-      extends: [ConnectionFilterPreset()],
-      plugins: [
-        TsvectorCodecPlugin,
-        Bm25CodecPlugin,
-        VectorCodecPlugin,
-        unifiedPlugin,
-      ],
-    };
-
-    const connections = await getConnections({
-      schemas: ['unified_search_test'],
-      preset: testPreset,
-      useRoot: true,
-      authRole: 'postgres',
-    }, [
-      seed.sqlfile([join(__dirname, './setup.sql')])
-    ]);
-
-    db = connections.db;
-    teardown = connections.teardown;
-    query = connections.query;
-
-    await db.client.query('BEGIN');
-  });
-
-  afterAll(async () => {
-    if (db) {
-      try {
-        await db.client.query('ROLLBACK');
-      } catch {
-        // ignore
-      }
-    }
-    if (teardown) await teardown();
-  });
-
-  beforeEach(async () => { await db.beforeEach(); });
-  afterEach(async () => { await db.afterEach(); });
+  const query = useDefaultFixture();
 
   it('BM25 + tsvector (via unifiedSearch) — searchScore combines ranks from both', async () => {
     const result = await query<AllDocumentsResult>(`
@@ -568,62 +507,7 @@ describe('RRF scoring — multi-adapter combinations', () => {
 // adapter ranks correctly — which is what the LLM integration produces.
 
 describe('RRF scoring — unifiedSearch + pgvector fusion (simulating LLM path)', () => {
-  let db: PgTestClient;
-  let teardown: () => Promise<void>;
-  let query: QueryFn;
-
-  beforeAll(async () => {
-    const unifiedPlugin = createUnifiedSearchPlugin({
-      adapters: [
-        createTsvectorAdapter(),
-        createBm25Adapter(),
-        createTrgmAdapter({ defaultThreshold: 0.1 }),
-        createPgvectorAdapter(),
-      ],
-      enableSearchScore: true,
-      enableUnifiedSearch: true,
-      rrfK: 60,
-    });
-
-    const testPreset = {
-      extends: [ConnectionFilterPreset()],
-      plugins: [
-        TsvectorCodecPlugin,
-        Bm25CodecPlugin,
-        VectorCodecPlugin,
-        unifiedPlugin,
-      ],
-    };
-
-    const connections = await getConnections({
-      schemas: ['unified_search_test'],
-      preset: testPreset,
-      useRoot: true,
-      authRole: 'postgres',
-    }, [
-      seed.sqlfile([join(__dirname, './setup.sql')])
-    ]);
-
-    db = connections.db;
-    teardown = connections.teardown;
-    query = connections.query;
-
-    await db.client.query('BEGIN');
-  });
-
-  afterAll(async () => {
-    if (db) {
-      try {
-        await db.client.query('ROLLBACK');
-      } catch {
-        // ignore
-      }
-    }
-    if (teardown) await teardown();
-  });
-
-  beforeEach(async () => { await db.beforeEach(); });
-  afterEach(async () => { await db.afterEach(); });
+  const query = useDefaultFixture();
 
   it('text-only unifiedSearch does NOT activate pgvector', async () => {
     const result = await query<AllDocumentsResult>(`
@@ -760,62 +644,7 @@ describe('RRF scoring — unifiedSearch + pgvector fusion (simulating LLM path)'
 // ─── Test Suite: Chunk-Aware Tables ──────────────────────────────────────────
 
 describe('RRF scoring — chunk-aware tables', () => {
-  let db: PgTestClient;
-  let teardown: () => Promise<void>;
-  let query: QueryFn;
-
-  beforeAll(async () => {
-    const unifiedPlugin = createUnifiedSearchPlugin({
-      adapters: [
-        createTsvectorAdapter(),
-        createBm25Adapter(),
-        createTrgmAdapter({ defaultThreshold: 0.1 }),
-        createPgvectorAdapter(),
-      ],
-      enableSearchScore: true,
-      enableUnifiedSearch: true,
-      rrfK: 60,
-    });
-
-    const testPreset = {
-      extends: [ConnectionFilterPreset()],
-      plugins: [
-        TsvectorCodecPlugin,
-        Bm25CodecPlugin,
-        VectorCodecPlugin,
-        unifiedPlugin,
-      ],
-    };
-
-    const connections = await getConnections({
-      schemas: ['unified_search_test'],
-      preset: testPreset,
-      useRoot: true,
-      authRole: 'postgres',
-    }, [
-      seed.sqlfile([join(__dirname, './setup.sql')])
-    ]);
-
-    db = connections.db;
-    teardown = connections.teardown;
-    query = connections.query;
-
-    await db.client.query('BEGIN');
-  });
-
-  afterAll(async () => {
-    if (db) {
-      try {
-        await db.client.query('ROLLBACK');
-      } catch {
-        // ignore
-      }
-    }
-    if (teardown) await teardown();
-  });
-
-  beforeEach(async () => { await db.beforeEach(); });
-  afterEach(async () => { await db.afterEach(); });
+  const query = useDefaultFixture();
 
   it('parent posts table — pgvector search produces valid RRF scores', async () => {
     const result = await query<AllPostsResult>(`

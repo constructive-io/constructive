@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { creditPackKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateCreditPackMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<CreditPackSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateCreditPackMutation(
   return useMutation({
     mutationKey: creditPackMutationKeys.all,
     mutationFn: ({ id, creditPackPatch }: { id: string; creditPackPatch: CreditPackPatch }) =>
-      getClient()
-        .creditPack.update({
+      client.creditPack
+        .update({
           where: {
             id,
           },

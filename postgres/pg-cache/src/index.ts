@@ -17,7 +17,8 @@ export {
   defaultPgPoolFactory,
   getPgPool,
   getPgPoolConfig,
-  getPgQueryTimeout
+  getPgQueryTimeout,
+  rebuildPgPool
 } from './pg';
 
 // Re-export types

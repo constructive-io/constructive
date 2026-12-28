@@ -1333,6 +1333,22 @@ function buildBlueprintAgentConfig(): t.ExportNamedDeclaration {
         "Whether to provision the agent execution surface: agent_run (one supervised run of a thread — placement, cursor, artifacts), agent_event (that run's append-only transcript, agent session entries stored verbatim, append-only by grant with UNIQUE (run_id, seq)) and agent_run_workspace (the repositories a run works in — zero rows for a chat with no clone, one per repository otherwise, UNIQUE (run_id, repo)). Defaults to false."
       ),
       addJSDoc(
+        optionalProp('has_machine_placement', t.tsBooleanKeyword()),
+        'Whether to add machine placement to agent_thread: a nullable machine_id (the enrolled machine the thread runs on, a plain pointer with no foreign key) and a nullable agent_mode (embedded or cli, allowed only on a thread that has a machine_id). Defaults to false.'
+      ),
+      addJSDoc(
+        optionalProp('has_participants', t.tsBooleanKeyword()),
+        "Whether to provision agent_thread_participant, the agents that take part in a thread besides its own assistant: one row per thread and agent, added and removed by the thread's owner. Requires has_agents. Defaults to false."
+      ),
+      addJSDoc(
+        optionalProp('max_handoffs', t.tsNumberKeyword()),
+        'How many times the agents in a new thread may hand a turn to each other before one must answer the user. The owner can change it per thread; 0 turns handoffs off. Read only with has_participants. Defaults to 4.'
+      ),
+      addJSDoc(
+        optionalProp('has_delegation', t.tsBooleanKeyword()),
+        'Whether agents may work across threads: provisions agent_thread_link, two threads of one owner that may message each other, and source_thread_id on agent_message, the thread a message was sent from. A lead agent delegates by writing into a linked thread and reads the result as a message written back into its own. Requires has_agents. Defaults to false.'
+      ),
+      addJSDoc(
         optionalProp(
           'resources',
           t.tsArrayType(
