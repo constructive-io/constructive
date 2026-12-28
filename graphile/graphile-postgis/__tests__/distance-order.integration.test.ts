@@ -38,6 +38,8 @@ describe('PostGIS distance ordering', () => {
     ['geom: { withinDistance: { point: $point, distance: 2 } }', 'GEOM_DISTANCE_ASC, PRIMARY_KEY_ASC', [2, 3]],
     ['geog: { near: $point }', 'GEOG_DISTANCE_DESC, PRIMARY_KEY_DESC', [1, 3, 2]],
     ['and: [{geom: { near: $point }}, {rowId: { greaterThan: 1 }}]', 'GEOM_DISTANCE_ASC, PRIMARY_KEY_DESC', [3, 2]],
+    ['and: [{geom: { near: $point }}, {geom: { withinDistance: { point: { type: "Point", coordinates: [3, 0] }, distance: 3 } }}]', 'GEOM_DISTANCE_ASC', [2, 1]],
+    ['and: [{geom: { withinDistance: { point: { type: "Point", coordinates: [3, 0] }, distance: 3 } }}, {geom: { near: $point }}]', 'GEOM_DISTANCE_ASC', [2, 1]],
   ])('executes %s ordered by %s', async (filter, orderBy, ids) => {
     const result = await connections.query(`
       query($point: GeoJSON!) {
@@ -48,6 +50,14 @@ describe('PostGIS distance ordering', () => {
     `, { point });
     expect(result.errors).toBeUndefined();
     expect(result.data).toEqual({ allPlaces: { nodes: ids.map((id) => ({ id })) } });
+  });
+
+  it.each([['ASC', [2, 1]], ['DESC', [1, 2]]])('keeps the existing column order in %s', async (direction, ids) => {
+    const result = await connections.query(`
+      { allMarkers(orderBy: GEOM_DISTANCE_${direction}) { nodes { rowId } } }
+    `);
+    expect(result.errors).toBeUndefined();
+    expect(result.data).toEqual({ allMarkers: { nodes: ids.map((rowId) => ({ rowId })) } });
   });
 
   it('pages through ties with a variable order list', async () => {
@@ -99,5 +109,13 @@ describe('PostGIS distance ordering', () => {
     `, { point: { type: 'Point', coordinates: [1, 0] } });
     expect(result.errors).toBeUndefined();
     expect(result.data).toEqual({ allPlaces: { nodes: [{ id: 2 }] } });
+  });
+
+  it.each([[2, [1]], [3, []]])('joins from a spatial domain to a spatial column (place %i)', async (id, ids) => {
+    const result = await connections.query(`
+      { allBoundaries(filter: {matchingPlaces: {some: {rowId: {equalTo: ${id}}}}}) { nodes { rowId } } }
+    `);
+    expect(result.errors).toBeUndefined();
+    expect(result.data).toEqual({ allBoundaries: { nodes: ids.map((rowId) => ({ rowId })) } });
   });
 });

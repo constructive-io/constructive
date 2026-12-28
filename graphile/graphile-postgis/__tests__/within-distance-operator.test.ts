@@ -217,9 +217,10 @@ describe('PostGIS withinDistance operator factory (createWithinDistanceOperatorF
       expect(op.resolve(sql.identifier('loc'), sql.null, point, where, {
         fieldName: 'loc', operatorName: 'near',
       })).toBe(sql.true);
-      const [[key, fragment]] = setMeta.mock.calls;
+      const [[key, reference]] = setMeta.mock.calls;
       expect(key).toBe('postgis:distanceReference:loc');
-      expect(sql.compile(fragment)).toMatchObject({
+      expect(reference.explicit).toBe(true);
+      expect(sql.compile(reference.sql)).toMatchObject({
         text: '"gis"."st_setsrid"("gis"."st_geomfromgeojson"($1::text), 3857)',
         values: [JSON.stringify(point)],
       });

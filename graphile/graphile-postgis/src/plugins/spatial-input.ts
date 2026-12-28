@@ -24,7 +24,12 @@ export function distanceReferenceKey(attributeName: string): string {
   return `postgis:distanceReference:${attributeName}`;
 }
 
-export function setDistanceReference($where: any, reference: SQL): void {
+export interface DistanceReference {
+  sql: SQL;
+  explicit: boolean;
+}
+
+export function setDistanceReference($where: any, reference: DistanceReference): void {
   const attributeName = $where?.extensions?.pgFilterAttribute?.attributeName;
   if (!attributeName) return;
 
@@ -34,6 +39,9 @@ export function setDistanceReference($where: any, reference: SQL): void {
     qb = qb.dangerouslyGetParent();
   }
   if (qb?.alias === alias && typeof qb.setMeta === 'function') {
-    qb.setMeta(distanceReferenceKey(attributeName), reference);
+    const key = distanceReferenceKey(attributeName);
+    if (reference.explicit || !qb.getMetaRaw(key)?.explicit) {
+      qb.setMeta(key, reference);
+    }
   }
 }

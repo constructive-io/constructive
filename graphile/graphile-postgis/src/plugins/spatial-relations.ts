@@ -344,6 +344,11 @@ function collectTagStrings(tagValue: unknown): string[] {
   return [];
 }
 
+function codecBaseName(codec: any): string | undefined {
+  while (codec?.domainOfCodec) codec = codec.domainOfCodec;
+  return codec?.extensions?.pg?.name;
+}
+
 /**
  * Build the full set of spatial relations from all resources.
  * Validates tags and throws (at schema build) on anything malformed.
@@ -394,11 +399,9 @@ export function collectSpatialRelations(build: any): SpatialRelationInfo[] {
         }
 
         // Validate geometry/geography codec symmetry.
-        const ownerPgExt = attribute.codec?.extensions?.pg;
         const targetAttr = target.resource.codec.attributes[target.attributeName];
-        const targetPgExt = targetAttr?.codec?.extensions?.pg;
-        const ownerBase = ownerPgExt?.name;
-        const targetBase = targetPgExt?.name;
+        const ownerBase = codecBaseName(attribute.codec);
+        const targetBase = codecBaseName(targetAttr?.codec);
         if (
           (ownerBase === 'geometry' || ownerBase === 'geography') &&
           (targetBase === 'geometry' || targetBase === 'geography') &&

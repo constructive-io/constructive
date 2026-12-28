@@ -4,8 +4,8 @@ import 'graphile-connection-filter';
 import type { PgCodec, PgCodecWithAttributes, PgSelectQueryBuilder } from '@dataplan/pg';
 import type { GraphileBuild } from 'graphile-build';
 import type { GraphileConfig } from 'graphile-config';
-import type { SQL } from 'pg-sql2';
 
+import type { DistanceReference } from './spatial-input';
 import { distanceReferenceKey } from './spatial-input';
 
 type OrderBuild = Pick<GraphileBuild.Build, 'pgGISExtensionInfo' | 'behavior' | 'inflection'>;
@@ -45,7 +45,7 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
   name: 'PostgisDistanceOrderPlugin',
   version: '1.0.0',
   description: 'Adds indexable PostGIS distance ordering to geometry and geography columns.',
-  after: ['PostgisExtensionDetectionPlugin', 'ConnectionFilterArgPlugin', 'UnifiedSearchPlugin'],
+  after: ['PostgisExtensionDetectionPlugin', 'ConnectionFilterArgPlugin', 'UnifiedSearchPlugin', 'PgOrderAllAttributesPlugin'],
   schema: {
     hooks: {
       GraphQLEnumType_values(values, build, { scope }) {
@@ -54,6 +54,7 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
         const filterArgName = build.options.connectionFilterArgumentName ?? 'where';
         for (const order of distanceOrders(build, scope.pgCodec)) {
           const { name, attributeName, fieldName, direction, schemaName } = order;
+          if (Object.hasOwn(values, name)) continue;
           const referenceKey = distanceReferenceKey(attributeName);
           const column = sql.identifier(attributeName);
           const schema = sql.identifier(schemaName);
@@ -61,10 +62,10 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
           const apply = EXPORTABLE(
             (sql, column, schema, referenceKey, direction, codec, GraphQLError, message) =>
               (qb: PgSelectQueryBuilder) => {
-                const reference = qb.getMetaRaw(referenceKey) as SQL | undefined;
+                const reference = qb.getMetaRaw(referenceKey) as DistanceReference | undefined;
                 if (!reference) throw new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
                 qb.orderBy({
-                  fragment: sql`${qb.alias}.${column} OPERATOR(${schema}.<->) ${reference}`,
+                  fragment: sql`${qb.alias}.${column} OPERATOR(${schema}.<->) ${reference.sql}`,
                   codec,
                   direction,
                 });
@@ -74,7 +75,7 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
           values = build.extend(values, {
             [name]: {
               description: `Order by distance from the reference geometry supplied for ${fieldName}.`,
-              extensions: { grafast: { apply } },
+              extensions: { grafast: { apply }, postgisDistanceField: fieldName },
             },
           }, 'Adding PostGIS distance order');
         }
@@ -84,17 +85,17 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
       GraphQLObjectType_fields_field(field, build, { scope }) {
         const { isPgFieldConnection, isPgFieldSimpleCollection, pgFieldResource } = scope;
         if ((!isPgFieldConnection && !isPgFieldSimpleCollection) || !field.plan) return field;
-        const orders = new Map(distanceOrders(build, pgFieldResource?.codec).map((order) => [order.name, order.fieldName]));
-        if (orders.size === 0) return field;
+        if (distanceOrders(build, pgFieldResource?.codec).length === 0) return field;
         const { plan } = field;
-        const { graphql: { GraphQLError }, grafast: { constant, lambda } } = build;
+        const { graphql: { GraphQLError, getNamedType, isEnumType }, grafast: { constant, lambda } } = build;
         const filterArgName = build.options.connectionFilterArgumentName ?? 'where';
         return {
           ...field,
           plan($parent, fieldArgs, info) {
             const $result = plan($parent, fieldArgs, info);
             const args = info?.field?.args ?? [];
-            if (!args.some(({ name }) => name === 'orderBy') || !$result) return $result;
+            const orderType = getNamedType(args.find(({ name }) => name === 'orderBy')?.type);
+            if (!isEnumType(orderType) || !$result) return $result;
             const $select = isPgFieldConnection ? ($result as any).getSubplan() : $result;
             const $filter = args.some(({ name }) => name === filterArgName)
               ? fieldArgs.getRaw(filterArgName)
@@ -103,8 +104,8 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
               [fieldArgs.getRaw('orderBy'), $filter],
               ([orderBy, filter]: readonly [unknown, unknown]): undefined => {
                 for (const value of Array.isArray(orderBy) ? orderBy : [orderBy]) {
-                  const fieldName = orders.get(String(value));
-                  if (fieldName && !hasReference(filter, fieldName)) {
+                  const fieldName = orderType.getValue(String(value))?.extensions.postgisDistanceField;
+                  if (typeof fieldName === 'string' && !hasReference(filter, fieldName)) {
                     throw new GraphQLError(
                       `Cannot order by ${value}: add ${filterArgName}.${fieldName}.near or ${filterArgName}.${fieldName}.withinDistance.`,
                       { extensions: { code: 'BAD_USER_INPUT' } }
@@ -123,15 +124,17 @@ export const PostgisDistanceOrderPlugin: GraphileConfig.Plugin = {
         const { argName, isPgFieldConnection, isPgFieldSimpleCollection, pgFieldResource } = scope;
         const { applyPlan } = arg;
         if (argName !== 'orderBy' || !applyPlan || (!isPgFieldConnection && !isPgFieldSimpleCollection)) return arg;
-        const orders = new Set(distanceOrders(build, pgFieldResource?.codec).map(({ name }) => name));
-        if (orders.size === 0) return arg;
+        if (distanceOrders(build, pgFieldResource?.codec).length === 0) return arg;
         const { applyInput, ConstantStep, lambda } = build.grafast;
+        const { getNamedType, isEnumType } = build.graphql;
         return {
           ...arg,
           applyPlan($parent, $result, input, info) {
             const $orderBy = input.getRaw();
+            const orderType = getNamedType(info.arg.type);
+            if (!isEnumType(orderType)) return applyPlan($parent, $result, input, info);
             if ($orderBy instanceof ConstantStep &&
-              ![$orderBy.data].flat().some((value) => orders.has(value))) {
+              ![$orderBy.data].flat().some((value) => orderType.getValue(value)?.extensions.postgisDistanceField)) {
               return applyPlan($parent, $result, input, info);
             }
             const $select = isPgFieldConnection ? ($result as any).getSubplan() : $result;

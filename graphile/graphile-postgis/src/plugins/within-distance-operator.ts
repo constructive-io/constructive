@@ -149,7 +149,7 @@ export function createWithinDistanceOperatorFactory(): ConnectionFilterOperatorF
                 distance: number;
               };
               const geomSql = spatialInputSql(schemaName, baseType, point, $where);
-              setDistanceReference($where, geomSql);
+              setDistanceReference($where, { sql: geomSql, explicit: false });
               return sql.fragment`${sqlDWithinFn}(${sqlIdentifier}, ${geomSql}, ${sql.value(distance)})`;
             }
           } satisfies ConnectionFilterOperatorSpec,
@@ -161,7 +161,10 @@ export function createWithinDistanceOperatorFactory(): ConnectionFilterOperatorF
             description: 'Sets the reference geometry for distance ordering without filtering rows.',
             resolveSqlValue: () => sql.null,
             resolve(_identifier, _value, point, $where) {
-              setDistanceReference($where, spatialInputSql(schemaName, baseType, point, $where));
+              setDistanceReference($where, {
+                sql: spatialInputSql(schemaName, baseType, point, $where),
+                explicit: true,
+              });
               return sql.true;
             },
           },
