@@ -49,7 +49,6 @@ function App() {
 | `useDeleteNamespaceMutation` | Mutation | Logical namespace containers for grouping secrets, config, functions, and other resources |
 | `useNamespaceEventsQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useNamespaceEventQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
-| `useCreateNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useUpdateNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useDeleteNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `usePlatformInfraCommitsQuery` | Query | Commit history — each commit snapshots a tree root for a store |
@@ -80,9 +79,14 @@ function App() {
 | `useDeletePlatformNamespaceMutation` | Mutation | Logical namespace containers for grouping secrets, config, functions, and other resources |
 | `usePlatformNamespaceEventsQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `usePlatformNamespaceEventQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
-| `useCreatePlatformNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useUpdatePlatformNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useDeletePlatformNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `usePlatformInfraInitEmptyRepoMutation` | Mutation | platformInfraInitEmptyRepo |
 | `usePlatformInfraInsertNodeAtPathMutation` | Mutation | platformInfraInsertNodeAtPath |
 | `usePlatformInfraInsertNodesAtPathsMutation` | Mutation | platformInfraInsertNodesAtPaths |
@@ -158,7 +162,7 @@ const { data: item } = useNamespaceQuery({
 const { mutate: create } = useCreateNamespaceMutation({
   selection: { fields: { id: true } },
 });
-create({ annotations: '<JSON>', clusterId: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' });
+create({ annotations: '<JSON>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', labels: '<JSON>', name: '<String>' });
 ```
 
 ### NamespaceEvent
@@ -175,11 +179,6 @@ const { data: item } = useNamespaceEventQuery({
   selection: { fields: { actorId: true, createdAt: true, databaseId: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } },
 });
 
-// Create a namespaceEvent
-const { mutate: create } = useCreateNamespaceEventMutation({
-  selection: { fields: { id: true } },
-});
-create({ actorId: '<UUID>', databaseId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' });
 ```
 
 ### PlatformInfraCommit
@@ -294,7 +293,7 @@ const { data: item } = usePlatformNamespaceQuery({
 const { mutate: create } = useCreatePlatformNamespaceMutation({
   selection: { fields: { id: true } },
 });
-create({ annotations: '<JSON>', clusterId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' });
+create({ annotations: '<JSON>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', name: '<String>' });
 ```
 
 ### PlatformNamespaceEvent
@@ -311,14 +310,38 @@ const { data: item } = usePlatformNamespaceEventQuery({
   selection: { fields: { actorId: true, createdAt: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } },
 });
 
-// Create a platformNamespaceEvent
-const { mutate: create } = useCreatePlatformNamespaceEventMutation({
-  selection: { fields: { id: true } },
-});
-create({ actorId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' });
 ```
 
 ## Custom Operation Hooks
+
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `usePlatformInfraInitEmptyRepoMutation`
 

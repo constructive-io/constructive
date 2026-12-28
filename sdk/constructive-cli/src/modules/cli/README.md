@@ -105,6 +105,7 @@ csdk auth set-token <your-token>
 | `site-surface-module` | siteSurfaceModule CRUD operations |
 | `storage-log-module` | storageLogModule CRUD operations |
 | `storage-module` | storageModule CRUD operations |
+| `table-node-provision` | tableNodeProvision CRUD operations |
 | `transfer-log-module` | transferLogModule CRUD operations |
 | `user-auth-module` | userAuthModule CRUD operations |
 | `user-credentials-module` | userCredentialsModule CRUD operations |
@@ -115,6 +116,13 @@ csdk auth set-token <your-token>
 | `webauthn-auth-module` | webauthnAuthModule CRUD operations |
 | `webauthn-credentials-module` | webauthnCredentialsModule CRUD operations |
 | `webhook-module` | webhookModule CRUD operations |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `export-blueprint` | exportBlueprint |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `construct-blueprint` | Requests a build of a blueprint: snapshots its definition into a pending blueprint_construction row, enqueues the blueprint:construct job that runs metaschema_private.construct_blueprint_run on it, and returns the construction id immediately. Poll the row: pending -> constructing -> constructed (table_map populated) or failed (error holds the coded error). schema_id is the default schema for tables without an explicit schema_name. |
 | `copy-template-to-blueprint` | Creates a new blueprint by copying a template definition. Checks visibility: owners can always copy their own templates, others require public visibility. Increments the template copy_count. Returns the new blueprint ID. |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
@@ -194,18 +202,23 @@ CRUD operations for AgentModule records.
 | `eventTableName` | String |
 | `hasAgents` | Boolean |
 | `hasAttachments` | Boolean |
+| `hasDelegation` | Boolean |
 | `hasMachinePlacement` | Boolean |
 | `hasParticipants` | Boolean |
 | `hasPlans` | Boolean |
 | `hasRepositoryResources` | Boolean |
+| `hasResourceFiles` | Boolean |
 | `hasResources` | Boolean |
 | `hasRuns` | Boolean |
+| `hasThreadStatus` | Boolean |
 | `id` | UUID |
 | `maxHandoffs` | Int |
 | `messageTableId` | UUID |
 | `messageTableName` | String |
 | `participantTableId` | UUID |
 | `participantTableName` | String |
+| `personaResourceTableId` | UUID |
+| `personaResourceTableName` | String |
 | `personaTableId` | UUID |
 | `personaTableName` | String |
 | `planTableId` | UUID |
@@ -219,6 +232,8 @@ CRUD operations for AgentModule records.
 | `promptsTableName` | String |
 | `provisions` | JSON |
 | `publicSchemaName` | String |
+| `resourceFileTableId` | UUID |
+| `resourceFileTableName` | String |
 | `resourceRepositoryTableId` | UUID |
 | `resourceRepositoryTableName` | String |
 | `resourceTableId` | UUID |
@@ -231,13 +246,18 @@ CRUD operations for AgentModule records.
 | `settleRunCostFunctionName` | String |
 | `taskTableId` | UUID |
 | `taskTableName` | String |
+| `threadLinkTableId` | UUID |
+| `threadLinkTableName` | String |
+| `threadReadTableId` | UUID |
+| `threadReadTableName` | String |
+| `threadStatus` | JSON |
 | `threadTableId` | UUID |
 | `threadTableName` | String |
 | `workspaceTableId` | UUID |
 | `workspaceTableName` | String |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasMachinePlacement`, `hasParticipants`, `hasPlans`, `hasRepositoryResources`, `hasResources`, `hasRuns`, `maxHandoffs`, `messageTableId`, `messageTableName`, `participantTableId`, `participantTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
+**Optional create fields (backend defaults):** `agentTableId`, `agentTableName`, `apiName`, `defaultCapabilities`, `defaultVisibility`, `entityField`, `entityTableId`, `eventTableId`, `eventTableName`, `hasAgents`, `hasAttachments`, `hasDelegation`, `hasMachinePlacement`, `hasParticipants`, `hasPlans`, `hasRepositoryResources`, `hasResourceFiles`, `hasResources`, `hasRuns`, `hasThreadStatus`, `maxHandoffs`, `messageTableId`, `messageTableName`, `participantTableId`, `participantTableName`, `personaResourceTableId`, `personaResourceTableName`, `personaTableId`, `personaTableName`, `planTableId`, `planTableName`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `promptsTableId`, `promptsTableName`, `provisions`, `publicSchemaName`, `resourceFileTableId`, `resourceFileTableName`, `resourceRepositoryTableId`, `resourceRepositoryTableName`, `resourceTableId`, `resourceTableName`, `resources`, `runTableId`, `runTableName`, `schemaId`, `settleRunCostFunctionName`, `taskTableId`, `taskTableName`, `threadLinkTableId`, `threadLinkTableName`, `threadReadTableId`, `threadReadTableName`, `threadStatus`, `threadTableId`, `threadTableName`, `workspaceTableId`, `workspaceTableName`
 
 ### `api-surface-module`
 
@@ -1778,6 +1798,8 @@ CRUD operations for HierarchyModule records.
 | `entityTableId` | UUID |
 | `getManagersFunction` | String |
 | `getSubordinatesFunction` | String |
+| `hierarchySprtTableId` | UUID |
+| `hierarchySprtTableName` | String |
 | `id` | UUID |
 | `isManagerOfFunction` | String |
 | `prefix` | String |
@@ -1786,10 +1808,11 @@ CRUD operations for HierarchyModule records.
 | `rebuildHierarchyFunction` | String |
 | `schemaId` | UUID |
 | `scope` | String |
+| `sprtTableName` | String |
 | `usersTableId` | UUID |
 
 **Required create fields:** `databaseId`, `entityTableId`, `scope`, `usersTableId`
-**Optional create fields (backend defaults):** `chartEdgeGrantsTableId`, `chartEdgeGrantsTableName`, `chartEdgesTableId`, `chartEdgesTableName`, `defaultCapabilities`, `entityField`, `getManagersFunction`, `getSubordinatesFunction`, `isManagerOfFunction`, `prefix`, `privateSchemaId`, `privateSchemaName`, `rebuildHierarchyFunction`, `schemaId`
+**Optional create fields (backend defaults):** `chartEdgeGrantsTableId`, `chartEdgeGrantsTableName`, `chartEdgesTableId`, `chartEdgesTableName`, `defaultCapabilities`, `entityField`, `getManagersFunction`, `getSubordinatesFunction`, `hierarchySprtTableId`, `hierarchySprtTableName`, `isManagerOfFunction`, `prefix`, `privateSchemaId`, `privateSchemaName`, `rebuildHierarchyFunction`, `schemaId`, `sprtTableName`
 
 ### `i-18-n-module`
 
@@ -2394,9 +2417,10 @@ CRUD operations for MembershipsModule records.
 | `publicSchemaName` | String |
 | `schemaId` | UUID |
 | `scope` | String |
+| `sprtTableId` | UUID |
 
 **Required create fields:** `databaseId`, `scope`
-**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`
+**Optional create fields (backend defaults):** `activeAppMembershipFunction`, `actorMaskCheck`, `actorPermCheck`, `actorTableId`, `adminGrantsTableId`, `adminGrantsTableName`, `apiName`, `appMembershipAutoApprovesFunction`, `capabilitiesTableId`, `capabilityDefaultCapabilitiesTableId`, `capabilityDefaultGrantsTableId`, `defaultCapabilitiesTableId`, `defaultLimitsTableId`, `entityField`, `entityIdsByMask`, `entityIdsByPerm`, `entityIdsFunction`, `entityTableId`, `entityTableOwnerId`, `getOrgFn`, `grantsTableId`, `grantsTableName`, `limitsTableId`, `memberProfilesTableId`, `membersTableId`, `membersTableName`, `membershipDefaultsTableId`, `membershipDefaultsTableName`, `membershipSettingsTableId`, `membershipSettingsTableName`, `membershipsTableId`, `membershipsTableName`, `ownerGrantsTableId`, `ownerGrantsTableName`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `publicSchemaName`, `schemaId`, `sprtTableId`
 
 ### `merkle-store-module`
 
@@ -2979,6 +3003,7 @@ CRUD operations for RelationProvision records.
 | `outTargetFieldId` | UUID |
 | `policies` | JSON |
 | `relationType` | String |
+| `scopeFields` | String |
 | `sourceFieldName` | String |
 | `sourceTableId` | UUID |
 | `targetFieldName` | String |
@@ -2986,7 +3011,7 @@ CRUD operations for RelationProvision records.
 | `useCompositeKey` | Boolean |
 
 **Required create fields:** `databaseId`, `relationType`, `sourceTableId`, `targetTableId`
-**Optional create fields (backend defaults):** `apiRequired`, `createIndex`, `deleteAction`, `exposeInApi`, `fieldName`, `grants`, `isRequired`, `junctionSchemaId`, `junctionTableId`, `junctionTableName`, `nodes`, `outFieldId`, `outJunctionTableId`, `outSourceFieldId`, `outTargetFieldId`, `policies`, `sourceFieldName`, `targetFieldName`, `useCompositeKey`
+**Optional create fields (backend defaults):** `apiRequired`, `createIndex`, `deleteAction`, `exposeInApi`, `fieldName`, `grants`, `isRequired`, `junctionSchemaId`, `junctionTableId`, `junctionTableName`, `nodes`, `outFieldId`, `outJunctionTableId`, `outSourceFieldId`, `outTargetFieldId`, `policies`, `scopeFields`, `sourceFieldName`, `targetFieldName`, `useCompositeKey`
 
 ### `repository-module`
 
@@ -3474,6 +3499,33 @@ CRUD operations for StorageModule records.
 **Required create fields:** `databaseId`, `scope`
 **Optional create fields (backend defaults):** `allowedOrigins`, `apiName`, `bucketsTableId`, `bucketsTableName`, `cacheTtlSeconds`, `catalogModuleId`, `confirmUploadDelay`, `defaultCapabilities`, `defaultMaxFileSize`, `downloadUrlExpirySeconds`, `endpoint`, `entityField`, `entityTableId`, `fileEventsTableId`, `filesTableId`, `filesTableName`, `hasAuditLog`, `hasContentHash`, `hasCustomKeys`, `hasPathShares`, `hasVersioning`, `key`, `maxBulkFiles`, `maxBulkTotalSize`, `maxFilenameLength`, `pathSharesTableId`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `provider`, `provisions`, `publicSchemaName`, `publicUrlPrefix`, `region`, `restrictReads`, `schemaId`, `uploadUrlExpirySeconds`
 
+### `table-node-provision`
+
+CRUD operations for TableNodeProvision records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all tableNodeProvision records |
+| `find-first` | Find first matching tableNodeProvision record |
+| `get` | Get a tableNodeProvision by id |
+| `update` | Update an existing tableNodeProvision |
+| `delete` | Delete a tableNodeProvision |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `createdAt` | Datetime |
+| `data` | JSON |
+| `databaseId` | UUID |
+| `id` | UUID |
+| `nodeType` | String |
+| `outFields` | UUID |
+| `position` | Int |
+| `tableId` | UUID |
+
+**Required create fields:** `data`, `databaseId`, `nodeType`, `outFields`, `position`, `tableId`
+
 ### `transfer-log-module`
 
 CRUD operations for TransferLogModule records.
@@ -3820,6 +3872,47 @@ CRUD operations for WebhookModule records.
 **Optional create fields (backend defaults):** `apiName`, `defaultCapabilities`, `entityField`, `entityTableId`, `functionInvocationModuleId`, `functionModuleId`, `infraSecretsModuleId`, `namespaceModuleId`, `policies`, `prefix`, `privateApiName`, `privateSchemaId`, `privateSchemaName`, `provisions`, `publicSchemaName`, `schemaId`, `webhookEndpointsTableId`, `webhookEndpointsTableName`, `webhookEventsTableId`, `webhookEventsTableName`
 
 ## Custom Operations
+
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `export-blueprint`
+
+exportBlueprint
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--databaseId` | UUID |
+  | `--includeModules` | Boolean |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `construct-blueprint`
 

@@ -7,7 +7,7 @@ React Query mutation hook for checkPassword
 ## Usage
 
 ```typescript
-const { mutate } = useCheckPasswordMutation(); mutate({ input: { password: '<String>' } });
+const { mutate } = useCheckPasswordMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { password: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCheckPasswordMutation(); mutate({ input: { password: '<Str
 ### Use useCheckPasswordMutation
 
 ```typescript
-const { mutate, isLoading } = useCheckPasswordMutation();
+const { mutate, isPending } = useCheckPasswordMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { password: '<String>' } });
 ```

@@ -1,6 +1,6 @@
 ---
 name: orm-modules
-description: ORM client for the modules API — provides typed CRUD operations for 89 tables and 3 custom operations
+description: ORM client for the modules API — provides typed CRUD operations for 90 tables and 6 custom operations
 ---
 
 # orm-modules
@@ -9,7 +9,7 @@ description: ORM client for the modules API — provides typed CRUD operations f
 
 Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
-ORM client for the modules API — provides typed CRUD operations for 89 tables and 3 custom operations
+ORM client for the modules API — provides typed CRUD operations for 90 tables and 6 custom operations
 
 ## Usage
 
@@ -118,6 +118,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [site-surface-module](references/site-surface-module.md)
 - [storage-log-module](references/storage-log-module.md)
 - [storage-module](references/storage-module.md)
+- [table-node-provision](references/table-node-provision.md)
 - [transfer-log-module](references/transfer-log-module.md)
 - [user-auth-module](references/user-auth-module.md)
 - [user-credentials-module](references/user-credentials-module.md)
@@ -128,6 +129,9 @@ See the `references/` directory for detailed per-entity API documentation:
 - [webauthn-auth-module](references/webauthn-auth-module.md)
 - [webauthn-credentials-module](references/webauthn-credentials-module.md)
 - [webhook-module](references/webhook-module.md)
+- [embed-text](references/embed-text.md)
+- [export-blueprint](references/export-blueprint.md)
+- [rag-query](references/rag-query.md)
 - [construct-blueprint](references/construct-blueprint.md)
 - [copy-template-to-blueprint](references/copy-template-to-blueprint.md)
 - [provision-bucket](references/provision-bucket.md)

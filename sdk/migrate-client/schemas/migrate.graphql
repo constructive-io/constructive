@@ -178,6 +178,15 @@ input DatetimeFilter {
   notIn: [Datetime!]
 }
 
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
+}
+
 """
 A filter to be used against Int fields. All fields are combined with a logical ‘and.’
 """
@@ -847,6 +856,35 @@ type Query {
     where: AstMigrationFilter
   ): AstMigrationConnection
 
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
+
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+
   """Reads and enables pagination through a set of `SqlAction`."""
   sqlActions(
     """Read all values in the set after (below) this cursor."""
@@ -875,6 +913,38 @@ type Query {
     """
     where: SqlActionFilter
   ): SqlActionConnection
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 type SqlAction {

@@ -7,7 +7,7 @@ React Query mutation hook for signUpSms
 ## Usage
 
 ```typescript
-const { mutate } = useSignUpSmsMutation(); mutate({ input: '<SignUpSmsInput>' });
+const { mutate } = useSignUpSmsMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<SignUpSmsInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSignUpSmsMutation(); mutate({ input: '<SignUpSmsInput>' })
 ### Use useSignUpSmsMutation
 
 ```typescript
-const { mutate, isLoading } = useSignUpSmsMutation();
+const { mutate, isPending } = useSignUpSmsMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<SignUpSmsInput>' });
 ```

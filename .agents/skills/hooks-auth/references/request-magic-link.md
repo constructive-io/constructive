@@ -7,7 +7,7 @@ React Query mutation hook for requestMagicLink
 ## Usage
 
 ```typescript
-const { mutate } = useRequestMagicLinkMutation(); mutate({ input: { codeChallenge: '<String>', email: '<String>', nativeRedirectUri: '<String>', next: '<String>' } });
+const { mutate } = useRequestMagicLinkMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { codeChallenge: '<String>', email: '<String>', nativeRedirectUri: '<String>', next: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRequestMagicLinkMutation(); mutate({ input: { codeChalleng
 ### Use useRequestMagicLinkMutation
 
 ```typescript
-const { mutate, isLoading } = useRequestMagicLinkMutation();
+const { mutate, isPending } = useRequestMagicLinkMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { codeChallenge: '<String>', email: '<String>', nativeRedirectUri: '<String>', next: '<String>' } });
 ```

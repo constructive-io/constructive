@@ -7,7 +7,7 @@ React Query mutation hook for sendStepUpCode
 ## Usage
 
 ```typescript
-const { mutate } = useSendStepUpCodeMutation(); mutate({ input: { method: '<String>' } });
+const { mutate } = useSendStepUpCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { method: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSendStepUpCodeMutation(); mutate({ input: { method: '<Stri
 ### Use useSendStepUpCodeMutation
 
 ```typescript
-const { mutate, isLoading } = useSendStepUpCodeMutation();
+const { mutate, isPending } = useSendStepUpCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { method: '<String>' } });
 ```

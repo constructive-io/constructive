@@ -7,7 +7,7 @@ Reads and enables pagination through a set of `OrgCapability`.
 ## Usage
 
 ```typescript
-useOrgCapabilitiesGetByMaskQuery({ after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' })
+useOrgCapabilitiesGetByMaskQuery({ variables: { after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useOrgCapabilitiesGetByMaskQuery({ after: '<Cursor>', first: '<Int>', mask: '<Bi
 ### Use useOrgCapabilitiesGetByMaskQuery
 
 ```typescript
-const { data, isLoading } = useOrgCapabilitiesGetByMaskQuery({ after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' });
+const { data, isLoading } = useOrgCapabilitiesGetByMaskQuery({ variables: { after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for addEdge
 ## Usage
 
 ```typescript
-const { mutate } = useAddEdgeMutation(); mutate({ input: '<AddEdgeInput>' });
+const { mutate } = useAddEdgeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<AddEdgeInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAddEdgeMutation(); mutate({ input: '<AddEdgeInput>' });
 ### Use useAddEdgeMutation
 
 ```typescript
-const { mutate, isLoading } = useAddEdgeMutation();
+const { mutate, isPending } = useAddEdgeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<AddEdgeInput>' });
 ```

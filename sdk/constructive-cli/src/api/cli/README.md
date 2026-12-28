@@ -136,6 +136,7 @@ assembles context, and calls the chat LLM to generate an answer.
 Requires both an embedding provider and a chat provider to be configured. |
 | `sites-deep-link-url` | sitesDeepLinkUrl |
 | `sites-site-origin` | sitesSiteOrigin |
+| `sites-site-origin-for-database` | sitesSiteOriginForDatabase |
 | `verify-site-preview-token` | verifySitePreviewToken |
 | `accept-database-transfer` | acceptDatabaseTransfer |
 | `apply-rls` | applyRls |
@@ -249,7 +250,7 @@ CRUD operations for Api records.
 | `isPublished` | Boolean |
 | `name` | String |
 | `roleName` | String |
-| `serviceHostname` | String |
+| `serviceUrl` | String |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `databaseId`, `name`
@@ -1041,6 +1042,7 @@ CRUD operations for Field records.
 | `id` | UUID |
 | `identityGeneration` | String |
 | `identityOptions` | JSON |
+| `immutable` | String |
 | `isRequired` | Boolean |
 | `label` | String |
 | `max` | Float |
@@ -1054,7 +1056,7 @@ CRUD operations for Field records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`, `tableId`, `type`
-**Optional create fields (backend defaults):** `apiRequired`, `category`, `chk`, `chkExpr`, `databaseId`, `defaultValue`, `description`, `fieldOrder`, `generationExpression`, `generationType`, `identityGeneration`, `identityOptions`, `isRequired`, `label`, `max`, `min`, `regexp`, `smartTags`, `tags`
+**Optional create fields (backend defaults):** `apiRequired`, `category`, `chk`, `chkExpr`, `databaseId`, `defaultValue`, `description`, `fieldOrder`, `generationExpression`, `generationType`, `identityGeneration`, `identityOptions`, `immutable`, `isRequired`, `label`, `max`, `min`, `regexp`, `smartTags`, `tags`
 
 ### `foreign-key-constraint-behavior`
 
@@ -1462,7 +1464,7 @@ CRUD operations for PlatformApi records.
 | `isPublished` | Boolean |
 | `name` | String |
 | `roleName` | String |
-| `serviceHostname` | String |
+| `serviceUrl` | String |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`
@@ -3389,6 +3391,18 @@ sitesSiteOrigin
 
   | Argument | Type |
   |----------|------|
+  | `--targetSiteId` | UUID |
+
+### `sites-site-origin-for-database`
+
+sitesSiteOriginForDatabase
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--targetDatabaseId` | UUID |
   | `--targetSiteId` | UUID |
 
 ### `verify-site-preview-token`

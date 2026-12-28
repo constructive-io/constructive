@@ -7,7 +7,7 @@ CRUD operations for PlatformAgentResourceChunk records via csdk CLI
 **pgvector embedding fields:** `embedding`
 High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
-**Unified Search API fields:** `searchScore`
+**Unified Search API fields:** `bodyTrgmSimilarity`, `langCodeTrgmSimilarity`, `search`, `searchScore`, `searchTsvRank`
 Fields provided by the Unified Search plugin. Includes full-text search (tsvector/BM25), trigram similarity scores, and the combined searchScore. Computed fields are read-only and cannot be set in create/update operations.
 
 ## Usage
@@ -83,6 +83,30 @@ EMBEDDER_PROVIDER=ollama csdk platform-agent-resource-chunk list --where.embeddi
 # --auto-embed on create/update converts text strings in vector fields to embeddings before saving
 EMBEDDER_PROVIDER=ollama csdk platform-agent-resource-chunk create --embedding "text to embed" --auto-embed
 EMBEDDER_PROVIDER=ollama csdk platform-agent-resource-chunk update --embedding "new text to embed" --auto-embed
+```
+
+### Fuzzy search via trigram similarity (`trgmBody`)
+
+```bash
+csdk platform-agent-resource-chunk list --where.trgmBody.value "approximate query" --where.trgmBody.threshold 0.3 --select body,bodyTrgmSimilarity
+```
+
+### Fuzzy search via trigram similarity (`trgmLangCode`)
+
+```bash
+csdk platform-agent-resource-chunk list --where.trgmLangCode.value "approximate query" --where.trgmLangCode.threshold 0.3 --select body,langCodeTrgmSimilarity
+```
+
+### Full-text search via tsvector (`search`)
+
+```bash
+csdk platform-agent-resource-chunk list --where.search "search query" --select body,searchTsvRank
+```
+
+### Composite search (unifiedSearch dispatches to all text adapters)
+
+```bash
+csdk platform-agent-resource-chunk list --where.unifiedSearch "search query" --select body,bodyTrgmSimilarity,langCodeTrgmSimilarity,searchTsvRank,searchScore
 ```
 
 ### Search with pagination and field projection

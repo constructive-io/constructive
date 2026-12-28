@@ -7,7 +7,7 @@ React Query query hook for appCapabilitiesGetMaskByNames
 ## Usage
 
 ```typescript
-useAppCapabilitiesGetMaskByNamesQuery({ names: '<String>' })
+useAppCapabilitiesGetMaskByNamesQuery({ variables: { names: '<String>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useAppCapabilitiesGetMaskByNamesQuery({ names: '<String>' })
 ### Use useAppCapabilitiesGetMaskByNamesQuery
 
 ```typescript
-const { data, isLoading } = useAppCapabilitiesGetMaskByNamesQuery({ names: '<String>' });
+const { data, isLoading } = useAppCapabilitiesGetMaskByNamesQuery({ variables: { names: '<String>' } });
 ```

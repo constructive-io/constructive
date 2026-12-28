@@ -445,29 +445,33 @@ CRUD operations for BillingBalance records.
 
 | Field | Type | Editable |
 |-------|------|----------|
+| `allowOverflow` | Boolean | Yes |
 | `currentUsage` | BigFloat | Yes |
 | `effectiveLimit` | BigFloat | Yes |
 | `entityId` | UUID | Yes |
 | `id` | UUID | No |
 | `meterSlug` | String | Yes |
+| `monthlySpendLimit` | BigFloat | Yes |
+| `monthlySpendUsed` | BigFloat | Yes |
 | `nextExpiresAt` | Datetime | Yes |
 | `periodCredits` | BigFloat | Yes |
 | `periodStart` | Datetime | Yes |
 | `planLimit` | BigFloat | Yes |
 | `purchasedCredits` | BigFloat | Yes |
 | `rolloverCredits` | BigFloat | Yes |
+| `spendPeriodStart` | Datetime | Yes |
 
 **Operations:**
 
 ```typescript
 // List all billingBalance records
-const items = await db.billingBalance.findMany({ select: { currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true } }).execute();
+const items = await db.billingBalance.findMany({ select: { allowOverflow: true, currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, monthlySpendLimit: true, monthlySpendUsed: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true, spendPeriodStart: true } }).execute();
 
 // Get one by id
-const item = await db.billingBalance.findOne({ id: '<UUID>', select: { currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true } }).execute();
+const item = await db.billingBalance.findOne({ id: '<UUID>', select: { allowOverflow: true, currentUsage: true, effectiveLimit: true, entityId: true, id: true, meterSlug: true, monthlySpendLimit: true, monthlySpendUsed: true, nextExpiresAt: true, periodCredits: true, periodStart: true, planLimit: true, purchasedCredits: true, rolloverCredits: true, spendPeriodStart: true } }).execute();
 
 // Update
-const updated = await db.billingBalance.update({ where: { id: '<UUID>' }, data: { currentUsage: '<BigFloat>' }, select: { id: true } }).execute();
+const updated = await db.billingBalance.update({ where: { id: '<UUID>' }, data: { allowOverflow: '<Boolean>' }, select: { id: true } }).execute();
 
 // Delete
 const deleted = await db.billingBalance.delete({ where: { id: '<UUID>' } }).execute();
@@ -2808,6 +2812,43 @@ captureOrgLimitDefaults
 const result = await db.query.captureOrgLimitDefaults().execute();
 ```
 
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
+
 ### `db.mutation.grantBillingCredits`
 
 grantBillingCredits
@@ -2931,4 +2972,19 @@ seedPlan
 
 ```typescript
 const result = await db.mutation.seedPlan({ input: { planConfig: '<JSON>', planName: '<String>' } }).execute();
+```
+
+### `db.mutation.setBillingOverflow`
+
+setBillingOverflow
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SetBillingOverflowInput (required) |
+
+```typescript
+const result = await db.mutation.setBillingOverflow({ input: { allowOverflow: '<Boolean>', entityId: '<UUID>', monthlySpendLimit: '<BigFloat>' } }).execute();
 ```

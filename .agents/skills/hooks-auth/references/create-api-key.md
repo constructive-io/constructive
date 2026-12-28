@@ -7,7 +7,7 @@ Mint an API key for the current user; the plaintext key is returned once. access
 ## Usage
 
 ```typescript
-const { mutate } = useCreateApiKeyMutation(); mutate({ input: { accessLevel: '<String>', expiresIn: '<IntervalInput>', keyName: '<String>', mfaLevel: '<String>', principalId: '<UUID>' } });
+const { mutate } = useCreateApiKeyMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { accessLevel: '<String>', expiresIn: '<IntervalInput>', keyName: '<String>', mfaLevel: '<String>', principalId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreateApiKeyMutation(); mutate({ input: { accessLevel: '<S
 ### Use useCreateApiKeyMutation
 
 ```typescript
-const { mutate, isLoading } = useCreateApiKeyMutation();
+const { mutate, isPending } = useCreateApiKeyMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { accessLevel: '<String>', expiresIn: '<IntervalInput>', keyName: '<String>', mfaLevel: '<String>', principalId: '<UUID>' } });
 ```

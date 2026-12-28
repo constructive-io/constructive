@@ -7,7 +7,7 @@ React Query query hook for orgCapabilitiesGetMask
 ## Usage
 
 ```typescript
-useOrgCapabilitiesGetMaskQuery({ ids: '<UUID>' })
+useOrgCapabilitiesGetMaskQuery({ variables: { ids: '<UUID>' } })
 ```
 
 ## Examples
@@ -15,5 +15,5 @@ useOrgCapabilitiesGetMaskQuery({ ids: '<UUID>' })
 ### Use useOrgCapabilitiesGetMaskQuery
 
 ```typescript
-const { data, isLoading } = useOrgCapabilitiesGetMaskQuery({ ids: '<UUID>' });
+const { data, isLoading } = useOrgCapabilitiesGetMaskQuery({ variables: { ids: '<UUID>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for verifyEmailHandoff
 ## Usage
 
 ```typescript
-const { mutate } = useVerifyEmailHandoffMutation(); mutate({ input: { emailId: '<UUID>', password: '<String>', token: '<String>' } });
+const { mutate } = useVerifyEmailHandoffMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { emailId: '<UUID>', password: '<String>', token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useVerifyEmailHandoffMutation(); mutate({ input: { emailId: '
 ### Use useVerifyEmailHandoffMutation
 
 ```typescript
-const { mutate, isLoading } = useVerifyEmailHandoffMutation();
+const { mutate, isPending } = useVerifyEmailHandoffMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { emailId: '<UUID>', password: '<String>', token: '<String>' } });
 ```

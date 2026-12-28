@@ -873,6 +873,8 @@ export type FieldOrderBy =
   | 'IDENTITY_OPTIONS_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'IMMUTABLE_ASC'
+  | 'IMMUTABLE_DESC'
   | 'IS_REQUIRED_ASC'
   | 'IS_REQUIRED_DESC'
   | 'LABEL_ASC'
@@ -6047,6 +6049,8 @@ export interface FieldFilter {
   identityGeneration?: StringFilter;
   /** Filter by the object’s `identityOptions` field. */
   identityOptions?: JSONFilter;
+  /** Filter by the object’s `immutable` field. */
+  immutable?: StringFilter;
   /** Filter by the object’s `isRequired` field. */
   isRequired?: BooleanFilter;
   /** Filter by the object’s `label` field. */
@@ -6108,6 +6112,7 @@ export interface FieldInput {
   id?: string;
   identityGeneration?: string;
   identityOptions?: unknown;
+  immutable?: string;
   isRequired?: boolean;
   label?: string;
   max?: number;
@@ -6136,6 +6141,7 @@ export interface FieldPatch {
   id?: string;
   identityGeneration?: string;
   identityOptions?: unknown;
+  immutable?: string;
   isRequired?: boolean;
   label?: string;
   max?: number;
@@ -15415,6 +15421,8 @@ export interface PubkeySettingEdge {
 }
 /** A source chunk retrieved during RAG context assembly. */
 export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
   /** The text content of the retrieved chunk. */
   content: string;
   /** The parent row ID this chunk belongs to. */

@@ -29,7 +29,6 @@ import type {
   PlatformNamespaceEventSelect,
   PlatformNamespaceEventFilter,
   PlatformNamespaceEventOrderBy,
-  CreatePlatformNamespaceEventInput,
   UpdatePlatformNamespaceEventInput,
   PlatformNamespaceEventPatch,
 } from '../input-types';
@@ -144,109 +143,6 @@ export class PlatformNamespaceEventModel {
       }) => ({
         platformNamespaceEvent: data.platformNamespaceEvents?.nodes?.[0] ?? null,
       }),
-    });
-  }
-  create<S extends PlatformNamespaceEventSelect>(
-    args: CreateArgs<S, CreatePlatformNamespaceEventInput['platformNamespaceEvent']> & {
-      select: S;
-    } & StrictSelect<S, PlatformNamespaceEventSelect>
-  ): QueryBuilder<{
-    createPlatformNamespaceEvent: {
-      platformNamespaceEvent: InferSelectResult<PlatformNamespaceEventWithRelations, S>;
-    };
-  }> {
-    const { document, variables } = buildCreateDocument(
-      'PlatformNamespaceEvent',
-      'createPlatformNamespaceEvent',
-      'platformNamespaceEvent',
-      args.select,
-      args.data,
-      'CreatePlatformNamespaceEventInput',
-      connectionFieldsMap
-    );
-    return new QueryBuilder({
-      client: this.client,
-      operation: 'mutation',
-      operationName: 'PlatformNamespaceEvent',
-      fieldName: 'createPlatformNamespaceEvent',
-      document,
-      variables,
-    });
-  }
-  update<S extends PlatformNamespaceEventSelect>(
-    args: UpdateArgs<
-      S,
-      {
-        id: string;
-        createdAt: string;
-      },
-      PlatformNamespaceEventPatch
-    > & {
-      select: S;
-    } & StrictSelect<S, PlatformNamespaceEventSelect>
-  ): QueryBuilder<{
-    updatePlatformNamespaceEvent: {
-      platformNamespaceEvent: InferSelectResult<PlatformNamespaceEventWithRelations, S>;
-    };
-  }> {
-    const { document, variables } = buildUpdateByPkDocument(
-      'PlatformNamespaceEvent',
-      'updatePlatformNamespaceEvent',
-      'platformNamespaceEvent',
-      args.select,
-      args.where.id,
-      args.data,
-      'UpdatePlatformNamespaceEventInput',
-      'id',
-      'platformNamespaceEventPatch',
-      connectionFieldsMap,
-      {
-        createdAt: args.where.createdAt,
-      }
-    );
-    return new QueryBuilder({
-      client: this.client,
-      operation: 'mutation',
-      operationName: 'PlatformNamespaceEvent',
-      fieldName: 'updatePlatformNamespaceEvent',
-      document,
-      variables,
-    });
-  }
-  delete<S extends PlatformNamespaceEventSelect>(
-    args: DeleteArgs<
-      {
-        id: string;
-        createdAt: string;
-      },
-      S
-    > & {
-      select: S;
-    } & StrictSelect<S, PlatformNamespaceEventSelect>
-  ): QueryBuilder<{
-    deletePlatformNamespaceEvent: {
-      platformNamespaceEvent: InferSelectResult<PlatformNamespaceEventWithRelations, S>;
-    };
-  }> {
-    const { document, variables } = buildDeleteByPkDocument(
-      'PlatformNamespaceEvent',
-      'deletePlatformNamespaceEvent',
-      'platformNamespaceEvent',
-      {
-        id: args.where.id,
-        createdAt: args.where.createdAt,
-      },
-      'DeletePlatformNamespaceEventInput',
-      args.select,
-      connectionFieldsMap
-    );
-    return new QueryBuilder({
-      client: this.client,
-      operation: 'mutation',
-      operationName: 'PlatformNamespaceEvent',
-      fieldName: 'deletePlatformNamespaceEvent',
-      document,
-      variables,
     });
   }
 }

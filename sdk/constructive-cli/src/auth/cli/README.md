@@ -29,13 +29,16 @@ csdk auth set-token <your-token>
 | `audit-log-auth` | auditLogAuth CRUD operations |
 | `crypto-address` | cryptoAddress CRUD operations |
 | `email` | email CRUD operations |
+| `get-user-auth-diagnostics-record` | getUserAuthDiagnosticsRecord CRUD operations |
 | `identity-provider` | identityProvider CRUD operations |
+| `list-trusted-devices-record` | listTrustedDevicesRecord CRUD operations |
 | `org-api-key-list` | orgApiKeyList CRUD operations |
 | `phone-number` | phoneNumber CRUD operations |
 | `principal` | principal CRUD operations |
 | `principal-entity` | principalEntity CRUD operations |
 | `principal-scope-override` | principalScopeOverride CRUD operations |
 | `role-type` | roleType CRUD operations |
+| `step-up-options-record` | stepUpOptionsRecord CRUD operations |
 | `user-connected-account` | userConnectedAccount CRUD operations |
 | `user` | user CRUD operations |
 | `user-setting` | userSetting CRUD operations |
@@ -45,16 +48,28 @@ csdk auth set-token <your-token>
 | `current-user` | currentUser |
 | `current-user-agent` | currentUserAgent |
 | `current-user-id` | currentUserId |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `get-mfa-status` | getMfaStatus |
+| `list-mfa-recovery-requests` | listMfaRecoveryRequests |
+| `my-sign-in-methods` | mySignInMethods |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `require-step-up` | requireStepUp |
 | `sign-in-options` | signInOptions |
 | `verify-email-password-required` | verifyEmailPasswordRequired |
 | `approve-device` | approveDevice |
+| `begin-mfa-reset-session` | beginMfaResetSession |
+| `cancel-mfa-reset` | cancelMfaReset |
 | `cancel-sign-up-handoff` | cancelSignUpHandoff |
 | `check-password` | checkPassword |
 | `complete-mfa-challenge` | completeMfaChallenge |
+| `complete-mfa-reset-totp` | completeMfaResetTotp |
 | `confirm-delete-account` | confirmDeleteAccount |
 | `confirm-totp-setup` | confirmTotpSetup |
+| `confirm-totp-setup-with-backup-codes` | confirmTotpSetupWithBackupCodes |
 | `create-api-key` | Mint an API key for the current user; the plaintext key is returned once. access_level: full_access (default) or read_only. mfa_level: none (default) or verified; verified needs a fresh MFA proof on the calling session. A key minted while authenticated by another API key never outlives that key. |
 | `create-child-principal` | createChildPrincipal |
 | `create-org-api-key` | createOrgApiKey |
@@ -69,11 +84,14 @@ csdk auth set-token <your-token>
 | `disable-totp` | disableTotp |
 | `disconnect-account` | disconnectAccount |
 | `enable-email-mfa` | enableEmailMfa |
+| `enable-email-mfa-with-backup-codes` | enableEmailMfaWithBackupCodes |
 | `enable-sms-mfa` | enableSmsMfa |
+| `enable-sms-mfa-with-backup-codes` | enableSmsMfaWithBackupCodes |
 | `enable-totp` | enableTotp |
 | `ensure-auth-csrf` | ensureAuthCsrf |
 | `exchange-native-handoff` | exchangeNativeHandoff |
 | `extend-token-expires` | extendTokenExpires |
+| `forget-trusted-device` | forgetTrustedDevice |
 | `forgot-password` | forgotPassword |
 | `generate-backup-codes` | generateBackupCodes |
 | `link-identity` | linkIdentity |
@@ -90,7 +108,10 @@ errors. |
 | `request-cross-origin-token` | requestCrossOriginToken |
 | `request-device-approval` | requestDeviceApproval |
 | `request-magic-link` | requestMagicLink |
+| `request-mfa-reset` | requestMfaReset |
+| `request-self-service-mfa-reset` | requestSelfServiceMfaReset |
 | `reset-password` | resetPassword |
+| `review-mfa-recovery-request` | reviewMfaRecoveryRequest |
 | `revoke-api-key` | revokeApiKey |
 | `revoke-org-api-key` | revokeOrgApiKey |
 | `revoke-session` | revokeSession |
@@ -101,8 +122,10 @@ errors. |
 | `send-step-up-code` | sendStepUpCode |
 | `send-verification-email` | sendVerificationEmail |
 | `set-password` | setPassword |
+| `set-primary-auth-method` | setPrimaryAuthMethod |
 | `set-principal-entities` | setPrincipalEntities |
 | `set-principal-scope` | setPrincipalScope |
+| `set-sign-in-method-lock` | setSignInMethodLock |
 | `sign-in` | signIn |
 | `sign-in-cross-origin` | signInCrossOrigin |
 | `sign-in-magic-link` | signInMagicLink |
@@ -111,12 +134,17 @@ errors. |
 | `sign-up` | signUp |
 | `sign-up-magic-link` | signUpMagicLink |
 | `sign-up-sms` | signUpSms |
+| `start-mfa-reset-totp` | startMfaResetTotp |
+| `submit-mfa-recovery-request` | submitMfaRecoveryRequest |
+| `trust-device` | trustDevice |
 | `update-principal` | updatePrincipal |
 | `verify-email` | verifyEmail |
 | `verify-email-handoff` | verifyEmailHandoff |
 | `verify-password` | verifyPassword |
 | `verify-phone` | verifyPhone |
 | `verify-step-up-code` | verifyStepUpCode |
+| `verify-step-up-proof` | Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried. |
 | `verify-totp` | verifyTotp |
 
 ## Infrastructure Commands
@@ -248,6 +276,43 @@ CRUD operations for Email records.
 **Required create fields:** `email`
 **Optional create fields (backend defaults):** `isPrimary`, `isVerified`, `name`, `ownerId`
 
+### `get-user-auth-diagnostics-record`
+
+CRUD operations for GetUserAuthDiagnosticsRecord records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all getUserAuthDiagnosticsRecord records |
+| `find-first` | Find first matching getUserAuthDiagnosticsRecord record |
+| `get` | Get a getUserAuthDiagnosticsRecord by id |
+| `update` | Update an existing getUserAuthDiagnosticsRecord |
+| `delete` | Delete a getUserAuthDiagnosticsRecord |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `backupCodesCount` | Int |
+| `connectedProviders` | String |
+| `emailMfaEnabled` | Boolean |
+| `mfaEnrolledAt` | Datetime |
+| `mfaLastUsedAt` | Datetime |
+| `mfaResetAvailableAt` | Datetime |
+| `mfaResetExpiresAt` | Datetime |
+| `mfaResetPending` | Boolean |
+| `mfaResetRequestId` | UUID |
+| `mfaResetRequestedAt` | Datetime |
+| `mfaResetRequestedBy` | UUID |
+| `passkeyCount` | Int |
+| `signInLockedUntil` | Datetime |
+| `smsMfaEnabled` | Boolean |
+| `totpEnabled` | Boolean |
+| `userId` | UUID |
+| `verifiedEmailCount` | Int |
+| `verifiedPhoneCount` | Int |
+
+**Required create fields:** `backupCodesCount`, `connectedProviders`, `emailMfaEnabled`, `mfaEnrolledAt`, `mfaLastUsedAt`, `mfaResetAvailableAt`, `mfaResetExpiresAt`, `mfaResetPending`, `mfaResetRequestId`, `mfaResetRequestedAt`, `mfaResetRequestedBy`, `passkeyCount`, `signInLockedUntil`, `smsMfaEnabled`, `totpEnabled`, `userId`, `verifiedEmailCount`, `verifiedPhoneCount`
+
 ### `identity-provider`
 
 CRUD operations for IdentityProvider records.
@@ -270,6 +335,31 @@ CRUD operations for IdentityProvider records.
 | `slug` | String |
 
 **Required create fields:** `displayName`, `enabled`, `kind`, `slug`
+
+### `list-trusted-devices-record`
+
+CRUD operations for ListTrustedDevicesRecord records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all listTrustedDevicesRecord records |
+| `find-first` | Find first matching listTrustedDevicesRecord record |
+| `get` | Get a listTrustedDevicesRecord by id |
+| `update` | Update an existing listTrustedDevicesRecord |
+| `delete` | Delete a listTrustedDevicesRecord |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `id` | UUID |
+| `label` | String |
+| `lastSeenAt` | Datetime |
+| `trustExpiresAt` | Datetime |
+| `trustedAt` | Datetime |
+| `userAgent` | String |
+
+**Required create fields:** `label`, `lastSeenAt`, `trustExpiresAt`, `trustedAt`, `userAgent`
 
 ### `org-api-key-list`
 
@@ -357,13 +447,14 @@ CRUD operations for Principal records.
 | `id` | UUID |
 | `isReadOnly` | Boolean |
 | `name` | String |
+| `orgId` | UUID |
 | `ownerId` | UUID |
 | `parentPrincipalId` | UUID |
 | `updatedAt` | Datetime |
 | `useAdminOwner` | Boolean |
 | `userId` | UUID |
 
-**Required create fields:** `apiKeyMaxDuration`, `bypassStepUp`, `createdBySessionId`, `depth`, `expiresAt`, `id`, `isReadOnly`, `name`, `ownerId`, `parentPrincipalId`, `useAdminOwner`, `userId`
+**Required create fields:** `apiKeyMaxDuration`, `bypassStepUp`, `createdBySessionId`, `depth`, `expiresAt`, `id`, `isReadOnly`, `name`, `orgId`, `ownerId`, `parentPrincipalId`, `useAdminOwner`, `userId`
 
 ### `principal-entity`
 
@@ -439,6 +530,30 @@ CRUD operations for RoleType records.
 | `name` | String |
 
 **Required create fields:** `name`
+
+### `step-up-options-record`
+
+CRUD operations for StepUpOptionsRecord records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all stepUpOptionsRecord records |
+| `find-first` | Find first matching stepUpOptionsRecord record |
+| `get` | Get a stepUpOptionsRecord by id |
+| `update` | Update an existing stepUpOptionsRecord |
+| `delete` | Delete a stepUpOptionsRecord |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `acceptsShortcuts` | Boolean |
+| `attribute` | String |
+| `channel` | String |
+| `method` | String |
+| `serverVerified` | Boolean |
+
+**Required create fields:** `acceptsShortcuts`, `attribute`, `channel`, `method`, `serverVerified`
 
 ### `user-connected-account`
 
@@ -544,12 +659,21 @@ CRUD operations for UserSetting records.
 
 | Field | Type |
 |-------|------|
+| `chatCount` | String |
+| `chatSort` | String |
+| `compactionEnabled` | Boolean |
 | `createdAt` | Datetime |
+| `defaultPermissionMode` | String |
+| `defaultThinkingLevel` | String |
+| `hideThinkingBlock` | Boolean |
 | `id` | UUID |
 | `ownerId` | UUID |
+| `showSuggestedPrompts` | Boolean |
+| `sidebarSections` | JSON |
+| `theme` | String |
 | `updatedAt` | Datetime |
 
-**Optional create fields (backend defaults):** `ownerId`
+**Optional create fields (backend defaults):** `chatCount`, `chatSort`, `compactionEnabled`, `defaultPermissionMode`, `defaultThinkingLevel`, `hideThinkingBlock`, `ownerId`, `showSuggestedPrompts`, `sidebarSections`, `theme`
 
 ### `user-settings-security`
 
@@ -611,10 +735,11 @@ CRUD operations for WebauthnCredential records.
 | `signCount` | BigInt |
 | `transports` | String |
 | `updatedAt` | Datetime |
+| `userVerified` | Boolean |
 | `webauthnUserId` | String |
 
 **Required create fields:** `credentialDeviceType`, `credentialId`, `publicKey`, `webauthnUserId`
-**Optional create fields (backend defaults):** `backupEligible`, `backupState`, `lastUsedAt`, `name`, `ownerId`, `signCount`, `transports`
+**Optional create fields (backend defaults):** `backupEligible`, `backupState`, `lastUsedAt`, `name`, `ownerId`, `signCount`, `transports`, `userVerified`
 
 ## Custom Operations
 
@@ -646,12 +771,55 @@ currentUserId
 - **Type:** query
 - **Arguments:** none
 
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
 ### `get-mfa-status`
 
 getMfaStatus
 
 - **Type:** query
 - **Arguments:** none
+
+### `list-mfa-recovery-requests`
+
+listMfaRecoveryRequests
+
+- **Type:** query
+- **Arguments:** none
+
+### `my-sign-in-methods`
+
+mySignInMethods
+
+- **Type:** query
+- **Arguments:** none
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `require-step-up`
 
@@ -662,6 +830,14 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `--acceptsShortcuts` | Boolean |
+  | `--maxAge.days` | Int |
+  | `--maxAge.hours` | Int |
+  | `--maxAge.minutes` | Int |
+  | `--maxAge.months` | Int |
+  | `--maxAge.seconds` | Float |
+  | `--maxAge.years` | Int |
+  | `--methods` | String |
   | `--stepUpType` | String |
 
 ### `sign-in-options`
@@ -694,6 +870,30 @@ approveDevice
   |----------|------|
   | `--input.approvalToken` | String (required) |
   | `--input.clientMutationId` | String |
+
+### `begin-mfa-reset-session`
+
+beginMfaResetSession
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.mfaChallengeToken` | String |
+
+### `cancel-mfa-reset`
+
+cancelMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.targetUserId` | UUID |
 
 ### `cancel-sign-up-handoff`
 
@@ -739,6 +939,19 @@ completeMfaChallenge
   | `--input.trustDevice` | Boolean |
   | `--input.userId` | UUID |
 
+### `complete-mfa-reset-totp`
+
+completeMfaResetTotp
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.resetSessionToken` | String |
+  | `--input.totpValue` | String |
+
 ### `confirm-delete-account`
 
 confirmDeleteAccount
@@ -755,6 +968,18 @@ confirmDeleteAccount
 ### `confirm-totp-setup`
 
 confirmTotpSetup
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.totpValue` | String (required) |
+
+### `confirm-totp-setup-with-backup-codes`
+
+confirmTotpSetupWithBackupCodes
 
 - **Type:** mutation
 - **Arguments:**
@@ -930,7 +1155,7 @@ disableTotp
   | Argument | Type |
   |----------|------|
   | `--input.clientMutationId` | String |
-  | `--input.totpValue` | String (required) |
+  | `--input.totpValue` | String |
 
 ### `disconnect-account`
 
@@ -955,9 +1180,31 @@ enableEmailMfa
   |----------|------|
   | `--input.clientMutationId` | String |
 
+### `enable-email-mfa-with-backup-codes`
+
+enableEmailMfaWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+
 ### `enable-sms-mfa`
 
 enableSmsMfa
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+
+### `enable-sms-mfa-with-backup-codes`
+
+enableSmsMfaWithBackupCodes
 
 - **Type:** mutation
 - **Arguments:**
@@ -1014,6 +1261,18 @@ extendTokenExpires
   |----------|------|
   | `--input.amount` | IntervalInput |
   | `--input.clientMutationId` | String |
+
+### `forget-trusted-device`
+
+forgetTrustedDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.deviceId` | UUID |
 
 ### `forgot-password`
 
@@ -1152,6 +1411,30 @@ requestMagicLink
   | `--input.nativeRedirectUri` | String |
   | `--input.next` | String |
 
+### `request-mfa-reset`
+
+requestMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.targetUserId` | UUID |
+
+### `request-self-service-mfa-reset`
+
+requestSelfServiceMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.mfaChallengeToken` | String |
+
 ### `reset-password`
 
 resetPassword
@@ -1165,6 +1448,20 @@ resetPassword
   | `--input.newPassword` | String |
   | `--input.resetToken` | String |
   | `--input.roleId` | UUID |
+
+### `review-mfa-recovery-request`
+
+reviewMfaRecoveryRequest
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.action` | String |
+  | `--input.clientMutationId` | String |
+  | `--input.note` | String |
+  | `--input.recoveryRequestId` | UUID |
 
 ### `revoke-api-key`
 
@@ -1290,6 +1587,18 @@ setPassword
   | `--input.newPassword` | String |
   | `--input.signOutOtherSessions` | Boolean |
 
+### `set-primary-auth-method`
+
+setPrimaryAuthMethod
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.method` | String |
+
 ### `set-principal-entities`
 
 setPrincipalEntities
@@ -1319,6 +1628,18 @@ setPrincipalScope
   | `--input.membershipType` | Int |
   | `--input.principalId` | UUID |
   | `--input.useAdminOwner` | Boolean |
+
+### `set-sign-in-method-lock`
+
+setSignInMethodLock
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.locked` | Boolean |
 
 ### `sign-in`
 
@@ -1442,6 +1763,42 @@ signUpSms
   | `--input.phone` | String |
   | `--input.rememberMe` | Boolean |
 
+### `start-mfa-reset-totp`
+
+startMfaResetTotp
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.resetSessionToken` | String |
+
+### `submit-mfa-recovery-request`
+
+submitMfaRecoveryRequest
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.mfaChallengeToken` | String |
+
+### `trust-device`
+
+trustDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.deviceToken` | String |
+
 ### `update-principal`
 
 updatePrincipal
@@ -1523,6 +1880,20 @@ verifyStepUpCode
   |----------|------|
   | `--input.clientMutationId` | String |
   | `--input.code` | String (required) |
+
+### `verify-step-up-proof`
+
+Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.method` | String (required) |
+  | `--input.token` | String (required) |
 
 ### `verify-totp`
 

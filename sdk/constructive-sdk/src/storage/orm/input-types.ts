@@ -2605,13 +2605,11 @@ export interface UploadPlatformFileBulkInput {
   isPublic?: boolean;
 }
 export interface UploadPlatformSiteFileBulkInput {
-  /** Read upload status without issuing PUT URLs. */
   checkOnly?: boolean;
   files: UploadPlatformSiteFileInput[];
   siteId: string;
 }
 export interface UploadSiteFileBulkInput {
-  /** Read upload status without issuing PUT URLs. */
   checkOnly?: boolean;
   files: UploadSiteFileInput[];
   siteId: string;
@@ -3039,7 +3037,6 @@ export interface UploadPlatformSiteFileInput {
   contentHash: string;
   contentType: string;
   filename?: string;
-  /** Mutable route. Omit for release content. */
   route?: string;
   size: number;
 }
@@ -3047,7 +3044,6 @@ export interface UploadSiteFileInput {
   contentHash: string;
   contentType: string;
   filename?: string;
-  /** Mutable route. Omit for release content. */
   route?: string;
   size: number;
 }
@@ -4100,7 +4096,6 @@ export type PlatformSiteFileUploadPayloadSelect = {
     select: PlatformSiteFileUploadResultSelect;
   };
 };
-/** A filter to be used against String fields. All fields are combined with a logical ‘and.’ */
 export interface SiteFileUploadPayload {
   files?: SiteFileUploadResult[] | null;
 }
@@ -4472,13 +4467,11 @@ export type UploadPlatformFileBulkFilePayloadSelect = {
 export interface PlatformSiteFileUploadResult {
   deduplicated: boolean;
   expiresAt?: string | null;
-  /** The projection document for the created file. */
   file?: Record<string, unknown> | null;
   fileId?: string | null;
   key?: string | null;
   logicalKey: string;
   pending?: boolean | null;
-  /** The exact headers the PUT to uploadUrl must send. */
   uploadHeaders?: Record<string, unknown> | null;
   uploadUrl?: string | null;
 }
@@ -4496,13 +4489,11 @@ export type PlatformSiteFileUploadResultSelect = {
 export interface SiteFileUploadResult {
   deduplicated: boolean;
   expiresAt?: string | null;
-  /** The projection document for the created file. */
   file?: Record<string, unknown> | null;
   fileId?: string | null;
   key?: string | null;
   logicalKey: string;
   pending?: boolean | null;
-  /** The exact headers the PUT to uploadUrl must send. */
   uploadHeaders?: Record<string, unknown> | null;
   uploadUrl?: string | null;
 }

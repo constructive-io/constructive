@@ -7,7 +7,7 @@ React Query mutation hook for platformInfraInitEmptyRepo
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformInfraInitEmptyRepoMutation(); mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
+const { mutate } = usePlatformInfraInitEmptyRepoMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformInfraInitEmptyRepoMutation(); mutate({ input: { sI
 ### Use usePlatformInfraInitEmptyRepoMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformInfraInitEmptyRepoMutation();
+const { mutate, isPending } = usePlatformInfraInitEmptyRepoMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
 ```

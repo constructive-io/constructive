@@ -7,7 +7,7 @@ React Query mutation hook for sendVerificationEmail
 ## Usage
 
 ```typescript
-const { mutate } = useSendVerificationEmailMutation(); mutate({ input: { email: '<Email>' } });
+const { mutate } = useSendVerificationEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { email: '<Email>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSendVerificationEmailMutation(); mutate({ input: { email: 
 ### Use useSendVerificationEmailMutation
 
 ```typescript
-const { mutate, isLoading } = useSendVerificationEmailMutation();
+const { mutate, isPending } = useSendVerificationEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { email: '<Email>' } });
 ```

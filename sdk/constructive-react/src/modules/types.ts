@@ -16,18 +16,23 @@ export interface AgentModule {
   eventTableName: string | null;
   hasAgents: boolean | null;
   hasAttachments: boolean | null;
+  hasDelegation: boolean | null;
   hasMachinePlacement: boolean | null;
   hasParticipants: boolean | null;
   hasPlans: boolean | null;
   hasRepositoryResources: boolean | null;
+  hasResourceFiles: boolean | null;
   hasResources: boolean | null;
   hasRuns: boolean | null;
+  hasThreadStatus: boolean | null;
   id: string | null;
   maxHandoffs: number | null;
   messageTableId: string | null;
   messageTableName: string | null;
   participantTableId: string | null;
   participantTableName: string | null;
+  personaResourceTableId: string | null;
+  personaResourceTableName: string | null;
   personaTableId: string | null;
   personaTableName: string | null;
   planTableId: string | null;
@@ -41,6 +46,8 @@ export interface AgentModule {
   promptsTableName: string | null;
   provisions: unknown | null;
   publicSchemaName: string | null;
+  resourceFileTableId: string | null;
+  resourceFileTableName: string | null;
   resourceRepositoryTableId: string | null;
   resourceRepositoryTableName: string | null;
   resourceTableId: string | null;
@@ -53,6 +60,11 @@ export interface AgentModule {
   settleRunCostFunctionName: string | null;
   taskTableId: string | null;
   taskTableName: string | null;
+  threadLinkTableId: string | null;
+  threadLinkTableName: string | null;
+  threadReadTableId: string | null;
+  threadReadTableName: string | null;
+  threadStatus: unknown | null;
   threadTableId: string | null;
   threadTableName: string | null;
   workspaceTableId: string | null;
@@ -1533,6 +1545,7 @@ export interface RelationProvision {
   outTargetFieldId: string | null;
   policies: unknown | null;
   relationType: string | null;
+  scopeFields: string[] | null;
   sourceFieldName: string | null;
   sourceTableId: string | null;
   targetFieldName: string | null;
@@ -1815,6 +1828,16 @@ export interface StorageModule {
   schemaId: string | null;
   scope: string | null;
   uploadUrlExpirySeconds: number | null;
+}
+export interface TableNodeProvision {
+  createdAt: string | null;
+  data: unknown | null;
+  databaseId: string | null;
+  id: string | null;
+  nodeType: string | null;
+  outFields: string[] | null;
+  position: number | null;
+  tableId: string | null;
 }
 export interface TransferLogModule {
   apiName: string | null;

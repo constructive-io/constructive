@@ -1873,17 +1873,21 @@ type BillingAccountStatusRecord {
 }
 
 type BillingBalance {
+  allowOverflow: Boolean
   currentUsage: BigFloat
   effectiveLimit: BigFloat
   entityId: UUID
   id: UUID
   meterSlug: String
+  monthlySpendLimit: BigFloat
+  monthlySpendUsed: BigFloat
   nextExpiresAt: Datetime
   periodCredits: BigFloat
   periodStart: Datetime
   planLimit: BigFloat
   purchasedCredits: BigFloat
   rolloverCredits: BigFloat
+  spendPeriodStart: Datetime
 }
 
 """A connection to a list of `BillingBalance` values."""
@@ -1916,6 +1920,9 @@ type BillingBalanceEdge {
 A filter to be used against `BillingBalance` object types. All fields are combined with a logical ‘and.’
 """
 input BillingBalanceFilter {
+  """Filter by the object’s `allowOverflow` field."""
+  allowOverflow: BooleanFilter
+
   """Checks for all expressions in this list."""
   and: [BillingBalanceFilter!]
 
@@ -1933,6 +1940,12 @@ input BillingBalanceFilter {
 
   """Filter by the object’s `meterSlug` field."""
   meterSlug: StringFilter
+
+  """Filter by the object’s `monthlySpendLimit` field."""
+  monthlySpendLimit: BigFloatFilter
+
+  """Filter by the object’s `monthlySpendUsed` field."""
+  monthlySpendUsed: BigFloatFilter
 
   """Filter by the object’s `nextExpiresAt` field."""
   nextExpiresAt: DatetimeFilter
@@ -1957,10 +1970,15 @@ input BillingBalanceFilter {
 
   """Filter by the object’s `rolloverCredits` field."""
   rolloverCredits: BigFloatFilter
+
+  """Filter by the object’s `spendPeriodStart` field."""
+  spendPeriodStart: DatetimeFilter
 }
 
 """Methods to use when ordering `BillingBalance`."""
 enum BillingBalanceOrderBy {
+  ALLOW_OVERFLOW_ASC
+  ALLOW_OVERFLOW_DESC
   CURRENT_USAGE_ASC
   CURRENT_USAGE_DESC
   EFFECTIVE_LIMIT_ASC
@@ -1971,6 +1989,10 @@ enum BillingBalanceOrderBy {
   ID_DESC
   METER_SLUG_ASC
   METER_SLUG_DESC
+  MONTHLY_SPEND_LIMIT_ASC
+  MONTHLY_SPEND_LIMIT_DESC
+  MONTHLY_SPEND_USED_ASC
+  MONTHLY_SPEND_USED_DESC
   NATURAL
   NEXT_EXPIRES_AT_ASC
   NEXT_EXPIRES_AT_DESC
@@ -1984,6 +2006,8 @@ enum BillingBalanceOrderBy {
   PURCHASED_CREDITS_DESC
   ROLLOVER_CREDITS_ASC
   ROLLOVER_CREDITS_DESC
+  SPEND_PERIOD_START_ASC
+  SPEND_PERIOD_START_DESC
 }
 
 type BillingCustomer {
@@ -8222,6 +8246,15 @@ type DeleteTransferUsageSummaryPayload {
   ): TransferUsageSummaryEdge
 }
 
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
+}
+
 """All input for the `grantBillingCredits` mutation."""
 input GrantBillingCreditsInput {
   amount: BigInt
@@ -12135,6 +12168,12 @@ type Mutation {
     """
     input: SeedPlanInput!
   ): SeedPlanPayload
+  setBillingOverflow(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SetBillingOverflowInput!
+  ): SetBillingOverflowPayload
 
   """Updates a single `AppLimit` using a unique key and a patch."""
   updateAppLimit(
@@ -19575,6 +19614,15 @@ type Query {
     where: CreditPackFilter
   ): CreditPackConnection
 
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
+
   """Reads and enables pagination through a set of `InferencePrice`."""
   inferencePrices(
     """Read all values in the set after (below) this cursor."""
@@ -20676,6 +20724,26 @@ type Query {
     where: PlatformTransferUsageSummaryFilter
   ): PlatformTransferUsageSummaryConnection
 
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+
   """Reads and enables pagination through a set of `StorageUsageLog`."""
   storageUsageLogs(
     """Read all values in the set after (below) this cursor."""
@@ -20791,6 +20859,38 @@ type Query {
     """
     where: TransferUsageSummaryFilter
   ): TransferUsageSummaryConnection
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 """All input for the `seedAppLimitCapsDefaults` mutation."""
@@ -20942,6 +21042,34 @@ type SeedPlanPayload {
   """
   query: Query
   result: UUID
+}
+
+"""All input for the `setBillingOverflow` mutation."""
+input SetBillingOverflowInput {
+  allowOverflow: Boolean
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  entityId: UUID
+  monthlySpendLimit: BigFloat
+}
+
+"""The output of our `setBillingOverflow` mutation."""
+type SetBillingOverflowPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: Boolean
 }
 
 """

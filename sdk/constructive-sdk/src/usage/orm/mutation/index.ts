@@ -15,6 +15,7 @@ import type {
   SeedOrgLimitCapsDefaultsInput,
   SeedOrgLimitDefaultsInput,
   SeedPlanInput,
+  SetBillingOverflowInput,
   GrantBillingCreditsPayload,
   ProvisionBucketPayload,
   SeedAppLimitCapsDefaultsPayload,
@@ -23,6 +24,7 @@ import type {
   SeedOrgLimitCapsDefaultsPayload,
   SeedOrgLimitDefaultsPayload,
   SeedPlanPayload,
+  SetBillingOverflowPayload,
   GrantBillingCreditsPayloadSelect,
   ProvisionBucketPayloadSelect,
   SeedAppLimitCapsDefaultsPayloadSelect,
@@ -31,6 +33,7 @@ import type {
   SeedOrgLimitCapsDefaultsPayloadSelect,
   SeedOrgLimitDefaultsPayloadSelect,
   SeedPlanPayloadSelect,
+  SetBillingOverflowPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface GrantBillingCreditsVariables {
@@ -65,6 +68,9 @@ export interface SeedOrgLimitDefaultsVariables {
 }
 export interface SeedPlanVariables {
   input: SeedPlanInput;
+}
+export interface SetBillingOverflowVariables {
+  input: SetBillingOverflowInput;
 }
 export function createMutationOperations(client: OrmClient) {
   return {
@@ -298,6 +304,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'SeedPlanPayload'
+        ),
+      }),
+    setBillingOverflow: <S extends SetBillingOverflowPayloadSelect>(
+      args: SetBillingOverflowVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SetBillingOverflowPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        setBillingOverflow: InferSelectResult<SetBillingOverflowPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SetBillingOverflow',
+        fieldName: 'setBillingOverflow',
+        ...buildCustomDocument(
+          'mutation',
+          'SetBillingOverflow',
+          'setBillingOverflow',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SetBillingOverflowInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SetBillingOverflowPayload'
         ),
       }),
   };
