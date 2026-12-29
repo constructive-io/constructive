@@ -85,7 +85,8 @@ function expandTable(table: unknown): unknown {
   const present = new Set(given.map(typeOf));
   const body = given.filter((node) => typeOf(node) !== 'DataId' && typeOf(node) !== 'DataTimestamps');
   const stamps = present.has('DataTimestamps') ? given.filter((node) => typeOf(node) === 'DataTimestamps') : ['DataTimestamps'];
-  const nodes: Node[] = ['DataId', ...body, ...needed, ...stamps];
+  const ids = present.has('DataId') ? given.filter((node) => typeOf(node) === 'DataId') : ['DataId'];
+  const nodes: Node[] = [...ids, ...body, ...needed, ...stamps];
   const fields = Array.isArray(table.fields) ? table.fields.map(expandField) : table.fields;
   return {
     ...table,

@@ -80,6 +80,12 @@ describe('expandBlueprintDefaults', () => {
     ]);
   });
 
+  it('keeps the DataId a table gives, with its parameters, in first place', () => {
+    const id = { $type: 'DataId', data: { immutable: 'none' } };
+    const [table] = expand({ tables: [{ table_name: 'notes', nodes: ['DataTimestamps', id] }] }).tables;
+    expect(table.nodes).toEqual([id, 'DataTimestamps']);
+  });
+
   it('keeps the grants a table gives, and gives the default only to a table that has none', () => {
     const readOnly = [{ roles: ['authenticated'], privileges: [['select', '*']] }];
     const [posts, notes] = expand({
