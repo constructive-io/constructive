@@ -8206,6 +8206,7 @@ export interface VectorNearbyInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AgentEvent` values. */
@@ -9434,6 +9435,12 @@ export interface UpdatePlatformAgentThreadReadPayload {
   /** The `PlatformAgentThreadRead` that was updated by this mutation. */
   platformAgentThreadRead?: PlatformAgentThreadRead | null;
   platformAgentThreadReadEdge?: PlatformAgentThreadReadEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

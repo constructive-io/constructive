@@ -1660,6 +1660,7 @@ CRUD operations for IntegrationProvider records.
 | Field | Type |
 |-------|------|
 | `brand` | JSON |
+| `cardShape` | String |
 | `category` | String |
 | `createdAt` | Datetime |
 | `description` | String |
@@ -1672,10 +1673,11 @@ CRUD operations for IntegrationProvider records.
 | `requiredConfigs` | ResourceRequirement |
 | `requiredSecrets` | ResourceRequirement |
 | `slug` | String |
+| `uiSchema` | JSON |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`, `slug`
-**Optional create fields (backend defaults):** `brand`, `category`, `description`, `icon`, `logo`, `requiredConfigs`, `requiredSecrets`
+**Optional create fields (backend defaults):** `brand`, `cardShape`, `category`, `description`, `icon`, `logo`, `requiredConfigs`, `requiredSecrets`, `uiSchema`
 
 ### `namespace`
 

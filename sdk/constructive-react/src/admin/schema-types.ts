@@ -680,6 +680,12 @@ export interface AcceptOrgInviteInput {
   clientMutationId?: string;
   inviteId?: string;
 }
+export interface AddEntityMemberInput {
+  actorId?: string;
+  clientMutationId?: string;
+  entityId?: string;
+  entityType?: string;
+}
 /** A filter to be used against `AppAdminGrant` object types. All fields are combined with a logical ‘and.’ */
 export interface AppAdminGrantFilter {
   /** Filter by the object’s `actorId` field. */
@@ -2808,6 +2814,12 @@ export interface ProvisionOrgUsersBulkInput {
   entityId?: string;
   users?: unknown;
 }
+export interface RemoveEntityMemberInput {
+  actorId?: string;
+  clientMutationId?: string;
+  entityId?: string;
+  entityType?: string;
+}
 export interface SubmitAppInviteCodeInput {
   clientMutationId?: string;
   token?: string;
@@ -2987,6 +2999,7 @@ export interface UpdateOrgOwnerGrantInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AppAdminGrant` values. */
@@ -3236,6 +3249,10 @@ export interface AcceptAppInvitePayload {
 export interface AcceptOrgInvitePayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface AddEntityMemberPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
 }
 export interface CreateAppAdminGrantPayload {
   /** The `AppAdminGrant` that was created by this mutation. */
@@ -3598,6 +3615,10 @@ export interface ProvisionOrgUsersBulkPayload {
   clientMutationId?: string | null;
   result?: ProvisionOrgUsersBulkRecord[] | null;
 }
+export interface RemoveEntityMemberPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
 export interface SubmitAppInviteCodePayload {
   clientMutationId?: string | null;
   result?: boolean | null;
@@ -3773,6 +3794,12 @@ export interface UpdateOrgOwnerGrantPayload {
   /** The `OrgOwnerGrant` that was updated by this mutation. */
   orgOwnerGrant?: OrgOwnerGrant | null;
   orgOwnerGrantEdge?: OrgOwnerGrantEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

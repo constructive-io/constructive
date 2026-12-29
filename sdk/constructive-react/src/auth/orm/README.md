@@ -694,6 +694,17 @@ const deleted = await db.webauthnCredential.delete({ where: { id: '<UUID>' } }).
 
 ## Custom Operations
 
+### `db.query.authContext`
+
+authContext
+
+- **Type:** query
+- **Arguments:** none
+
+```typescript
+const result = await db.query.authContext().execute();
+```
+
 ### `db.query.currentIpAddress`
 
 currentIpAddress

@@ -24,6 +24,8 @@ import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   bootstrapError: 'string',
   bootstrapStatus: 'string',
+  claimDomain: 'string',
+  claimSubdomain: 'string',
   claimedAt: 'string',
   claimedBy: 'uuid',
   createdAt: 'string',
@@ -89,6 +91,8 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
     const defaultSelect = {
       bootstrapError: true,
       bootstrapStatus: true,
+      claimDomain: true,
+      claimSubdomain: true,
       claimedAt: true,
       claimedBy: true,
       createdAt: true,
@@ -122,6 +126,8 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
     const defaultSelect = {
       bootstrapError: true,
       bootstrapStatus: true,
+      claimDomain: true,
+      claimSubdomain: true,
       claimedAt: true,
       claimedBy: true,
       createdAt: true,
@@ -167,6 +173,8 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         select: {
           bootstrapError: true,
           bootstrapStatus: true,
+          claimDomain: true,
+          claimSubdomain: true,
           claimedAt: true,
           claimedBy: true,
           createdAt: true,
@@ -205,6 +213,20 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'bootstrapStatus',
         message: 'bootstrapStatus',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'claimDomain',
+        message: 'claimDomain',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'claimSubdomain',
+        message: 'claimSubdomain',
         required: false,
         skipPrompt: true,
       },
@@ -272,6 +294,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         data: {
           bootstrapError: cleanedData.bootstrapError,
           bootstrapStatus: cleanedData.bootstrapStatus,
+          claimDomain: cleanedData.claimDomain,
+          claimSubdomain: cleanedData.claimSubdomain,
           claimedAt: cleanedData.claimedAt,
           claimedBy: cleanedData.claimedBy,
           databaseId: cleanedData.databaseId,
@@ -284,6 +308,8 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         select: {
           bootstrapError: true,
           bootstrapStatus: true,
+          claimDomain: true,
+          claimSubdomain: true,
           claimedAt: true,
           claimedBy: true,
           createdAt: true,
@@ -328,6 +354,20 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'text',
         name: 'bootstrapStatus',
         message: 'bootstrapStatus',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'claimDomain',
+        message: 'claimDomain',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'claimSubdomain',
+        message: 'claimSubdomain',
         required: false,
         skipPrompt: true,
       },
@@ -398,6 +438,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         data: {
           bootstrapError: cleanedData.bootstrapError,
           bootstrapStatus: cleanedData.bootstrapStatus,
+          claimDomain: cleanedData.claimDomain,
+          claimSubdomain: cleanedData.claimSubdomain,
           claimedAt: cleanedData.claimedAt,
           claimedBy: cleanedData.claimedBy,
           databaseId: cleanedData.databaseId,
@@ -410,6 +452,8 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         select: {
           bootstrapError: true,
           bootstrapStatus: true,
+          claimDomain: true,
+          claimSubdomain: true,
           claimedAt: true,
           claimedBy: true,
           createdAt: true,

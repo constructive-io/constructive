@@ -12661,6 +12661,7 @@ export interface WebauthnSettingPatch {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `ApiSchema` values. */
@@ -14998,6 +14999,12 @@ export interface UpdateWebauthnSettingPayload {
   /** The `WebauthnSetting` that was updated by this mutation. */
   webauthnSetting?: WebauthnSetting | null;
   webauthnSettingEdge?: WebauthnSettingEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

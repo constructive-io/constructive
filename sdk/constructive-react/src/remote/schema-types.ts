@@ -723,6 +723,7 @@ export interface UpdateMachineSessionInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** Response from an embedText query. */
@@ -853,6 +854,12 @@ export interface UpdateMachineSessionPayload {
   /** The `MachineSession` that was updated by this mutation. */
   machineSession?: MachineSession | null;
   machineSessionEdge?: MachineSessionEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

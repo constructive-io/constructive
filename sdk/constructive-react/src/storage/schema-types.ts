@@ -1868,6 +1868,34 @@ export interface UploadPlatformFileInput {
   /** File size in bytes */
   size: number;
 }
+export interface UploadPlatformSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadPlatformSiteFileInput[];
+  siteId: string;
+}
+export interface UploadPlatformSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
+export interface UploadSiteFileBulkInput {
+  /** Read upload status without issuing PUT URLs. */
+  checkOnly?: boolean;
+  files: UploadSiteFileInput[];
+  siteId: string;
+}
+export interface UploadSiteFileInput {
+  contentHash: string;
+  contentType: string;
+  filename?: string;
+  /** Mutable route. Omit for release content. */
+  route?: string;
+  size: number;
+}
 /** Input for vector similarity search. Provide a query vector, optional metric, and optional max distance threshold. */
 export interface VectorNearbyInput {
   /** Maximum distance threshold. Only rows within this distance are returned. */
@@ -1883,32 +1911,9 @@ export interface VectorNearbyInput {
   /** Query vector for similarity search. */
   vector?: number[];
 }
-export interface UploadPlatformSiteFileBulkInput {
-  checkOnly?: boolean;
-  files: UploadPlatformSiteFileInput[];
-  siteId: string;
-}
-export interface UploadPlatformSiteFileInput {
-  contentHash: string;
-  contentType: string;
-  filename?: string;
-  route?: string;
-  size: number;
-}
-export interface UploadSiteFileBulkInput {
-  checkOnly?: boolean;
-  files: UploadSiteFileInput[];
-  siteId: string;
-}
-export interface UploadSiteFileInput {
-  contentHash: string;
-  contentType: string;
-  filename?: string;
-  route?: string;
-  size: number;
-}
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `Bucket` values. */
@@ -2174,6 +2179,12 @@ export interface PlatformSiteFileUploadPayload {
 export interface SiteFileUploadPayload {
   files?: SiteFileUploadResult[] | null;
 }
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
+}
 /** Information about a database table */
 export interface MetaTable {
   /** Companion tables that belong to this one (empty for a companion or a table without companions) */
@@ -2331,22 +2342,26 @@ export interface UploadPlatformFileBulkFilePayload {
 export interface PlatformSiteFileUploadResult {
   deduplicated: boolean;
   expiresAt?: string | null;
+  /** The projection document for the created file. */
   file?: unknown | null;
   fileId?: string | null;
   key?: string | null;
   logicalKey: string;
   pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
   uploadHeaders?: unknown | null;
   uploadUrl?: string | null;
 }
 export interface SiteFileUploadResult {
   deduplicated: boolean;
   expiresAt?: string | null;
+  /** The projection document for the created file. */
   file?: unknown | null;
   fileId?: string | null;
   key?: string | null;
   logicalKey: string;
   pending?: boolean | null;
+  /** The exact headers the PUT to uploadUrl must send. */
   uploadHeaders?: unknown | null;
   uploadUrl?: string | null;
 }

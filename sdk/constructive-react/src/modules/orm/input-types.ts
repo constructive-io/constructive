@@ -830,6 +830,8 @@ export interface DbPool {
   bootstrapError?: string | null;
   /** Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed */
   bootstrapStatus?: string | null;
+  claimDomain?: string | null;
+  claimSubdomain?: string | null;
   claimedAt?: string | null;
   /** User the database was transferred to at claim time */
   claimedBy?: string | null;
@@ -999,6 +1001,11 @@ export interface EmailsModule {
  */
 export interface EntityTypeProvision {
   agents?: Record<string, unknown> | null;
+  /**
+   * Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+   *      Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+   */
+  capabilities?: Record<string, unknown> | null;
   /** The database to provision this entity type in. Required. */
   databaseId?: string | null;
   /** Description of this entity type. Stored in the entity_types registry table. Defaults to empty string. */
@@ -1550,7 +1557,7 @@ export interface InfraConfigModule {
   schemaId?: string | null;
   scope?: string | null;
 }
-/** Namespace-backed PGP-encrypted key-value secrets module. Requires namespace_module and emits namespace:sync_secrets job triggers for K8s Secret synchronization. */
+/** Namespace-backed sealed key-value secrets module. Requires namespace_module and emits namespace:sync_secrets job triggers for K8s Secret synchronization. */
 export interface InfraSecretsModule {
   apiName?: string | null;
   databaseId?: string | null;
@@ -1611,7 +1618,7 @@ export interface InternalConfigModule {
   schemaId?: string | null;
   scope?: string | null;
 }
-/** App-scoped PGP-encrypted internal secrets store. No namespace_module dependency and no K8s synchronization. Used by identity_providers_module for OAuth2 client_secret storage. */
+/** App-scoped sealed internal secrets store. No namespace_module dependency and no K8s synchronization. Used by identity_providers_module for OAuth2 client_secret storage. */
 export interface InternalSecretsModule {
   apiName?: string | null;
   databaseId?: string | null;
@@ -3584,6 +3591,8 @@ export type DbPoolConfigSelect = {
 export type DbPoolSelect = {
   bootstrapError?: boolean;
   bootstrapStatus?: boolean;
+  claimDomain?: boolean;
+  claimSubdomain?: boolean;
   claimedAt?: boolean;
   claimedBy?: boolean;
   createdAt?: boolean;
@@ -3753,6 +3762,7 @@ export type EmailsModuleSelect = {
 };
 export type EntityTypeProvisionSelect = {
   agents?: boolean;
+  capabilities?: boolean;
   databaseId?: boolean;
   description?: boolean;
   functions?: boolean;
@@ -6410,6 +6420,10 @@ export interface DbPoolFilter {
   bootstrapError?: StringFilter;
   /** Filter by the object’s `bootstrapStatus` field. */
   bootstrapStatus?: StringFilter;
+  /** Filter by the object’s `claimDomain` field. */
+  claimDomain?: StringFilter;
+  /** Filter by the object’s `claimSubdomain` field. */
+  claimSubdomain?: StringFilter;
   /** Filter by the object’s `claimedAt` field. */
   claimedAt?: DatetimeFilter;
   /** Filter by the object’s `claimedBy` field. */
@@ -6768,6 +6782,8 @@ export interface EntityTypeProvisionFilter {
   agents?: JSONFilter;
   /** Checks for all expressions in this list. */
   and?: EntityTypeProvisionFilter[];
+  /** Filter by the object’s `capabilities` field. */
+  capabilities?: JSONFilter;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
   /** Filter by the object’s `description` field. */
@@ -10815,6 +10831,10 @@ export type DbPoolOrderBy =
   | 'CLAIMED_AT_DESC'
   | 'CLAIMED_BY_ASC'
   | 'CLAIMED_BY_DESC'
+  | 'CLAIM_DOMAIN_ASC'
+  | 'CLAIM_DOMAIN_DESC'
+  | 'CLAIM_SUBDOMAIN_ASC'
+  | 'CLAIM_SUBDOMAIN_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'DATABASE_ID_ASC'
@@ -11119,6 +11139,8 @@ export type EmailsModuleOrderBy =
 export type EntityTypeProvisionOrderBy =
   | 'AGENTS_ASC'
   | 'AGENTS_DESC'
+  | 'CAPABILITIES_ASC'
+  | 'CAPABILITIES_DESC'
   | 'DATABASE_ID_ASC'
   | 'DATABASE_ID_DESC'
   | 'DESCRIPTION_ASC'
@@ -14972,6 +14994,8 @@ export interface CreateDbPoolInput {
   dbPool: {
     bootstrapError?: string;
     bootstrapStatus?: string;
+    claimDomain?: string;
+    claimSubdomain?: string;
     claimedAt?: string;
     claimedBy?: string;
     databaseId?: string;
@@ -14985,6 +15009,8 @@ export interface CreateDbPoolInput {
 export interface DbPoolPatch {
   bootstrapError?: string | null;
   bootstrapStatus?: string | null;
+  claimDomain?: string | null;
+  claimSubdomain?: string | null;
   claimedAt?: string | null;
   claimedBy?: string | null;
   databaseId?: string | null;
@@ -15365,6 +15391,7 @@ export interface CreateEntityTypeProvisionInput {
   clientMutationId?: string;
   entityTypeProvision: {
     agents?: Record<string, unknown>;
+    capabilities?: Record<string, unknown>;
     databaseId: string;
     description?: string;
     functions?: Record<string, unknown>;
@@ -15402,6 +15429,7 @@ export interface CreateEntityTypeProvisionInput {
 }
 export interface EntityTypeProvisionPatch {
   agents?: Record<string, unknown> | null;
+  capabilities?: Record<string, unknown> | null;
   databaseId?: string | null;
   description?: string | null;
   functions?: Record<string, unknown> | null;
@@ -19709,6 +19737,8 @@ export interface DbPoolInput {
   bootstrapError?: string;
   /** Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed */
   bootstrapStatus?: string;
+  claimDomain?: string;
+  claimSubdomain?: string;
   claimedAt?: string;
   /** User the database was transferred to at claim time */
   claimedBy?: string;
@@ -19877,6 +19907,11 @@ export interface EmailsModuleInput {
 /** An input for mutations affecting `EntityTypeProvision` */
 export interface EntityTypeProvisionInput {
   agents?: Record<string, unknown>;
+  /**
+   * Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+   *      Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+   */
+  capabilities?: Record<string, unknown>;
   /** The database to provision this entity type in. Required. */
   databaseId: string;
   /** Description of this entity type. Stored in the entity_types registry table. Defaults to empty string. */

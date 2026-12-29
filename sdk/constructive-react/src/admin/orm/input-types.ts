@@ -3486,6 +3486,12 @@ export interface AcceptOrgInviteInput {
   clientMutationId?: string;
   inviteId?: string;
 }
+export interface AddEntityMemberInput {
+  actorId?: string;
+  clientMutationId?: string;
+  entityId?: string;
+  entityType?: string;
+}
 export interface ProvisionAppUserInput {
   clientMutationId?: string;
   email?: string;
@@ -3517,6 +3523,12 @@ export interface ProvisionOrgUsersBulkInput {
   clientMutationId?: string;
   entityId?: string;
   users?: Record<string, unknown>;
+}
+export interface RemoveEntityMemberInput {
+  actorId?: string;
+  clientMutationId?: string;
+  entityId?: string;
+  entityType?: string;
 }
 export interface SubmitAppInviteCodeInput {
   clientMutationId?: string;
@@ -4594,6 +4606,14 @@ export type AcceptOrgInvitePayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
+export interface AddEntityMemberPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
+export type AddEntityMemberPayloadSelect = {
+  clientMutationId?: boolean;
+  result?: boolean;
+};
 export interface ProvisionAppUserPayload {
   clientMutationId?: string | null;
   result?: ProvisionAppUserRecord | null;
@@ -4648,6 +4668,14 @@ export type ProvisionOrgUsersBulkPayloadSelect = {
   result?: {
     select: ProvisionOrgUsersBulkRecordSelect;
   };
+};
+export interface RemoveEntityMemberPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
+export type RemoveEntityMemberPayloadSelect = {
+  clientMutationId?: boolean;
+  result?: boolean;
 };
 export interface SubmitAppInviteCodePayload {
   clientMutationId?: string | null;

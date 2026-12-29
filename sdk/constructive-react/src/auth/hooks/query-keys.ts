@@ -188,6 +188,7 @@ export const webauthnCredentialKeys = {
 // ============================================================================
 
 export const customQueryKeys = {
+  /** Query key for authContext */ authContext: () => ['authContext'] as const,
   /** Query key for currentIpAddress */ currentIpAddress: () => ['currentIpAddress'] as const,
   /** Query key for currentUser */ currentUser: () => ['currentUser'] as const,
   /** Query key for currentUserAgent */ currentUserAgent: () => ['currentUserAgent'] as const,

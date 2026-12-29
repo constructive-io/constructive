@@ -1,6 +1,6 @@
 ---
 name: hooks-auth
-description: React Query hooks for the auth API — provides typed query and mutation hooks for 18 tables and 91 custom operations
+description: React Query hooks for the auth API — provides typed query and mutation hooks for 18 tables and 92 custom operations
 ---
 
 # hooks-auth
@@ -9,7 +9,7 @@ description: React Query hooks for the auth API — provides typed query and mut
 
 Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
-React Query hooks for the auth API — provides typed query and mutation hooks for 18 tables and 91 custom operations
+React Query hooks for the auth API — provides typed query and mutation hooks for 18 tables and 92 custom operations
 
 ## Usage
 
@@ -58,6 +58,7 @@ See the `references/` directory for detailed per-entity API documentation:
 - [user-setting](references/user-setting.md)
 - [user-settings-security](references/user-settings-security.md)
 - [webauthn-credential](references/webauthn-credential.md)
+- [auth-context](references/auth-context.md)
 - [current-ip-address](references/current-ip-address.md)
 - [current-user](references/current-user.md)
 - [current-user-agent](references/current-user-agent.md)

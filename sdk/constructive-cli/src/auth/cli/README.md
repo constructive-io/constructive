@@ -44,6 +44,7 @@ csdk auth set-token <your-token>
 | `user-setting` | userSetting CRUD operations |
 | `user-settings-security` | userSettingsSecurity CRUD operations |
 | `webauthn-credential` | webauthnCredential CRUD operations |
+| `auth-context` | authContext |
 | `current-ip-address` | currentIpAddress |
 | `current-user` | currentUser |
 | `current-user-agent` | currentUserAgent |
@@ -742,6 +743,13 @@ CRUD operations for WebauthnCredential records.
 **Optional create fields (backend defaults):** `backupEligible`, `backupState`, `lastUsedAt`, `name`, `ownerId`, `signCount`, `transports`, `userVerified`
 
 ## Custom Operations
+
+### `auth-context`
+
+authContext
+
+- **Type:** query
+- **Arguments:** none
 
 ### `current-ip-address`
 
