@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/conversation-sync@0.4.6...@agentic-kit/conversation-sync@0.5.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/conversation-sync
+
 ## [0.4.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/conversation-sync@0.4.5...@agentic-kit/conversation-sync@0.4.6) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/conversation-sync

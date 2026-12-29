@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.20.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/anthropic@1.19.2...@agentic-kit/anthropic@1.20.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/anthropic
+
 ## [1.19.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/anthropic@1.19.1...@agentic-kit/anthropic@1.19.2) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/anthropic

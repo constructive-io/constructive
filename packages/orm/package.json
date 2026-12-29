@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/orm",
-  "version": "2.35.2",
+  "version": "2.36.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL ORM",
   "main": "index.js",

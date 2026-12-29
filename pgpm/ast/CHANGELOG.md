@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.19.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/ast@0.18.3...@pgpmjs/ast@0.19.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/ast
+
 ## [0.18.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/ast@0.18.2...@pgpmjs/ast@0.18.3) (2026-12-29)
 
 **Note:** Version bump only for package @pgpmjs/ast
