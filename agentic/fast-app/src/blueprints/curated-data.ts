@@ -410,6 +410,7 @@ export const agentic_crm: CuratedBlueprint = {
   "tables": [
     {
       "table_name": "contacts",
+      "scope": "org",
       "description": "A person. Denormalized primary email/phone live here for fast display and search; the full lists are contact_emails / contact_phones. avatar is an image reference into the org images bucket.",
       "nodes": [
         "DataId",
@@ -594,6 +595,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "companies",
+      "scope": "org",
       "description": "An organization a contact belongs to or a deal is with (fund, firm, portfolio company). logo is an image reference into the org images bucket.",
       "nodes": [
         "DataId",
@@ -733,6 +735,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "deals",
+      "scope": "org",
       "description": "A pipeline item (e.g. an investor conversation). stage is free text so pipelines can be renamed without migration.",
       "nodes": [
         "DataId",
@@ -879,6 +882,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "interactions",
+      "scope": "org",
       "description": "A logged touchpoint with a contact: call, email, meeting, intro. Optionally pinned to a deal.",
       "nodes": [
         "DataId",
@@ -1007,6 +1011,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "notes",
+      "scope": "org",
       "description": "Free-form note attached to at most one of contact / company / deal.",
       "nodes": [
         "DataId",
@@ -1110,6 +1115,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "attachments",
+      "scope": "org",
       "description": "Generic file attachment on any CRM record: record_type names the table (contacts, companies, deals, interactions, notes, ...) and record_id the row. file is an attachment reference into the private org attachments bucket; text-like files are extracted and embedded so the org agent can retrieve them.",
       "nodes": [
         "DataId",
@@ -1302,6 +1308,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "tags",
+      "scope": "org",
       "description": "Org-wide tag vocabulary.",
       "nodes": [
         "DataId",
@@ -1380,6 +1387,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "contact_emails",
+      "scope": "org",
       "description": "All email addresses for a contact.",
       "nodes": [
         "DataId",
@@ -1462,6 +1470,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "contact_phones",
+      "scope": "org",
       "description": "All phone numbers for a contact.",
       "nodes": [
         "DataId",
@@ -1544,6 +1553,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "contact_companies",
+      "scope": "org",
       "description": "Contact <-> company with role (e.g. Partner, CFO).",
       "nodes": [
         "DataId",
@@ -1619,6 +1629,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "deal_contacts",
+      "scope": "org",
       "description": "Deal <-> contact with role (lead, champion, blocker).",
       "nodes": [
         "DataId",
@@ -1684,6 +1695,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "tag_links",
+      "scope": "org",
       "description": "Polymorphic tag attachment: exactly one of contact_id / company_id / deal_id is set.",
       "nodes": [
         "DataId",
@@ -1741,6 +1753,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "projects",
+      "scope": "org",
       "description": "A body of work tracked as a board, e.g. a fundraise round. Each project has its own ordered stages (project_stages); contacts move through them as project_contacts.",
       "nodes": [
         "DataId",
@@ -1885,6 +1898,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "project_stages",
+      "scope": "org",
       "description": "An ordered column on a project's board (introduced, pitched, diligence, committed, passed, ...). Stages belong to one project so every board defines its own pipeline.",
       "nodes": [
         "DataId",
@@ -1979,6 +1993,7 @@ export const agentic_crm: CuratedBlueprint = {
     },
     {
       "table_name": "project_contacts",
+      "scope": "org",
       "description": "A contact's card on a project board: which stage it is in, its order within the stage, and an optional company and amount. One contact can be on many projects at different stages.",
       "nodes": [
         "DataId",
@@ -2374,6 +2389,23 @@ export const data_room: CuratedBlueprint = {
       },
       "nodes": [
         {
+          "$type": "ProcessArtifact",
+          "data": {
+            "kind": "card",
+            "task_identifier": "file:auto"
+          }
+        },
+        {
+          "$type": "ProcessArtifact",
+          "data": {
+            "kind": "table_schema",
+            "task_identifier": "file:profile_table",
+            "families": [
+              "tabular"
+            ]
+          }
+        },
+        {
           "$type": "ProcessExtraction",
           "data": {
             "mime_patterns": [
@@ -2438,6 +2470,9 @@ export const data_room: CuratedBlueprint = {
       "has_limits": true,
       "has_profiles": true,
       "has_invites": true,
+      "functions": [
+        {}
+      ],
       "storage": [
         {
           "key": "default",
@@ -2528,6 +2563,7 @@ export const fundraise: CuratedBlueprint = {
   "tables": [
     {
       "table_name": "contacts",
+      "scope": "org",
       "description": "A person. Denormalized primary email/phone live here for fast display and search; the full lists are contact_emails / contact_phones. avatar is an image reference into the org images bucket.",
       "nodes": [
         "DataId",
@@ -2712,6 +2748,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "companies",
+      "scope": "org",
       "description": "An organization a contact belongs to or a deal is with (fund, firm, portfolio company). logo is an image reference into the org images bucket.",
       "nodes": [
         "DataId",
@@ -2851,6 +2888,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "deals",
+      "scope": "org",
       "description": "A pipeline item (e.g. an investor conversation). stage is free text so pipelines can be renamed without migration.",
       "nodes": [
         "DataId",
@@ -3009,6 +3047,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "interactions",
+      "scope": "org",
       "description": "A logged touchpoint with a contact: call, email, meeting, intro. Optionally pinned to a deal.",
       "nodes": [
         "DataId",
@@ -3137,6 +3176,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "notes",
+      "scope": "org",
       "description": "Free-form note attached to at most one of contact / company / deal.",
       "nodes": [
         "DataId",
@@ -3240,6 +3280,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "attachments",
+      "scope": "org",
       "description": "Generic file attachment on any CRM record: record_type names the table (contacts, companies, deals, interactions, notes, ...) and record_id the row. file is an attachment reference into the private org attachments bucket; text-like files are extracted and embedded so the org agent can retrieve them.",
       "nodes": [
         "DataId",
@@ -3432,6 +3473,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "tags",
+      "scope": "org",
       "description": "Org-wide tag vocabulary.",
       "nodes": [
         "DataId",
@@ -3510,6 +3552,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "contact_emails",
+      "scope": "org",
       "description": "All email addresses for a contact.",
       "nodes": [
         "DataId",
@@ -3592,6 +3635,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "contact_phones",
+      "scope": "org",
       "description": "All phone numbers for a contact.",
       "nodes": [
         "DataId",
@@ -3674,6 +3718,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "contact_companies",
+      "scope": "org",
       "description": "Contact <-> company with role (e.g. Partner, CFO).",
       "nodes": [
         "DataId",
@@ -3749,6 +3794,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "deal_contacts",
+      "scope": "org",
       "description": "Deal <-> contact with role (lead, champion, blocker).",
       "nodes": [
         "DataId",
@@ -3814,6 +3860,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "tag_links",
+      "scope": "org",
       "description": "Polymorphic tag attachment: exactly one of contact_id / company_id / deal_id is set.",
       "nodes": [
         "DataId",
@@ -3871,6 +3918,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "projects",
+      "scope": "org",
       "description": "A body of work tracked as a board, e.g. a fundraise round. Each project has its own ordered stages (project_stages); contacts move through them as project_contacts.",
       "nodes": [
         "DataId",
@@ -4015,6 +4063,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "project_stages",
+      "scope": "org",
       "description": "An ordered column on a project's board (introduced, pitched, diligence, committed, passed, ...). Stages belong to one project so every board defines its own pipeline.",
       "nodes": [
         "DataId",
@@ -4109,6 +4158,7 @@ export const fundraise: CuratedBlueprint = {
     },
     {
       "table_name": "project_contacts",
+      "scope": "org",
       "description": "A contact's card on a project board: which stage it is in, its order within the stage, and an optional company and amount. One contact can be on many projects at different stages.",
       "nodes": [
         "DataId",
@@ -4204,6 +4254,23 @@ export const fundraise: CuratedBlueprint = {
         "table": "files"
       },
       "nodes": [
+        {
+          "$type": "ProcessArtifact",
+          "data": {
+            "kind": "card",
+            "task_identifier": "file:auto"
+          }
+        },
+        {
+          "$type": "ProcessArtifact",
+          "data": {
+            "kind": "table_schema",
+            "task_identifier": "file:profile_table",
+            "families": [
+              "tabular"
+            ]
+          }
+        },
         {
           "$type": "ProcessExtraction",
           "data": {
@@ -4539,6 +4606,9 @@ export const fundraise: CuratedBlueprint = {
       "has_limits": true,
       "has_profiles": true,
       "has_invites": true,
+      "functions": [
+        {}
+      ],
       "storage": [
         {
           "key": "default",
