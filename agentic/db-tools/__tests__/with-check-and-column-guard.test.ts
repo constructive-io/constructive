@@ -346,6 +346,28 @@ describe('with_check support in set_access and add_policies', () => {
     const withCheckRule = sent.find((p) => p.with_check);
     expect(withCheckRule?.privileges).toEqual(['update']);
   });
+  it('refuses with_check referencing a column with the wrong type (e.g. text owner column)', async () => {
+    const result = await run('set_access', {
+      table_name: 'orders',
+      policies: [
+        {
+          $type: 'AuthzDirectOwner',
+          privileges: ['update'],
+          data: { entity_field: 'owner_id' },
+          with_check: {
+            $type: 'AuthzDirectOwner',
+            data: { entity_field: 'status' },
+          },
+        },
+      ],
+    });
+
+    expect(result.failure).toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('status'),
+    });
+    expect(provisions).toHaveLength(0);
+  });
 });
 
 describe('set_column_guard on existing tables and explain_access visibility', () => {

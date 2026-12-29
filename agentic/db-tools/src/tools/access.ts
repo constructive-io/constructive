@@ -307,7 +307,13 @@ async function rowsSeen(context: ProjectContext, table: string): Promise<boolean
  * so the rule cannot work on it.
  */
 function typeGaps(table: TableRecord, rules: readonly Rule[]): ToolFailure | null {
-  const gaps = columnGaps(table.fields.map(tableField), rules.map((rule) => ({ type: rule.type, data: rule.data ?? {} }))).filter((gap) => gap.gaps.includes('type'));
+  const expanded = rules.flatMap((rule) => [
+    { type: rule.type, data: rule.data ?? {} },
+    ...(rule.with_check?.type
+      ? [{ type: rule.with_check.type, data: (rule.with_check.data ?? {}) as Record<string, unknown> }]
+      : []),
+  ]);
+  const gaps = columnGaps(table.fields.map(tableField), expanded).filter((gap) => gap.gaps.includes('type'));
   if (gaps.length === 0) return null;
   return {
     code: 'conflict',
