@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.27.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.26.0...@agentic-kit/db-tools@0.27.0) (2026-12-29)
+
+### Features
+
+- **db-tools:** add with_check support and set_column_guard for existing tables ([#2322](https://github.com/constructive-io/constructive/issues/2322)) ([a8927d7](https://github.com/constructive-io/constructive/commit/a8927d7a93a4ae2ba5119a5d8db1052a1e264680))
+
 # [0.26.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.25.4...@agentic-kit/db-tools@0.26.0) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/db-tools
