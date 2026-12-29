@@ -97,7 +97,7 @@ describe('createDbTools', () => {
     expect(registered.map((tool) => tool.name)).toEqual(
       constructiveDbTools.map((tool) => tool.name),
     );
-    expect(registered).toHaveLength(30);
+    expect(registered).toHaveLength(31);
     for (const tool of registered) {
       expect(typeof tool.execute).toBe('function');
       expect(tool.parameters).toMatchObject({ type: 'object' });
@@ -108,6 +108,6 @@ describe('createDbTools', () => {
     const names = register({ excludeTools: ['delete_table'] }).map((tool) => tool.name);
 
     expect(names).not.toContain('delete_table');
-    expect(names).toHaveLength(29);
+    expect(names).toHaveLength(30);
   });
 });
