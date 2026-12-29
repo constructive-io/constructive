@@ -196,7 +196,7 @@ export async function setColumnGuardReady(params: SetColumnGuardParams, cwd: str
   }
 
   const node = { $type: 'AuthzColumnSecurity', data: nodeData } as unknown as BlueprintNode;
-  const provision: Provision = { nodes: [node], policies: [] };
+  const provision: Provision = { nodes: [node], policies: [], useRls: table.useRls };
   const words = columnGuardWords(nodeData, related);
   return {
     kind: 'ok',

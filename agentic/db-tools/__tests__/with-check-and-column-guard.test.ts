@@ -35,6 +35,7 @@ const SCHEMA_ID = 'schema-1';
 let backend: FakeBackend;
 let cwd: string;
 let stored: {
+  useRls: boolean;
   fields: Field[];
   policies: PolicyRow[];
   triggers: TriggerRow[];
@@ -54,6 +55,7 @@ const run = (name: string, input: Record<string, unknown>) =>
 beforeEach(async () => {
   provisions = [];
   stored = {
+    useRls: true,
     fields: [
       { id: 'f1', name: 'id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null },
       { id: 'f2', name: 'owner_id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null },
@@ -75,7 +77,7 @@ beforeEach(async () => {
       return { data: { schemas: { nodes: [{ id: SCHEMA_ID, name: 'app_public', schemaName: APP_PUBLIC_PHYSICAL }] } } };
     }
     if (/\btables\b/.test(query)) {
-      return { data: { tables: { nodes: [{ id: 't1', name: 'orders', schemaId: SCHEMA_ID, category: 'APP', useRls: true }] } } };
+      return { data: { tables: { nodes: [{ id: 't1', name: 'orders', schemaId: SCHEMA_ID, category: 'APP', useRls: stored.useRls }] } } };
     }
     if (/\bfields\b/.test(query)) {
       return { data: { fields: { nodes: stored.fields } } };
@@ -397,7 +399,8 @@ describe('set_column_guard on existing tables and explain_access visibility', ()
     expect((explained.content[0] as { text: string }).text).toContain('column guard (approved_by, approved_at):');
   });
 
-  it('installs an immutable guard without requiring authz', async () => {
+  it('installs an immutable guard without requiring authz and preserves useRls: false', async () => {
+    stored.useRls = false;
     const result = await run('set_column_guard', {
       table_name: 'orders',
       columns: ['owner_id'],
@@ -406,6 +409,7 @@ describe('set_column_guard on existing tables and explain_access visibility', ()
 
     expect(result.failure).toBeUndefined();
     expect(provisions).toHaveLength(1);
+    expect(provisions[0].useRls).toBe(false);
     expect(provisions[0].nodes).toEqual([
       { $type: 'AuthzColumnSecurity', data: { columns: ['owner_id'], rule: 'immutable' } },
     ]);

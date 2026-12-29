@@ -251,7 +251,7 @@ const SetAccessZod = strictObject('the input', {
 type SetAccessParams = z.infer<typeof SetAccessZod>;
 
 /** What one change of a table's access installs; `owns` names what it replaces instead of adding to. */
-export type Provision = { nodes: BlueprintNode[]; policies: BlueprintPolicy[]; grants?: unknown; owns?: Array<'policies' | 'grants'> };
+export type Provision = { nodes: BlueprintNode[]; policies: BlueprintPolicy[]; grants?: unknown; owns?: Array<'policies' | 'grants'>; useRls?: boolean };
 
 function rowPresenceDocument(table: ReturnType<typeof cleanTable>): string {
   const document = buildSelect(table, [table], { first: 1, fieldSelection: { select: [] } });
@@ -363,6 +363,7 @@ export async function applyProvision(
           policies: provision.policies,
           ...(provision.grants ? { grants: provision.grants } : {}),
           ...(provision.owns ? { owns: provision.owns } : {}),
+          ...(provision.useRls !== undefined ? { useRls: provision.useRls } : {}),
         } as unknown as Parameters<typeof context.modules.secureTableProvision.create>[0]['data'],
         select: { id: true },
       })
