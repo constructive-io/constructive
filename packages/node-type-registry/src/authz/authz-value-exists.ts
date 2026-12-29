@@ -18,11 +18,11 @@ export const AuthzValueExists: NodeTypeDefinition = {
       },
       ref_schema: {
         type: 'string',
-        description: 'Schema of the referenced table (or use ref_table_id)'
+        description: 'Schema of the referenced table. Omit it for a table in the same blueprint.'
       },
       ref_table: {
         type: 'string',
-        description: 'Name of the referenced table (or use ref_table_id)'
+        description: 'Name of the referenced table: with ref_schema, or alone for a table in the same blueprint (or use ref_table_id)'
       },
       ref_module: {
         type: 'object',
@@ -102,7 +102,7 @@ export const AuthzValueExists: NodeTypeDefinition = {
       protected_table_name: { type: 'string', readOnly: true, description: 'The protected table, which the backend records.' }
     },
     required: ['join'],
-    anyOf: [{ required: ['ref_table_id'] }, { required: ['ref_schema', 'ref_table'] }, { required: ['ref_module'] }],
+    anyOf: [{ required: ['ref_table_id'] }, { required: ['ref_table'] }, { required: ['ref_module'] }],
     additionalProperties: false
   },
   tags: ['authz', 'value', 'exists'],

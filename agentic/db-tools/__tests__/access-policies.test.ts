@@ -67,6 +67,12 @@ describe('policyDifference: two rule sets by meaning (the read-back after a repl
     expect(policyDifference(resolved([planned]), [live])).toEqual({ missing: [], unplanned: [] });
   });
 
+  test('a membership rule against the stored one the backend gave its check function: no difference', () => {
+    const planned = policy('AuthzEntityMembership', ['select'], { entity_field: 'id', membership_type: 4 });
+    const live = policy('AuthzEntityMembership', ['select'], { ...planned.data, check_function_schema: 'example_private', check_function_name: 'is_member' });
+    expect(policyDifference(resolved([planned]), [live])).toEqual({ missing: [], unplanned: [] });
+  });
+
   test('against the union with other rules: those are unplanned', () => {
     const { missing, unplanned } = policyDifference(resolved(TEAM_RULES), [...stored, ...PRIVATE]);
     expect(missing).toEqual([]);

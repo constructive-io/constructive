@@ -160,13 +160,18 @@ function relationColumns(definition: BlueprintDefinition): { columns: Map<string
   return { columns, derived };
 }
 
+// The name of a new table's row id: the one its DataId gives, else the default.
+function rowIdOf(added: ReadonlyArray<{ name: string; node: string }>): string {
+  return added.find((column) => column.node === 'DataId')?.name ?? ROW_ID;
+}
+
 // The columns of each new table, by its name: its own fields, the row id, and the columns its nodes add.
 function newTableColumns(definition: BlueprintDefinition): RelatedColumns {
   return Object.fromEntries(
-    newTables(definition).map((table) => [
-      table.table_name,
-      [...new Set([ROW_ID, ...(table.fields ?? []).map((field) => field.name), ...fieldsAddedByNodes(table.nodes ?? []).fields.map((column) => column.name)])],
-    ]),
+    newTables(definition).map((table) => {
+      const added = fieldsAddedByNodes(table.nodes ?? []).fields;
+      return [table.table_name, [...new Set([rowIdOf(added), ...(table.fields ?? []).map((field) => field.name), ...added.map((column) => column.name)])]];
+    }),
   );
 }
 
@@ -177,12 +182,13 @@ function newTableColumns(definition: BlueprintDefinition): RelatedColumns {
  */
 function fieldNodeClash(table: BlueprintTable & { table_name: string }): ToolFailure | null {
   const added = fieldsAddedByNodes(table.nodes ?? []).fields;
+  const rowId = rowIdOf(added);
   for (const field of table.fields ?? []) {
     const column = added.find((entry) => entry.name === field.name);
-    if (field.name === ROW_ID) {
+    if (field.name === rowId) {
       return {
         code: 'invalid-input',
-        message: `Table "${table.table_name}": the field ${ROW_ID} is the row id, which every table gets. Leave it out of the fields.`,
+        message: `Table "${table.table_name}": the field ${rowId} is the row id, which every table gets. Leave it out of the fields.`,
       };
     }
     const type = fieldTypeToTypeName(field.type);

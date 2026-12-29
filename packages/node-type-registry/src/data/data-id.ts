@@ -14,6 +14,14 @@ export const DataId: NodeTypeDefinition = {
         format: 'column-ref',
         description: 'Column name for the primary key',
         default: 'id'
+      },
+      immutable: {
+        type: 'string',
+        enum: [
+          'api',
+          'none'
+        ],
+        description: 'Whether the key can change after a row is created. Left out, it is "api": the key cannot be changed through the API. "none" allows it to be changed.'
       }
     }
   },

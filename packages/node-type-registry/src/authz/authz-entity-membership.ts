@@ -63,11 +63,13 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
       },
       check_function_name: {
         type: 'string',
-        description: 'A function that checks the membership instead of the member list; it is called with the row\'s team column.'
+        readOnly: true,
+        description: 'A function that checks the membership instead of the member list, which the backend resolves from the team kind where one applies.'
       },
       check_function_schema: {
         type: 'string',
-        description: 'The schema of that function.'
+        readOnly: true,
+        description: 'The schema of that function, which the backend resolves.'
       }
     },
     required: [

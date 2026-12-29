@@ -1,13 +1,32 @@
 import type { NodeTypeDefinition } from '../types';
 
-/** Stores searchable text chunks with the same access restrictions as the parent. */
+/**
+ * Standalone chunking node type.
+ *
+ * Creates an embedding_chunks record that provisions a chunks table with:
+ * - FK to parent table (CASCADE delete)
+ * - content text field
+ * - chunk_index integer field
+ * - embedding vector(N) field with HNSW index
+ * - metadata jsonb field
+ * - RLS policies inherited from parent
+ * - Optional job trigger for automatic chunking on INSERT/UPDATE
+ *
+ * This node is also composed internally by ProcessFileEmbedding (enabled by
+ * default in extract mode). Use it standalone when you want a chunks table
+ * without the full file-embedding pipeline.
+ */
 export const ProcessChunks: NodeTypeDefinition = {
   name: 'ProcessChunks',
   slug: 'data_chunks',
   category: 'process',
   display_name: 'Chunks',
   description:
-    'Creates a child table for searching text in chunks. Each chunk stores its content, order, embedding, and metadata. Chunks inherit access restrictions from the parent. Automatic text splitting is enabled by default for parent writes.',
+    'Creates a chunked-embedding child table for any parent table. ' +
+    'Provisions the chunks table with content, chunk_index, embedding vector, ' +
+    'metadata, HNSW index, inherited RLS, and optional job trigger for ' +
+    'automatic text splitting. Composed internally by ProcessFileEmbedding ' +
+    '(enabled by default in extract mode) but can also be used standalone.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -23,7 +42,9 @@ export const ProcessChunks: NodeTypeDefinition = {
         type: 'array',
         items: { type: 'string', format: 'column-ref' },
         description:
-          'Parent columns to split into chunks. Inserting a row with a source value or changing a source value can queue chunking. ' +
+          'Parent columns the chunks are cut from. When set, the enqueue ' +
+          'triggers fire only once one of them is populated (INSERT) or ' +
+          'changed (UPDATE), and the worker chunks exactly those columns. ' +
           'Omit to chunk every readable content column on every write.'
       },
 
@@ -63,7 +84,7 @@ export const ProcessChunks: NodeTypeDefinition = {
         type: 'string',
         description:
           'Embedding model identifier for per-chunk embeddings. ' +
-          'When null, the worker falls back to the model the database configured (EMBEDDING_MODEL).'
+          'When null, the worker falls back to runtime config (llm_module / env vars).'
       },
       embedding_provider: {
         type: 'string',
@@ -101,7 +122,7 @@ export const ProcessChunks: NodeTypeDefinition = {
       entity_field: {
         type: 'string',
         format: 'column-ref',
-        description: 'Column on the parent table that holds (or references) the entity_id for billing scope.'
+        description: 'Column on the parent table that holds (or references) the entity_id for billing scope. Forwarded to the chunking job trigger.'
       },
       entity_lookup: {
         type: 'object',
@@ -118,7 +139,8 @@ export const ProcessChunks: NodeTypeDefinition = {
       enqueue_chunking_job: {
         type: 'boolean',
         description:
-          'Whether to queue chunking automatically on parent inserts and updates',
+          'Whether to create a job trigger that auto-enqueues chunking ' +
+          'on parent INSERT/UPDATE',
         default: true
       },
       chunking_task_name: {
