@@ -769,6 +769,15 @@ export const storageModuleMutationKeys = {
   /** Delete storageModule mutation key */ delete: (id: string | number) =>
     ['mutation', 'storagemodule', 'delete', id] as const,
 } as const;
+export const tableNodeProvisionMutationKeys = {
+  /** All tableNodeProvision mutation keys */ all: ['mutation', 'tablenodeprovision'] as const,
+  /** Create tableNodeProvision mutation key */ create: () =>
+    ['mutation', 'tablenodeprovision', 'create'] as const,
+  /** Update tableNodeProvision mutation key */ update: (id: string | number) =>
+    ['mutation', 'tablenodeprovision', 'update', id] as const,
+  /** Delete tableNodeProvision mutation key */ delete: (id: string | number) =>
+    ['mutation', 'tablenodeprovision', 'delete', id] as const,
+} as const;
 export const transferLogModuleMutationKeys = {
   /** All transferLogModule mutation keys */ all: ['mutation', 'transferlogmodule'] as const,
   /** Create transferLogModule mutation key */ create: () =>
@@ -989,6 +998,7 @@ export const mutationKeys = {
   siteSurfaceModule: siteSurfaceModuleMutationKeys,
   storageLogModule: storageLogModuleMutationKeys,
   storageModule: storageModuleMutationKeys,
+  tableNodeProvision: tableNodeProvisionMutationKeys,
   transferLogModule: transferLogModuleMutationKeys,
   userAuthModule: userAuthModuleMutationKeys,
   userCredentialsModule: userCredentialsModuleMutationKeys,

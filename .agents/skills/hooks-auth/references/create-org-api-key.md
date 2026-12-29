@@ -7,7 +7,7 @@ React Query mutation hook for createOrgApiKey
 ## Usage
 
 ```typescript
-const { mutate } = useCreateOrgApiKeyMutation(); mutate({ input: '<CreateOrgApiKeyInput>' });
+const { mutate } = useCreateOrgApiKeyMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<CreateOrgApiKeyInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreateOrgApiKeyMutation(); mutate({ input: '<CreateOrgApiK
 ### Use useCreateOrgApiKeyMutation
 
 ```typescript
-const { mutate, isLoading } = useCreateOrgApiKeyMutation();
+const { mutate, isPending } = useCreateOrgApiKeyMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<CreateOrgApiKeyInput>' });
 ```

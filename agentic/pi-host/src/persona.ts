@@ -2,11 +2,12 @@
 //
 // The agent module already models all four: `agent_persona.system_prompt` is the
 // prompt, `agent_persona.config` is the model/tool preferences, and
-// `agent_persona.resources` names `agent_resource` rows (kind `skill` /
-// `knowledge` / `convention`) by slug. The run reads them; it invents none of
-// them, and a persona that names a tool the lane does not carry is an error
-// rather than a silent narrowing — an operator who wrote `apply_migration` into
-// a persona should hear that the coding lane does not offer it.
+// `agent_persona_resource` joins the persona to `agent_resource` rows (kind
+// `skill` / `knowledge` / `convention`) in position order. The run reads them;
+// it invents none of them, and a persona that names a tool the lane does not
+// carry is an error rather than a silent narrowing — an operator who wrote
+// `apply_migration` into a persona should hear that the coding lane does not
+// offer it.
 
 import { createGraphQLRequestAdapter, type GraphQLClient } from '@agentic-kit/agent-conversation';
 import { agent } from '@constructive-io/sdk';
@@ -16,7 +17,6 @@ export interface PersonaRow {
   slug: string;
   name: string;
   systemPrompt: string | null;
-  resources: (string | null)[] | null;
   config: PersonaConfig | null;
 }
 
@@ -43,10 +43,20 @@ const PERSONA_SELECT = {
   slug: true,
   name: true,
   systemPrompt: true,
-  resources: true,
   config: true
 } as const;
-const RESOURCE_SELECT = { slug: true, title: true, kind: true, body: true } as const;
+const PERSONA_RESOURCE_SELECT = {
+  resource: {
+    select: {
+      slug: true,
+      title: true,
+      kind: true,
+      body: true,
+      isActive: true,
+      isArchived: true
+    }
+  }
+} as const;
 
 export class PersonaNotFoundError extends Error {
   constructor(readonly ref: string) {
@@ -105,32 +115,35 @@ export async function loadPersona(input: LoadPersonaInput): Promise<PersonaRow |
   return persona;
 }
 
-/** The `agent_resource` rows a persona names, in the order it named them. */
+/** The active `agent_resource` rows attached to a persona, in position order. */
 export async function loadPersonaSkills(input: {
   client: GraphQLClient;
   databaseId: string;
   persona: PersonaRow;
 }): Promise<SkillResource[]> {
-  const slugs = (input.persona.resources ?? []).filter((slug): slug is string => Boolean(slug));
-  if (slugs.length === 0) return [];
-
-  const { agentResource } = agent.createClient({ adapter: createGraphQLRequestAdapter(input.client) });
-  const data = await agentResource.findMany({
+  const { agentPersonaResource } = agent.createClient({
+    adapter: createGraphQLRequestAdapter(input.client)
+  });
+  const data = await agentPersonaResource.findMany({
     where: {
       databaseId: { equalTo: input.databaseId },
-      slug: { in: slugs },
-      isActive: { equalTo: true }
+      personaId: { equalTo: input.persona.id }
     },
-    select: RESOURCE_SELECT
+    orderBy: ['POSITION_ASC', 'ID_ASC'],
+    select: PERSONA_RESOURCE_SELECT
   }).unwrap();
-  const found = new Map((data.agentResources?.nodes ?? []).map((row) => [row.slug, row]));
-  const missing = slugs.filter((slug) => !found.has(slug));
-  if (missing.length > 0) {
-    throw new Error(
-      `persona ${input.persona.slug} names agent_resource slug(s) that are absent or inactive: ${missing.join(', ')}`
-    );
+  const skills: SkillResource[] = [];
+  for (const node of data.agentPersonaResources?.nodes ?? []) {
+    const resource = node.resource;
+    if (!resource || !resource.isActive || resource.isArchived) continue;
+    skills.push({
+      slug: resource.slug,
+      title: resource.title,
+      kind: resource.kind ?? null,
+      body: resource.body
+    });
   }
-  return slugs.map((slug) => found.get(slug)!);
+  return skills;
 }
 
 export interface PersonaSelection {

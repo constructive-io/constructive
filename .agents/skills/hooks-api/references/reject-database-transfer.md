@@ -7,7 +7,7 @@ React Query mutation hook for rejectDatabaseTransfer
 ## Usage
 
 ```typescript
-const { mutate } = useRejectDatabaseTransferMutation(); mutate({ input: { transferId: '<UUID>' } });
+const { mutate } = useRejectDatabaseTransferMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { transferId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRejectDatabaseTransferMutation(); mutate({ input: { transf
 ### Use useRejectDatabaseTransferMutation
 
 ```typescript
-const { mutate, isLoading } = useRejectDatabaseTransferMutation();
+const { mutate, isPending } = useRejectDatabaseTransferMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { transferId: '<UUID>' } });
 ```

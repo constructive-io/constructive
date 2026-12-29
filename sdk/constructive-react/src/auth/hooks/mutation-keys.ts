@@ -44,6 +44,18 @@ export const emailMutationKeys = {
   /** Delete email mutation key */ delete: (id: string | number) =>
     ['mutation', 'email', 'delete', id] as const,
 } as const;
+export const getUserAuthDiagnosticsRecordMutationKeys = {
+  /** All getUserAuthDiagnosticsRecord mutation keys */ all: [
+    'mutation',
+    'getuserauthdiagnosticsrecord',
+  ] as const,
+  /** Create getUserAuthDiagnosticsRecord mutation key */ create: () =>
+    ['mutation', 'getuserauthdiagnosticsrecord', 'create'] as const,
+  /** Update getUserAuthDiagnosticsRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'getuserauthdiagnosticsrecord', 'update', id] as const,
+  /** Delete getUserAuthDiagnosticsRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'getuserauthdiagnosticsrecord', 'delete', id] as const,
+} as const;
 export const identityProviderMutationKeys = {
   /** All identityProvider mutation keys */ all: ['mutation', 'identityprovider'] as const,
   /** Create identityProvider mutation key */ create: () =>
@@ -52,6 +64,18 @@ export const identityProviderMutationKeys = {
     ['mutation', 'identityprovider', 'update', id] as const,
   /** Delete identityProvider mutation key */ delete: (id: string | number) =>
     ['mutation', 'identityprovider', 'delete', id] as const,
+} as const;
+export const listTrustedDevicesRecordMutationKeys = {
+  /** All listTrustedDevicesRecord mutation keys */ all: [
+    'mutation',
+    'listtrusteddevicesrecord',
+  ] as const,
+  /** Create listTrustedDevicesRecord mutation key */ create: () =>
+    ['mutation', 'listtrusteddevicesrecord', 'create'] as const,
+  /** Update listTrustedDevicesRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'listtrusteddevicesrecord', 'update', id] as const,
+  /** Delete listTrustedDevicesRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'listtrusteddevicesrecord', 'delete', id] as const,
 } as const;
 export const orgApiKeyListMutationKeys = {
   /** All orgApiKeyList mutation keys */ all: ['mutation', 'orgapikeylist'] as const,
@@ -108,6 +132,15 @@ export const roleTypeMutationKeys = {
   /** Delete roleType mutation key */ delete: (id: string | number) =>
     ['mutation', 'roletype', 'delete', id] as const,
 } as const;
+export const stepUpOptionsRecordMutationKeys = {
+  /** All stepUpOptionsRecord mutation keys */ all: ['mutation', 'stepupoptionsrecord'] as const,
+  /** Create stepUpOptionsRecord mutation key */ create: () =>
+    ['mutation', 'stepupoptionsrecord', 'create'] as const,
+  /** Update stepUpOptionsRecord mutation key */ update: (id: string | number) =>
+    ['mutation', 'stepupoptionsrecord', 'update', id] as const,
+  /** Delete stepUpOptionsRecord mutation key */ delete: (id: string | number) =>
+    ['mutation', 'stepupoptionsrecord', 'delete', id] as const,
+} as const;
 export const userConnectedAccountMutationKeys = {
   /** All userConnectedAccount mutation keys */ all: ['mutation', 'userconnectedaccount'] as const,
   /** Create userConnectedAccount mutation key */ create: () =>
@@ -162,6 +195,14 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'approveDevice', identifier] as const)
       : (['mutation', 'approveDevice'] as const),
+  /** Mutation key for beginMfaResetSession */ beginMfaResetSession: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'beginMfaResetSession', identifier] as const)
+      : (['mutation', 'beginMfaResetSession'] as const),
+  /** Mutation key for cancelMfaReset */ cancelMfaReset: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'cancelMfaReset', identifier] as const)
+      : (['mutation', 'cancelMfaReset'] as const),
   /** Mutation key for cancelSignUpHandoff */ cancelSignUpHandoff: (identifier?: string) =>
     identifier
       ? (['mutation', 'cancelSignUpHandoff', identifier] as const)
@@ -174,6 +215,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'completeMfaChallenge', identifier] as const)
       : (['mutation', 'completeMfaChallenge'] as const),
+  /** Mutation key for completeMfaResetTotp */ completeMfaResetTotp: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'completeMfaResetTotp', identifier] as const)
+      : (['mutation', 'completeMfaResetTotp'] as const),
   /** Mutation key for confirmDeleteAccount */ confirmDeleteAccount: (identifier?: string) =>
     identifier
       ? (['mutation', 'confirmDeleteAccount', identifier] as const)
@@ -182,6 +227,12 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'confirmTotpSetup', identifier] as const)
       : (['mutation', 'confirmTotpSetup'] as const),
+  /** Mutation key for confirmTotpSetupWithBackupCodes */ confirmTotpSetupWithBackupCodes: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'confirmTotpSetupWithBackupCodes', identifier] as const)
+      : (['mutation', 'confirmTotpSetupWithBackupCodes'] as const),
   /** Mutation key for createApiKey */ createApiKey: (identifier?: string) =>
     identifier
       ? (['mutation', 'createApiKey', identifier] as const)
@@ -240,10 +291,22 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'enableEmailMfa', identifier] as const)
       : (['mutation', 'enableEmailMfa'] as const),
+  /** Mutation key for enableEmailMfaWithBackupCodes */ enableEmailMfaWithBackupCodes: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'enableEmailMfaWithBackupCodes', identifier] as const)
+      : (['mutation', 'enableEmailMfaWithBackupCodes'] as const),
   /** Mutation key for enableSmsMfa */ enableSmsMfa: (identifier?: string) =>
     identifier
       ? (['mutation', 'enableSmsMfa', identifier] as const)
       : (['mutation', 'enableSmsMfa'] as const),
+  /** Mutation key for enableSmsMfaWithBackupCodes */ enableSmsMfaWithBackupCodes: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'enableSmsMfaWithBackupCodes', identifier] as const)
+      : (['mutation', 'enableSmsMfaWithBackupCodes'] as const),
   /** Mutation key for enableTotp */ enableTotp: (identifier?: string) =>
     identifier
       ? (['mutation', 'enableTotp', identifier] as const)
@@ -260,6 +323,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'extendTokenExpires', identifier] as const)
       : (['mutation', 'extendTokenExpires'] as const),
+  /** Mutation key for forgetTrustedDevice */ forgetTrustedDevice: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'forgetTrustedDevice', identifier] as const)
+      : (['mutation', 'forgetTrustedDevice'] as const),
   /** Mutation key for forgotPassword */ forgotPassword: (identifier?: string) =>
     identifier
       ? (['mutation', 'forgotPassword', identifier] as const)
@@ -300,10 +367,26 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'requestMagicLink', identifier] as const)
       : (['mutation', 'requestMagicLink'] as const),
+  /** Mutation key for requestMfaReset */ requestMfaReset: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'requestMfaReset', identifier] as const)
+      : (['mutation', 'requestMfaReset'] as const),
+  /** Mutation key for requestSelfServiceMfaReset */ requestSelfServiceMfaReset: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'requestSelfServiceMfaReset', identifier] as const)
+      : (['mutation', 'requestSelfServiceMfaReset'] as const),
   /** Mutation key for resetPassword */ resetPassword: (identifier?: string) =>
     identifier
       ? (['mutation', 'resetPassword', identifier] as const)
       : (['mutation', 'resetPassword'] as const),
+  /** Mutation key for reviewMfaRecoveryRequest */ reviewMfaRecoveryRequest: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'reviewMfaRecoveryRequest', identifier] as const)
+      : (['mutation', 'reviewMfaRecoveryRequest'] as const),
   /** Mutation key for revokeApiKey */ revokeApiKey: (identifier?: string) =>
     identifier
       ? (['mutation', 'revokeApiKey', identifier] as const)
@@ -348,6 +431,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'setPassword', identifier] as const)
       : (['mutation', 'setPassword'] as const),
+  /** Mutation key for setPrimaryAuthMethod */ setPrimaryAuthMethod: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'setPrimaryAuthMethod', identifier] as const)
+      : (['mutation', 'setPrimaryAuthMethod'] as const),
   /** Mutation key for setPrincipalEntities */ setPrincipalEntities: (identifier?: string) =>
     identifier
       ? (['mutation', 'setPrincipalEntities', identifier] as const)
@@ -356,6 +443,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'setPrincipalScope', identifier] as const)
       : (['mutation', 'setPrincipalScope'] as const),
+  /** Mutation key for setSignInMethodLock */ setSignInMethodLock: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'setSignInMethodLock', identifier] as const)
+      : (['mutation', 'setSignInMethodLock'] as const),
   /** Mutation key for signIn */ signIn: (identifier?: string) =>
     identifier ? (['mutation', 'signIn', identifier] as const) : (['mutation', 'signIn'] as const),
   /** Mutation key for signInCrossOrigin */ signInCrossOrigin: (identifier?: string) =>
@@ -384,6 +475,20 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'signUpSms', identifier] as const)
       : (['mutation', 'signUpSms'] as const),
+  /** Mutation key for startMfaResetTotp */ startMfaResetTotp: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'startMfaResetTotp', identifier] as const)
+      : (['mutation', 'startMfaResetTotp'] as const),
+  /** Mutation key for submitMfaRecoveryRequest */ submitMfaRecoveryRequest: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'submitMfaRecoveryRequest', identifier] as const)
+      : (['mutation', 'submitMfaRecoveryRequest'] as const),
+  /** Mutation key for trustDevice */ trustDevice: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'trustDevice', identifier] as const)
+      : (['mutation', 'trustDevice'] as const),
   /** Mutation key for updatePrincipal */ updatePrincipal: (identifier?: string) =>
     identifier
       ? (['mutation', 'updatePrincipal', identifier] as const)
@@ -408,6 +513,10 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'verifyStepUpCode', identifier] as const)
       : (['mutation', 'verifyStepUpCode'] as const),
+  /** Mutation key for verifyStepUpProof */ verifyStepUpProof: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'verifyStepUpProof', identifier] as const)
+      : (['mutation', 'verifyStepUpProof'] as const),
   /** Mutation key for verifyTotp */ verifyTotp: (identifier?: string) =>
     identifier
       ? (['mutation', 'verifyTotp', identifier] as const)
@@ -439,13 +548,16 @@ export const mutationKeys = {
   auditLogAuth: auditLogAuthMutationKeys,
   cryptoAddress: cryptoAddressMutationKeys,
   email: emailMutationKeys,
+  getUserAuthDiagnosticsRecord: getUserAuthDiagnosticsRecordMutationKeys,
   identityProvider: identityProviderMutationKeys,
+  listTrustedDevicesRecord: listTrustedDevicesRecordMutationKeys,
   orgApiKeyList: orgApiKeyListMutationKeys,
   phoneNumber: phoneNumberMutationKeys,
   principal: principalMutationKeys,
   principalEntity: principalEntityMutationKeys,
   principalScopeOverride: principalScopeOverrideMutationKeys,
   roleType: roleTypeMutationKeys,
+  stepUpOptionsRecord: stepUpOptionsRecordMutationKeys,
   userConnectedAccount: userConnectedAccountMutationKeys,
   user: userMutationKeys,
   userSetting: userSettingMutationKeys,

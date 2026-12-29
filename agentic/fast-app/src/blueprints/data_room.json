@@ -24,6 +24,23 @@
       },
       "nodes": [
         {
+          "$type": "ProcessArtifact",
+          "data": {
+            "kind": "card",
+            "task_identifier": "file:auto"
+          }
+        },
+        {
+          "$type": "ProcessArtifact",
+          "data": {
+            "kind": "table_schema",
+            "task_identifier": "file:profile_table",
+            "families": [
+              "tabular"
+            ]
+          }
+        },
+        {
           "$type": "ProcessExtraction",
           "data": {
             "mime_patterns": [
@@ -88,6 +105,9 @@
       "has_limits": true,
       "has_profiles": true,
       "has_invites": true,
+      "functions": [
+        {}
+      ],
       "storage": [
         {
           "key": "default",

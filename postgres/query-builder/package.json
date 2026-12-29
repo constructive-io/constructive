@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/query-builder",
-  "version": "3.20.2",
+  "version": "3.20.4",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL Query Builder",
   "main": "index.js",
@@ -40,9 +40,9 @@
     "pgsql-test": "workspace:^"
   },
   "dependencies": {
-    "@pgsql/quotes": "^18.2.7",
+    "@pgsql/quotes": "^18.2.9",
     "pg-ast": "workspace:^",
-    "pgsql-deparser": "^18.5.10",
+    "pgsql-deparser": "^18.5.14",
     "query-spec": "workspace:^"
   }
 }

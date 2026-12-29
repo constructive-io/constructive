@@ -7,7 +7,7 @@ React Query mutation hook for seedMeterDefaults
 ## Usage
 
 ```typescript
-const { mutate } = useSeedMeterDefaultsMutation(); mutate({ input: { defaults: '<JSON>' } });
+const { mutate } = useSeedMeterDefaultsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { defaults: '<JSON>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSeedMeterDefaultsMutation(); mutate({ input: { defaults: '
 ### Use useSeedMeterDefaultsMutation
 
 ```typescript
-const { mutate, isLoading } = useSeedMeterDefaultsMutation();
+const { mutate, isPending } = useSeedMeterDefaultsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { defaults: '<JSON>' } });
 ```

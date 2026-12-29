@@ -67,6 +67,7 @@ export interface AppInvite {
   inviteLimit: number | null;
   inviteToken: string | null;
   inviteValid: boolean | null;
+  issuedToken: string | null;
   multiple: boolean | null;
   phone: string | null;
   profileId: string | null;
@@ -234,6 +235,7 @@ export interface OrgInvite {
   inviteToken: string | null;
   inviteValid: boolean | null;
   isReadOnly: boolean | null;
+  issuedToken: string | null;
   multiple: boolean | null;
   phone: string | null;
   profileId: string | null;

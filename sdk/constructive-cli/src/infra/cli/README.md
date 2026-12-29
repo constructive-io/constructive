@@ -37,6 +37,12 @@ csdk auth set-token <your-token>
 | `platform-infra-store` | platformInfraStore CRUD operations |
 | `platform-namespace` | platformNamespace CRUD operations |
 | `platform-namespace-event` | platformNamespaceEvent CRUD operations |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `platform-infra-init-empty-repo` | platformInfraInitEmptyRepo |
 | `platform-infra-insert-node-at-path` | platformInfraInsertNodeAtPath |
 | `platform-infra-insert-nodes-at-paths` | platformInfraInsertNodesAtPaths |
@@ -187,8 +193,8 @@ CRUD operations for Namespace records.
 | `status` | String |
 | `updatedAt` | Datetime |
 
-**Required create fields:** `databaseId`, `name`, `namespaceName`
-**Optional create fields (backend defaults):** `annotations`, `clusterId`, `description`, `isActive`, `isManaged`, `labels`, `lastError`, `status`
+**Required create fields:** `databaseId`, `name`
+**Optional create fields (backend defaults):** `annotations`, `description`, `isActive`, `labels`
 
 ### `namespace-event`
 
@@ -199,7 +205,6 @@ CRUD operations for NamespaceEvent records.
 | `list` | List all namespaceEvent records |
 | `find-first` | Find first matching namespaceEvent record |
 | `get` | Get a namespaceEvent by id |
-| `create` | Create a new namespaceEvent |
 | `update` | Update an existing namespaceEvent |
 | `delete` | Delete a namespaceEvent |
 
@@ -216,8 +221,7 @@ CRUD operations for NamespaceEvent records.
 | `metadata` | JSON |
 | `namespaceId` | UUID |
 
-**Required create fields:** `databaseId`, `eventType`, `namespaceId`
-**Optional create fields (backend defaults):** `actorId`, `message`, `metadata`
+**Required create fields:** `actorId`, `databaseId`, `eventType`, `message`, `metadata`, `namespaceId`
 
 ### `platform-infra-commit`
 
@@ -380,8 +384,8 @@ CRUD operations for PlatformNamespace records.
 | `status` | String |
 | `updatedAt` | Datetime |
 
-**Required create fields:** `name`, `namespaceName`
-**Optional create fields (backend defaults):** `annotations`, `clusterId`, `description`, `isActive`, `isManaged`, `labels`, `lastError`, `status`
+**Required create fields:** `name`
+**Optional create fields (backend defaults):** `annotations`, `description`, `isActive`, `isManaged`, `labels`
 
 ### `platform-namespace-event`
 
@@ -392,7 +396,6 @@ CRUD operations for PlatformNamespaceEvent records.
 | `list` | List all platformNamespaceEvent records |
 | `find-first` | Find first matching platformNamespaceEvent record |
 | `get` | Get a platformNamespaceEvent by id |
-| `create` | Create a new platformNamespaceEvent |
 | `update` | Update an existing platformNamespaceEvent |
 | `delete` | Delete a platformNamespaceEvent |
 
@@ -408,10 +411,38 @@ CRUD operations for PlatformNamespaceEvent records.
 | `metadata` | JSON |
 | `namespaceId` | UUID |
 
-**Required create fields:** `eventType`, `namespaceId`
-**Optional create fields (backend defaults):** `actorId`, `message`, `metadata`
+**Required create fields:** `actorId`, `eventType`, `message`, `metadata`, `namespaceId`
 
 ## Custom Operations
+
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `platform-infra-init-empty-repo`
 

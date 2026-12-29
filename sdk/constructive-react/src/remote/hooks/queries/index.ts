@@ -12,3 +12,5 @@ export * from './useMachineProjectLocationQuery';
 export * from './useMachineSessionsQuery';
 export * from './useMachineSessionQuery';
 export * from './useCurrentDatabaseIdQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';

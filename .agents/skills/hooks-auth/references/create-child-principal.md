@@ -7,7 +7,7 @@ React Query mutation hook for createChildPrincipal
 ## Usage
 
 ```typescript
-const { mutate } = useCreateChildPrincipalMutation(); mutate({ input: '<CreateChildPrincipalInput>' });
+const { mutate } = useCreateChildPrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<CreateChildPrincipalInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreateChildPrincipalMutation(); mutate({ input: '<CreateCh
 ### Use useCreateChildPrincipalMutation
 
 ```typescript
-const { mutate, isLoading } = useCreateChildPrincipalMutation();
+const { mutate, isPending } = useCreateChildPrincipalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<CreateChildPrincipalInput>' });
 ```

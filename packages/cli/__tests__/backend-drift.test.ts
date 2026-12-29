@@ -22,8 +22,25 @@ interface PlaneMap {
 // The planes of an app are the APIs of the person's own database, so no copy of their schema is checked in.
 const SERVED = PLANES.filter((plane): plane is ServedPlane => !(APP_PLANES as readonly Plane[]).includes(plane));
 const SCHEMAS = path.resolve(__dirname, '..', '..', '..', 'sdk', 'constructive-sdk', 'schemas');
+const STORAGE_SITE_UPLOAD_OVERLAY = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  '..',
+  'sdk',
+  'constructive-sdk',
+  'schema-overlays',
+  'storage-site-uploads.graphql'
+);
+const readPlaneSchema = (plane: ServedPlane): string => {
+  const sdl = readFileSync(path.join(SCHEMAS, `${plane}.graphql`), 'utf8');
+  if (plane === 'storage' && !/\buploadSiteFiles\s*\(/.test(sdl)) {
+    return `${sdl.trimEnd()}\n\n${readFileSync(STORAGE_SITE_UPLOAD_OVERLAY, 'utf8')}`;
+  }
+  return sdl;
+};
 const schemas = Object.fromEntries(
-  SERVED.map((plane) => [plane, buildSchema(readFileSync(path.join(SCHEMAS, `${plane}.graphql`), 'utf8'))])
+  SERVED.map((plane) => [plane, buildSchema(readPlaneSchema(plane))])
 ) as Record<ServedPlane, GraphQLSchema>;
 const map = JSON.parse(readFileSync(path.join(__dirname, 'backend-mutations.json'), 'utf8')) as Record<ServedPlane, PlaneMap>;
 

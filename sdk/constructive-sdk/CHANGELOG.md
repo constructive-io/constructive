@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.30.2](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.30.1...@constructive-io/sdk@1.30.2) (2026-12-29)
+
+### Bug Fixes
+
+- **sdk:** preserve dedicated site upload operations ([#2315](https://github.com/constructive-io/constructive/issues/2315)) ([3a0888b](https://github.com/constructive-io/constructive/commit/3a0888b864f13f47a523982188f568208443212b))
+
+## [1.30.1](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.30.0...@constructive-io/sdk@1.30.1) (2026-12-28)
+
+**Note:** Version bump only for package @constructive-io/sdk
+
 # [1.30.0](https://github.com/constructive-io/constructive/compare/@constructive-io/sdk@1.29.0...@constructive-io/sdk@1.30.0) (2026-12-27)
 
 ### Features

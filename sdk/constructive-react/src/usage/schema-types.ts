@@ -271,6 +271,8 @@ export type AppLimitWarningOrderBy =
   | 'WARNING_TYPE_DESC';
 /** Methods to use when ordering `BillingBalance`. */
 export type BillingBalanceOrderBy =
+  | 'ALLOW_OVERFLOW_ASC'
+  | 'ALLOW_OVERFLOW_DESC'
   | 'CURRENT_USAGE_ASC'
   | 'CURRENT_USAGE_DESC'
   | 'EFFECTIVE_LIMIT_ASC'
@@ -281,6 +283,10 @@ export type BillingBalanceOrderBy =
   | 'ID_DESC'
   | 'METER_SLUG_ASC'
   | 'METER_SLUG_DESC'
+  | 'MONTHLY_SPEND_LIMIT_ASC'
+  | 'MONTHLY_SPEND_LIMIT_DESC'
+  | 'MONTHLY_SPEND_USED_ASC'
+  | 'MONTHLY_SPEND_USED_DESC'
   | 'NATURAL'
   | 'NEXT_EXPIRES_AT_ASC'
   | 'NEXT_EXPIRES_AT_DESC'
@@ -293,7 +299,9 @@ export type BillingBalanceOrderBy =
   | 'PURCHASED_CREDITS_ASC'
   | 'PURCHASED_CREDITS_DESC'
   | 'ROLLOVER_CREDITS_ASC'
-  | 'ROLLOVER_CREDITS_DESC';
+  | 'ROLLOVER_CREDITS_DESC'
+  | 'SPEND_PERIOD_START_ASC'
+  | 'SPEND_PERIOD_START_DESC';
 /** Methods to use when ordering `BillingCustomer`. */
 export type BillingCustomerOrderBy =
   | 'CREATED_AT_ASC'
@@ -2411,6 +2419,8 @@ export interface AppLimitWarningPatch {
 }
 /** A filter to be used against `BillingBalance` object types. All fields are combined with a logical ‘and.’ */
 export interface BillingBalanceFilter {
+  /** Filter by the object’s `allowOverflow` field. */
+  allowOverflow?: BooleanFilter;
   /** Checks for all expressions in this list. */
   and?: BillingBalanceFilter[];
   /** Filter by the object’s `currentUsage` field. */
@@ -2423,6 +2433,10 @@ export interface BillingBalanceFilter {
   id?: UUIDFilter;
   /** Filter by the object’s `meterSlug` field. */
   meterSlug?: StringFilter;
+  /** Filter by the object’s `monthlySpendLimit` field. */
+  monthlySpendLimit?: BigFloatFilter;
+  /** Filter by the object’s `monthlySpendUsed` field. */
+  monthlySpendUsed?: BigFloatFilter;
   /** Filter by the object’s `nextExpiresAt` field. */
   nextExpiresAt?: DatetimeFilter;
   /** Negates the expression. */
@@ -2439,6 +2453,8 @@ export interface BillingBalanceFilter {
   purchasedCredits?: BigFloatFilter;
   /** Filter by the object’s `rolloverCredits` field. */
   rolloverCredits?: BigFloatFilter;
+  /** Filter by the object’s `spendPeriodStart` field. */
+  spendPeriodStart?: DatetimeFilter;
 }
 /** A filter to be used against `BillingCustomer` object types. All fields are combined with a logical ‘and.’ */
 export interface BillingCustomerFilter {
@@ -6658,6 +6674,12 @@ export interface SeedPlanInput {
   planConfig?: unknown;
   planName?: string;
 }
+export interface SetBillingOverflowInput {
+  allowOverflow?: boolean;
+  clientMutationId?: string;
+  entityId?: string;
+  monthlySpendLimit?: string;
+}
 /** A filter to be used against `StorageUsageLog` object types. All fields are combined with a logical ‘and.’ */
 export interface StorageUsageLogFilter {
   /** Filter by the object’s `actorId` field. */
@@ -7619,6 +7641,13 @@ export interface CreditPackConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 /** A connection to a list of `InferencePrice` values. */
 export interface InferencePriceConnection {
   edges: InferencePriceEdge[];
@@ -7877,6 +7906,15 @@ export interface PlatformTransferUsageSummaryConnection {
   nodes: PlatformTransferUsageSummary[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
 }
 /** A connection to a list of `StorageUsageLog` values. */
 export interface StorageUsageLogConnection {
@@ -8602,6 +8640,10 @@ export interface SeedOrgLimitDefaultsPayload {
 export interface SeedPlanPayload {
   clientMutationId?: string | null;
   result?: string | null;
+}
+export interface SetBillingOverflowPayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
 }
 export interface UpdateAppLimitPayload {
   /** The `AppLimit` that was updated by this mutation. */
@@ -9376,6 +9418,19 @@ export interface PlatformTransferUsageSummaryEdge {
   cursor?: string | null;
   /** The `PlatformTransferUsageSummary` at the end of the edge. */
   node?: PlatformTransferUsageSummary | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A `StorageUsageLog` edge in the connection. */
 export interface StorageUsageLogEdge {

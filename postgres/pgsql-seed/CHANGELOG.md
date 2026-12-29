@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.19.4](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.3...pgsql-seed@3.19.4) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.19.3](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.2...pgsql-seed@3.19.3) (2026-12-28)
+
+**Note:** Version bump only for package pgsql-seed
+
 ## [3.19.2](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.1...pgsql-seed@3.19.2) (2026-12-26)
 
 **Note:** Version bump only for package pgsql-seed

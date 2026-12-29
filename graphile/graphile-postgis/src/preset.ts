@@ -4,6 +4,7 @@ import { PostgisAggregatePlugin } from './plugins/aggregate-functions';
 import { PostgisCodecPlugin } from './plugins/codec';
 import { createPostgisOperatorFactory } from './plugins/connection-filter-operators';
 import { PostgisExtensionDetectionPlugin } from './plugins/detect-extension';
+import { PostgisDistanceOrderPlugin } from './plugins/distance-order';
 import { PostgisGeometryFieldsPlugin } from './plugins/geometry-fields';
 import { PostgisInflectionPlugin } from './plugins/inflection';
 import { PostgisMeasurementFieldsPlugin } from './plugins/measurement-fields';
@@ -48,6 +49,7 @@ export const GraphilePostgisPreset: GraphileConfig.Preset = {
     PostgisTransformationFieldsPlugin,
     PostgisAggregatePlugin,
     PostgisSpatialRelationsPlugin,
+    PostgisDistanceOrderPlugin,
   ],
   schema: {
     // connectionFilterOperatorFactories is augmented by graphile-connection-filter

@@ -24,14 +24,14 @@ const db = createClient({
 | `contentPreset` | findMany, findOne, create, update, delete |
 | `dbPreset` | findMany, findOne, create, update, delete |
 | `namespace` | findMany, findOne, create, update, delete |
-| `namespaceEvent` | findMany, findOne, create, update, delete |
+| `namespaceEvent` | findMany, findOne, update, delete |
 | `platformInfraCommit` | findMany, findOne, create, update, delete |
 | `platformInfraGetAllTreeNodesRecord` | findMany, findOne, update, delete |
 | `platformInfraObject` | findMany, findOne, create, update, delete |
 | `platformInfraRef` | findMany, findOne, create, update, delete |
 | `platformInfraStore` | findMany, findOne, create, update, delete |
 | `platformNamespace` | findMany, findOne, create, update, delete |
-| `platformNamespaceEvent` | findMany, findOne, create, update, delete |
+| `platformNamespaceEvent` | findMany, findOne, update, delete |
 
 ## Table Operations
 
@@ -122,18 +122,18 @@ CRUD operations for Namespace records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `annotations` | JSON | Yes |
-| `clusterId` | UUID | Yes |
+| `clusterId` | UUID | No |
 | `createdAt` | Datetime | No |
 | `databaseId` | UUID | Yes |
 | `description` | String | Yes |
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
-| `isManaged` | Boolean | Yes |
+| `isManaged` | Boolean | No |
 | `labels` | JSON | Yes |
-| `lastError` | String | Yes |
+| `lastError` | String | No |
 | `name` | String | Yes |
-| `namespaceName` | String | Yes |
-| `status` | String | Yes |
+| `namespaceName` | String | No |
+| `status` | String | No |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
@@ -146,7 +146,7 @@ const items = await db.namespace.findMany({ select: { annotations: true, cluster
 const item = await db.namespace.findOne({ id: '<UUID>', select: { annotations: true, clusterId: true, createdAt: true, databaseId: true, description: true, id: true, isActive: true, isManaged: true, labels: true, lastError: true, name: true, namespaceName: true, status: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.namespace.create({ data: { annotations: '<JSON>', clusterId: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' }, select: { id: true } }).execute();
+const created = await db.namespace.create({ data: { annotations: '<JSON>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', labels: '<JSON>', name: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.namespace.update({ where: { id: '<UUID>' }, data: { annotations: '<JSON>' }, select: { id: true } }).execute();
@@ -180,9 +180,6 @@ const items = await db.namespaceEvent.findMany({ select: { actorId: true, create
 
 // Get one by id
 const item = await db.namespaceEvent.findOne({ id: '<UUID>', select: { actorId: true, createdAt: true, databaseId: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } }).execute();
-
-// Create
-const created = await db.namespaceEvent.create({ data: { actorId: '<UUID>', databaseId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.namespaceEvent.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -364,17 +361,17 @@ CRUD operations for PlatformNamespace records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `annotations` | JSON | Yes |
-| `clusterId` | UUID | Yes |
+| `clusterId` | UUID | No |
 | `createdAt` | Datetime | No |
 | `description` | String | Yes |
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
 | `isManaged` | Boolean | Yes |
 | `labels` | JSON | Yes |
-| `lastError` | String | Yes |
+| `lastError` | String | No |
 | `name` | String | Yes |
-| `namespaceName` | String | Yes |
-| `status` | String | Yes |
+| `namespaceName` | String | No |
+| `status` | String | No |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
@@ -387,7 +384,7 @@ const items = await db.platformNamespace.findMany({ select: { annotations: true,
 const item = await db.platformNamespace.findOne({ id: '<UUID>', select: { annotations: true, clusterId: true, createdAt: true, description: true, id: true, isActive: true, isManaged: true, labels: true, lastError: true, name: true, namespaceName: true, status: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.platformNamespace.create({ data: { annotations: '<JSON>', clusterId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformNamespace.create({ data: { annotations: '<JSON>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', name: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformNamespace.update({ where: { id: '<UUID>' }, data: { annotations: '<JSON>' }, select: { id: true } }).execute();
@@ -421,9 +418,6 @@ const items = await db.platformNamespaceEvent.findMany({ select: { actorId: true
 // Get one by id
 const item = await db.platformNamespaceEvent.findOne({ id: '<UUID>', select: { actorId: true, createdAt: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } }).execute();
 
-// Create
-const created = await db.platformNamespaceEvent.create({ data: { actorId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' }, select: { id: true } }).execute();
-
 // Update
 const updated = await db.platformNamespaceEvent.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
 
@@ -432,6 +426,43 @@ const deleted = await db.platformNamespaceEvent.delete({ where: { id: '<UUID>' }
 ```
 
 ## Custom Operations
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
 
 ### `db.mutation.platformInfraInitEmptyRepo`
 

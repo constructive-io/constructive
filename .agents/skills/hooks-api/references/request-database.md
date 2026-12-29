@@ -14,7 +14,7 @@ Example usage:
 ## Usage
 
 ```typescript
-const { mutate } = useRequestDatabaseMutation(); mutate({ input: '<RequestDatabaseInput>' });
+const { mutate } = useRequestDatabaseMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<RequestDatabaseInput>' });
 ```
 
 ## Examples
@@ -22,6 +22,6 @@ const { mutate } = useRequestDatabaseMutation(); mutate({ input: '<RequestDataba
 ### Use useRequestDatabaseMutation
 
 ```typescript
-const { mutate, isLoading } = useRequestDatabaseMutation();
+const { mutate, isPending } = useRequestDatabaseMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<RequestDatabaseInput>' });
 ```

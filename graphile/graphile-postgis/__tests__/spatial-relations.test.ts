@@ -85,16 +85,22 @@ function makeBuild(registry: any): any {
 // ---------------------------------------------------------------------------
 
 describe('OPERATOR_REGISTRY', () => {
-  it('includes all 8 v1 operators with snake_case names', () => {
+  it('includes all spatial relation operators with snake_case names', () => {
     expect(Object.keys(OPERATOR_REGISTRY).sort()).toEqual(
       [
+        'bbox_intersects_3d',
         'st_bbox_intersects',
         'st_contains',
         'st_coveredby',
         'st_covers',
+        'st_crosses',
+        'st_disjoint',
         'st_dwithin',
         'st_equals',
         'st_intersects',
+        'st_orderingequals',
+        'st_overlaps',
+        'st_touches',
         'st_within',
       ].sort()
     );
@@ -107,11 +113,11 @@ describe('OPERATOR_REGISTRY', () => {
     expect(parametric).toEqual(['st_dwithin']);
   });
 
-  it('marks st_bbox_intersects as the only infix op', () => {
+  it('marks the bounding-box operators as infix', () => {
     const infix = Object.values(OPERATOR_REGISTRY)
       .filter((o) => o.kind === 'infix')
       .map((o) => o.name);
-    expect(infix).toEqual(['st_bbox_intersects']);
+    expect(infix).toEqual(['st_bbox_intersects', 'bbox_intersects_3d']);
   });
 
   it('every operator has a non-empty description', () => {
@@ -121,10 +127,10 @@ describe('OPERATOR_REGISTRY', () => {
     }
   });
 
-  it('every operator has pgToken matching its name (modulo && for bbox)', () => {
+  it('each operator has the native PostGIS token', () => {
     for (const op of Object.values(OPERATOR_REGISTRY)) {
       if (op.kind === 'infix') {
-        expect(op.pgToken).toBe('&&');
+        expect(op.pgToken).toBe(op.name === 'bbox_intersects_3d' ? '&&&' : '&&');
       } else {
         expect(op.pgToken).toBe(op.name);
       }
@@ -240,6 +246,36 @@ describe('collectSpatialRelations', () => {
     const rels = collectSpatialRelations({ input: {} });
     expect(rels).toEqual([]);
   });
+
+  it.each([
+    ['int4', 'st_intersects', /requires a geometry or geography target column/],
+    ['geography', 'st_contains', /has no native geography overload/],
+    ['geography', 'st_within', /has no native geography overload/],
+    ['geography', 'st_equals', /has no native geography overload/],
+    ['geography', 'st_touches', /has no native geography overload/],
+    ['geography', 'st_crosses', /has no native geography overload/],
+    ['geography', 'st_overlaps', /has no native geography overload/],
+    ['geography', 'st_disjoint', /has no native geography overload/],
+    ['geography', 'st_orderingequals', /has no native geography overload/],
+    ['geography', 'bbox_intersects_3d', /has no native geography overload/],
+  ] as const)('rejects a %s target for %s when unsupported', (base, operator, error) => {
+    const registry = buildMockRegistry({
+      owners: { attributes: { loc: { base: 'geography', spatialRelation: `related targets.loc ${operator}` } } },
+      targets: { attributes: { loc: { base } } },
+    });
+    expect(() => collectSpatialRelations(makeBuild(registry))).toThrow(error);
+  });
+
+  it.each(['st_intersects', 'st_dwithin distance', 'st_covers', 'st_coveredby', 'bbox_intersects_2d'])(
+    'accepts %s on geography columns',
+    (operator) => {
+      const registry = buildMockRegistry({
+        owners: { attributes: { loc: { base: 'geography', spatialRelation: `related targets.loc ${operator}` } } },
+        targets: { attributes: { loc: { base: 'geography' } } },
+      });
+      expect(collectSpatialRelations(makeBuild(registry))).toHaveLength(1);
+    }
+  );
 
   it('collects a single cross-table spatial relation', () => {
     const registry = buildMockRegistry({

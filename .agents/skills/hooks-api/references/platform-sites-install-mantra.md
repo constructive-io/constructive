@@ -7,7 +7,7 @@ React Query mutation hook for platformSitesInstallMantra
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSitesInstallMantraMutation(); mutate({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } });
+const { mutate } = usePlatformSitesInstallMantraMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSitesInstallMantraMutation(); mutate({ input: { en
 ### Use usePlatformSitesInstallMantraMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSitesInstallMantraMutation();
+const { mutate, isPending } = usePlatformSitesInstallMantraMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } });
 ```

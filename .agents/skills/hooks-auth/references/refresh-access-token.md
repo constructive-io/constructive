@@ -7,7 +7,7 @@ React Query mutation hook for refreshAccessToken
 ## Usage
 
 ```typescript
-const { mutate } = useRefreshAccessTokenMutation(); mutate({ input: { token: '<String>' } });
+const { mutate } = useRefreshAccessTokenMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { token: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRefreshAccessTokenMutation(); mutate({ input: { token: '<S
 ### Use useRefreshAccessTokenMutation
 
 ```typescript
-const { mutate, isLoading } = useRefreshAccessTokenMutation();
+const { mutate, isPending } = useRefreshAccessTokenMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { token: '<String>' } });
 ```

@@ -7,7 +7,7 @@ React Query mutation hook for acceptOrgInvite
 ## Usage
 
 ```typescript
-const { mutate } = useAcceptOrgInviteMutation(); mutate({ input: { inviteId: '<UUID>' } });
+const { mutate } = useAcceptOrgInviteMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { inviteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAcceptOrgInviteMutation(); mutate({ input: { inviteId: '<U
 ### Use useAcceptOrgInviteMutation
 
 ```typescript
-const { mutate, isLoading } = useAcceptOrgInviteMutation();
+const { mutate, isPending } = useAcceptOrgInviteMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { inviteId: '<UUID>' } });
 ```

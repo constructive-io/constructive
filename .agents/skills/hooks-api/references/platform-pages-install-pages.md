@@ -7,7 +7,7 @@ React Query mutation hook for platformPagesInstallPages
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformPagesInstallPagesMutation(); mutate({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } });
+const { mutate } = usePlatformPagesInstallPagesMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformPagesInstallPagesMutation(); mutate({ input: { ent
 ### Use usePlatformPagesInstallPagesMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformPagesInstallPagesMutation();
+const { mutate, isPending } = usePlatformPagesInstallPagesMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { entityId: '<UUID>', pagesPreset: '<String>', siteId: '<UUID>' } });
 ```

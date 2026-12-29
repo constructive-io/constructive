@@ -7,8 +7,8 @@ WebAuthn/passkey credentials owned by users. One row per registered authenticato
 ## Usage
 
 ```typescript
-useWebauthnCredentialsQuery({ selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } } })
-useWebauthnCredentialQuery({ id: '<UUID>', selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } } })
+useWebauthnCredentialsQuery({ selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } } })
+useWebauthnCredentialQuery({ id: '<UUID>', selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } } })
 useCreateWebauthnCredentialMutation({ selection: { fields: { id: true } } })
 useUpdateWebauthnCredentialMutation({ selection: { fields: { id: true } } })
 useDeleteWebauthnCredentialMutation({})
@@ -20,7 +20,7 @@ useDeleteWebauthnCredentialMutation({})
 
 ```typescript
 const { data, isLoading } = useWebauthnCredentialsQuery({
-  selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } },
+  selection: { fields: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = useWebauthnCredentialsQuery({
 const { mutate } = useCreateWebauthnCredentialMutation({
   selection: { fields: { id: true } },
 });
-mutate({ backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDeviceType: '<String>', credentialId: '<String>', lastUsedAt: '<Datetime>', name: '<String>', ownerId: '<UUID>', publicKey: '<Base64EncodedBinary>', signCount: '<BigInt>', transports: '<String>', webauthnUserId: '<String>' });
+mutate({ backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDeviceType: '<String>', credentialId: '<String>', lastUsedAt: '<Datetime>', name: '<String>', ownerId: '<UUID>', publicKey: '<Base64EncodedBinary>', signCount: '<BigInt>', transports: '<String>', userVerified: '<Boolean>', webauthnUserId: '<String>' });
 ```

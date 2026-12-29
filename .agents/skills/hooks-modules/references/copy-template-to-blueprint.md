@@ -7,7 +7,7 @@ Creates a new blueprint by copying a template definition. Checks visibility: own
 ## Usage
 
 ```typescript
-const { mutate } = useCopyTemplateToBlueprintMutation(); mutate({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } });
+const { mutate } = useCopyTemplateToBlueprintMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCopyTemplateToBlueprintMutation(); mutate({ input: { datab
 ### Use useCopyTemplateToBlueprintMutation
 
 ```typescript
-const { mutate, isLoading } = useCopyTemplateToBlueprintMutation();
+const { mutate, isPending } = useCopyTemplateToBlueprintMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { databaseId: '<UUID>', displayNameOverride: '<String>', nameOverride: '<String>', ownerId: '<UUID>', templateId: '<UUID>' } });
 ```

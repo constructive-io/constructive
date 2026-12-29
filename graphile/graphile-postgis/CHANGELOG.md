@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.23.5](https://github.com/constructive-io/constructive/compare/graphile-postgis@3.23.4...graphile-postgis@3.23.5) (2026-12-29)
+
+### Features
+
+- **graphile-postgis:** add PostGIS KNN distance ordering and fix spatial/search ordering bugs ([#2319](https://github.com/constructive-io/constructive/issues/2319)) ([1fbd021](https://github.com/constructive-io/constructive/commit/1fbd02132df2fe8c7618a27f151b0901ac8cb79f))
+
+## [3.23.4](https://github.com/constructive-io/constructive/compare/graphile-postgis@3.23.3...graphile-postgis@3.23.4) (2026-12-28)
+
+**Note:** Version bump only for package graphile-postgis
+
 ## [3.23.3](https://github.com/constructive-io/constructive/compare/graphile-postgis@3.23.2...graphile-postgis@3.23.3) (2026-12-27)
 
 **Note:** Version bump only for package graphile-postgis

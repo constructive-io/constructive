@@ -30,5 +30,5 @@ const { data, isLoading } = useNamespacesQuery({
 const { mutate } = useCreateNamespaceMutation({
   selection: { fields: { id: true } },
 });
-mutate({ annotations: '<JSON>', clusterId: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' });
+mutate({ annotations: '<JSON>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', labels: '<JSON>', name: '<String>' });
 ```

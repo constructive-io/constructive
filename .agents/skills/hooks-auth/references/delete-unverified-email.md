@@ -7,7 +7,7 @@ React Query mutation hook for deleteUnverifiedEmail
 ## Usage
 
 ```typescript
-const { mutate } = useDeleteUnverifiedEmailMutation(); mutate({ input: { emailId: '<UUID>' } });
+const { mutate } = useDeleteUnverifiedEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { emailId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDeleteUnverifiedEmailMutation(); mutate({ input: { emailId
 ### Use useDeleteUnverifiedEmailMutation
 
 ```typescript
-const { mutate, isLoading } = useDeleteUnverifiedEmailMutation();
+const { mutate, isPending } = useDeleteUnverifiedEmailMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { emailId: '<UUID>' } });
 ```

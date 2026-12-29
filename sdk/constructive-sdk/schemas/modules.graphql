@@ -11,18 +11,23 @@ type AgentModule {
   eventTableName: String!
   hasAgents: Boolean!
   hasAttachments: Boolean!
+  hasDelegation: Boolean!
   hasMachinePlacement: Boolean!
   hasParticipants: Boolean!
   hasPlans: Boolean!
   hasRepositoryResources: Boolean!
+  hasResourceFiles: Boolean!
   hasResources: Boolean!
   hasRuns: Boolean!
+  hasThreadStatus: Boolean!
   id: UUID!
   maxHandoffs: Int!
   messageTableId: UUID!
   messageTableName: String!
   participantTableId: UUID
   participantTableName: String!
+  personaResourceTableId: UUID
+  personaResourceTableName: String!
   personaTableId: UUID
   personaTableName: String!
   planTableId: UUID
@@ -36,6 +41,8 @@ type AgentModule {
   promptsTableName: String!
   provisions: JSON
   publicSchemaName: String
+  resourceFileTableId: UUID
+  resourceFileTableName: String!
   resourceRepositoryTableId: UUID
   resourceRepositoryTableName: String!
   resourceTableId: UUID
@@ -48,6 +55,11 @@ type AgentModule {
   settleRunCostFunctionName: String!
   taskTableId: UUID!
   taskTableName: String!
+  threadLinkTableId: UUID
+  threadLinkTableName: String!
+  threadReadTableId: UUID
+  threadReadTableName: String!
+  threadStatus: JSON
   threadTableId: UUID!
   threadTableName: String!
   workspaceTableId: UUID
@@ -123,6 +135,9 @@ input AgentModuleFilter {
   """Filter by the object’s `hasAttachments` field."""
   hasAttachments: BooleanFilter
 
+  """Filter by the object’s `hasDelegation` field."""
+  hasDelegation: BooleanFilter
+
   """Filter by the object’s `hasMachinePlacement` field."""
   hasMachinePlacement: BooleanFilter
 
@@ -135,11 +150,17 @@ input AgentModuleFilter {
   """Filter by the object’s `hasRepositoryResources` field."""
   hasRepositoryResources: BooleanFilter
 
+  """Filter by the object’s `hasResourceFiles` field."""
+  hasResourceFiles: BooleanFilter
+
   """Filter by the object’s `hasResources` field."""
   hasResources: BooleanFilter
 
   """Filter by the object’s `hasRuns` field."""
   hasRuns: BooleanFilter
+
+  """Filter by the object’s `hasThreadStatus` field."""
+  hasThreadStatus: BooleanFilter
 
   """Filter by the object’s `id` field."""
   id: UUIDFilter
@@ -164,6 +185,12 @@ input AgentModuleFilter {
 
   """Filter by the object’s `participantTableName` field."""
   participantTableName: StringFilter
+
+  """Filter by the object’s `personaResourceTableId` field."""
+  personaResourceTableId: UUIDFilter
+
+  """Filter by the object’s `personaResourceTableName` field."""
+  personaResourceTableName: StringFilter
 
   """Filter by the object’s `personaTableId` field."""
   personaTableId: UUIDFilter
@@ -204,6 +231,12 @@ input AgentModuleFilter {
   """Filter by the object’s `publicSchemaName` field."""
   publicSchemaName: StringFilter
 
+  """Filter by the object’s `resourceFileTableId` field."""
+  resourceFileTableId: UUIDFilter
+
+  """Filter by the object’s `resourceFileTableName` field."""
+  resourceFileTableName: StringFilter
+
   """Filter by the object’s `resourceRepositoryTableId` field."""
   resourceRepositoryTableId: UUIDFilter
 
@@ -240,6 +273,21 @@ input AgentModuleFilter {
   """Filter by the object’s `taskTableName` field."""
   taskTableName: StringFilter
 
+  """Filter by the object’s `threadLinkTableId` field."""
+  threadLinkTableId: UUIDFilter
+
+  """Filter by the object’s `threadLinkTableName` field."""
+  threadLinkTableName: StringFilter
+
+  """Filter by the object’s `threadReadTableId` field."""
+  threadReadTableId: UUIDFilter
+
+  """Filter by the object’s `threadReadTableName` field."""
+  threadReadTableName: StringFilter
+
+  """Filter by the object’s `threadStatus` field."""
+  threadStatus: JSONFilter
+
   """Filter by the object’s `threadTableId` field."""
   threadTableId: UUIDFilter
 
@@ -267,18 +315,23 @@ input AgentModuleInput {
   eventTableName: String
   hasAgents: Boolean
   hasAttachments: Boolean
+  hasDelegation: Boolean
   hasMachinePlacement: Boolean
   hasParticipants: Boolean
   hasPlans: Boolean
   hasRepositoryResources: Boolean
+  hasResourceFiles: Boolean
   hasResources: Boolean
   hasRuns: Boolean
+  hasThreadStatus: Boolean
   id: UUID
   maxHandoffs: Int
   messageTableId: UUID
   messageTableName: String
   participantTableId: UUID
   participantTableName: String
+  personaResourceTableId: UUID
+  personaResourceTableName: String
   personaTableId: UUID
   personaTableName: String
   planTableId: UUID
@@ -292,6 +345,8 @@ input AgentModuleInput {
   promptsTableName: String
   provisions: JSON
   publicSchemaName: String
+  resourceFileTableId: UUID
+  resourceFileTableName: String
   resourceRepositoryTableId: UUID
   resourceRepositoryTableName: String
   resourceTableId: UUID
@@ -304,6 +359,11 @@ input AgentModuleInput {
   settleRunCostFunctionName: String
   taskTableId: UUID
   taskTableName: String
+  threadLinkTableId: UUID
+  threadLinkTableName: String
+  threadReadTableId: UUID
+  threadReadTableName: String
+  threadStatus: JSON
   threadTableId: UUID
   threadTableName: String
   workspaceTableId: UUID
@@ -336,6 +396,8 @@ enum AgentModuleOrderBy {
   HAS_AGENTS_DESC
   HAS_ATTACHMENTS_ASC
   HAS_ATTACHMENTS_DESC
+  HAS_DELEGATION_ASC
+  HAS_DELEGATION_DESC
   HAS_MACHINE_PLACEMENT_ASC
   HAS_MACHINE_PLACEMENT_DESC
   HAS_PARTICIPANTS_ASC
@@ -346,8 +408,12 @@ enum AgentModuleOrderBy {
   HAS_REPOSITORY_RESOURCES_DESC
   HAS_RESOURCES_ASC
   HAS_RESOURCES_DESC
+  HAS_RESOURCE_FILES_ASC
+  HAS_RESOURCE_FILES_DESC
   HAS_RUNS_ASC
   HAS_RUNS_DESC
+  HAS_THREAD_STATUS_ASC
+  HAS_THREAD_STATUS_DESC
   ID_ASC
   ID_DESC
   MAX_HANDOFFS_ASC
@@ -361,6 +427,10 @@ enum AgentModuleOrderBy {
   PARTICIPANT_TABLE_ID_DESC
   PARTICIPANT_TABLE_NAME_ASC
   PARTICIPANT_TABLE_NAME_DESC
+  PERSONA_RESOURCE_TABLE_ID_ASC
+  PERSONA_RESOURCE_TABLE_ID_DESC
+  PERSONA_RESOURCE_TABLE_NAME_ASC
+  PERSONA_RESOURCE_TABLE_NAME_DESC
   PERSONA_TABLE_ID_ASC
   PERSONA_TABLE_ID_DESC
   PERSONA_TABLE_NAME_ASC
@@ -391,6 +461,10 @@ enum AgentModuleOrderBy {
   PUBLIC_SCHEMA_NAME_DESC
   RESOURCES_ASC
   RESOURCES_DESC
+  RESOURCE_FILE_TABLE_ID_ASC
+  RESOURCE_FILE_TABLE_ID_DESC
+  RESOURCE_FILE_TABLE_NAME_ASC
+  RESOURCE_FILE_TABLE_NAME_DESC
   RESOURCE_REPOSITORY_TABLE_ID_ASC
   RESOURCE_REPOSITORY_TABLE_ID_DESC
   RESOURCE_REPOSITORY_TABLE_NAME_ASC
@@ -413,6 +487,16 @@ enum AgentModuleOrderBy {
   TASK_TABLE_ID_DESC
   TASK_TABLE_NAME_ASC
   TASK_TABLE_NAME_DESC
+  THREAD_LINK_TABLE_ID_ASC
+  THREAD_LINK_TABLE_ID_DESC
+  THREAD_LINK_TABLE_NAME_ASC
+  THREAD_LINK_TABLE_NAME_DESC
+  THREAD_READ_TABLE_ID_ASC
+  THREAD_READ_TABLE_ID_DESC
+  THREAD_READ_TABLE_NAME_ASC
+  THREAD_READ_TABLE_NAME_DESC
+  THREAD_STATUS_ASC
+  THREAD_STATUS_DESC
   THREAD_TABLE_ID_ASC
   THREAD_TABLE_ID_DESC
   THREAD_TABLE_NAME_ASC
@@ -439,18 +523,23 @@ input AgentModulePatch {
   eventTableName: String
   hasAgents: Boolean
   hasAttachments: Boolean
+  hasDelegation: Boolean
   hasMachinePlacement: Boolean
   hasParticipants: Boolean
   hasPlans: Boolean
   hasRepositoryResources: Boolean
+  hasResourceFiles: Boolean
   hasResources: Boolean
   hasRuns: Boolean
+  hasThreadStatus: Boolean
   id: UUID
   maxHandoffs: Int
   messageTableId: UUID
   messageTableName: String
   participantTableId: UUID
   participantTableName: String
+  personaResourceTableId: UUID
+  personaResourceTableName: String
   personaTableId: UUID
   personaTableName: String
   planTableId: UUID
@@ -464,6 +553,8 @@ input AgentModulePatch {
   promptsTableName: String
   provisions: JSON
   publicSchemaName: String
+  resourceFileTableId: UUID
+  resourceFileTableName: String
   resourceRepositoryTableId: UUID
   resourceRepositoryTableName: String
   resourceTableId: UUID
@@ -476,6 +567,11 @@ input AgentModulePatch {
   settleRunCostFunctionName: String
   taskTableId: UUID
   taskTableName: String
+  threadLinkTableId: UUID
+  threadLinkTableName: String
+  threadReadTableId: UUID
+  threadReadTableName: String
+  threadStatus: JSON
   threadTableId: UUID
   threadTableName: String
   workspaceTableId: UUID
@@ -14152,6 +14248,15 @@ input EmailsModulePatch {
   tableName: String
 }
 
+"""Response from an embedText query."""
+type EmbedTextResponse {
+  """Number of dimensions in the vector."""
+  dimensions: Int!
+
+  """The resulting vector embedding."""
+  vector: [Float!]!
+}
+
 """
 Provisions a new membership entity type. Each INSERT creates an entity table, registers a membership type,
      and installs the required modules (capabilities, memberships, limits) plus optional modules (profiles, levels, invites).
@@ -27263,6 +27368,15 @@ type Query {
     where: EmailsModuleFilter
   ): EmailsModuleConnection
 
+  """
+  Convert text to a vector embedding using the configured embedding provider.
+  Useful for client-side vector operations when you need the raw vector.
+  """
+  embedText(
+    """The text to embed."""
+    text: String!
+  ): EmbedTextResponse
+
   """Reads and enables pagination through a set of `EntityTypeProvision`."""
   entityTypeProvisions(
     """Read all values in the set after (below) this cursor."""
@@ -27320,6 +27434,7 @@ type Query {
     """
     where: EventsModuleFilter
   ): EventsModuleConnection
+  exportBlueprint(databaseId: UUID, includeModules: Boolean): JSON
 
   """Reads and enables pagination through a set of `FileRefField`."""
   fileRefFields(
@@ -28257,6 +28372,26 @@ type Query {
     where: ProfilesModuleFilter
   ): ProfilesModuleConnection
 
+  """
+  RAG (Retrieval-Augmented Generation) query.
+  Embeds the prompt, searches chunk-aware tables for similar content,
+  assembles context, and calls the chat LLM to generate an answer.
+  Requires both an embedding provider and a chat provider to be configured.
+  """
+  ragQuery(
+    """Maximum number of context chunks to include (default: 5)."""
+    contextLimit: Int
+
+    """Minimum similarity threshold (0..1). Chunks below this are excluded."""
+    minSimilarity: Float
+
+    """The natural language question or prompt."""
+    prompt: String!
+
+    """Custom system prompt. Overrides the default RAG system prompt."""
+    systemPrompt: String
+  ): RagResponse
+
   """Reads and enables pagination through a set of `RateLimitMetersModule`."""
   rateLimitMetersModules(
     """Read all values in the set after (below) this cursor."""
@@ -28721,6 +28856,35 @@ type Query {
     where: StorageModuleFilter
   ): StorageModuleConnection
 
+  """Reads and enables pagination through a set of `TableNodeProvision`."""
+  tableNodeProvisions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `TableNodeProvision`."""
+    orderBy: [TableNodeProvisionOrderBy!] = [PRIMARY_KEY_ASC]
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    where: TableNodeProvisionFilter
+  ): TableNodeProvisionConnection
+
   """Reads and enables pagination through a set of `TransferLogModule`."""
   transferLogModules(
     """Read all values in the set after (below) this cursor."""
@@ -29014,6 +29178,38 @@ type Query {
     """
     where: WebhookModuleFilter
   ): WebhookModuleConnection
+}
+
+"""Response from a RAG (Retrieval-Augmented Generation) query."""
+type RagResponse {
+  """The LLM-generated answer based on retrieved context."""
+  answer: String!
+
+  """The source chunks used as context for the answer."""
+  sources: [RagSource!]!
+
+  """Approximate token count for the request (logging only, not metered)."""
+  tokensUsed: Int
+}
+
+"""A source chunk retrieved during RAG context assembly."""
+type RagSource {
+  """
+  The file artifact this chunk's text came from; null when it is the parent row's own text.
+  """
+  artifactId: String
+
+  """The text content of the retrieved chunk."""
+  content: String!
+
+  """The parent row ID this chunk belongs to."""
+  parentId: String
+
+  """Cosine similarity score (0..1, higher = more similar)."""
+  similarity: Float!
+
+  """The parent table this chunk belongs to."""
+  tableName: String
 }
 
 type RateLimitMetersModule {
@@ -29771,10 +29967,10 @@ Provisions relational structure between tables. Supports four relation types:
      - RelationBelongsTo: adds a FK field on the source table referencing the target table (child perspective: "tasks belongs to projects" -> tasks.project_id).
      - RelationHasMany: adds a FK field on the target table referencing the source table (parent perspective: "projects has many tasks" -> tasks.project_id). Inverse of BelongsTo.
      - RelationHasOne: adds a FK field with a unique constraint on the source table referencing the target table. Also supports shared-primary-key patterns where the FK field IS the primary key (set field_name to the existing PK field name).
-     - RelationManyToMany: creates a junction table with FK fields to both source and target tables, delegating table creation and security to secure_table_provision.
+     - RelationManyToMany: creates a junction table with FK fields to both source and target tables, delegating table creation and security to provision_table.
      This is a one-and-done structural provisioner. To layer additional security onto junction tables after creation, use secure_table_provision directly.
      All operations are graceful: existing fields, FK constraints, and unique constraints are reused if found.
-     The trigger never injects values the caller did not provide. All security config is forwarded to secure_table_provision as-is.
+     All supplied security config is forwarded to provision_table as-is.
 """
 type RelationProvision {
   """
@@ -29850,14 +30046,14 @@ type RelationProvision {
 
   """
   For RelationManyToMany: an existing junction table to use. Defaults to uuid_nil().
-       - When uuid_nil(): the trigger creates a new junction table via secure_table_provision using junction_table_name.
+       - When uuid_nil(): the trigger creates a new junction table via provision_table using junction_table_name.
        - When set to a valid table UUID: the trigger skips table creation and only adds FK fields, composite key (if use_composite_key is true), and security to the existing table.
        Ignored for RelationBelongsTo/RelationHasOne.
   """
   junctionTableId: UUID!
 
   """
-  For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). Only used when junction_table_id is uuid_nil(). Ignored for RelationBelongsTo/RelationHasOne.
+  For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). When junction_table_id identifies an existing table, its actual name is stored. Ignored for other relation types.
   """
   junctionTableName: String
 
@@ -29906,6 +30102,11 @@ type RelationProvision {
        Each relation type uses a different subset of columns on this table. Required.
   """
   relationType: String!
+
+  """
+  For RelationBelongsTo, the shared column names used to enforce that both tables are in the same scope.
+  """
+  scopeFields: [String]
 
   """
   For RelationManyToMany: FK field name on the junction table referencing the source table. If NULL, auto-derived from the source table name using inflection_db.get_foreign_key_field_name() (e.g., source table "projects" derives "project_id"). Ignored for RelationBelongsTo/RelationHasOne.
@@ -30043,6 +30244,9 @@ input RelationProvisionFilter {
   """Filter by the object’s `relationType` field."""
   relationType: StringFilter
 
+  """Filter by the object’s `scopeFields` field."""
+  scopeFields: StringListFilter
+
   """Filter by the object’s `sourceFieldName` field."""
   sourceFieldName: StringFilter
 
@@ -30134,14 +30338,14 @@ input RelationProvisionInput {
 
   """
   For RelationManyToMany: an existing junction table to use. Defaults to uuid_nil().
-       - When uuid_nil(): the trigger creates a new junction table via secure_table_provision using junction_table_name.
+       - When uuid_nil(): the trigger creates a new junction table via provision_table using junction_table_name.
        - When set to a valid table UUID: the trigger skips table creation and only adds FK fields, composite key (if use_composite_key is true), and security to the existing table.
        Ignored for RelationBelongsTo/RelationHasOne.
   """
   junctionTableId: UUID
 
   """
-  For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). Only used when junction_table_id is uuid_nil(). Ignored for RelationBelongsTo/RelationHasOne.
+  For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). When junction_table_id identifies an existing table, its actual name is stored. Ignored for other relation types.
   """
   junctionTableName: String
 
@@ -30190,6 +30394,11 @@ input RelationProvisionInput {
        Each relation type uses a different subset of columns on this table. Required.
   """
   relationType: String!
+
+  """
+  For RelationBelongsTo, the shared column names used to enforce that both tables are in the same scope.
+  """
+  scopeFields: [String]
 
   """
   For RelationManyToMany: FK field name on the junction table referencing the source table. If NULL, auto-derived from the source table name using inflection_db.get_foreign_key_field_name() (e.g., source table "projects" derives "project_id"). Ignored for RelationBelongsTo/RelationHasOne.
@@ -30272,6 +30481,8 @@ enum RelationProvisionOrderBy {
   PRIMARY_KEY_DESC
   RELATION_TYPE_ASC
   RELATION_TYPE_DESC
+  SCOPE_FIELDS_ASC
+  SCOPE_FIELDS_DESC
   SOURCE_FIELD_NAME_ASC
   SOURCE_FIELD_NAME_DESC
   SOURCE_TABLE_ID_ASC
@@ -30361,14 +30572,14 @@ input RelationProvisionPatch {
 
   """
   For RelationManyToMany: an existing junction table to use. Defaults to uuid_nil().
-       - When uuid_nil(): the trigger creates a new junction table via secure_table_provision using junction_table_name.
+       - When uuid_nil(): the trigger creates a new junction table via provision_table using junction_table_name.
        - When set to a valid table UUID: the trigger skips table creation and only adds FK fields, composite key (if use_composite_key is true), and security to the existing table.
        Ignored for RelationBelongsTo/RelationHasOne.
   """
   junctionTableId: UUID
 
   """
-  For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). Only used when junction_table_id is uuid_nil(). Ignored for RelationBelongsTo/RelationHasOne.
+  For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). When junction_table_id identifies an existing table, its actual name is stored. Ignored for other relation types.
   """
   junctionTableName: String
 
@@ -30417,6 +30628,11 @@ input RelationProvisionPatch {
        Each relation type uses a different subset of columns on this table. Required.
   """
   relationType: String
+
+  """
+  For RelationBelongsTo, the shared column names used to enforce that both tables are in the same scope.
+  """
+  scopeFields: [String]
 
   """
   For RelationManyToMany: FK field name on the junction table referencing the source table. If NULL, auto-derived from the source table name using inflection_db.get_foreign_key_field_name() (e.g., source table "projects" derives "project_id"). Ignored for RelationBelongsTo/RelationHasOne.
@@ -33718,6 +33934,109 @@ input StringListFilter {
 
   """Overlaps the specified list of values."""
   overlaps: [String]
+}
+
+"""
+Authored nodes applied to a table, with their input before registry defaults, position in nodes[], and the field IDs returned by the generator.
+"""
+type TableNodeProvision {
+  createdAt: Datetime!
+  data: JSON!
+  databaseId: UUID!
+  id: UUID!
+  nodeType: String!
+  outFields: [UUID]
+  position: Int!
+  tableId: UUID!
+}
+
+"""A connection to a list of `TableNodeProvision` values."""
+type TableNodeProvisionConnection {
+  """
+  A list of edges which contains the `TableNodeProvision` and cursor to aid in pagination.
+  """
+  edges: [TableNodeProvisionEdge]!
+
+  """A list of `TableNodeProvision` objects."""
+  nodes: [TableNodeProvision]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `TableNodeProvision` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `TableNodeProvision` edge in the connection."""
+type TableNodeProvisionEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `TableNodeProvision` at the end of the edge."""
+  node: TableNodeProvision
+}
+
+"""
+A filter to be used against `TableNodeProvision` object types. All fields are combined with a logical ‘and.’
+"""
+input TableNodeProvisionFilter {
+  """Checks for all expressions in this list."""
+  and: [TableNodeProvisionFilter!]
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `data` field."""
+  data: JSONFilter
+
+  """Filter by the object’s `databaseId` field."""
+  databaseId: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `nodeType` field."""
+  nodeType: StringFilter
+
+  """Negates the expression."""
+  not: TableNodeProvisionFilter
+
+  """Checks for any expressions in this list."""
+  or: [TableNodeProvisionFilter!]
+
+  """Filter by the object’s `outFields` field."""
+  outFields: UUIDListFilter
+
+  """Filter by the object’s `position` field."""
+  position: IntFilter
+
+  """Filter by the object’s `tableId` field."""
+  tableId: UUIDFilter
+}
+
+"""Methods to use when ordering `TableNodeProvision`."""
+enum TableNodeProvisionOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  DATABASE_ID_ASC
+  DATABASE_ID_DESC
+  DATA_ASC
+  DATA_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  NODE_TYPE_ASC
+  NODE_TYPE_DESC
+  OUT_FIELDS_ASC
+  OUT_FIELDS_DESC
+  POSITION_ASC
+  POSITION_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  TABLE_ID_ASC
+  TABLE_ID_DESC
 }
 
 type TransferLogModule {

@@ -11,6 +11,8 @@ import getAllTreeNodesRecordCmd from './commands/get-all-tree-nodes-record';
 import objectCmd from './commands/object';
 import refCmd from './commands/ref';
 import storeCmd from './commands/store';
+import embedTextCmd from './commands/embed-text';
+import ragQueryCmd from './commands/rag-query';
 import initEmptyRepoCmd from './commands/init-empty-repo';
 import insertNodeAtPathCmd from './commands/insert-node-at-path';
 import insertNodesAtPathsCmd from './commands/insert-nodes-at-paths';
@@ -33,6 +35,8 @@ const createCommandMap: () => Record<
   object: objectCmd,
   ref: refCmd,
   store: storeCmd,
+  'embed-text': embedTextCmd,
+  'rag-query': ragQueryCmd,
   'init-empty-repo': initEmptyRepoCmd,
   'insert-node-at-path': insertNodeAtPathCmd,
   'insert-nodes-at-paths': insertNodesAtPathsCmd,
@@ -42,7 +46,7 @@ const createCommandMap: () => Record<
   'set-many-and-commit': setManyAndCommitCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  commit               commit CRUD operations\n  get-all-tree-nodes-record getAllTreeNodesRecord CRUD operations\n  object               object CRUD operations\n  ref                  ref CRUD operations\n  store                store CRUD operations\n  init-empty-repo      initEmptyRepo\n  insert-node-at-path  insertNodeAtPath\n  insert-nodes-at-paths insertNodesAtPaths\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  set-and-commit       setAndCommit\n  set-data-at-path     setDataAtPath\n  set-many-and-commit  setManyAndCommit\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  commit               commit CRUD operations\n  get-all-tree-nodes-record getAllTreeNodesRecord CRUD operations\n  object               object CRUD operations\n  ref                  ref CRUD operations\n  store                store CRUD operations\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  init-empty-repo      initEmptyRepo\n  insert-node-at-path  insertNodeAtPath\n  insert-nodes-at-paths insertNodesAtPaths\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n  set-and-commit       setAndCommit\n  set-data-at-path     setDataAtPath\n  set-many-and-commit  setManyAndCommit\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

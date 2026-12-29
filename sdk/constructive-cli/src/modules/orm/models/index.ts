@@ -82,6 +82,7 @@ export { SessionsModuleModel } from './sessionsModule';
 export { SiteSurfaceModuleModel } from './siteSurfaceModule';
 export { StorageLogModuleModel } from './storageLogModule';
 export { StorageModuleModel } from './storageModule';
+export { TableNodeProvisionModel } from './tableNodeProvision';
 export { TransferLogModuleModel } from './transferLogModule';
 export { UserAuthModuleModel } from './userAuthModule';
 export { UserCredentialsModuleModel } from './userCredentialsModule';

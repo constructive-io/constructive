@@ -7,7 +7,7 @@ React Query mutation hook for suspendDatabase
 ## Usage
 
 ```typescript
-const { mutate } = useSuspendDatabaseMutation(); mutate({ input: { databaseId: '<UUID>', reason: '<String>' } });
+const { mutate } = useSuspendDatabaseMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { databaseId: '<UUID>', reason: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSuspendDatabaseMutation(); mutate({ input: { databaseId: '
 ### Use useSuspendDatabaseMutation
 
 ```typescript
-const { mutate, isLoading } = useSuspendDatabaseMutation();
+const { mutate, isPending } = useSuspendDatabaseMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { databaseId: '<UUID>', reason: '<String>' } });
 ```

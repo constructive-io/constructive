@@ -7,7 +7,7 @@ React Query mutation hook for initEmptyRepo
 ## Usage
 
 ```typescript
-const { mutate } = useInitEmptyRepoMutation(); mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
+const { mutate } = useInitEmptyRepoMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useInitEmptyRepoMutation(); mutate({ input: { sId: '<UUID>', 
 ### Use useInitEmptyRepoMutation
 
 ```typescript
-const { mutate, isLoading } = useInitEmptyRepoMutation();
+const { mutate, isPending } = useInitEmptyRepoMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { sId: '<UUID>', storeId: '<UUID>' } });
 ```
