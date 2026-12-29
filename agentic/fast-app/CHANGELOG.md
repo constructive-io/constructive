@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.10.1...@agentic-kit/fast-app@0.10.2) (2026-12-29)
+
+### Bug Fixes
+
+- **fast-app:** sync curated blueprints with constructive-db 5cc6a1f ([#2316](https://github.com/constructive-io/constructive/issues/2316)) ([8e66b12](https://github.com/constructive-io/constructive/commit/8e66b12f0c1b3d7e63440db9ab93aaae3d9e268a))
+
 ## [0.10.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/fast-app@0.10.0...@agentic-kit/fast-app@0.10.1) (2026-12-28)
 
 **Note:** Version bump only for package @agentic-kit/fast-app
