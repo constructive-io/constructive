@@ -5,7 +5,7 @@ export const SearchSpatialAggregate: NodeTypeDefinition = {
   slug: 'search_spatial_aggregate',
   category: 'search',
   display_name: 'Spatial Aggregate Search',
-  description: 'Maintains a geometry column on each parent row that summarizes its related child geometries. The aggregate stays up to date as those child rows are added, changed, or removed.',
+  description: 'Creates a derived/materialized geometry field on the parent table that automatically aggregates geometries from a source (child) table via triggers. When child rows are inserted/updated/deleted, the parent aggregate field is recalculated using the specified PostGIS aggregation function (ST_Union, ST_Collect, ST_ConvexHull, ST_ConcaveHull). Useful for materializing spatial boundaries from collections of points or polygons.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -19,6 +19,14 @@ export const SearchSpatialAggregate: NodeTypeDefinition = {
         type: 'string',
         format: 'uuid',
         description: 'UUID of the source (child) table containing individual geometries'
+      },
+      source_table: {
+        type: 'string',
+        description: 'Logical name of the source (child) table; use this instead of source_table_id for portable Blueprints'
+      },
+      source_schema: {
+        type: 'string',
+        description: 'Logical schema of source_table (defaults to the parent table schema)'
       },
       source_geom_field: {
         type: 'string',
@@ -88,8 +96,11 @@ export const SearchSpatialAggregate: NodeTypeDefinition = {
       }
     },
     required: [
-      'source_table_id',
       'source_fk_field'
+    ],
+    anyOf: [
+      { required: ['source_table'] },
+      { required: ['source_table_id'] }
     ]
   },
   tags: [

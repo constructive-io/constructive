@@ -46,8 +46,8 @@ describe('blueprintProblems', () => {
   });
 
   it('names a top-level key the blueprint build does not read, and the key meant when it is a typo', () => {
-    expect(blueprintProblems({ tables: [], views: [{ name: 'titles' }] })).toEqual([
-      'definition has the key "views", which the blueprint build does not read, so it would make nothing for it: take it out.',
+    expect(blueprintProblems({ tables: [], widgets: [{ name: 'titles' }] })).toEqual([
+      'definition has the key "widgets", which the blueprint build does not read, so it would make nothing for it: take it out.',
     ]);
     expect(blueprintProblems({ tables: [], relation: [] })).toEqual([expect.stringContaining('definition has the key "relation"; did you mean "relations"?')]);
   });

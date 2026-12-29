@@ -5,7 +5,7 @@ export const SearchFullText: NodeTypeDefinition = {
   slug: 'search_full_text',
   category: 'search',
   display_name: 'Full-Text Search',
-  description: 'Enables full-text search over the selected fields with configurable weights and language settings. An indexed tsvector column stays up to date as the source fields change.',
+  description: 'Adds a tsvector column with GIN index and automatic trigger population from source fields. Enables PostgreSQL full-text search with configurable weights and language support. Leverages the existing metaschema full_text_search infrastructure.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -53,7 +53,10 @@ export const SearchFullText: NodeTypeDefinition = {
         format: 'column-ref',
         description:
           'Column name whose value determines the text search configuration per row. ' +
-          'Set this to choose the stemming language per row instead of using the source fields\' fixed language settings.'
+          'When set, the tsvector trigger uses NEW.<lang_column>::regconfig instead of ' +
+          'a static language, enabling dynamic per-row language stemming. The per-field ' +
+          'lang values in source_fields are used as fallback defaults for the langs ' +
+          'array but the trigger reads from this column at runtime.'
       },
       search_score_weight: {
         type: 'number',

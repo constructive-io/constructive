@@ -5,7 +5,7 @@ export const DataDenormalized: NodeTypeDefinition = {
   slug: 'data_denormalized',
   category: 'data',
   display_name: 'Denormalized Field',
-  description: 'Copies selected values from a referenced row when a row is created. If configured to track reference changes, the copied values are refreshed when the foreign key changes, allowing queries and policies to use the values locally.',
+  description: 'Creates INSERT and UPDATE triggers that copy field values from a referenced (parent) table into the current table whenever the FK changes. Used to denormalize frequently-read columns (e.g. database_id on junction tables) so that RLS and queries can filter locally without joining.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -37,12 +37,12 @@ export const DataDenormalized: NodeTypeDefinition = {
       },
       use_updates: {
         type: 'boolean',
-        description: 'If true, refreshes the copied values when the foreign key changes',
+        description: 'If true, also creates an UPDATE trigger so changes to the FK re-copy values',
         default: true
       },
       update_defaults: {
         type: 'boolean',
-        description: 'If true, gives set_fields a nil UUID default so callers can omit them',
+        description: 'If true, sets the default value of set_fields to uuid_nil() so they are populated by the trigger',
         default: true
       },
       func_name: {

@@ -58,7 +58,7 @@ export const ProcessFileEmbedding: NodeTypeDefinition = {
         description:
           'Embedding model identifier (e.g. "nomic-embed-text", "text-embedding-3-small", ' +
           '"clip-vit-base-patch32"). Included in the job payload so the worker knows which ' +
-          'model to use. When null, the worker falls back to the model the database configured (EMBEDDING_MODEL).'
+          'model to use. When null, the worker falls back to runtime config (llm_module / env vars).'
       },
       embedding_provider: {
         type: 'string',
