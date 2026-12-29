@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import type { AnyHarnessTool } from '@agentic-kit/harness';
 
-import { constructiveDbTools, constructiveGateDeps } from '../src';
+import { blueprintDefinitionShape, constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
 import { APP_PUBLIC_PHYSICAL, DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 
@@ -181,6 +181,12 @@ afterEach(async () => {
 });
 
 describe('with_check support in set_access and add_policies', () => {
+  it('blueprintDefinitionShape inlines with_check without recursion error', () => {
+    const shape = blueprintDefinitionShape({ node: 'n', rule: 'r' });
+    expect(shape).toBeDefined();
+    expect(shape.type).toBe('object');
+  });
+
   it('set_access accepts an update-only rule with with_check, resolves entity_type, sends it, and reads it back', async () => {
     const result = await run('set_access', {
       table_name: 'orders',

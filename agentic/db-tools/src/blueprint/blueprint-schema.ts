@@ -285,7 +285,26 @@ export function blueprintDefinitionShape(words: { node: string; rule: string }):
       anyOf: [{ type: 'string' }, { type: 'object', properties: { $type: { type: 'string' }, data: { type: 'object' } }, required: ['$type'], additionalProperties: false }],
       description: words.node,
     },
-    BlueprintPolicy: { type: 'object', properties: rule, required: DEFS.BlueprintPolicy.required, additionalProperties: false, description: words.rule },
+    BlueprintPolicy: {
+      type: 'object',
+      properties: {
+        ...rule,
+        ...(rule.with_check
+          ? {
+              with_check: {
+                type: 'object',
+                properties: { $type: { type: 'string' }, data: { type: 'object' } },
+                required: ['$type'],
+                additionalProperties: false,
+                description: rule.with_check.description,
+              },
+            }
+          : {}),
+      },
+      required: DEFS.BlueprintPolicy.required,
+      additionalProperties: false,
+      description: words.rule,
+    },
     BlueprintField: {
       ...DEFS.BlueprintField,
       properties: {
