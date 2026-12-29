@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@pgpmjs/logger": "workspace:^",
-    "@pgsql/quotes": "^18.2.7"
+    "@pgsql/quotes": "^18.2.9"
   },
   "peerDependencies": {
     "grafast": "^1.3.0",
