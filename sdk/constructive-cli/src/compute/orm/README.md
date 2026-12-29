@@ -1822,6 +1822,7 @@ CRUD operations for IntegrationProvider records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `brand` | JSON | Yes |
+| `cardShape` | String | Yes |
 | `category` | String | Yes |
 | `createdAt` | Datetime | No |
 | `description` | String | Yes |
@@ -1834,19 +1835,20 @@ CRUD operations for IntegrationProvider records.
 | `requiredConfigs` | ResourceRequirement | Yes |
 | `requiredSecrets` | ResourceRequirement | Yes |
 | `slug` | String | Yes |
+| `uiSchema` | JSON | Yes |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
 
 ```typescript
 // List all integrationProvider records
-const items = await db.integrationProvider.findMany({ select: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } }).execute();
+const items = await db.integrationProvider.findMany({ select: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.integrationProvider.findOne({ id: '<UUID>', select: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } }).execute();
+const item = await db.integrationProvider.findOne({ id: '<UUID>', select: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.integrationProvider.create({ data: { brand: '<JSON>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>' }, select: { id: true } }).execute();
+const created = await db.integrationProvider.create({ data: { brand: '<JSON>', cardShape: '<String>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>', uiSchema: '<JSON>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.integrationProvider.update({ where: { id: '<UUID>' }, data: { brand: '<JSON>' }, select: { id: true } }).execute();

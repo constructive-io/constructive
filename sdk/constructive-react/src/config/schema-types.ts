@@ -1005,6 +1005,7 @@ export interface _SecretsSetInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AppInternalSecret` values. */
@@ -1236,6 +1237,12 @@ export interface UpdatePlatformInternalConfigPayload {
   /** The `PlatformInternalConfig` that was updated by this mutation. */
   platformInternalConfig?: PlatformInternalConfig | null;
   platformInternalConfigEdge?: PlatformInternalConfigEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

@@ -48,6 +48,34 @@ type AcceptOrgInvitePayload {
   result: Boolean
 }
 
+"""All input for the `addEntityMember` mutation."""
+input AddEntityMemberInput {
+  actorId: UUID
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  entityId: UUID
+  entityType: String
+}
+
+"""The output of our `addEntityMember` mutation."""
+type AddEntityMemberPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: UUID
+}
+
 """Records of admin role grants and revocations between members"""
 type AppAdminGrant {
   """
@@ -4386,6 +4414,13 @@ input MembershipTypePatch {
   scope: String
 }
 
+type MetaApi {
+  kind: String!
+  name: String!
+  tags: [String!]!
+  url: String!
+}
+
 """A belongs-to (forward FK) relation"""
 type MetaBelongsToRelation {
   fieldName: String
@@ -4650,6 +4685,7 @@ type MetaScalarEncoding {
 
 """Root meta schema type"""
 type MetaSchema {
+  apis: [MetaApi!]!
   tables: [MetaTable!]!
 }
 
@@ -4871,6 +4907,12 @@ type Mutation {
     """
     input: AcceptOrgInviteInput!
   ): AcceptOrgInvitePayload
+  addEntityMember(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: AddEntityMemberInput!
+  ): AddEntityMemberPayload
 
   """Creates a single `AppAdminGrant`."""
   createAppAdminGrant(
@@ -5358,6 +5400,12 @@ type Mutation {
     """
     input: ProvisionOrgUsersBulkInput!
   ): ProvisionOrgUsersBulkPayload
+  removeEntityMember(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RemoveEntityMemberInput!
+  ): RemoveEntityMemberPayload
   submitAppInviteCode(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -9914,6 +9962,34 @@ type RagSource {
 
   """The parent table this chunk belongs to."""
   tableName: String
+}
+
+"""All input for the `removeEntityMember` mutation."""
+input RemoveEntityMemberInput {
+  actorId: UUID
+
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  entityId: UUID
+  entityType: String
+}
+
+"""The output of our `removeEntityMember` mutation."""
+type RemoveEntityMemberPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: UUID
 }
 
 """

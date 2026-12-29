@@ -1518,20 +1518,20 @@ create({ databaseId: '<UUID>', hash: '<UUID>', name: '<String>' });
 ```typescript
 // List all integrationProviders
 const { data, isLoading } = useIntegrationProvidersQuery({
-  selection: { fields: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } },
+  selection: { fields: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } },
 });
 
 // Get one integrationProvider
 const { data: item } = useIntegrationProviderQuery({
   id: '<UUID>',
-  selection: { fields: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } },
+  selection: { fields: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } },
 });
 
 // Create a integrationProvider
 const { mutate: create } = useCreateIntegrationProviderMutation({
   selection: { fields: { id: true } },
 });
-create({ brand: '<JSON>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>' });
+create({ brand: '<JSON>', cardShape: '<String>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>', uiSchema: '<JSON>' });
 ```
 
 ### Namespace

@@ -7422,6 +7422,7 @@ export interface UpdateTransferUsageSummaryInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AppLimitCap` values. */
@@ -8974,6 +8975,12 @@ export interface UpdateTransferUsageSummaryPayload {
   /** The `TransferUsageSummary` that was updated by this mutation. */
   transferUsageSummary?: TransferUsageSummary | null;
   transferUsageSummaryEdge?: TransferUsageSummaryEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

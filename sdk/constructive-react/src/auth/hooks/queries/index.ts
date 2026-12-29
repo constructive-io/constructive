@@ -36,6 +36,7 @@ export * from './useUserSettingsSecuritiesQuery';
 export * from './useUserSettingsSecurityQuery';
 export * from './useWebauthnCredentialsQuery';
 export * from './useWebauthnCredentialQuery';
+export * from './useAuthContextQuery';
 export * from './useCurrentIpAddressQuery';
 export * from './useCurrentUserQuery';
 export * from './useCurrentUserAgentQuery';

@@ -20289,6 +20289,11 @@ type IntegrationProvider {
   """
   brand: JSON!
 
+  """
+  Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible.
+  """
+  cardShape: String!
+
   """Browser category (e.g. email, database, storage, ai, analytics)"""
   category: String
   createdAt: Datetime
@@ -20296,7 +20301,9 @@ type IntegrationProvider {
   """Short description of what this integration provides and when to use it"""
   description: String
 
-  """Icon identifier for the UI (e.g. mail, database, cloud)"""
+  """
+  Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql)
+  """
   icon: String
   id: UUID!
 
@@ -20337,6 +20344,11 @@ type IntegrationProvider {
   Stable URL-safe identifier for the provider. Other tables match by this string, not by FK.
   """
   slug: String!
+
+  """
+  blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms.
+  """
+  uiSchema: JSON
   updatedAt: Datetime
 }
 
@@ -20378,6 +20390,9 @@ input IntegrationProviderFilter {
   """Filter by the object’s `brand` field."""
   brand: JSONFilter
 
+  """Filter by the object’s `cardShape` field."""
+  cardShape: StringFilter
+
   """Filter by the object’s `category` field."""
   category: StringFilter
 
@@ -20408,6 +20423,9 @@ input IntegrationProviderFilter {
   """Filter by the object’s `slug` field."""
   slug: StringFilter
 
+  """Filter by the object’s `uiSchema` field."""
+  uiSchema: JSONFilter
+
   """Filter by the object’s `updatedAt` field."""
   updatedAt: DatetimeFilter
 }
@@ -20419,6 +20437,11 @@ input IntegrationProviderInput {
   """
   brand: JSON
 
+  """
+  Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible.
+  """
+  cardShape: String
+
   """Browser category (e.g. email, database, storage, ai, analytics)"""
   category: String
   createdAt: Datetime
@@ -20426,7 +20449,9 @@ input IntegrationProviderInput {
   """Short description of what this integration provides and when to use it"""
   description: String
 
-  """Icon identifier for the UI (e.g. mail, database, cloud)"""
+  """
+  Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql)
+  """
   icon: String
   id: UUID
 
@@ -20452,6 +20477,11 @@ input IntegrationProviderInput {
   Stable URL-safe identifier for the provider. Other tables match by this string, not by FK.
   """
   slug: String!
+
+  """
+  blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms.
+  """
+  uiSchema: JSON
   updatedAt: Datetime
 }
 
@@ -20459,6 +20489,8 @@ input IntegrationProviderInput {
 enum IntegrationProviderOrderBy {
   BRAND_ASC
   BRAND_DESC
+  CARD_SHAPE_ASC
+  CARD_SHAPE_DESC
   CATEGORY_ASC
   CATEGORY_DESC
   CREATED_AT_ASC
@@ -20482,6 +20514,8 @@ enum IntegrationProviderOrderBy {
   REQUIRED_SECRETS_DESC
   SLUG_ASC
   SLUG_DESC
+  UI_SCHEMA_ASC
+  UI_SCHEMA_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
@@ -20495,6 +20529,11 @@ input IntegrationProviderPatch {
   """
   brand: JSON
 
+  """
+  Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible.
+  """
+  cardShape: String
+
   """Browser category (e.g. email, database, storage, ai, analytics)"""
   category: String
   createdAt: Datetime
@@ -20502,7 +20541,9 @@ input IntegrationProviderPatch {
   """Short description of what this integration provides and when to use it"""
   description: String
 
-  """Icon identifier for the UI (e.g. mail, database, cloud)"""
+  """
+  Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql)
+  """
   icon: String
   id: UUID
 
@@ -20528,6 +20569,11 @@ input IntegrationProviderPatch {
   Stable URL-safe identifier for the provider. Other tables match by this string, not by FK.
   """
   slug: String
+
+  """
+  blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms.
+  """
+  uiSchema: JSON
   updatedAt: Datetime
 }
 
@@ -20687,6 +20733,13 @@ input JSONFilter {
 
   """Not included in the specified list."""
   notIn: [JSON!]
+}
+
+type MetaApi {
+  kind: String!
+  name: String!
+  tags: [String!]!
+  url: String!
 }
 
 """A belongs-to (forward FK) relation"""
@@ -20953,6 +21006,7 @@ type MetaScalarEncoding {
 
 """Root meta schema type"""
 type MetaSchema {
+  apis: [MetaApi!]!
   tables: [MetaTable!]!
 }
 

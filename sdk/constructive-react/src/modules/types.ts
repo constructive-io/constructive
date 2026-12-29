@@ -530,6 +530,8 @@ export interface DbPoolConfig {
 export interface DbPool {
   bootstrapError: string | null;
   bootstrapStatus: string | null;
+  claimDomain: string | null;
+  claimSubdomain: string | null;
   claimedAt: string | null;
   claimedBy: string | null;
   createdAt: string | null;
@@ -684,6 +686,7 @@ export interface EmailsModule {
 }
 export interface EntityTypeProvision {
   agents: unknown | null;
+  capabilities: unknown | null;
   databaseId: string | null;
   description: string | null;
   functions: unknown | null;

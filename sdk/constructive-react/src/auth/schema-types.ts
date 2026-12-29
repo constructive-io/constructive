@@ -2197,6 +2197,7 @@ export interface WebauthnCredentialPatch {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AuditLogAuth` values. */
@@ -2205,6 +2206,12 @@ export interface AuditLogAuthConnection {
   nodes: AuditLogAuth[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+export interface AuthContextResult {
+  hasPassword?: boolean | null;
+  methods?: AuthContextMethod[] | null;
+  sessionMethod?: string | null;
+  sessionProvider?: string | null;
 }
 /** A connection to a list of `CryptoAddress` values. */
 export interface CryptoAddressConnection {
@@ -2864,6 +2871,12 @@ export interface VerifyTotpPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
+}
 /** Information about a database table */
 export interface MetaTable {
   /** Companion tables that belong to this one (empty for a companion or a table without companions) */
@@ -2917,6 +2930,10 @@ export interface PageInfo {
   hasPreviousPage: boolean;
   /** When paginating backwards, the cursor to continue. */
   startCursor?: string | null;
+}
+export interface AuthContextMethod {
+  method?: string | null;
+  provider?: string | null;
 }
 /** A `CryptoAddress` edge in the connection. */
 export interface CryptoAddressEdge {

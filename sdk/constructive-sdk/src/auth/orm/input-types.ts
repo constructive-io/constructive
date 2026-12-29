@@ -4197,8 +4197,22 @@ export interface FullTextFilter {
   /** Not included in the specified list. */
   notIn?: string[];
 }
-/** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
+export interface AuthContextResult {
+  hasPassword?: boolean | null;
+  methods?: AuthContextMethod[] | null;
+  sessionMethod?: string | null;
+  sessionProvider?: string | null;
+}
+export type AuthContextResultSelect = {
+  hasPassword?: boolean;
+  methods?: {
+    select: AuthContextMethodSelect;
+  };
+  sessionMethod?: boolean;
+  sessionProvider?: boolean;
+};
+/** Response from an embedText query. */
 export interface EmbedTextResponse {
   /** Number of dimensions in the vector. */
   dimensions: number;
@@ -5394,6 +5408,14 @@ export type FileVersionSelect = {
   size?: boolean;
   url?: boolean;
   width?: boolean;
+};
+export interface AuthContextMethod {
+  method?: string | null;
+  provider?: string | null;
+}
+export type AuthContextMethodSelect = {
+  method?: boolean;
+  provider?: boolean;
 };
 /** A source chunk retrieved during RAG context assembly. */
 export interface RagSource {

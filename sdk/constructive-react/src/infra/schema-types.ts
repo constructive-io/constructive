@@ -1054,6 +1054,7 @@ export interface UpdatePlatformNamespaceInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `ContentPreset` values. */
@@ -1326,6 +1327,12 @@ export interface UpdatePlatformNamespacePayload {
   /** The `PlatformNamespace` that was updated by this mutation. */
   platformNamespace?: PlatformNamespace | null;
   platformNamespaceEdge?: PlatformNamespaceEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {
