@@ -100,11 +100,21 @@ const MADE_HERE = '00000000-0000-0000-0000-000000000000';
 const asBuilt = (rule: BlueprintPolicy, ids: ReadonlyMap<string, string>): BlueprintPolicy => ({
   ...rule,
   data: withTableKeys(rule.data, (named) => (named.idKey === 'ref_table_id' && ids.has(named.name) ? { ref_table_id: ids.get(named.name) } : undefined)) as BlueprintPolicy['data'],
+  ...(rule.with_check
+    ? {
+      with_check: {
+        ...rule.with_check,
+        data: withTableKeys(rule.with_check.data, (named) => (named.idKey === 'ref_table_id' && ids.has(named.name) ? { ref_table_id: ids.get(named.name) } : undefined)) as NonNullable<BlueprintPolicy['with_check']>['data'],
+      },
+    }
+    : {}),
 });
 
 // Whether the backend builds a rule of a table after the relations: it names a table by "ref_table" alone, which the
 // backend resolves once every table of the blueprint is made. It builds every other rule with its table.
-const builtAfterRelations = (rule: BlueprintPolicy): boolean => tablesNamedAlone(rule.data).some(({ idKey }) => idKey === 'ref_table_id');
+const builtAfterRelations = (rule: BlueprintPolicy): boolean =>
+  tablesNamedAlone(rule.data).some(({ idKey }) => idKey === 'ref_table_id') ||
+  (rule.with_check ? tablesNamedAlone(rule.with_check.data).some(({ idKey }) => idKey === 'ref_table_id') : false);
 
 // The new tables of a blueprint: the entries that name a table (an entry may attach to a module's table instead).
 const newTables = (definition: BlueprintDefinition): Array<BlueprintTable & { table_name: string }> =>

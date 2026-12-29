@@ -289,6 +289,7 @@ export const {
   retypeFieldTool,
   runCodegenTool,
   setAccessTool,
+  setColumnGuardTool,
   updateFieldTool,
   updateRecordsTool,
   updateTemplateTool

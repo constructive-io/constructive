@@ -70,6 +70,7 @@ const CALLS: [string, Record<string, unknown>, ToolEffect][] = [
   ['get_endpoints', {}, 'read'],
   ['explain_access', { table_name: 'posts' }, 'read'],
   ['set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select'] }] }, 'write'],
+  ['set_column_guard', { table_name: 'posts', columns: ['title'], rule: 'immutable' }, 'write'],
   ['describe_policy_type', { type: 'AuthzMemberOwner' }, 'read'],
   ['describe_node_type', { type: 'DataDirectOwner' }, 'read'],
 ];
@@ -117,6 +118,7 @@ describe('the Constructive gate policy', () => {
     'create_api_key',
     'run_codegen',
     'set_access',
+    'set_column_guard',
   ]);
 
   const policy = createConstructiveGatePolicy(constructiveGateDeps());

@@ -51,6 +51,8 @@ import {
   changeMeaning,
   type ColumnChange,
   columnChange,
+  type ColumnGuardRecord,
+  columnGuardWords,
   columnPlan,
   copiedRules,
   grantWords,
@@ -162,12 +164,16 @@ const ExplainAccessZod = strictObject('the input', {
 /** One stored rule: in the shape a caller writes it, with its words and the risks of its types. */
 export type ExplainedRule = WrittenRule & Pick<PlanRule, 'words'> & { risks: string[] };
 
-/** The access of one live table: each rule in words, the grants, row security, and what may be wrong. */
+/** One column write guard with its plain-English description. */
+export type ExplainedColumnGuard = ColumnGuardRecord & { words: string };
+
+/** The access of one live table: each rule in words, column write guards, the grants, row security, and what may be wrong. */
 export type ExplainedTable = {
   name: string;
   derivedFrom?: TableSource;
   entityType?: string;
   rules: ExplainedRule[];
+  columnGuards?: ExplainedColumnGuard[];
   grants: string[];
   rowSecurity: boolean;
   findings: AccessFinding[];
@@ -175,11 +181,13 @@ export type ExplainedTable = {
 
 function explained(table: TableRecord, related?: RelatedColumns): ExplainedTable {
   const input = { ...accessInputOf(table), ...(related ? { related } : {}) };
+  const columnGuards = table.columnGuards?.map((guard) => ({ ...guard, words: columnGuardWords(guard, input.related) }));
   return {
     name: table.name,
     ...(table.derivedFrom ? { derivedFrom: table.derivedFrom } : {}),
     ...(table.entityType ? { entityType: table.entityType } : {}),
     rules: input.policies.map((policy) => ({ ...asWritten(policy), words: planRule(policy, input.related, input.grants).words, risks: ruleRisks(policy) })),
+    ...(columnGuards?.length ? { columnGuards } : {}),
     grants: grantWords(input.grants),
     rowSecurity: input.rls_enabled !== false,
     findings: accessFindings(input),
@@ -202,6 +210,7 @@ function accessText(table: ExplainedTable): string[] {
     ...(source ? [`  made by ${madeBy(source)}: ${copiedRules(source.table)}, so change the rules of ${source.table}.`] : []),
     ...(table.entityType ? [`  made by the entity type ${table.entityType}, as its entity table.`] : []),
     ...(table.rules.length ? rulesText(table.rules) : ['  rules: none']),
+    ...(table.columnGuards?.map((guard) => `  column guard (${guard.columns.join(', ')}): ${guard.words}`) ?? []),
     `  grants: ${table.grants.join('; ') || 'none'}`,
     ...(table.rowSecurity ? [] : ['  row security: off, so the rules do not apply']),
     ...table.findings.map((finding) => `  finding (${finding.level}): ${finding.summary} ${finding.fix}`),
@@ -242,7 +251,7 @@ const SetAccessZod = strictObject('the input', {
 type SetAccessParams = z.infer<typeof SetAccessZod>;
 
 /** What one change of a table's access installs; `owns` names what it replaces instead of adding to. */
-export type Provision = { nodes: BlueprintNode[]; policies: BlueprintPolicy[]; grants?: unknown; owns?: Array<'policies' | 'grants'> };
+export type Provision = { nodes: BlueprintNode[]; policies: BlueprintPolicy[]; grants?: unknown; owns?: Array<'policies' | 'grants'>; useRls?: boolean };
 
 function rowPresenceDocument(table: ReturnType<typeof cleanTable>): string {
   const document = buildSelect(table, [table], { first: 1, fieldSelection: { select: [] } });
@@ -298,7 +307,13 @@ async function rowsSeen(context: ProjectContext, table: string): Promise<boolean
  * so the rule cannot work on it.
  */
 function typeGaps(table: TableRecord, rules: readonly Rule[]): ToolFailure | null {
-  const gaps = columnGaps(table.fields.map(tableField), rules.map((rule) => ({ type: rule.type, data: rule.data ?? {} }))).filter((gap) => gap.gaps.includes('type'));
+  const expanded = rules.flatMap((rule) => [
+    { type: rule.type, data: rule.data ?? {} },
+    ...(rule.with_check?.type
+      ? [{ type: rule.with_check.type, data: (rule.with_check.data ?? {}) as Record<string, unknown> }]
+      : []),
+  ]);
+  const gaps = columnGaps(table.fields.map(tableField), expanded).filter((gap) => gap.gaps.includes('type'));
   if (gaps.length === 0) return null;
   return {
     code: 'conflict',
@@ -354,6 +369,7 @@ export async function applyProvision(
           policies: provision.policies,
           ...(provision.grants ? { grants: provision.grants } : {}),
           ...(provision.owns ? { owns: provision.owns } : {}),
+          ...(provision.useRls !== undefined ? { useRls: provision.useRls } : {}),
         } as unknown as Parameters<typeof context.modules.secureTableProvision.create>[0]['data'],
         select: { id: true },
       })
@@ -559,7 +575,7 @@ function withReadOnlyLimit(
   const role = team.policy_role ?? grants?.[0]?.roles?.[0] ?? 'authenticated';
   const writes = uncoveredWrites(policies, grants, team, role);
   if (writes.length === 0) return { policies: [...policies], added: false };
-  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role));
+  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role) && !policy.with_check);
   if (existingIndex >= 0) {
     const existing = policies[existingIndex];
     const merged = [...new Set([...(existing.privileges ?? []).map((p) => p.toLowerCase()), ...writes])];
@@ -635,14 +651,26 @@ export async function rolesFor(context: ProjectContext, policies: ReadonlyArray<
  * problem with its rule, and the calls that describe the nodes it is in.
  */
 export function ruleProblems(
-  policies: ReadonlyArray<{ $type: string; data?: unknown; policy_role?: string }>,
+  policies: ReadonlyArray<{ $type: string; data?: unknown; policy_role?: string; with_check?: { $type?: string; data?: unknown } | null }>,
   context: Omit<RuleContext, 'role'> & { withCheck?: boolean },
   label: (index: number) => string,
 ): ToolFailure | null {
   const found = policies.flatMap((policy, index) => {
-    const shape = ruleShapeProblems(policy, { withCheck: context.withCheck });
-    const problems = shape.length ? shape : checkRule(policy.$type, policy.data, { ...context, ...(policy.policy_role !== undefined ? { role: policy.policy_role } : {}) });
-    return problems.map((problem) => ({ ...problem, index, type: policy.$type }));
+    const shape = ruleShapeProblems(policy, { withCheck: context.withCheck ?? true });
+    if (shape.length) return shape.map((problem) => ({ ...problem, index, type: policy.$type }));
+    const roleContext = { ...context, ...(policy.policy_role !== undefined ? { role: policy.policy_role } : {}) };
+    const main = checkRule(policy.$type, policy.data, roleContext).map((problem) => ({ ...problem, index, type: policy.$type }));
+    const wc = policy.with_check;
+    const check =
+      wc && typeof wc.$type === 'string'
+        ? checkRule(wc.$type, wc.data, roleContext).map((problem) => ({
+          ...problem,
+          path: problem.path ? `with_check.${problem.path}` : 'with_check',
+          index,
+          type: wc.$type as string,
+        }))
+        : [];
+    return [...main, ...check];
   });
   if (found.length === 0) return null;
   const calls = found.flatMap(({ code, meant, path, type }: RuleProblem & { type: string }): ToolCallSuggestion[] => {
@@ -677,8 +705,23 @@ function entityTypeFailure(problems: ReturnType<typeof resolveEntityTypes>['prob
 }
 
 // A rule whose meaning depends on the columns of another table: AuthzRelatedMemberList, at any depth.
-const readsRelatedColumns = (policies: ReadonlyArray<{ type?: string; $type?: string; data?: unknown }>): boolean =>
-  policies.some((policy) => (policy.type ?? policy.$type) === 'AuthzRelatedMemberList' || JSON.stringify(policy.data ?? {}).includes('"AuthzRelatedMemberList"'));
+const readsRelatedColumns = (
+  policies: ReadonlyArray<{
+    type?: string;
+    $type?: string;
+    data?: unknown;
+    with_check?: { $type?: string; type?: string; data?: unknown } | null;
+    withCheck?: { $type?: string; type?: string; data?: unknown } | null;
+  }>,
+): boolean =>
+  policies.some((policy) => {
+    const check = policy.with_check ?? policy.withCheck;
+    return (
+      (policy.type ?? policy.$type) === 'AuthzRelatedMemberList' ||
+      JSON.stringify(policy.data ?? {}).includes('"AuthzRelatedMemberList"') ||
+      (check ? (check.type ?? check.$type) === 'AuthzRelatedMemberList' || JSON.stringify(check.data ?? {}).includes('"AuthzRelatedMemberList"') : false)
+    );
+  });
 
 /**
  * The columns of the database's application tables, by id and by name, read only when a rule needs another table's
@@ -686,7 +729,13 @@ const readsRelatedColumns = (policies: ReadonlyArray<{ type?: string; $type?: st
  */
 export async function relatedColumns(
   context: ProjectContext,
-  policies: ReadonlyArray<{ type?: string; $type?: string; data?: unknown }>,
+  policies: ReadonlyArray<{
+    type?: string;
+    $type?: string;
+    data?: unknown;
+    with_check?: { $type?: string; type?: string; data?: unknown } | null;
+    withCheck?: { $type?: string; type?: string; data?: unknown } | null;
+  }>,
   tables?: TableRecord[],
 ): Promise<Result<RelatedColumns | undefined>> {
   if (!readsRelatedColumns(policies)) return { kind: 'ok', value: undefined };
@@ -718,6 +767,14 @@ export const readingRule = (rule: BlueprintPolicy): ReadingRule => ({
   privileges: rule.privileges ?? [],
   data: (rule.data ?? {}) as Record<string, unknown>,
 });
+
+/** Every rule part that reads rows, including `with_check` when present, for loop detection. */
+export const readingRules = (rule: BlueprintPolicy): ReadingRule[] => [
+  readingRule(rule),
+  ...(rule.with_check
+    ? [{ type: rule.with_check.$type, role: rule.policy_role ?? 'authenticated', privileges: rule.privileges ?? [], data: (rule.with_check.data ?? {}) as Record<string, unknown> }]
+    : []),
+];
 
 const NOT_MEMBERS = 'A rule lets in only its role and the roles that are members of it, and the signed-in are not members of "anonymous", so one rule cannot let in both.';
 
@@ -778,7 +835,8 @@ export function rulesToSend(
         },
       };
     }
-    const stored = kept.find((other) => other.type === rule.$type && canonical(other.data) === canonical(rule.data ?? {}) && canonical(other.withCheck ?? null) === canonical(rule.with_check ?? null));
+    const storedWithCheck = (wc: { $type: string; data?: unknown } | null | undefined) => (wc ? { type: wc.$type, data: wc.data ?? {} } : null);
+    const stored = kept.find((other) => other.type === rule.$type && canonical(other.data) === canonical(rule.data ?? {}) && canonical(other.withCheck ?? null) === canonical(storedWithCheck(rule.with_check)));
     if (stored) {
       const storedRule = { $type: stored.type, data: stored.data, privileges: stored.privileges, permissive: stored.permissive, ...(stored.withCheck ? { with_check: { $type: stored.withCheck.type, data: stored.withCheck.data } } : {}) };
       const hint =
@@ -864,14 +922,16 @@ export async function storedRules(
   if (roles.kind === 'failed') return roles;
   // A new rule that reads another table may close a loop through the rules of the others, so they are read then.
   const changed = table ?? live;
-  const readsOther = given.some((rule) => tablesRead(rule.$type, (rule.data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name)));
-  const tables = readsOther || given.some((rule) => tablesNamedAlone(rule.data).length > 0) ? await readTables(context) : undefined;
+  const ruleReadsOther = (type: string, data: unknown) =>
+    tablesRead(type, (data ?? {}) as Record<string, unknown>).some((ref) => (ref.id ? ref.id !== changed?.id : ref.name !== changed?.name));
+  const readsOther = given.some((rule) => ruleReadsOther(rule.$type, rule.data) || (rule.with_check ? ruleReadsOther(rule.with_check.$type, rule.with_check.data) : false));
+  const tables = readsOther || given.some((rule) => tablesNamedAlone(rule.data).length > 0 || (rule.with_check ? tablesNamedAlone(rule.with_check.data).length > 0 : false)) ? await readTables(context) : undefined;
   if (tables?.kind === 'failed') return tables;
   const named = await withTableIds(context, given, tables?.value ?? [], label);
   if (named.kind === 'failed') return named;
   const related = await relatedColumns(context, [...named.value, ...(live?.policyRules ?? [])], tables?.value);
   if (related.kind === 'failed') return related;
-  const problems = ruleProblems(named.value as Array<AccessPolicy & { $type: string }>, { roles: roles.value, columnsOf: columnsOf(related.value) }, label);
+  const problems = ruleProblems(named.value as Array<AccessPolicy & { $type: string }>, { roles: roles.value, withCheck: true, columnsOf: columnsOf(related.value) }, label);
   if (problems) return { kind: 'failed', failure: problems };
   const physical = await withPhysicalSchemas(context, named.value as unknown as BlueprintPolicy[], label);
   if (physical.kind === 'failed') return physical;
@@ -883,15 +943,25 @@ export async function storedRules(
   // The backend takes a rule's role from the first grant of the call when the rule names none.
   const defaultRole = grants?.[0]?.roles?.[0] ?? 'authenticated';
   const sent = rulesToSend(
-    policies.map((policy, index) => ({ ...policy, data: resolved.policies[index].data })),
+    policies.map((policy, index) => ({
+      ...policy,
+      data: resolved.policies[index].data,
+      ...(policy.with_check && resolved.policies[index].with_check
+        ? { with_check: { ...policy.with_check, data: resolved.policies[index].with_check.data } }
+        : {}),
+    })),
     { table, defaultRole, label },
   );
   if (sent.kind === 'failed') return sent;
   const taken = table && readOnlyNameTaken(sent.value, grants, table);
   if (taken) return { kind: 'failed', failure: taken };
   if (changed) {
-    const after = { name: changed.name, id: changed.id, rules: [...(table?.policyRules ?? []).filter((rule) => !rule.disabled), ...sent.value.map(readingRule)] };
-    const others = (tables?.value ?? []).filter((other) => other.id !== changed.id).map((other) => ({ name: other.name, id: other.id, rules: other.policyRules.filter((rule) => !rule.disabled) }));
+    const storedReading = (rule: TableRecord['policyRules'][number]): ReadingRule[] => [
+      rule,
+      ...(rule.withCheck ? [{ type: rule.withCheck.type, role: rule.role, privileges: rule.privileges, data: rule.withCheck.data }] : []),
+    ];
+    const after = { name: changed.name, id: changed.id, rules: [...(table?.policyRules ?? []).filter((rule) => !rule.disabled).flatMap(storedReading), ...sent.value.flatMap(readingRules)] };
+    const others = (tables?.value ?? []).filter((other) => other.id !== changed.id).map((other) => ({ name: other.name, id: other.id, rules: other.policyRules.filter((rule) => !rule.disabled).flatMap(storedReading) }));
     const loop = readLoopFailure([after, ...others], [after]);
     if (loop) return { kind: 'failed', failure: loop };
   }
@@ -909,7 +979,10 @@ export function plannedPolicies(kept: TablePolicy[], sent: BlueprintPolicy[], gr
  */
 export function neededNodes(policies: readonly BlueprintPolicy[], table: TableRecord, scopes: readonly MembershipScope[] = []): Result<BlueprintNode[]> {
   const needed = dataNodesForPolicies(
-    policies.map((policy) => ({ type: policy.$type, data: policy.data ?? {} })),
+    policies.flatMap((policy) => [
+      { type: policy.$type, data: policy.data ?? {} },
+      ...(policy.with_check ? [{ type: policy.with_check.$type, data: policy.with_check.data ?? {} }] : []),
+    ]),
     new Set(table.fields.map((field) => field.name)),
     scopes,
   );
@@ -960,7 +1033,11 @@ export async function setAccessReady(params: SetAccessParams, cwd: string): Prom
   const allGrants = [...table.grants, ...grants];
   const { policies: sentPolicies, added: addedReadOnly } = withReadOnlyLimit(policies, allGrants);
   const provision: Provision = { nodes: nodes.value, policies: sentPolicies, ...(grants.length ? { grants } : {}), owns: ['policies'] };
-  const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data as Record<string, unknown> }));
+  const rules = policies.map((policy) => ({
+    type: policy.$type,
+    data: policy.data as Record<string, unknown>,
+    ...(policy.with_check ? { with_check: { type: policy.with_check.$type, data: (policy.with_check.data ?? {}) as Record<string, unknown> } } : {}),
+  }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
   const after: PlannedAccess = {
