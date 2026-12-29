@@ -325,6 +325,27 @@ describe('with_check support in set_access and add_policies', () => {
     });
     expect(provisions).toHaveLength(0);
   });
+  it('does not merge uncovered writes into an update-only AuthzNotReadOnly rule that carries with_check', async () => {
+    const result = await run('set_access', {
+      table_name: 'orders',
+      policies: [
+        { $type: 'AuthzEntityMembership', privileges: ['select', 'insert', 'update', 'delete'], data: { entity_field: 'entity_id', entity_type: 'org' } },
+        {
+          $type: 'AuthzNotReadOnly',
+          privileges: ['update'],
+          permissive: false,
+          data: { entity_field: 'entity_id', entity_type: 'org' },
+          with_check: { $type: 'AuthzNotReadOnly', data: { entity_field: 'entity_id', entity_type: 'org' } },
+        },
+      ],
+    });
+
+    expect(result.failure).toBeUndefined();
+    expect(provisions).toHaveLength(1);
+    const sent = provisions[0].policies as Array<{ $type: string; privileges: string[]; with_check?: unknown }>;
+    const withCheckRule = sent.find((p) => p.with_check);
+    expect(withCheckRule?.privileges).toEqual(['update']);
+  });
 });
 
 describe('set_column_guard on existing tables and explain_access visibility', () => {

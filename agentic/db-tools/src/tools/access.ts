@@ -569,7 +569,7 @@ function withReadOnlyLimit(
   const role = team.policy_role ?? grants?.[0]?.roles?.[0] ?? 'authenticated';
   const writes = uncoveredWrites(policies, grants, team, role);
   if (writes.length === 0) return { policies: [...policies], added: false };
-  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role));
+  const existingIndex = policies.findIndex((policy) => matchesTeamReadOnly(policy, team, role) && !policy.with_check);
   if (existingIndex >= 0) {
     const existing = policies[existingIndex];
     const merged = [...new Set([...(existing.privileges ?? []).map((p) => p.toLowerCase()), ...writes])];
