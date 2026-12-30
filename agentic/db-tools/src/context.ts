@@ -18,8 +18,8 @@ import {
 } from './host';
 import { readProjectBinding } from './project-binding';
 import { isDatabaseName, isUuid, PROJECT_FILE } from './project-file';
-import type { ProjectApi } from './project-store';
-import { endpointMissingHint, fetchDatabaseEndpoints, safeEndpointUrl } from './run-codegen/endpoints';
+import { type HostProjectStore, type ProjectApi, upsertProjectApi } from './project-store';
+import { endpointMissingHint, fetchDatabaseEndpoints, projectApiEntry, safeEndpointUrl } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -145,6 +145,14 @@ export type ResolveOptions = {
   plane?: 'control' | 'data';
 };
 
+/** Whether an authoritative HTTPS endpoint is the TLS-ready form of a cached HTTP endpoint. */
+function endpointTlsUpgrade(cached: string, published: string): boolean {
+  const from = new URL(cached);
+  const to = new URL(published);
+  return from.protocol === 'http:' && to.protocol === 'https:' &&
+    from.hostname === to.hostname && from.port === to.port && from.pathname === to.pathname;
+}
+
 /**
  * Resolve the project context from injected values, or from a project folder.
  *
@@ -161,6 +169,8 @@ export async function resolveProjectContext(
   let env: Record<ContextEnvKey, string | undefined>;
   let endpointNetwork: string | null | undefined;
   let boundApi: ProjectApi | undefined;
+  let boundProjectId: string | undefined;
+  let boundStore: HostProjectStore | undefined;
   // A directory with no binding is reported only to someone signed in, as main does: the sign-in is checked first.
   let deferredBindingFailure: Why | undefined;
   const host = getHost();
@@ -189,6 +199,8 @@ export async function resolveProjectContext(
         }
       } else {
         boundApi = binding.value.api;
+        boundProjectId = binding.value.projectId;
+        boundStore = store;
         env = { ACCESS_TOKEN: undefined, DATA_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
       }
     }
@@ -322,13 +334,29 @@ export async function resolveProjectContext(
           hint,
         });
       }
+      let refresh = false;
       for (const [name, target] of stored) {
-        if (target && !backendEndpointTarget(target, undefined, [published[name].endpoint])) {
+        const authoritative = published[name].endpoint;
+        if (target && !backendEndpointTarget(target, undefined, [authoritative])) {
+          if (endpointTlsUpgrade(target, authoritative)) {
+            refresh = true;
+            continue;
+          }
           return unresolved('failed', {
             message: `The project entry for database ${databaseId} targets an unrecognized ${name} endpoint. Nothing was sent to it.`,
             hint,
           });
         }
+      }
+      if (refresh && boundStore && boundProjectId && endpointNetwork) {
+        boundApi = projectApiEntry(endpointNetwork, databaseId, databaseName || boundApi.name, published);
+        upsertProjectApi(boundStore, boundProjectId, boundApi, {
+          userId: account.userId,
+          name: boundApi.name,
+          ...(typeof input === 'string' ? { cwd: input } : {}),
+        });
+        dataEndpoint = boundApi.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
+        authEndpoint = boundApi.endpoints.find((endpoint) => endpoint.name === 'auth')?.url;
       }
     }
   }
