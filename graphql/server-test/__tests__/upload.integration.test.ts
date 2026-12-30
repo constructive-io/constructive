@@ -403,7 +403,8 @@ describe('Integration tests (uploads, tenant isolation, RLS)', () => {
   describe('Presigned URL uploads (Alice)', () => {
     it.each([
       ['an invalid hash', { contentHash: 'not-a-sha256' }, 'INVALID_CONTENT_HASH_FORMAT'],
-      ['a missing bucket', { bucketKey: 'missing-bucket' }, 'BUCKET_NOT_FOUND']
+      ['a missing bucket', { bucketKey: 'missing-bucket' }, 'BUCKET_NOT_FOUND'],
+      ['a SQLite file declared as text', { filename: 'data.sqlite' }, 'UPLOAD_TYPE_MISMATCH']
     ])('returns a public GraphQL error for %s', async (_scenario, overrides, code) => {
       const fileContent = 'upload error contract';
       const res = await postGraphQL({
