@@ -32,6 +32,8 @@ describe('mimeTypesAgree', () => {
     expect(mimeTypesAgree('text/csv', 'text/plain')).toBe(true);
     expect(mimeTypesAgree('application/json', 'text/plain')).toBe(true);
     expect(mimeTypesAgree('image/svg+xml', 'text/plain')).toBe(true);
+    expect(mimeTypesAgree('application/sql', 'application/x-sql')).toBe(true);
+    expect(mimeTypesAgree('application/x-sql', 'text/plain')).toBe(true);
   });
 
   test('a container agrees with what it contains', () => {
@@ -95,6 +97,20 @@ describe('checkTypeAgreement', () => {
 
   test('passes an upload whose bytes have not been seen and whose claims agree', () => {
     expect(checkTypeAgreement({ filename: 'invoice.pdf', declaredMime: 'application/pdf' }).ok).toBe(true);
+  });
+
+  test('accepts a .sql upload declared as application/sql or application/x-sql', () => {
+    expect(
+      checkTypeAgreement({
+        filename: 'query.sql',
+        declaredMime: 'application/sql',
+        detectedMime: 'application/sql',
+      }).ok,
+    ).toBe(true);
+    expect(
+      checkTypeAgreement({ filename: 'query.sql', declaredMime: 'application/x-sql' }).ok,
+    ).toBe(true);
+    expect(checkTypeAgreement({ filename: 'query.sql', declaredMime: 'application/sql' }).ok).toBe(true);
   });
 
   test('does not reject an extension it has never heard of', () => {
