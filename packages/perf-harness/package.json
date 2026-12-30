@@ -37,7 +37,7 @@
     "@types/node": "^22.19.11",
     "@types/pg": "^8.20.4",
     "graphile-cache": "workspace:^",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pg-cache": "workspace:^",
     "pgsql-test": "workspace:^"
   },

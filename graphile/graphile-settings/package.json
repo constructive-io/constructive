@@ -76,7 +76,7 @@
     "@types/express": "^5.0.6",
     "@types/pg": "^8.20.4",
     "graphile-test": "workspace:^",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "nodemon": "^3.1.14",
     "ts-node": "^10.9.2"
   },

@@ -36,7 +36,7 @@
     "database"
   ],
   "devDependencies": {
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   },
   "dependencies": {

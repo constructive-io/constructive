@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-parser": "^18.4.14"
   },
   "keywords": [

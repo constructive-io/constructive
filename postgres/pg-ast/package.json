@@ -37,7 +37,7 @@
     "parse"
   ],
   "devDependencies": {
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pg-proto-parser": "^1.32.10",
     "pgsql-deparser": "^18.5.14"
   },
