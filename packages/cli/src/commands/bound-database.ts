@@ -36,7 +36,7 @@ export async function readBoundDatabase(ctx: CommandContext, selectedNetwork?: s
   if (session && activeAccount(session) && entry.endpoints.some(({ url }) => /^http:/i.test(url))) {
     const { endpoint, bearer } = controlPlane(session);
     const client = api.createClient({ adapter: statusAdapter(endpoint, { Authorization: `Bearer ${bearer}` }) });
-    const refreshed = await refreshBoundProjectEndpoints(client, store, binding.value, `Run "${CLI_NAME} db use <database> --yes" to bind this directory again.`);
+    const refreshed = await refreshBoundProjectEndpoints(client, store, binding.value, `Run "${CLI_NAME} db use <database> --yes" to bind this directory again.`, { allowUnavailableLookup: true });
     if (refreshed.kind === 'failed') throw failureError(refreshed.failure);
     entry = refreshed.value;
   }

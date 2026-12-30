@@ -1,5 +1,6 @@
 import type { ApiClient } from '../context';
 import type { Result } from '../failure';
+import { classifyBackendErrors, type GraphQLError } from '../graphql-http';
 import type { ProjectBindingRead } from '../project-binding';
 import { type HostProjectStore, type ProjectApi, type ProjectApiEndpoint, refreshProjectApi } from '../project-store';
 
@@ -112,6 +113,7 @@ export async function refreshBoundProjectEndpoints(
   store: HostProjectStore,
   { api, projectId, databaseId }: Pick<ProjectBindingRead, 'api' | 'projectId' | 'databaseId'>,
   hint = endpointMissingHint,
+  options: { allowUnavailableLookup?: boolean } = {},
 ): Promise<Result<ProjectApi>> {
   const fail = (message: string): Result<ProjectApi> => ({ kind: 'failed', failure: { code: 'failed', message, hint } });
   if (!api.endpoints.length) return { kind: 'ok', value: api };
@@ -122,6 +124,13 @@ export async function refreshBoundProjectEndpoints(
   try {
     published = await fetchDatabaseEndpoints(client, databaseId, api.name);
   } catch (err) {
+    const errors = (err as { errors?: GraphQLError[] } | null)?.errors;
+    if (options.allowUnavailableLookup && Array.isArray(errors)) {
+      const kind = classifyBackendErrors(errors);
+      if (kind === 'auth' || kind === 'forbidden' || kind === 'network' || kind === 'server') {
+        return { kind: 'ok', value: api };
+      }
+    }
     return fail(`Could not read the published endpoints for database ${databaseId}: ${err instanceof Error ? err.message : String(err)}`);
   }
   const endpoints: ProjectApiEndpoint[] = [];

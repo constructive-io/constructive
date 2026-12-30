@@ -77,6 +77,7 @@ let server: http.Server;
 let seen: Seen[];
 let at: (plane: string) => string;
 let published: ReturnType<typeof publishedShopEndpoints>;
+let publishedLookupFailure: 'unauthorized' | 'unreachable' | undefined;
 
 beforeEach(async () => {
   savedEnv = { ...process.env };
@@ -86,6 +87,7 @@ beforeEach(async () => {
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
+  publishedLookupFailure = undefined;
   noteCount = undefined;
   appTokenEnds = '2030-01-01T00:00:00Z';
   onProvision = undefined;
@@ -106,6 +108,11 @@ beforeEach(async () => {
       }
       res.setHeader('content-type', 'application/json');
       if (query.includes('serviceUrl')) {
+        if (publishedLookupFailure === 'unreachable') return req.socket.destroy();
+        if (publishedLookupFailure === 'unauthorized') {
+          res.statusCode = 401;
+          return res.end(JSON.stringify({ errors: [{ message: 'The platform credential expired.' }] }));
+        }
         const nodes = published.map(({ name, url }) => ({ name: name === 'app' ? 'api' : name, serviceUrl: url }));
         return res.end(JSON.stringify({ data: { apis: { nodes } } }));
       }
@@ -270,6 +277,20 @@ describe('the app of this directory', () => {
     } finally {
       fetch.mockRestore();
     }
+  });
+
+  it.each(['unauthorized', 'unreachable'] as const)('keeps an app session usable when the platform lookup is %s', async (failure) => {
+    await addContext();
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
+    storeSignedIn(openStore(stash));
+    publishedLookupFailure = failure;
+    seen.length = 0;
+
+    const result = await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
+
+    expect(result.code).toBe(0);
+    expect(seen[0]).toMatchObject({ host: 'api.localhost', bearer: 'token', query: expect.stringContaining('serviceUrl') });
+    expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost', bearer: 'app-token' });
   });
 
   it('does not send an app password when published endpoints do not match the binding', async () => {
