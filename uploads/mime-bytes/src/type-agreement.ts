@@ -37,17 +37,27 @@ const UNKNOWN_MIME = 'application/octet-stream';
  * Types whose bytes are text, and are therefore mutually indistinguishable to a
  * magic-byte sniff: it can tell text from binary, not JSON from CSV.
  */
-const TEXT_LIKE = [
-  'text/',
+const TEXT_LIKE = new Set([
   'application/json',
+  'application/json-patch+json',
+  'application/json-patch-query+json',
+  'application/json-seq',
+  'application/json5',
+  'application/jsonl',
+  'application/jsonml+json',
+  'application/jsonpath',
   'application/ld+json',
   'application/xml',
+  'application/xml-dtd',
+  'application/xml-external-parsed-entity',
+  'application/xml-patch+xml',
   'application/xhtml+xml',
   'application/javascript',
   'application/ecmascript',
   'application/typescript',
   'application/x-httpd-php',
   'application/x-sh',
+  'application/x-shar',
   'application/x-csh',
   'application/x-python',
   'application/x-ruby',
@@ -58,7 +68,7 @@ const TEXT_LIKE = [
   'application/sql',
   'application/x-sql',
   'image/svg+xml',
-];
+]);
 
 /**
  * Formats that are physically another format: their leading bytes are the
@@ -88,7 +98,7 @@ const CONTAINER_FAMILIES: Record<string, string[]> = {
 };
 
 function isTextLike(mime: string): boolean {
-  return TEXT_LIKE.some((prefix) => mime === prefix || mime.startsWith(prefix));
+  return mime.startsWith('text/') || TEXT_LIKE.has(mime);
 }
 
 /** A statement that carries no information about the content. */
