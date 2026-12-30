@@ -107,13 +107,13 @@ function endpointTlsUpgrade(cached: string, published: string): boolean {
     from.hostname === to.hostname && from.port === to.port && from.pathname === to.pathname;
 }
 
-/** Check a binding's cached URLs against its published APIs and persist a same-target TLS upgrade. */
+/** Check a binding's cached URLs against its published APIs and refresh a same-target TLS upgrade. */
 export async function refreshBoundProjectEndpoints(
   client: ApiClient,
   store: HostProjectStore,
   { api, projectId, databaseId }: Pick<ProjectBindingRead, 'api' | 'projectId' | 'databaseId'>,
   hint = endpointMissingHint,
-  options: { allowUnavailableLookup?: boolean } = {},
+  options: { allowUnavailableLookup?: boolean; persist?: boolean } = {},
 ): Promise<Result<ProjectApi>> {
   const fail = (message: string): Result<ProjectApi> => ({ kind: 'failed', failure: { code: 'failed', message, hint } });
   if (!api.endpoints.length) return { kind: 'ok', value: api };
@@ -148,6 +148,7 @@ export async function refreshBoundProjectEndpoints(
   }
   if (endpoints.every((endpoint, index) => endpoint === api.endpoints[index])) return { kind: 'ok', value: api };
   const refreshed = { ...api, endpoints };
+  if (options.persist === false) return { kind: 'ok', value: refreshed };
   try {
     refreshProjectApi(store, projectId, api, refreshed);
   } catch (err) {

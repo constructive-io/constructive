@@ -1,6 +1,6 @@
 import type { NextStep } from '@agentic-kit/command';
 import { type ExplainedTable, getHost } from '@agentic-kit/db-tools';
-import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { openStore, OVERRIDE_ENV_VARS, storeDirs } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -364,6 +364,28 @@ describe('the app of this directory', () => {
     const { code, out } = await run(['api', 'mutate', 'mutation { deleteTask(input: { id: "t1" }) { clientMutationId } }', '--plane', 'app', '--dry-run', '--format', 'text']);
     expect(code).toBe(0);
     expect(out).toMatch(/^ {2}Database shop \(d0000000\) at http:\/\/api-shop\.localhost:\d+\/graphql, as buyer@example\.com$/m);
+  });
+
+  it('plans against the published TLS endpoint without changing projects.json in a dry run', async () => {
+    await addContext();
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
+    const store = openStore(stash);
+    storeSignedIn(store);
+    const httpUrl = 'http://records.example.test/graphql';
+    const httpsUrl = 'https://records.example.test/graphql';
+    const cached = published.map((endpoint) => endpoint.name === 'app' ? { ...endpoint, url: httpUrl } : endpoint);
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: cached }, 'dev');
+    published = cached.map((endpoint) => endpoint.name === 'app' ? { ...endpoint, url: httpsUrl } : endpoint);
+    const projectsFile = path.join(storeDirs(store).config, 'projects.json');
+    const before = fs.readFileSync(projectsFile, 'utf8');
+    seen.length = 0;
+
+    const result = await run(['api', 'mutate', 'mutation { deleteTask(input: { id: "t1" }) { clientMutationId } }', '--plane', 'app', '--dry-run']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data.plan.target).toMatchObject({ apiEndpoint: httpsUrl });
+    expect(seen).toEqual([expect.objectContaining({ host: 'api.localhost', query: expect.stringContaining('serviceUrl') })]);
+    expect(fs.readFileSync(projectsFile, 'utf8')).toBe(before);
   });
 
   it('plans a change on the app plane, which sends the app sign-in, even when the platform rejects the stored key', async () => {
