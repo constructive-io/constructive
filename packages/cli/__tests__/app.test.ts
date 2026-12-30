@@ -14,7 +14,7 @@ import { accessEntries } from '../src/commands/access';
 import { tableAddNext } from '../src/commands/tools';
 import { configureTools } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
-import { publishedShopEndpoints, writeBinding } from '../test-utils/binding';
+import { publishedShopEndpoints, readBinding, writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
@@ -76,6 +76,7 @@ let savedEnv: NodeJS.ProcessEnv;
 let server: http.Server;
 let seen: Seen[];
 let at: (plane: string) => string;
+let published: ReturnType<typeof publishedShopEndpoints>;
 
 beforeEach(async () => {
   savedEnv = { ...process.env };
@@ -105,8 +106,7 @@ beforeEach(async () => {
       }
       res.setHeader('content-type', 'application/json');
       if (query.includes('serviceUrl')) {
-        const nodes = publishedShopEndpoints((server.address() as AddressInfo).port)
-          .map(({ name, url }) => ({ name: name === 'app' ? 'api' : name, serviceUrl: url }));
+        const nodes = published.map(({ name, url }) => ({ name: name === 'app' ? 'api' : name, serviceUrl: url }));
         return res.end(JSON.stringify({ data: { apis: { nodes } } }));
       }
       // The liveness probe of the app endpoint, which every bound app answers.
@@ -187,6 +187,7 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   at = (plane) => `http://${plane}.localhost:${port}/graphql`;
+  published = publishedShopEndpoints(port);
   writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) });
 });
 
@@ -227,6 +228,64 @@ const addContext = async () => {
 };
 
 describe('the app of this directory', () => {
+  it.each([
+    ['auth', 'http://identity.example.test/graphql'],
+    ['app', 'http://records.example.test/graphql']
+  ])('refreshes the %s endpoint before using it and leaves context export cache-only', async (plane, httpUrl) => {
+    await addContext();
+    const store = openStore(stash);
+    storeSignedIn(store);
+    const login = ['app', 'login', '--email', 'buyer@example.com', '--password-stdin'];
+    if (plane === 'app') expect((await run(login, 'app-pw')).code).toBe(0);
+    const database = { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' };
+    const cached = published.map((endpoint) => endpoint.name === plane ? { ...endpoint, url: httpUrl } : endpoint);
+    writeBinding(project, { database, endpoints: cached }, 'dev');
+    const httpsUrl = httpUrl.replace('http:', 'https:');
+    published = cached.map((endpoint) => endpoint.name === plane ? { ...endpoint, url: httpsUrl } : endpoint);
+    seen.length = 0;
+    const realFetch = globalThis.fetch;
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      if (String(url) !== httpsUrl) return realFetch(url, init);
+      return Promise.resolve(Response.json({ data: plane === 'auth'
+        ? { signIn: { result: { userId: 'buyer-1', accessToken: 'app-token', mfaRequired: false } } }
+        : { tasks: { nodes: [] } } }));
+    });
+    try {
+      const exported = await run(['context', 'export']);
+      expect(exported.json.data.context.targets[plane].endpoint).toBe(httpUrl);
+      expect(seen).toHaveLength(0);
+      expect(fetch).not.toHaveBeenCalled();
+
+      const result = plane === 'auth'
+        ? await run(login, 'app-pw')
+        : await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
+      expect(result.json).toMatchObject({ data: plane === 'auth' ? { account: { userId: 'buyer-1' } } : { tasks: { nodes: [] } } });
+      expect(result.code).toBe(0);
+      expect(seen).toEqual([expect.objectContaining({ host: 'api.localhost', bearer: 'token', query: expect.stringContaining('serviceUrl') })]);
+      const requests = fetch.mock.calls.filter(([url]) => String(url) === httpsUrl);
+      expect(requests).toHaveLength(1);
+      expect(new Headers(requests[0][1]?.headers).get('Authorization')).toBe(plane === 'app' ? 'Bearer app-token' : null);
+      const saved = store.getProject(readBinding(project)?.id as string)?.apis.find(({ network }) => network === 'dev');
+      expect(saved?.endpoints.find(({ name }) => name === plane)?.url).toBe(httpsUrl);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('does not send an app password when published endpoints do not match the binding', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    published = published.map((endpoint) => endpoint.name === 'auth'
+      ? { ...endpoint, url: 'https://other.example.test/graphql' }
+      : endpoint);
+    seen.length = 0;
+
+    const result = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+
+    expect(result.json.error).toMatchObject({ code: 'failed', message: expect.stringContaining('unrecognized auth endpoint') });
+    expect(seen).toEqual([expect.objectContaining({ host: 'api.localhost', query: expect.stringContaining('serviceUrl') })]);
+  });
+
   it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user; after app logout a document goes with no sign-in, and one the app refuses answers as records list does", async () => {
     await addContext();
 

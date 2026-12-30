@@ -26,7 +26,7 @@ import {
 } from '../src/context';
 import { awaitDataPlane, probeDatabase } from '../src/db-probe';
 import { configureHost, type PreviewToken, type ToolsHost } from '../src/host';
-import { memoryProjectStore, PUBLISHED_AUTH_ENDPOINT, publishedApiRows, storedApi, testEndpointHost, writeBinding } from './fake-backend';
+import { memoryProjectStore, PUBLISHED_AUTH_ENDPOINT, PUBLISHED_STORAGE_ENDPOINT, publishedApiRows, storedApi, testEndpointHost, writeBinding } from './fake-backend';
 
 
 const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
@@ -303,6 +303,66 @@ describe('resolveProjectContext sources', () => {
     const projectId = JSON.parse(readFileSync(path.join(dir, '.constructive', 'project.json'), 'utf8')).id as string;
     const refreshed = memoryProjectStore().getProject(projectId)?.apis.find((entry) => entry.network === 'localnet');
     expect(refreshed?.endpoints.find((endpoint) => endpoint.name === 'app')?.url).toBe('https://records.example.test/graphql');
+  });
+
+  it('refreshes a storage-only TLS upgrade without disturbing other networks or endpoint metadata', async () => {
+    writeBinding(dir, { database: { id: DATABASE, name: 'myapp' } });
+    const binding = useApp();
+    const projectId = JSON.parse(readFileSync(path.join(dir, '.constructive', 'project.json'), 'utf8')).id as string;
+    const store = memoryProjectStore();
+    const meta = { label: 'files' };
+    const endpoints = binding.endpoints.map((endpoint) => endpoint.name === 'storage'
+      ? { ...endpoint, url: PUBLISHED_STORAGE_ENDPOINT.replace('https:', 'http:'), metadata: meta }
+      : endpoint);
+    const otherNetwork = { ...binding, network: 'devnet' };
+    store.upsertProject(projectId, { cwd: '/workspace', note: 'keep', apis: [{ ...binding, endpoints }, otherNetwork] });
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context?.dataEndpoint).toBe(binding.endpoints.find(({ name }) => name === 'app')?.url);
+    const project = store.getProject(projectId);
+    expect(project).toMatchObject({ cwd: '/workspace', note: 'keep' });
+    expect(project?.apis[1]).toEqual(otherNetwork);
+    expect(project?.apis[0].endpoints.find(({ name }) => name === 'storage')).toMatchObject({ url: PUBLISHED_STORAGE_ENDPOINT, metadata: meta });
+  });
+
+  it.each(['admin', 'storage', 'usage'])('rejects a non-TLS mismatch on %s before using or replacing any endpoint', async (name) => {
+    writeBinding(dir, { database: { id: DATABASE, name: 'myapp' } });
+    const binding = useApp('http://records.example.test/graphql');
+    const projectId = JSON.parse(readFileSync(path.join(dir, '.constructive', 'project.json'), 'utf8')).id as string;
+    const store = memoryProjectStore();
+    const endpoints = [...binding.endpoints.filter((endpoint) => endpoint.name !== name), { name, url: 'https://other.example.test/graphql' }];
+    store.upsertProject(projectId, { apis: [{ ...binding, endpoints }] });
+    MOCK_PUBLISHED.set(DATABASE, [
+      ...publishedApiRows('https://records.example.test/graphql'),
+      { name: 'usage', serviceUrl: 'https://usage.example.test/graphql' },
+    ]);
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.failure?.message).toContain(`unrecognized ${name} endpoint`);
+    expect(mockDataPlane).not.toHaveBeenCalled();
+    expect(store.getProject(projectId)?.apis[0].endpoints).toEqual(endpoints);
+  });
+
+  it('reports a store-write error instead of throwing during a TLS upgrade', async () => {
+    writeBinding(dir, { database: { id: DATABASE, name: 'myapp' } });
+    useApp('http://records.example.test/graphql', 'myapp', DATABASE, {
+      projectStore: () => ({
+        ...memoryProjectStore(),
+        upsertProject: () => { throw new Error('store is read-only'); },
+      }),
+    });
+    MOCK_PUBLISHED.set(DATABASE, publishedApiRows('https://records.example.test/graphql'));
+
+    const resolved = await resolveProjectContext(dir, { plane: 'data' });
+
+    expect(resolved.context).toBeNull();
+    expect(resolved.failure).toMatchObject({
+      code: 'failed',
+      message: `Could not save the refreshed endpoints for database ${DATABASE}: store is read-only`,
+    });
+    expect(mockDataPlane).not.toHaveBeenCalled();
   });
 
   it('refuses a first-label sibling the backend did not publish as the app endpoint', async () => {
@@ -685,6 +745,27 @@ describe('the project entry as the data-plane source', () => {
 
     expect(resolved.context?.databaseId).toBe(firstId);
     expect(resolved.context?.dataEndpoint).toBe('http://api-firstdb.localhost:3000/graphql');
+  });
+
+  it('does not write refreshed TLS endpoints over a concurrent rebind', async () => {
+    const secondId = 'd0000000-0000-4000-8000-000000000002';
+    writeBinding(dir, { database: { id: DATABASE, name: 'firstdb' } });
+    useApp('http://records.example.test/graphql', 'firstdb');
+    const store = memoryProjectStore();
+    const projectId = JSON.parse(readFileSync(path.join(dir, '.constructive', 'project.json'), 'utf8')).id as string;
+    const second = storedApi('http://next.localhost:3000/graphql', 'seconddb', secondId);
+    const refreshWrite = jest.fn((...args: Parameters<typeof store.upsertProject>) => {
+      store.upsertProject(projectId, { apis: [second] });
+      return store.upsertProject(...args);
+    });
+    configureHost(host({ projectStore: () => ({ ...store, upsertProject: refreshWrite }) }));
+    MOCK_PUBLISHED.set(DATABASE, publishedApiRows('https://records.example.test/graphql'));
+
+    const resolved = await resolveProjectContext(dir);
+
+    expect(resolved.context?.dataEndpoint).toBe('https://records.example.test/graphql');
+    expect(refreshWrite).toHaveBeenCalledTimes(1);
+    expect(store.getProject(projectId)?.apis).toEqual([second]);
   });
 
   it('asks to bind again when the chosen network has no database in the project entry', async () => {

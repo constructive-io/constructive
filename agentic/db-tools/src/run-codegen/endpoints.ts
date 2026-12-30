@@ -1,5 +1,7 @@
 import type { ApiClient } from '../context';
-import type { ProjectApi, ProjectApiEndpoint } from '../project-store';
+import type { Result } from '../failure';
+import type { ProjectBindingRead } from '../project-binding';
+import { type HostProjectStore, type ProjectApi, type ProjectApiEndpoint, refreshProjectApi } from '../project-store';
 
 /** One endpoint of an app: what speaks at the URL, and tags a reader filters by. */
 export type EndpointTarget = { endpoint: string; kind: string; tags: string[] };
@@ -94,6 +96,55 @@ export async function fetchDatabaseEndpoints(client: ApiClient, databaseId: stri
     where: { databaseId: { equalTo: databaseId }, isPublished: { equalTo: true } },
   }).unwrap();
   return endpointsFromApiRows(result.apis?.nodes ?? [], databaseName);
+}
+
+/** Whether an authoritative HTTPS endpoint is the TLS-ready form of a cached HTTP endpoint. */
+function endpointTlsUpgrade(cached: string, published: string): boolean {
+  const from = new URL(cached);
+  const to = new URL(published);
+  return from.protocol === 'http:' && to.protocol === 'https:' &&
+    from.hostname === to.hostname && from.port === to.port && from.pathname === to.pathname;
+}
+
+/** Check a binding's cached URLs against its published APIs and persist a same-target TLS upgrade. */
+export async function refreshBoundProjectEndpoints(
+  client: ApiClient,
+  store: HostProjectStore,
+  { api, projectId, databaseId }: Pick<ProjectBindingRead, 'api' | 'projectId' | 'databaseId'>,
+  hint = endpointMissingHint,
+): Promise<Result<ProjectApi>> {
+  const fail = (message: string): Result<ProjectApi> => ({ kind: 'failed', failure: { code: 'failed', message, hint } });
+  if (!api.endpoints.length) return { kind: 'ok', value: api };
+  if (api.endpoints.some(({ url }) => !safeEndpointUrl(url))) {
+    return fail(`The project entry for database ${databaseId} has an unsafe endpoint URL. Nothing was sent to it.`);
+  }
+  let published: EndpointTargets;
+  try {
+    published = await fetchDatabaseEndpoints(client, databaseId, api.name);
+  } catch (err) {
+    return fail(`Could not read the published endpoints for database ${databaseId}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const endpoints: ProjectApiEndpoint[] = [];
+  for (const cached of api.endpoints) {
+    const { name, url } = cached;
+    const authoritative = Object.hasOwn(published, name) ? published[name]?.endpoint : undefined;
+    if (authoritative && safeEndpointUrl(url) === safeEndpointUrl(authoritative)) {
+      endpoints.push(cached);
+      continue;
+    }
+    if (!authoritative || !endpointTlsUpgrade(url, authoritative)) {
+      return fail(`The project entry for database ${databaseId} targets an unrecognized ${name} endpoint. Nothing was sent to it.`);
+    }
+    endpoints.push({ ...cached, url: authoritative });
+  }
+  if (endpoints.every((endpoint, index) => endpoint === api.endpoints[index])) return { kind: 'ok', value: api };
+  const refreshed = { ...api, endpoints };
+  try {
+    refreshProjectApi(store, projectId, api, refreshed);
+  } catch (err) {
+    return fail(`Could not save the refreshed endpoints for database ${databaseId}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  return { kind: 'ok', value: refreshed };
 }
 
 /** The embedded endpoints of a database, from its published API targets. */

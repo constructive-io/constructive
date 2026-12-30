@@ -1,15 +1,16 @@
-import { CliError, type CommandContext, ExitCode } from '@agentic-kit/command';
-import { PROJECT_FILE, type ProjectApi, readProjectBinding } from '@agentic-kit/db-tools';
+import { CliError, type CommandContext, ExitCode, failureError } from '@agentic-kit/command';
+import { PROJECT_FILE, type ProjectApi, readProjectBinding, refreshBoundProjectEndpoints, statusAdapter } from '@agentic-kit/db-tools';
 import { currentContextName } from '@agentic-kit/session';
+import { api } from '@constructive-io/sdk';
 
 import type { CliCode } from '../errors';
-import { CLI_NAME, knownContext, openCliStore } from '../session';
+import { activeAccount, CLI_NAME, controlPlane, knownContext, openCliStore, type Session } from '../session';
 
 /**
  * The database this directory is bound to on the selected network: project id in the folder file, project entry in
  * the shared store, apis entry of the network, then the database id and the endpoints it embeds.
  */
-export async function readBoundDatabase(ctx: CommandContext, selectedNetwork?: string): Promise<{ id: string; name: string; api: ProjectApi }> {
+export async function readBoundDatabase(ctx: CommandContext, selectedNetwork?: string, session?: Session): Promise<{ id: string; name: string; api: ProjectApi }> {
   const store = openCliStore(ctx);
   const network = selectedNetwork ?? knownContext(ctx, store) ?? currentContextName(store);
   if (!network) {
@@ -31,5 +32,13 @@ export async function readBoundDatabase(ctx: CommandContext, selectedNetwork?: s
       next: [ctx.next(['db', 'use', { placeholder: 'name-or-id' }], 'Bind this directory to a database you already have'), ctx.next(['db', 'list'], 'See the databases this account has')]
     });
   }
-  return { id: binding.value.databaseId, name: binding.value.api.name, api: binding.value.api };
+  let entry = binding.value.api;
+  if (session && activeAccount(session) && entry.endpoints.some(({ url }) => /^http:/i.test(url))) {
+    const { endpoint, bearer } = controlPlane(session);
+    const client = api.createClient({ adapter: statusAdapter(endpoint, { Authorization: `Bearer ${bearer}` }) });
+    const refreshed = await refreshBoundProjectEndpoints(client, store, binding.value, `Run "${CLI_NAME} db use <database> --yes" to bind this directory again.`);
+    if (refreshed.kind === 'failed') throw failureError(refreshed.failure);
+    entry = refreshed.value;
+  }
+  return { id: binding.value.databaseId, name: entry.name, api: entry };
 }

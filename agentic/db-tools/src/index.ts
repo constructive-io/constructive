@@ -231,6 +231,7 @@ export {
   fetchDatabaseEndpoints,
   projectApiEndpoints,
   projectApiEntry,
+  refreshBoundProjectEndpoints,
 } from './run-codegen/endpoints';
 export {
   accessOf,
