@@ -56,6 +56,7 @@ const TEXT_LIKE = [
   'application/yaml',
   'application/toml',
   'application/sql',
+  'application/x-sql',
   'image/svg+xml',
 ];
 
