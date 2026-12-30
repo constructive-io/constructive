@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.27.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.27.1...@agentic-kit/db-tools@0.27.2) (2026-12-30)
+
+### Bug Fixes
+
+- refresh published TLS endpoints ([#2313](https://github.com/constructive-io/constructive/issues/2313)) ([a5d7431](https://github.com/constructive-io/constructive/commit/a5d743193092fda24a3ce4505145e4a89eb9fd05))
+
 ## [0.27.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.27.0...@agentic-kit/db-tools@0.27.1) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/db-tools
