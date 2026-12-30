@@ -31,7 +31,7 @@ export type BoundApp = { database: { id: string; name: string }; api: ProjectApi
  * The app of the database bound to `ctx.cwd`, on the backend of `session`. An app sign-in is kept under a stored
  * context, so a backend the environment gives has none.
  */
-export async function boundApp(session: Session, ctx: CommandContext): Promise<BoundApp> {
+export async function boundApp(session: Session, ctx: CommandContext, options: { refreshEndpoints?: boolean } = {}): Promise<BoundApp> {
   const backend = activeBackend(session);
   if (!backend) throw signedOutError(session);
   if (!session.context) {
@@ -42,7 +42,7 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
       exitCode: ExitCode.usage
     });
   }
-  const { id, name, api } = await readBoundDatabase(ctx, session.context);
+  const { id, name, api } = await readBoundDatabase(ctx, session.context, options.refreshEndpoints ? session : undefined);
   return { database: { id, name }, api, context: session.context, backend, signIn: loadAppSession(session.store, session.context, id) };
 }
 
@@ -196,7 +196,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
       });
     }
     const session = await openSession(ctx);
-    const app = await boundApp(session, ctx);
+    const app = await boundApp(session, ctx, { refreshEndpoints: true });
     let signedIn: AppSession;
     if (input.browser) {
       if (!ctx.interactive) {
