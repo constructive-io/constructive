@@ -48,7 +48,7 @@
     "@types/semver": "^7.8.0",
     "copyfiles": "^2.4.1",
     "inquirerer": "^4.9.8",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgpmjs/ast": "workspace:^",
