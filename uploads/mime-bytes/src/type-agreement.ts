@@ -40,6 +40,7 @@ const UNKNOWN_MIME = 'application/octet-stream';
 const TEXT_LIKE = new Set([
   'application/json',
   'application/json-patch+json',
+  'application/json-patch-query+json',
   'application/json-seq',
   'application/json5',
   'application/jsonl',
