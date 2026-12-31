@@ -236,13 +236,25 @@ function fieldPartRefusal(part: string, context: Context): Omit<Why, 'code'> {
 }
 
 // Public field checks report the refused part of the field without echoing its value.
-const FIELD_CODES: Record<string, (context: Context) => Omit<Why, 'code'>> = {
+const FIELD_CODES: Record<string, (context: Context) => Omit<Why, 'code'> & Partial<Pick<Why, 'code'>>> = {
   BAD_FIELD_INPUT_INVALID_DEFAULT: (context) => fieldPartRefusal("the field's default value", context),
   BAD_FIELD_INPUT_INVALID_TYPE: (context) => fieldPartRefusal("the field's type", context),
   BAD_FIELD_INPUT_INVALID_GENERATION_EXPRESSION: (context) => ({
     message: `the backend refused the expression of the computed column.${backendDetail(context)}`,
     hint: 'Change the part of generation_expression the detail names, then retry; nothing was added.',
   }),
+  // Raised for the computed column's own expression, and for a field another computed column reads.
+  BAD_FIELD_INPUT_GENERATION_EXPRESSION_IMMUTABLE: (context) =>
+    context?.problem === 'field_is_read'
+      ? {
+        code: 'conflict',
+        message: `a computed column reads this field.${backendDetail(context)}`,
+        hint: 'Delete the computed columns the detail names, change the field, then add them again.',
+      }
+      : {
+        message: `the expression of a computed column cannot change.${backendDetail(context)}`,
+        hint: 'Delete the computed column and add it again with the new expression.',
+      },
   BAD_FIELD_INPUT_INVALID_GENERATION_TYPE: () => ({
     message: 'the backend keeps a computed column as "stored" or "virtual", and as nothing else.',
   }),
