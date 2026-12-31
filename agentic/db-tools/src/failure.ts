@@ -227,22 +227,33 @@ function blueprintRefusal(context: Context): Why {
   };
 }
 
-// The public codes the backend's field check raises with what is wrong in its context's detail, each with the part of
-// the field it refused. The detail never repeats a default value it was sent.
-const FIELD_CODES: Record<string, string> = {
-  BAD_FIELD_INPUT_INVALID_DEFAULT: "the field's default value",
-  BAD_FIELD_INPUT_INVALID_TYPE: "the field's type",
-};
-
-function fieldRefusal(code: string, context: Context): Why | undefined {
-  const part = FIELD_CODES[code];
-  if (!part) return undefined;
+function fieldPartRefusal(part: string, context: Context): Omit<Why, 'code'> {
   const detail = typeof context?.detail === 'string' ? context.detail : undefined;
   return {
-    code: 'invalid-input',
     message: `the backend refused ${part}${detail ? `: ${detail.replace(/\.?$/, '.')}` : '.'}`,
     hint: `Fix ${part} as the message says, then send the call again; the field was not changed.`,
   };
+}
+
+// Public field checks report the refused part of the field without echoing its value.
+const FIELD_CODES: Record<string, (context: Context) => Omit<Why, 'code'>> = {
+  BAD_FIELD_INPUT_INVALID_DEFAULT: (context) => fieldPartRefusal("the field's default value", context),
+  BAD_FIELD_INPUT_INVALID_TYPE: (context) => fieldPartRefusal("the field's type", context),
+  BAD_FIELD_INPUT_INVALID_GENERATION_EXPRESSION: (context) => ({
+    message: `the backend refused the expression of the computed column.${backendDetail(context)}`,
+    hint: 'Change the part of generation_expression the detail names, then retry; nothing was added.',
+  }),
+  BAD_FIELD_INPUT_INVALID_GENERATION_TYPE: () => ({
+    message: 'the backend keeps a computed column as "stored" or "virtual", and as nothing else.',
+  }),
+  BAD_FIELD_INPUT_GENERATED_FIELD_CANNOT_HAVE_DEFAULT: () => ({
+    message: 'a computed column takes no default.',
+    hint: 'Leave default_value out.',
+  }),
+};
+
+function fieldRefusal(code: string, context: Context): Why | undefined {
+  return Object.hasOwn(FIELD_CODES, code) ? { code: 'invalid-input', ...FIELD_CODES[code](context) } : undefined;
 }
 
 // An internal error while the backend builds the rules: its text is not for the person, and can hold the whole rule tree.
