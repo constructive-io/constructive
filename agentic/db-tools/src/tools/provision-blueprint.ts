@@ -19,7 +19,7 @@ import {
 import { isObject } from '../access/policies';
 import { columnsOf, type RelatedColumns } from '../access/words';
 import { expandBlueprintDefaults } from '../blueprint/blueprint-defaults';
-import { type Blueprint, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
+import { type Blueprint, blueprintDefaultProblems, blueprintProblems, BlueprintZod } from '../blueprint/blueprint-schema';
 import { fieldTypeToTypeName, toFieldDefault } from '../blueprint/field-type';
 import { BlueprintBuildError, buildBlueprint } from '../blueprint-construction';
 import type { ProjectContext } from '../context';
@@ -478,16 +478,7 @@ function blueprintChecks(
   }
   const checked = withRuleLists(definition, (policies, entry) => sent.get(entry) ?? policies);
   const problems = blueprintProblems(withRuleLists(checked, (policies) => policies.map((rule) => (isRule(rule) ? asBuilt(rule, ids) : rule))));
-  if (problems.length) {
-    return {
-      kind: 'failed',
-      failure: {
-        code: 'invalid-input',
-        message: `The blueprint is not valid: ${problems.join(' ')}`,
-        hint: 'Fix each place the message names.',
-      },
-    };
-  }
+  if (problems.length) return { kind: 'failed', failure: invalidBlueprint(problems) };
   const { columns: byRelations, derived } = relationColumns(checked);
   const builtLater = (table: string) => ({ later: byRelations.get(table) ?? new Map<string, RelationColumn>(), laterWhole: !derived.has(table) });
   const neededProblem = (where: string, rules: readonly BlueprintPolicy[], columns: readonly string[]): ToolFailure | null => {
@@ -575,6 +566,14 @@ function blueprintTableWithSchema(definition: BlueprintDefinition): ToolFailure 
   return null;
 }
 
+function invalidBlueprint(problems: readonly string[]): ToolFailure {
+  return {
+    code: 'invalid-input',
+    message: `The blueprint is not valid: ${problems.join(' ')}`,
+    hint: 'Fix each place the message names.',
+  };
+}
+
 /**
  * What provision_blueprint checks before it changes anything: an owned
  * project, a blueprint the registry's JSON Schema takes once its defaults are
@@ -585,6 +584,8 @@ function blueprintTableWithSchema(definition: BlueprintDefinition): ToolFailure 
 export async function provisionBlueprintReady(params: Blueprint, cwd: string): Promise<Result<ProvisionBlueprintReady>> {
   const ready = await ownedProjectReady(cwd);
   if (ready.kind === 'failed') return ready;
+  const defaults = blueprintDefaultProblems(params.definition);
+  if (defaults.length) return { kind: 'failed', failure: invalidBlueprint(defaults) };
   const expanded = expandBlueprintDefaults(params.definition as unknown as Record<string, unknown>) as unknown as BlueprintDefinition;
   const withSchema = blueprintTableWithSchema(expanded);
   if (withSchema) return { kind: 'failed', failure: withSchema };
