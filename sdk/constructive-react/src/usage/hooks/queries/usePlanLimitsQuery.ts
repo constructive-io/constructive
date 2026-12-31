@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { planLimitKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePlanLimitsQuery(
     selection: ListSelectionConfig<PlanLimitSelect, PlanLimitFilter, PlanLimitOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<PlanLimitSelect, PlanLimitFilter, PlanLimitOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function usePlanLimitsQuery(
   void _selection;
   return useQuery({
     queryKey: planLimitKeys.list(args),
-    queryFn: () => getClient().planLimit.findMany(args).unwrap(),
+    queryFn: () => client.planLimit.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -65,7 +65,7 @@ const db = createClient({
 | `infraStore` | findMany, findOne, create, update, delete |
 | `integrationProvider` | findMany, findOne, create, update, delete |
 | `namespace` | findMany, findOne, create, update, delete |
-| `namespaceEvent` | findMany, findOne, create, update, delete |
+| `namespaceEvent` | findMany, findOne, update, delete |
 | `platformBuild` | findMany, findOne, create, update, delete |
 | `platformBuildStep` | findMany, findOne, create, update, delete |
 | `platformFunctionApiBinding` | findMany, findOne, create, update, delete |
@@ -87,7 +87,7 @@ const db = createClient({
 | `platformK8sResourceKind` | findMany, findOne, create, update, delete |
 | `platformK8sSpecRule` | findMany, findOne, create, update, delete |
 | `platformNamespace` | findMany, findOne, create, update, delete |
-| `platformNamespaceEvent` | findMany, findOne, create, update, delete |
+| `platformNamespaceEvent` | findMany, findOne, update, delete |
 | `platformProposalComment` | findMany, findOne, create, update, delete |
 | `platformProposal` | findMany, findOne, create, update, delete |
 | `platformProposalFileView` | findMany, findOne, create, update, delete |
@@ -1822,6 +1822,7 @@ CRUD operations for IntegrationProvider records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `brand` | JSON | Yes |
+| `cardShape` | String | Yes |
 | `category` | String | Yes |
 | `createdAt` | Datetime | No |
 | `description` | String | Yes |
@@ -1834,19 +1835,20 @@ CRUD operations for IntegrationProvider records.
 | `requiredConfigs` | ResourceRequirement | Yes |
 | `requiredSecrets` | ResourceRequirement | Yes |
 | `slug` | String | Yes |
+| `uiSchema` | JSON | Yes |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
 
 ```typescript
 // List all integrationProvider records
-const items = await db.integrationProvider.findMany({ select: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } }).execute();
+const items = await db.integrationProvider.findMany({ select: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.integrationProvider.findOne({ id: '<UUID>', select: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } }).execute();
+const item = await db.integrationProvider.findOne({ id: '<UUID>', select: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.integrationProvider.create({ data: { brand: '<JSON>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>' }, select: { id: true } }).execute();
+const created = await db.integrationProvider.create({ data: { brand: '<JSON>', cardShape: '<String>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>', uiSchema: '<JSON>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.integrationProvider.update({ where: { id: '<UUID>' }, data: { brand: '<JSON>' }, select: { id: true } }).execute();
@@ -1864,18 +1866,18 @@ CRUD operations for Namespace records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `annotations` | JSON | Yes |
-| `clusterId` | UUID | Yes |
+| `clusterId` | UUID | No |
 | `createdAt` | Datetime | No |
 | `databaseId` | UUID | Yes |
 | `description` | String | Yes |
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
-| `isManaged` | Boolean | Yes |
+| `isManaged` | Boolean | No |
 | `labels` | JSON | Yes |
-| `lastError` | String | Yes |
+| `lastError` | String | No |
 | `name` | String | Yes |
-| `namespaceName` | String | Yes |
-| `status` | String | Yes |
+| `namespaceName` | String | No |
+| `status` | String | No |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
@@ -1888,7 +1890,7 @@ const items = await db.namespace.findMany({ select: { annotations: true, cluster
 const item = await db.namespace.findOne({ id: '<UUID>', select: { annotations: true, clusterId: true, createdAt: true, databaseId: true, description: true, id: true, isActive: true, isManaged: true, labels: true, lastError: true, name: true, namespaceName: true, status: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.namespace.create({ data: { annotations: '<JSON>', clusterId: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' }, select: { id: true } }).execute();
+const created = await db.namespace.create({ data: { annotations: '<JSON>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', labels: '<JSON>', name: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.namespace.update({ where: { id: '<UUID>' }, data: { annotations: '<JSON>' }, select: { id: true } }).execute();
@@ -1922,9 +1924,6 @@ const items = await db.namespaceEvent.findMany({ select: { actorId: true, create
 
 // Get one by id
 const item = await db.namespaceEvent.findOne({ id: '<UUID>', select: { actorId: true, createdAt: true, databaseId: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } }).execute();
-
-// Create
-const created = await db.namespaceEvent.create({ data: { actorId: '<UUID>', databaseId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.namespaceEvent.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -2769,17 +2768,17 @@ CRUD operations for PlatformNamespace records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `annotations` | JSON | Yes |
-| `clusterId` | UUID | Yes |
+| `clusterId` | UUID | No |
 | `createdAt` | Datetime | No |
 | `description` | String | Yes |
 | `id` | UUID | No |
 | `isActive` | Boolean | Yes |
 | `isManaged` | Boolean | Yes |
 | `labels` | JSON | Yes |
-| `lastError` | String | Yes |
+| `lastError` | String | No |
 | `name` | String | Yes |
-| `namespaceName` | String | Yes |
-| `status` | String | Yes |
+| `namespaceName` | String | No |
+| `status` | String | No |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
@@ -2792,7 +2791,7 @@ const items = await db.platformNamespace.findMany({ select: { annotations: true,
 const item = await db.platformNamespace.findOne({ id: '<UUID>', select: { annotations: true, clusterId: true, createdAt: true, description: true, id: true, isActive: true, isManaged: true, labels: true, lastError: true, name: true, namespaceName: true, status: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.platformNamespace.create({ data: { annotations: '<JSON>', clusterId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' }, select: { id: true } }).execute();
+const created = await db.platformNamespace.create({ data: { annotations: '<JSON>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', name: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformNamespace.update({ where: { id: '<UUID>' }, data: { annotations: '<JSON>' }, select: { id: true } }).execute();
@@ -2825,9 +2824,6 @@ const items = await db.platformNamespaceEvent.findMany({ select: { actorId: true
 
 // Get one by id
 const item = await db.platformNamespaceEvent.findOne({ id: '<UUID>', select: { actorId: true, createdAt: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } }).execute();
-
-// Create
-const created = await db.platformNamespaceEvent.create({ data: { actorId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformNamespaceEvent.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -3114,6 +3110,7 @@ CRUD operations for PlatformProposalsChunk records.
 | `embedding` | Vector | Yes |
 | `embeddingVectorDistance` | Float | No |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `platformProposalsId` | UUID | Yes |
 | `searchScore` | Float | No |
@@ -3123,13 +3120,13 @@ CRUD operations for PlatformProposalsChunk records.
 
 ```typescript
 // List all platformProposalsChunk records
-const items = await db.platformProposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.platformProposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.platformProposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.platformProposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.platformProposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformProposalsId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.platformProposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformProposalsId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformProposalsChunk.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -4420,6 +4417,7 @@ CRUD operations for ProposalsChunk records.
 | `embedding` | Vector | Yes |
 | `embeddingVectorDistance` | Float | No |
 | `id` | UUID | No |
+| `langCode` | String | Yes |
 | `metadata` | JSON | Yes |
 | `proposalsId` | UUID | Yes |
 | `searchScore` | Float | No |
@@ -4429,13 +4427,13 @@ CRUD operations for ProposalsChunk records.
 
 ```typescript
 // List all proposalsChunk records
-const items = await db.proposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const items = await db.proposalsChunk.findMany({ select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.proposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
+const item = await db.proposalsChunk.findOne({ id: '<UUID>', select: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.proposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>', proposalsId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.proposalsChunk.create({ data: { actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', proposalsId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.proposalsChunk.update({ where: { id: '<UUID>' }, data: { actorId: '<UUID>' }, select: { id: true } }).execute();
@@ -5475,6 +5473,43 @@ databaseReadFunctionGraph
 
 ```typescript
 const result = await db.query.databaseReadFunctionGraph({ graphId: '<UUID>' }).execute();
+```
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
 ```
 
 ### `db.query.readFunctionGraph`

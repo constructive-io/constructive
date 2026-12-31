@@ -240,4 +240,6 @@ export * from './useWebhookEndpointQuery';
 export * from './useWebhookEventsQuery';
 export * from './useWebhookEventQuery';
 export * from './useDatabaseReadFunctionGraphQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';
 export * from './useReadFunctionGraphQuery';

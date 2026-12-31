@@ -6,11 +6,12 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customQueryKeys } from '../query-keys';
 import type { RequireStepUpVariables } from '../../orm/query';
+import type { IntervalInput } from '../../orm/input-types';
 export type { RequireStepUpVariables } from '../../orm/query';
 /** Query key factory - re-exported from query-keys.ts */
 export const requireStepUpQueryKey = customQueryKeys.requireStepUp;
@@ -19,7 +20,7 @@ export const requireStepUpQueryKey = customQueryKeys.requireStepUp;
  *
  * @example
  * ```tsx
- * const { data, isLoading } = useRequireStepUpQuery({ variables: { stepUpType } });
+ * const { data, isLoading } = useRequireStepUpQuery({ variables: { acceptsShortcuts, maxAge, methods, stepUpType } });
  *
  * if (data?.requireStepUp) {
  *   console.log(data.requireStepUp);
@@ -62,12 +63,13 @@ export function useRequireStepUpQuery<
     'queryKey' | 'queryFn'
   >
 ): UseQueryResult<TData> {
+  const client = useConstructiveClient();
   const variables = params?.variables ?? {};
   const { variables: _variables, ...queryOptions } = params ?? {};
   void _variables;
   return useQuery({
     queryKey: requireStepUpQueryKey(variables),
-    queryFn: () => getClient().query.requireStepUp(variables).unwrap(),
+    queryFn: () => client.query.requireStepUp(variables).unwrap(),
     ...queryOptions,
   });
 }
@@ -76,7 +78,7 @@ export function useRequireStepUpQuery<
  *
  * @example
  * ```ts
- * const data = await fetchRequireStepUpQuery({ variables: { stepUpType } });
+ * const data = await fetchRequireStepUpQuery({ variables: { acceptsShortcuts, maxAge, methods, stepUpType } });
  * ```
  */
 export async function fetchRequireStepUpQuery(params?: { variables?: RequireStepUpVariables }) {
@@ -88,7 +90,7 @@ export async function fetchRequireStepUpQuery(params?: { variables?: RequireStep
  *
  * @example
  * ```ts
- * await prefetchRequireStepUpQuery(queryClient, { variables: { stepUpType } });
+ * await prefetchRequireStepUpQuery(queryClient, { variables: { acceptsShortcuts, maxAge, methods, stepUpType } });
  * ```
  */
 export async function prefetchRequireStepUpQuery(

@@ -32,6 +32,33 @@ describe('mimeTypesAgree', () => {
     expect(mimeTypesAgree('text/csv', 'text/plain')).toBe(true);
     expect(mimeTypesAgree('application/json', 'text/plain')).toBe(true);
     expect(mimeTypesAgree('image/svg+xml', 'text/plain')).toBe(true);
+    expect(mimeTypesAgree('application/sql', 'application/x-sql')).toBe(true);
+    expect(mimeTypesAgree('application/x-sql', 'text/plain')).toBe(true);
+  });
+
+  test.each([
+    'application/sql',
+    'application/x-sql',
+    'application/sql; charset=utf-8',
+    'application/toml',
+    'application/yaml',
+    'application/x-sh',
+    'application/xml-dtd',
+    'application/json5',
+    'application/jsonl',
+    'application/json-seq',
+    'application/json-patch+json',
+  ])('%s is text', (mime) => {
+    expect(mimeTypesAgree(mime, 'text/plain')).toBe(true);
+  });
+
+  test.each([
+    'application/x-sqlite3',
+    'application/x-shockwave-flash',
+    'application/sqlfoo',
+    'application/tomlfoo',
+  ])('%s is not text, though its name starts with a text type', (mime) => {
+    expect(mimeTypesAgree(mime, 'text/plain')).toBe(false);
   });
 
   test('a container agrees with what it contains', () => {
@@ -95,6 +122,27 @@ describe('checkTypeAgreement', () => {
 
   test('passes an upload whose bytes have not been seen and whose claims agree', () => {
     expect(checkTypeAgreement({ filename: 'invoice.pdf', declaredMime: 'application/pdf' }).ok).toBe(true);
+  });
+
+  test('accepts a .sql upload declared as application/sql or application/x-sql', () => {
+    expect(
+      checkTypeAgreement({
+        filename: 'query.sql',
+        declaredMime: 'application/sql',
+        detectedMime: 'application/sql',
+      }).ok,
+    ).toBe(true);
+    expect(
+      checkTypeAgreement({ filename: 'query.sql', declaredMime: 'application/x-sql' }).ok,
+    ).toBe(true);
+    expect(checkTypeAgreement({ filename: 'query.sql', declaredMime: 'application/sql' }).ok).toBe(true);
+  });
+
+  test('rejects a .sqlite upload declared as text', () => {
+    const result = checkTypeAgreement({ filename: 'data.sqlite', declaredMime: 'text/plain' });
+    expect(result.ok).toBe(false);
+    expect(result.violation?.code).toBe('DECLARED_EXTENSION_MISMATCH');
+    expect(checkTypeAgreement({ filename: 'data.sqlite', declaredMime: 'application/x-sqlite3' }).ok).toBe(true);
   });
 
   test('does not reject an extension it has never heard of', () => {

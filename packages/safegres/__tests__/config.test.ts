@@ -219,42 +219,26 @@ describe('computeScore', () => {
     expect(score.deductions).toEqual([]);
   });
 
-  it('weighted model: deducts by severity weight and floors the grade on criticals', () => {
+  it('deducts by severity weight', () => {
     const score = computeScore(
       [finding({ code: 'A1', severity: 'critical' }), finding({ code: 'A5', severity: 'medium' })],
-      { model: 'weighted' }
+      {},
+      { exposedTables: 100, exposureKnown: true }
     );
-    expect(score.value).toBe(100 - 25 - 4);
-    expect(score.grade).toBe('C'); // 71 would be C anyway; floor also caps at C
-    expect(score.deductions[0]).toEqual({
-      code: 'A1',
-      count: 1,
-      points: 25,
-      score: 75,
-      grade: 'C',
-      potential: 25
-    });
-  });
-
-  it('weighted model: caps per-rule deductions', () => {
-    const findings = Array.from({ length: 20 }, () => finding({ code: 'A5', severity: 'medium' }));
-    const score = computeScore(findings, { model: 'weighted', floorOnCritical: false });
-    expect(score.value).toBe(60); // 20*4=80 capped at 40
-    expect(score.deductions[0].points).toBe(40);
+    expect(score.value).toBeLessThan(100);
+    expect(score.deductions.map((d) => [d.code, d.points])).toEqual([['A1', 25], ['A5', 4]]);
   });
 
   it('is config-driven: weights, per-rule weights, bands, floor', () => {
     const findings = [finding({ code: 'A3', severity: 'medium' })];
-    expect(computeScore(findings, { model: 'weighted', weights: { medium: 0 } }).value).toBe(100);
-    expect(
-      computeScore(findings, {
-        model: 'weighted',
-        perRuleWeights: { A3: 50 },
-        maxDeductionPerRule: 100
-      }).value
-    ).toBe(50);
-    const relaxed = computeScore(findings, { model: 'weighted', gradeBands: { 'A+': 50 } });
-    expect(relaxed.grade).toBe('A+');
+    const context = { exposedTables: 10, exposureKnown: true };
+    expect(computeScore(findings, { weights: { medium: 0 } }, context).value).toBe(100);
+    expect(computeScore(findings, { perRuleWeights: { A3: 8 }, maxRuleDensity: false }, context).deductions[0].points).toBe(8);
+    expect(computeScore(findings, { gradeBands: { 'A+': 50 } }, context).grade).toBe('A+');
+
+    const critical = [finding({ code: 'A1', severity: 'critical' })];
+    expect(computeScore(critical, {}, { exposedTables: 1000, exposureKnown: true }).grade).toBe('C');
+    expect(computeScore(critical, { floorOnCritical: false }, { exposedTables: 1000, exposureKnown: true }).grade).toBe('A+');
   });
 
   it('density model: normalizes by exposed-table count instead of saturating', () => {

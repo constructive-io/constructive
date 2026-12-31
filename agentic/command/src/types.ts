@@ -92,6 +92,8 @@ export interface CommandContext {
   /** Prompts are allowed. */
   interactive: boolean;
   format: 'text' | 'json';
+  /** The run was given --dry-run: a change it plans is not applied. */
+  dryRun?: boolean;
   /** The run was given --yes: a change it plans is approved without a prompt. */
   yes: boolean;
   /** The run was given --approve <id>: a change it plans is applied only when its plan has that id. */

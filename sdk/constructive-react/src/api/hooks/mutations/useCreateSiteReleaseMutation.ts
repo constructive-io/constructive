@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { siteReleaseKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateSiteReleaseMutation(
     selection: SelectionConfig<SiteReleaseSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSiteReleaseInput['siteRelease']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SiteReleaseSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateSiteReleaseMutation(
   return useMutation({
     mutationKey: siteReleaseMutationKeys.create(),
     mutationFn: (data: CreateSiteReleaseInput['siteRelease']) =>
-      getClient()
-        .siteRelease.create({
+      client.siteRelease
+        .create({
           data,
           select: args.select,
         })

@@ -120,11 +120,6 @@ export interface ApiOptions {
   /** Schemas containing metadata tables */
   metaSchemas?: string[];
   /**
-   * Shared secret required by the `/flush` cache-invalidation route, presented
-   * as `Authorization: Bearer <token>`. The route is disabled when unset.
-   */
-  flushToken?: string;
-  /**
    * Role PostGraphile introspects the database as. Introspection runs outside
    * any request, so it has no served role to inherit; without this it runs as
    * the pool's connecting role and the schema advertises that role's reach

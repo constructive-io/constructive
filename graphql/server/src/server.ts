@@ -1,8 +1,8 @@
 import { TURNSTILE_TEST_SITE_KEYS } from '@constructive-io/captcha';
-import { createCsrfMiddleware } from '@constructive-io/csrf';
+import { createCsrfError, createCsrfMiddleware } from '@constructive-io/csrf';
 import type { RefusalRecorder } from '@constructive-io/express-context';
-import { createContextMiddleware, createDefaultRegistry } from '@constructive-io/express-context';
-import { getEnvOptions } from '@constructive-io/graphql-env';
+import { createContextMiddleware } from '@constructive-io/express-context';
+import { getEnvOptions, resolveRouterPgConfig } from '@constructive-io/graphql-env';
 import type { ConstructiveOptions } from '@constructive-io/graphql-types';
 import { serverHttpDefaults } from '@constructive-io/graphql-types';
 import { middleware as parseDomains } from '@constructive-io/url-domains';
@@ -14,7 +14,6 @@ import express, { Express, NextFunction, Request, RequestHandler, Response } fro
 import { closeAllCaches,graphileCache } from 'graphile-cache';
 import type { Server as HttpServer } from 'http';
 import { Notification, Pool, PoolClient } from 'pg';
-import { getPgPool } from 'pg-cache';
 import type { Duplex } from 'stream';
 
 import { createAgenticRouter } from './agentic';
@@ -33,15 +32,15 @@ import {
   isLoopbackHost
 } from './diagnostics/observability';
 import { createAdmissionControlMiddleware } from './middleware/admission-control';
-import { createApiMiddleware } from './middleware/api';
+import { createApiMiddleware, createRequestLoaderRegistry } from './middleware/api';
 import { createAuthenticateMiddleware, getBearerToken } from './middleware/auth';
 // Auth cookie handling is done via AuthCookiePlugin in grafserv
 import { clientIpMiddleware } from './middleware/client-ip';
 import { parseCookieValue, rejectInvalidSessionCookieHeader, SESSION_COOKIE_NAME } from './middleware/cookie';
-import { cors } from './middleware/cors';
+import { cors, isAllowedCsrfOrigin } from './middleware/cors';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { favicon } from './middleware/favicon';
-import { createFlushMiddleware, flushAllServices, flushService } from './middleware/flush';
+import { flushAllServices, flushService } from './middleware/flush';
 import { createFnRouter } from './middleware/fn';
 import { graphile, isGraphiqlEnabled } from './middleware/graphile';
 import { createDebugDatabaseMiddleware } from './middleware/observability/debug-db';
@@ -49,11 +48,13 @@ import { debugMemory } from './middleware/observability/debug-memory';
 import { localObservabilityOnly } from './middleware/observability/guard';
 import { createRequestLogger } from './middleware/observability/request-logger';
 import { createRequestProtectionMiddleware } from './middleware/request-protection';
+import { activeRoutingPool, servedDatabasePool } from './middleware/routing';
 import { createStandingMiddleware } from './middleware/standing';
 import { version } from './middleware/version';
 import { isWebSocketUpgrade, routeWebSocketUpgrade } from './middleware/websocket';
 import { withQueryDeadline } from './query-deadline';
 import { createPlatformRefusalRecorder, installRefusalRecorder } from './refusals/recorder';
+import { withSessionReset } from './session-reset';
 import type { ShutdownTimings } from './shutdown';
 import { resolveShutdownTimings, stopOnSignals } from './shutdown';
 
@@ -61,6 +62,7 @@ const log = new Logger('server');
 const LISTENER_RETRY_MS = 5000;
 const LISTENER_QUERY_TIMEOUT_MS = 5000;
 const LISTENER_HEARTBEAT_MS = 30000;
+const CSRF_SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 /**
  * Creates and starts a GraphQL server instance
@@ -113,9 +115,11 @@ class Server {
 
   constructor(opts: ConstructiveOptions) {
     // Every database pool the server and its middleware open comes from
-    // these options, so each one gets the query deadline.
-    this.opts = withQueryDeadline(getEnvOptions(opts));
+    // these options, so each one gets the query deadline and resets the
+    // session of every connection it takes back.
+    this.opts = withSessionReset(withQueryDeadline(getEnvOptions(opts)));
     const effectiveOpts = this.opts;
+    const routerPg = resolveRouterPgConfig(effectiveOpts);
     const observabilityRequested = isGraphqlObservabilityRequested();
     const observabilityEnabled = isGraphqlObservabilityEnabled(effectiveOpts.server?.host);
 
@@ -130,6 +134,11 @@ class Server {
       database: effectiveOpts.pg?.database,
       host: effectiveOpts.pg?.host,
       port: effectiveOpts.pg?.port,
+      ...(routerPg !== effectiveOpts.pg && {
+        routerDatabase: routerPg.database,
+        routerHost: routerPg.host,
+        routerPort: routerPg.port
+      }),
       serverHost: effectiveOpts.server?.host,
       serverPort: effectiveOpts.server?.port,
       apiIsPublic: apiOpts.isPublic,
@@ -215,8 +224,8 @@ class Server {
     app.get('/captcha.css', createChallengeStylesheet(effectiveOpts.captcha));
     app.use((req, res, next) => isWebSocketUpgrade(req) ? next() : authenticate(req, res, next));
     app.use(createContextMiddleware({
-      pg: effectiveOpts.pg,
-      loaders: createDefaultRegistry()
+      getRoutingPool: () => activeRoutingPool(effectiveOpts),
+      loaders: createRequestLoaderRegistry(effectiveOpts)
     }));
     // A suspended (or unknown) database is refused before anything is spent on
     // the request; billing and platform admins set that state, the loader reads it.
@@ -239,6 +248,7 @@ class Server {
     // CSRF protection for cookie-authenticated requests
     // Skip CSRF for Bearer token auth (not vulnerable to CSRF) and anonymous requests
     const csrf = createCsrfMiddleware({
+      ignoreMethods: CSRF_SAFE_METHODS,
       cookieOptions: {
         httpOnly: false, // SPA clients need to read this via document.cookie
         secure: process.env.NODE_ENV === 'production',
@@ -256,7 +266,13 @@ class Server {
         return next();
       }
       // Apply CSRF protection for cookie-authenticated requests
-      csrf.protect(req as any, res as any, next);
+      csrf.protect(req as any, res as any, (err) => {
+        if (err) return next(err);
+        if (!CSRF_SAFE_METHODS.includes(req.method.toUpperCase()) && !isAllowedCsrfOrigin(req, fallbackOrigin)) {
+          return next(createCsrfError('Request Origin is missing or not allowed', 'CSRF_ORIGIN_INVALID'));
+        }
+        next();
+      });
     };
     const csrfSetToken: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
       csrf.setToken(req as any, res as any, next);
@@ -277,7 +293,6 @@ class Server {
     app.use(createFnRouter());
 
     app.use(graphileMiddleware);
-    app.use(createFlushMiddleware(effectiveOpts));
 
     // Error handling - MUST be LAST
     app.use(notFoundHandler); // Catches unmatched routes (404)
@@ -352,7 +367,7 @@ class Server {
   }
 
   getPool(): Pool {
-    return getPgPool(this.opts.pg);
+    return servedDatabasePool(this.opts);
   }
 
   addEventListener(): void {

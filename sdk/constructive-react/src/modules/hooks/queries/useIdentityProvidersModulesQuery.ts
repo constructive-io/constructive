@@ -14,7 +14,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { identityProvidersModuleKeys } from '../query-keys';
@@ -99,6 +99,7 @@ export function useIdentityProvidersModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     IdentityProvidersModuleSelect,
     IdentityProvidersModuleFilter,
@@ -108,7 +109,7 @@ export function useIdentityProvidersModulesQuery(
   void _selection;
   return useQuery({
     queryKey: identityProvidersModuleKeys.list(args),
-    queryFn: () => getClient().identityProvidersModule.findMany(args).unwrap(),
+    queryFn: () => client.identityProvidersModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

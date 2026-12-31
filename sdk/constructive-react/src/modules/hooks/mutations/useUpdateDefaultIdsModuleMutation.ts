@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { defaultIdsModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateDefaultIdsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DefaultIdsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useUpdateDefaultIdsModuleMutation(
       id: string;
       defaultIdsModulePatch: DefaultIdsModulePatch;
     }) =>
-      getClient()
-        .defaultIdsModule.update({
+      client.defaultIdsModule
+        .update({
           where: {
             id,
           },

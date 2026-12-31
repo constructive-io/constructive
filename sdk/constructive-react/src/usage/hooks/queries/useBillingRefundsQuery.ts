@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { billingRefundKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useBillingRefundsQuery(
     selection: ListSelectionConfig<BillingRefundSelect, BillingRefundFilter, BillingRefundOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     BillingRefundSelect,
     BillingRefundFilter,
@@ -81,7 +82,7 @@ export function useBillingRefundsQuery(
   void _selection;
   return useQuery({
     queryKey: billingRefundKeys.list(args),
-    queryFn: () => getClient().billingRefund.findMany(args).unwrap(),
+    queryFn: () => client.billingRefund.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

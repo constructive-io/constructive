@@ -7,7 +7,7 @@ React Query mutation hook for copyGraph
 ## Usage
 
 ```typescript
-const { mutate } = useCopyGraphMutation(); mutate({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } });
+const { mutate } = useCopyGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCopyGraphMutation(); mutate({ input: { graphId: '<UUID>', 
 ### Use useCopyGraphMutation
 
 ```typescript
-const { mutate, isLoading } = useCopyGraphMutation();
+const { mutate, isPending } = useCopyGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { graphId: '<UUID>', name: '<String>', scopeId: '<UUID>' } });
 ```

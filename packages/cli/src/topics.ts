@@ -1,7 +1,7 @@
 import { AGENT_VARIABLES, COMMAND_ERROR_CODES, type CommandDefinition, ExitCode, type HelpTopic, toolFailureExit } from '@agentic-kit/command';
 import { COLUMN_LIMIT_NODE } from '@agentic-kit/db-tools';
 import { alignColumns, TOOL_FAILURE_CODES, TOOL_FAILURE_MEANINGS } from '@agentic-kit/harness';
-import { DERIVED_PLANES, STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
+import { OPTIONAL_PLATFORM_PLANES, STASH_DIR_ENV, STASH_NAME } from '@agentic-kit/session';
 
 import { OWNER_NODE, OWNER_ONLY_RULE, RULE_SHAPE } from './commands/access';
 import { SHELL_LIMIT, SKILLS, WRITES_BY_HAND } from './commands/setup';
@@ -29,11 +29,13 @@ const ENVIRONMENT = `These variables take the place of the store, for CI and iso
 
 ${table([
     ['VARIABLE', 'WHAT IT DOES'],
-    ['CONSTRUCTIVE_API_ENDPOINT', 'names the backend; an api.<host> endpoint gives the others (auth.<host>, ...)'],
+    ['CONSTRUCTIVE_API_ENDPOINT', 'sets the exact API endpoint'],
     ['CONSTRUCTIVE_AUTH_ENDPOINT', 'sets that one endpoint; needs CONSTRUCTIVE_API_ENDPOINT'],
     ['CONSTRUCTIVE_MODULES_ENDPOINT', 'sets that one endpoint; needs CONSTRUCTIVE_API_ENDPOINT'],
     ['CONSTRUCTIVE_AGENT_ENDPOINT', 'sets that one endpoint; needs CONSTRUCTIVE_API_ENDPOINT'],
     ['CONSTRUCTIVE_COMPUTE_ENDPOINT', 'sets that one endpoint; needs CONSTRUCTIVE_API_ENDPOINT'],
+    ...OPTIONAL_PLATFORM_PLANES.map((plane) => [`CONSTRUCTIVE_${plane.toUpperCase()}_ENDPOINT`, `sets the optional ${plane} endpoint`]),
+    ['CONSTRUCTIVE_SITE_ORIGIN', 'optional hosted sign-in site origin for browser login'],
     ['CONSTRUCTIVE_USER_ID', 'with CONSTRUCTIVE_ACCESS_TOKEN: an account for CI, in place of a session'],
     ['CONSTRUCTIVE_ACCESS_TOKEN', 'the access token of that account'],
     ['CONSTRUCTIVE_API_KEY', 'optional: the API key of that account'],
@@ -49,7 +51,11 @@ ${table([
 
 \`server\` reads the Postgres variables (\`PGHOST\`, \`PGPORT\`, \`PGUSER\`, \`PGPASSWORD\`, \`PGDATABASE\`) for the database it serves.
 
-A backend whose api host does not start with \`api.\` needs all four endpoint variables. The planes ${and(DERIVED_PLANES.map(code))} have no variable, and \`--plane\` finds them only when the api host starts with \`api.\` (api.example.com gives admin.example.com). The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
+Supply the five required endpoint variables together. Optional platform planes (${and(OPTIONAL_PLATFORM_PLANES.map(code))}) require their own CONSTRUCTIVE_<PLANE>_ENDPOINT variable or a stored target. The CI account needs \`CONSTRUCTIVE_API_ENDPOINT\`, so its credential goes only to that backend. A stored session goes only to the backend it was signed in to, never to one that \`CONSTRUCTIVE_API_ENDPOINT\` names, unless that is exactly the backend of its context.
+
+Configure one platform entry URL and use the published URLs unchanged: platform tooling reads \`Api.serviceUrl\` and \`PlatformApi.serviceUrl\` through the typed SDK. A running app or script with a platform-returned tenant URL can read \`_meta.apis\` on that endpoint. Never infer a hostname or append \`/graphql\`.
+
+These overrides are for the CLI, not for app builds. Apps use codegen’s \`EndpointContext\`: \`loadEndpoints()\` reads the same-origin \`/.well-known/constructive/config.json\` at runtime; SSR passes projected infrastructure config to \`defineEndpoints(context)\`. Do not put API URLs in app env files, public endpoint variables, or source. Use \`storage\` for all buckets, objects, and file uploads, including site files; site metadata, releases, previews, and routes use the site control plane. The gateway serves public sites, whose published origins the server includes in CORS. Use bearer auth cross-origin or first-party routes for cookies.
 
 A variable set wrong, or without the one it needs, stops every command with \`invalid-override\` (exit 2). \`--context\` with a variable that chooses another backend is \`context-conflict\`, and \`--as\` with any \`CONSTRUCTIVE_*\` credential or endpoint variable is \`agent-conflict\` (both exit 2): the run cannot tell whose credential to use.`;
 

@@ -7,7 +7,11 @@ import { I18nPreset } from 'graphile-i18n';
 import { GraphileLlmPreset } from 'graphile-llm';
 import { createFolderOperatorFactory, GraphileLtreePreset } from 'graphile-ltree';
 import { PgAggregatesPreset } from 'graphile-pg-aggregates';
-import { createPostgisOperatorFactory,GraphilePostgisPreset } from 'graphile-postgis';
+import {
+  createPostgisOperatorFactory,
+  createWithinDistanceOperatorFactory,
+  GraphilePostgisPreset
+} from 'graphile-postgis';
 import { PresignedUrlPreset } from 'graphile-presigned-url-plugin';
 import { RealtimeSubscriptionsPreset } from 'graphile-realtime-subscriptions';
 import { createMatchesOperatorFactory, createTrgmOperatorFactories,UnifiedSearchPreset } from 'graphile-search';
@@ -21,6 +25,7 @@ import {
   MetaSchemaPreset,
   MinimalPreset,
   NoUniqueLookupPreset,
+  NumericScalarInputPreset,
   PgTypeMappingsPreset,
   RequiredInputPreset
 } from '../plugins';
@@ -102,6 +107,7 @@ const DEFAULTS: Required<ConstructivePresetOptions> = {
  * - MetaSchemaPreset (_meta introspection)
  * - PgTypeMappingsPreset (email, url, etc.)
  * - RequiredInputPreset (@requiredInput support)
+ * - NumericScalarInputPreset (refuses BigInt/BigFloat text PostgreSQL cannot read)
  *
  * FLAG-CONTROLLED PRESETS:
  * - enableConnectionFilter  -> ConnectionFilterPreset, EnableAllFilterColumnsPreset
@@ -154,7 +160,8 @@ export function createConstructivePreset(
     NoUniqueLookupPreset,
     MetaSchemaPreset,
     PgTypeMappingsPreset,
-    RequiredInputPreset
+    RequiredInputPreset,
+    NumericScalarInputPreset
   ];
 
   if (opts.enableConnectionFilter) {
@@ -212,7 +219,7 @@ export function createConstructivePreset(
   }
 
   if (opts.enableLlm) {
-    presets.push(GraphileLlmPreset());
+    presets.push(GraphileLlmPreset({ enableRag: true }));
   }
 
   // ----- connectionFilterOperatorFactories -----
@@ -228,7 +235,7 @@ export function createConstructivePreset(
       );
     }
     if (opts.enablePostgis) {
-      operatorFactories.push(createPostgisOperatorFactory());
+      operatorFactories.push(createPostgisOperatorFactory(), createWithinDistanceOperatorFactory());
     }
     if (opts.enableLtree) {
       operatorFactories.push(createFolderOperatorFactory());

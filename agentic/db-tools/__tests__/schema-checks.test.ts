@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools, constructiveGateDeps } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
 
 // The project has one table, "tasks", with the field "title", and a template
@@ -49,7 +49,7 @@ const CHANGES = /createBlueprint|constructBlueprint|copyTemplateToBlueprint/;
 const metaTable = (name: string, all: string) => ({ name, query: { all }, inflection: { tableType: name }, fields: [] as unknown[] });
 
 function answer({ host, query, variables }: SeenRequest): GraphQLAnswer {
-  if (host.startsWith('api-mydb.')) return { data: { _meta: { tables: [metaTable('Task', 'tasks')] } } };
+  if (host.startsWith('api-mydb.')) return tenantMetaAnswer(query, [metaTable('Task', 'tasks')]) ?? emptyAnswer(query);
   if (CHANGES.test(query)) return { data: null, errors: [{ message: 'the test backend refuses every change' }] };
   if (/blueprintTemplates/.test(query)) {
     const name = (variables.where as { displayName?: { equalTo?: string } } | undefined)?.displayName?.equalTo;
@@ -246,6 +246,7 @@ describe('no plan for a change that cannot work', () => {
     ['delete_template', { templateName: 'Nope' }, 'not-found', 'Template "Nope" not found'],
     ['delete_entity_type', { entity_type_id: '0190f1a2-0000-7000-8000-000000000009' }, 'not-found', 'No entity type has the id'],
     ['create_entity_type', { name: 'Org' }, 'name-taken', 'an entity type with the prefix "org" already exists'],
+    ['set_column_guard', { table_name: 'no_such_table', columns: ['title'], rule: 'immutable' }, 'not-found', 'Table "no_such_table" was not found'],
   ];
   // The other changes: what they name is new (a database), the backend's own (a key's scope, the generated code),
   // or found the way the tool states (create_template falls back to the latest blueprint).

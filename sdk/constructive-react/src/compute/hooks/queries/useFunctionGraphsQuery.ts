@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { functionGraphKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useFunctionGraphsQuery(
     selection: ListSelectionConfig<FunctionGraphSelect, FunctionGraphFilter, FunctionGraphOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FunctionGraphSelect,
     FunctionGraphFilter,
@@ -81,7 +82,7 @@ export function useFunctionGraphsQuery(
   void _selection;
   return useQuery({
     queryKey: functionGraphKeys.list(args),
-    queryFn: () => getClient().functionGraph.findMany(args).unwrap(),
+    queryFn: () => client.functionGraph.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

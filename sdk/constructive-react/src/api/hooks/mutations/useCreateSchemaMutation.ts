@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { schemaKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateSchemaMutation(
     selection: SelectionConfig<SchemaSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSchemaInput['schema']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SchemaSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateSchemaMutation(
   return useMutation({
     mutationKey: schemaMutationKeys.create(),
     mutationFn: (data: CreateSchemaInput['schema']) =>
-      getClient()
-        .schema.create({
+      client.schema
+        .create({
           data,
           select: args.select,
         })

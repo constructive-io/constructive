@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { schemaKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useUpdateSchemaMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SchemaSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useUpdateSchemaMutation(
   return useMutation({
     mutationKey: schemaMutationKeys.all,
     mutationFn: ({ id, schemaPatch }: { id: string; schemaPatch: SchemaPatch }) =>
-      getClient()
-        .schema.update({
+      client.schema
+        .update({
           where: {
             id,
           },

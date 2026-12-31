@@ -35,9 +35,6 @@ export { BUCKET_OWNER_TAG, BucketProvisioner } from './provisioner';
 export type { PhysicalBucketIdentity } from './naming';
 export { physicalBucketName } from './naming';
 
-// S3 client factory
-export { createS3Client } from './client';
-
 // Policy builders
 export type {
   BucketPolicyDocument,

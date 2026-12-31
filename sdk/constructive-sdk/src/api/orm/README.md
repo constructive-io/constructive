@@ -131,17 +131,17 @@ CRUD operations for Api records.
 | `isPublished` | Boolean | Yes |
 | `name` | String | Yes |
 | `roleName` | String | Yes |
-| `serviceHostname` | String | No |
+| `serviceUrl` | String | No |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
 
 ```typescript
 // List all api records
-const items = await db.api.findMany({ select: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } }).execute();
+const items = await db.api.findMany({ select: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.api.findOne({ id: '<UUID>', select: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } }).execute();
+const item = await db.api.findOne({ id: '<UUID>', select: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } }).execute();
 
 // Create
 const created = await db.api.create({ data: { anonRole: '<String>', config: '<JSON>', databaseId: '<UUID>', isPublished: '<Boolean>', name: '<String>', roleName: '<String>' }, select: { id: true } }).execute();
@@ -1086,6 +1086,7 @@ CRUD operations for Field records.
 | `id` | UUID | No |
 | `identityGeneration` | String | Yes |
 | `identityOptions` | JSON | Yes |
+| `immutable` | String | Yes |
 | `isRequired` | Boolean | Yes |
 | `label` | String | Yes |
 | `max` | Float | Yes |
@@ -1102,13 +1103,13 @@ CRUD operations for Field records.
 
 ```typescript
 // List all field records
-const items = await db.field.findMany({ select: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } }).execute();
+const items = await db.field.findMany({ select: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, immutable: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.field.findOne({ id: '<UUID>', select: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } }).execute();
+const item = await db.field.findOne({ id: '<UUID>', select: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, immutable: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.field.create({ data: { apiRequired: '<Boolean>', category: '<ObjectCategory>', chk: '<JSON>', chkExpr: '<JSON>', databaseId: '<UUID>', defaultValue: '<JSON>', description: '<String>', fieldOrder: '<Int>', generationExpression: '<JSON>', generationType: '<String>', identityGeneration: '<String>', identityOptions: '<JSON>', isRequired: '<Boolean>', label: '<String>', max: '<Float>', min: '<Float>', name: '<String>', regexp: '<String>', smartTags: '<JSON>', tableId: '<UUID>', tags: '<String>', type: '<JSON>' }, select: { id: true } }).execute();
+const created = await db.field.create({ data: { apiRequired: '<Boolean>', category: '<ObjectCategory>', chk: '<JSON>', chkExpr: '<JSON>', databaseId: '<UUID>', defaultValue: '<JSON>', description: '<String>', fieldOrder: '<Int>', generationExpression: '<JSON>', generationType: '<String>', identityGeneration: '<String>', identityOptions: '<JSON>', immutable: '<String>', isRequired: '<Boolean>', label: '<String>', max: '<Float>', min: '<Float>', name: '<String>', regexp: '<String>', smartTags: '<JSON>', tableId: '<UUID>', tags: '<String>', type: '<JSON>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.field.update({ where: { id: '<UUID>' }, data: { apiRequired: '<Boolean>' }, select: { id: true } }).execute();
@@ -1596,17 +1597,17 @@ CRUD operations for PlatformApi records.
 | `isPublished` | Boolean | Yes |
 | `name` | String | Yes |
 | `roleName` | String | Yes |
-| `serviceHostname` | String | No |
+| `serviceUrl` | String | No |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
 
 ```typescript
 // List all platformApi records
-const items = await db.platformApi.findMany({ select: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } }).execute();
+const items = await db.platformApi.findMany({ select: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.platformApi.findOne({ id: '<UUID>', select: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } }).execute();
+const item = await db.platformApi.findOne({ id: '<UUID>', select: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } }).execute();
 
 // Create
 const created = await db.platformApi.create({ data: { anonRole: '<String>', config: '<JSON>', isPublished: '<Boolean>', name: '<String>', roleName: '<String>' }, select: { id: true } }).execute();
@@ -2174,6 +2175,7 @@ CRUD operations for PlatformSite records.
 | `id` | UUID | No |
 | `installationId` | UUID | Yes |
 | `installationMemberSlug` | String | Yes |
+| `isLocked` | Boolean | Yes |
 | `isPublished` | Boolean | Yes |
 | `name` | String | Yes |
 | `resourceId` | UUID | Yes |
@@ -2185,13 +2187,13 @@ CRUD operations for PlatformSite records.
 
 ```typescript
 // List all platformSite records
-const items = await db.platformSite.findMany({ select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
+const items = await db.platformSite.findMany({ select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
 
 // Get one by id
-const item = await db.platformSite.findOne({ id: '<UUID>', select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
+const item = await db.platformSite.findOne({ id: '<UUID>', select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
 
 // Create
-const created = await db.platformSite.create({ data: { activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.platformSite.create({ data: { activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isLocked: '<Boolean>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.platformSite.update({ where: { id: '<UUID>' }, data: { activeCommitId: '<UUID>' }, select: { id: true } }).execute();
@@ -2848,6 +2850,7 @@ CRUD operations for Site records.
 | `id` | UUID | No |
 | `installationId` | UUID | Yes |
 | `installationMemberSlug` | String | Yes |
+| `isLocked` | Boolean | Yes |
 | `isPublished` | Boolean | Yes |
 | `name` | String | Yes |
 | `resourceId` | UUID | Yes |
@@ -2859,13 +2862,13 @@ CRUD operations for Site records.
 
 ```typescript
 // List all site records
-const items = await db.site.findMany({ select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
+const items = await db.site.findMany({ select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
 
 // Get one by id
-const item = await db.site.findOne({ id: '<UUID>', select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
+const item = await db.site.findOne({ id: '<UUID>', select: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } }).execute();
 
 // Create
-const created = await db.site.create({ data: { activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.site.create({ data: { activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isLocked: '<Boolean>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.site.update({ where: { id: '<UUID>' }, data: { activeCommitId: '<UUID>' }, select: { id: true } }).execute();
@@ -3769,6 +3772,22 @@ emailSharedAccount
 const result = await db.query.emailSharedAccount().execute();
 ```
 
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
 ### `db.query.getSitePreviewCommit`
 
 getSitePreviewCommit
@@ -3912,6 +3931,27 @@ platformVerifySitePreviewToken
 const result = await db.query.platformVerifySitePreviewToken({ siteId: '<UUID>', token: '<String>' }).execute();
 ```
 
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
+
 ### `db.query.sitesDeepLinkUrl`
 
 sitesDeepLinkUrl
@@ -3941,6 +3981,22 @@ sitesSiteOrigin
 
 ```typescript
 const result = await db.query.sitesSiteOrigin({ targetSiteId: '<UUID>' }).execute();
+```
+
+### `db.query.sitesSiteOriginForDatabase`
+
+sitesSiteOriginForDatabase
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `targetDatabaseId` | UUID |
+  | `targetSiteId` | UUID |
+
+```typescript
+const result = await db.query.sitesSiteOriginForDatabase({ targetDatabaseId: '<UUID>', targetSiteId: '<UUID>' }).execute();
 ```
 
 ### `db.query.verifySitePreviewToken`
@@ -4184,6 +4240,21 @@ platformSiteMetadataInstallRobots
 const result = await db.mutation.platformSiteMetadataInstallRobots({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } }).execute();
 ```
 
+### `db.mutation.platformSitesEnsureAuthRoutes`
+
+platformSitesEnsureAuthRoutes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | PlatformSitesEnsureAuthRoutesInput (required) |
+
+```typescript
+const result = await db.mutation.platformSitesEnsureAuthRoutes({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }).execute();
+```
+
 ### `db.mutation.platformSitesInstallContentPreset`
 
 platformSitesInstallContentPreset
@@ -4344,6 +4415,21 @@ siteMetadataInstallRobots
 
 ```typescript
 const result = await db.mutation.siteMetadataInstallRobots({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.sitesEnsureAuthRoutes`
+
+sitesEnsureAuthRoutes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SitesEnsureAuthRoutesInput (required) |
+
+```typescript
+const result = await db.mutation.sitesEnsureAuthRoutes({ input: { entityId: '<UUID>', routePreset: '<String>', siteId: '<UUID>' } }).execute();
 ```
 
 ### `db.mutation.sitesInstallContentPreset`

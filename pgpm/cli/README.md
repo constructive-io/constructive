@@ -404,7 +404,7 @@ pgpm test-packages --continue-on-fail
 pgpm test-packages --exclude my-module,another-module
 
 # Combine options
-pgpm test-packages --full-cycle --continue-on-fail --exclude legacy-module
+pgpm test-packages --full-cycle --continue-on-fail --exclude sandbox-module
 ```
 
 **Options:**

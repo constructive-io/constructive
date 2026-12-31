@@ -27,12 +27,12 @@ const PRIVATE = [policy('AuthzAppMemberOwner', ALL, { owner_field: 'owner_id' })
 const TEAM_RULES = [policy('AuthzEntityMembership', ALL, TEAM), policy('AuthzNotReadOnly', CHANGES, TEAM, { permissive: false })];
 const PUBLISHED_READ = [policy('AuthzPublishable', ['select']), ...TEAM_RULES];
 
-// One stored policy of a users table: a composite the backend keeps as a raw expression.
+// A synthetic composite with a part the registry cannot explain.
 const LIVE_RAW_COMPOSITE = policy('AuthzComposite', ['select'], {
   BoolExpr: {
     args: [
-      { AuthzAppMembership: { mask: '0000000000010000', bitlen: 16, sprt_table: 'app_memberships_sprt', sprt_schema: 's', membership_type: 1 } },
-      { A_Expr: { kind: 'AEXPR_OP', name: [{ String: { sval: '=' } }], lexpr: { ColumnRef: { fields: [{ String: { sval: 'type' } }] } }, rexpr: { A_Const: { ival: 2 } } } }
+      { AuthzAppMembership: {} },
+      { A_Expr: {} }
     ],
     boolop: 'AND_EXPR'
   }

@@ -116,6 +116,7 @@ describe('the calls a tool suggests', () => {
     ['blueprint', 'apply', '--name', 'demo', '--description', 'Demo', '--definition', JSON.stringify({ tables: [{ table_name: 'notes', policies: [OWNER_ONLY_RULE] }] })],
     ['access', 'add', 'notes', '--rule', RULE],
     ['access', 'set', 'notes', '--rule', RULE],
+    ['access', 'guard', 'notes', '--columns', 'title', '--rule', 'immutable'],
     ['access', 'explain', 'notes'],
     ['entity-type', 'list'],
     ['entity-type', 'create', 'team'],

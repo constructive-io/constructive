@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInfraCommitKeys } from '../query-keys';
@@ -79,6 +79,7 @@ export function useDeletePlatformInfraCommitMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInfraCommitSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -86,8 +87,8 @@ export function useDeletePlatformInfraCommitMutation(
   return useMutation({
     mutationKey: platformInfraCommitMutationKeys.all,
     mutationFn: ({ id, scopeId }: { id: string; scopeId: string }) =>
-      getClient()
-        .platformInfraCommit.delete({
+      client.platformInfraCommit
+        .delete({
           where: {
             id,
             scopeId,

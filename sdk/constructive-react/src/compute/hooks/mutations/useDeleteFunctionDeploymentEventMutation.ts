@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionDeploymentEventKeys } from '../query-keys';
@@ -79,6 +79,7 @@ export function useDeleteFunctionDeploymentEventMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionDeploymentEventSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -86,8 +87,8 @@ export function useDeleteFunctionDeploymentEventMutation(
   return useMutation({
     mutationKey: functionDeploymentEventMutationKeys.all,
     mutationFn: ({ id, createdAt }: { id: string; createdAt: string }) =>
-      getClient()
-        .functionDeploymentEvent.delete({
+      client.functionDeploymentEvent
+        .delete({
           where: {
             id,
             createdAt,

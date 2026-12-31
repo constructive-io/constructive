@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { contentPresetKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateContentPresetMutation(
     selection: SelectionConfig<ContentPresetSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateContentPresetInput['contentPreset']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ContentPresetSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateContentPresetMutation(
   return useMutation({
     mutationKey: contentPresetMutationKeys.create(),
     mutationFn: (data: CreateContentPresetInput['contentPreset']) =>
-      getClient()
-        .contentPreset.create({
+      client.contentPreset
+        .create({
           data,
           select: args.select,
         })

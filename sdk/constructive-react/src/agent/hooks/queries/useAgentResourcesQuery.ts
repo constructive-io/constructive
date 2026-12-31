@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { agentResourceKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAgentResourcesQuery(
     selection: ListSelectionConfig<AgentResourceSelect, AgentResourceFilter, AgentResourceOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AgentResourceSelect,
     AgentResourceFilter,
@@ -81,7 +82,7 @@ export function useAgentResourcesQuery(
   void _selection;
   return useQuery({
     queryKey: agentResourceKeys.list(args),
-    queryFn: () => getClient().agentResource.findMany(args).unwrap(),
+    queryFn: () => client.agentResource.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

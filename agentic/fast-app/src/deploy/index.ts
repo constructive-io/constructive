@@ -4,7 +4,6 @@ export {
   type AuthSiteInput,
   ensureAuthSite,
   extraSitesMessage,
-  isPlaceholderSite,
   type SiteRow
 } from './auth-site';
 export { authSiteApi } from './auth-site-gql';
@@ -33,9 +32,21 @@ export {
 } from './route-upload';
 export {
   fetchSiteId,
+  fetchSiteOrigin,
   fetchSiteWithConfig,
   provisionStaticSite,
   type SiteWebConfigRow,
   updateSiteWebConfig
 } from './site-gql';
-export { makeSiteName, siteUrlFor, slugifySiteName } from './site-name';
+export { makeSiteName, slugifySiteName } from './site-name';
+export {
+  type CorsPreflightResult,
+  describeCorsFailure,
+  probeCorsPreflight,
+  probeCorsPreflights,
+  type SignupCheckResult,
+  smokeDeployedSite,
+  type SmokeDeployedSiteOptions,
+  type SmokeDeployedSiteResult
+} from './smoke';
+export { findStaticBuildOutput, prepareStaticDeploy, type PrepareStaticDeployOptions } from './static-build';

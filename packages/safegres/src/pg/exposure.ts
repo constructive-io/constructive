@@ -222,24 +222,6 @@ async function runAdapter(exec: QueryExecutor, adapter: ExposureAdapter): Promis
   return adapter.resolve(exec);
 }
 
-/**
- * Constructive routing-plane introspection.
- *
- * @deprecated Use `constructiveAdapter` from `safegres/adapters`; this wrapper
- * preserves the pre-adapter shape (one union of every API) for callers that
- * still import it.
- */
-export async function resolveConstructiveExposure(
-  exec: QueryExecutor
-): Promise<{ schemas: string[]; roles: string[] } | null> {
-  const adapter = BUILTIN_ADAPTERS.constructive;
-  if (!(await adapter.detect(exec))) return null;
-  const planes = await adapter.resolve(exec);
-  const primary = planes.find((p) => p.primary) ?? planes[0];
-  if (!primary || (primary.schemas ?? []).length === 0) return null;
-  return { schemas: primary.schemas ?? [], roles: primary.roles ?? [] };
-}
-
 function union(base: string[], extra?: string[]): string[] {
   if (!extra || extra.length === 0) return base;
   return [...new Set([...base, ...extra])].sort();

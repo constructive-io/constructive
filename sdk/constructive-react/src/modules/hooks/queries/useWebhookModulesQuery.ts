@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { webhookModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useWebhookModulesQuery(
     selection: ListSelectionConfig<WebhookModuleSelect, WebhookModuleFilter, WebhookModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     WebhookModuleSelect,
     WebhookModuleFilter,
@@ -81,7 +82,7 @@ export function useWebhookModulesQuery(
   void _selection;
   return useQuery({
     queryKey: webhookModuleKeys.list(args),
-    queryFn: () => getClient().webhookModule.findMany(args).unwrap(),
+    queryFn: () => client.webhookModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

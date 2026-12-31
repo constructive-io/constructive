@@ -1340,6 +1340,8 @@ export type InfraStoreOrderBy =
 export type IntegrationProviderOrderBy =
   | 'BRAND_ASC'
   | 'BRAND_DESC'
+  | 'CARD_SHAPE_ASC'
+  | 'CARD_SHAPE_DESC'
   | 'CATEGORY_ASC'
   | 'CATEGORY_DESC'
   | 'CREATED_AT_ASC'
@@ -1363,6 +1365,8 @@ export type IntegrationProviderOrderBy =
   | 'REQUIRED_SECRETS_DESC'
   | 'SLUG_ASC'
   | 'SLUG_DESC'
+  | 'UI_SCHEMA_ASC'
+  | 'UI_SCHEMA_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 /** Methods to use when ordering `NamespaceEvent`. */
@@ -2349,6 +2353,8 @@ export type PlatformProposalsChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -3454,6 +3460,8 @@ export type ProposalsChunkOrderBy =
   | 'EMBEDDING_VECTOR_DISTANCE_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'LANG_CODE_ASC'
+  | 'LANG_CODE_DESC'
   | 'METADATA_ASC'
   | 'METADATA_DESC'
   | 'NATURAL'
@@ -5056,11 +5064,6 @@ export interface CreateIntegrationProviderInput {
   /** The `IntegrationProvider` to be created by this mutation. */
   integrationProvider: IntegrationProviderInput;
 }
-export interface CreateNamespaceEventInput {
-  clientMutationId?: string;
-  /** The `NamespaceEvent` to be created by this mutation. */
-  namespaceEvent: NamespaceEventInput;
-}
 export interface CreateNamespaceInput {
   clientMutationId?: string;
   /** The `Namespace` to be created by this mutation. */
@@ -5160,11 +5163,6 @@ export interface CreatePlatformK8sSpecRuleInput {
   clientMutationId?: string;
   /** The `PlatformK8sSpecRule` to be created by this mutation. */
   platformK8sSpecRule: PlatformK8sSpecRuleInput;
-}
-export interface CreatePlatformNamespaceEventInput {
-  clientMutationId?: string;
-  /** The `PlatformNamespaceEvent` to be created by this mutation. */
-  platformNamespaceEvent: PlatformNamespaceEventInput;
 }
 export interface CreatePlatformNamespaceInput {
   clientMutationId?: string;
@@ -6732,13 +6730,6 @@ export interface DeleteIntegrationProviderInput {
   clientMutationId?: string;
   id: string;
 }
-export interface DeleteNamespaceEventInput {
-  clientMutationId?: string;
-  /** Event timestamp (partition key) */
-  createdAt: string;
-  /** Unique event identifier */
-  id: string;
-}
 export interface DeleteNamespaceInput {
   clientMutationId?: string;
   id: string;
@@ -6844,13 +6835,6 @@ export interface DeletePlatformK8sResourceKindInput {
 export interface DeletePlatformK8sSpecRuleInput {
   clientMutationId?: string;
   /** Unique spec rule identifier */
-  id: string;
-}
-export interface DeletePlatformNamespaceEventInput {
-  clientMutationId?: string;
-  /** Event timestamp (partition key) */
-  createdAt: string;
-  /** Unique event identifier */
   id: string;
 }
 export interface DeletePlatformNamespaceInput {
@@ -9611,6 +9595,8 @@ export interface IntegrationProviderFilter {
   and?: IntegrationProviderFilter[];
   /** Filter by the object’s `brand` field. */
   brand?: JSONFilter;
+  /** Filter by the object’s `cardShape` field. */
+  cardShape?: StringFilter;
   /** Filter by the object’s `category` field. */
   category?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -9631,6 +9617,8 @@ export interface IntegrationProviderFilter {
   or?: IntegrationProviderFilter[];
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
+  /** Filter by the object’s `uiSchema` field. */
+  uiSchema?: JSONFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -9638,12 +9626,14 @@ export interface IntegrationProviderFilter {
 export interface IntegrationProviderInput {
   /** Brand metadata: colors, fonts, and other provider-specific styling. Not a foreign key. */
   brand?: unknown;
+  /** Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible. */
+  cardShape?: string;
   /** Browser category (e.g. email, database, storage, ai, analytics) */
   category?: string;
   createdAt?: string;
   /** Short description of what this integration provides and when to use it */
   description?: string;
-  /** Icon identifier for the UI (e.g. mail, database, cloud) */
+  /** Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql) */
   icon?: string;
   id?: string;
   /** Provider logo as an image domain value (url, id, key, bucket, provider) */
@@ -9656,18 +9646,22 @@ export interface IntegrationProviderInput {
   requiredSecrets?: ResourceRequirementInput[];
   /** Stable URL-safe identifier for the provider. Other tables match by this string, not by FK. */
   slug: string;
+  /** blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms. */
+  uiSchema?: unknown;
   updatedAt?: string;
 }
 /** Represents an update to a `IntegrationProvider`. Fields that are set will be updated. */
 export interface IntegrationProviderPatch {
   /** Brand metadata: colors, fonts, and other provider-specific styling. Not a foreign key. */
   brand?: unknown;
+  /** Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible. */
+  cardShape?: string;
   /** Browser category (e.g. email, database, storage, ai, analytics) */
   category?: string;
   createdAt?: string;
   /** Short description of what this integration provides and when to use it */
   description?: string;
-  /** Icon identifier for the UI (e.g. mail, database, cloud) */
+  /** Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql) */
   icon?: string;
   id?: string;
   /** Provider logo as an image domain value (url, id, key, bucket, provider) */
@@ -9680,6 +9674,8 @@ export interface IntegrationProviderPatch {
   requiredSecrets?: ResourceRequirementInput[];
   /** Stable URL-safe identifier for the provider. Other tables match by this string, not by FK. */
   slug?: string;
+  /** blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms. */
+  uiSchema?: unknown;
   updatedAt?: string;
 }
 /** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
@@ -9751,44 +9747,6 @@ export interface NamespaceEventFilter {
   /** Checks for any expressions in this list. */
   or?: NamespaceEventFilter[];
 }
-/** An input for mutations affecting `NamespaceEvent` */
-export interface NamespaceEventInput {
-  /** User who triggered this event; NULL only when no human actor was proven */
-  actorId?: string;
-  /** Event timestamp (partition key) */
-  createdAt?: string;
-  /** Database that owns this resource (database-scoped isolation) */
-  databaseId: string;
-  /** Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed */
-  eventType: string;
-  /** Unique event identifier */
-  id?: string;
-  /** Human-readable description of the event */
-  message?: string;
-  /** Structured context (old/new values, labels diff, etc.) */
-  metadata?: unknown;
-  /** Namespace this event belongs to */
-  namespaceId: string;
-}
-/** Represents an update to a `NamespaceEvent`. Fields that are set will be updated. */
-export interface NamespaceEventPatch {
-  /** User who triggered this event; NULL only when no human actor was proven */
-  actorId?: string;
-  /** Event timestamp (partition key) */
-  createdAt?: string;
-  /** Database that owns this resource (database-scoped isolation) */
-  databaseId?: string;
-  /** Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed */
-  eventType?: string;
-  /** Unique event identifier */
-  id?: string;
-  /** Human-readable description of the event */
-  message?: string;
-  /** Structured context (old/new values, labels diff, etc.) */
-  metadata?: unknown;
-  /** Namespace this event belongs to */
-  namespaceId?: string;
-}
 /** A filter to be used against `Namespace` object types. All fields are combined with a logical ‘and.’ */
 export interface NamespaceFilter {
   /** Checks for all expressions in this list. */
@@ -9858,8 +9816,6 @@ export interface NamespaceFilter {
 export interface NamespaceInput {
   /** Freeform metadata for tooling and operational notes */
   annotations?: unknown;
-  /** Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in */
-  clusterId?: string;
   createdAt?: string;
   /** Database that owns this resource (database-scoped isolation) */
   databaseId: string;
@@ -9868,46 +9824,25 @@ export interface NamespaceInput {
   id?: string;
   /** Whether this namespace is active (soft-disable for filtering) */
   isActive?: boolean;
-  /** true = provisioned by the platform via jobs, false = unmanaged/platform-native (bootstrapped externally) */
-  isManaged?: boolean;
   /** Key/value pairs for selecting and filtering namespaces */
   labels?: unknown;
-  /** Most recent provisioning or reconcile error message */
-  lastError?: string;
   /** Human-readable namespace name (e.g. default, production, oauth) */
   name: string;
-  /** Globally unique computed namespace identifier via inflection.underscore */
-  namespaceName: string;
-  /** Namespace provisioning lifecycle status: pending, provisioning, active, failed */
-  status?: string;
   updatedAt?: string;
 }
 /** Represents an update to a `Namespace`. Fields that are set will be updated. */
 export interface NamespacePatch {
   /** Freeform metadata for tooling and operational notes */
   annotations?: unknown;
-  /** Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in */
-  clusterId?: string;
   createdAt?: string;
-  /** Database that owns this resource (database-scoped isolation) */
-  databaseId?: string;
   /** Optional human-readable description of this namespace */
   description?: string;
-  id?: string;
   /** Whether this namespace is active (soft-disable for filtering) */
   isActive?: boolean;
-  /** true = provisioned by the platform via jobs, false = unmanaged/platform-native (bootstrapped externally) */
-  isManaged?: boolean;
   /** Key/value pairs for selecting and filtering namespaces */
   labels?: unknown;
-  /** Most recent provisioning or reconcile error message */
-  lastError?: string;
   /** Human-readable namespace name (e.g. default, production, oauth) */
   name?: string;
-  /** Globally unique computed namespace identifier via inflection.underscore */
-  namespaceName?: string;
-  /** Namespace provisioning lifecycle status: pending, provisioning, active, failed */
-  status?: string;
   updatedAt?: string;
 }
 /** A filter to be used against many `FunctionDeployment` object types. All fields are combined with a logical ‘and.’ */
@@ -12001,40 +11936,6 @@ export interface PlatformNamespaceEventFilter {
   /** Checks for any expressions in this list. */
   or?: PlatformNamespaceEventFilter[];
 }
-/** An input for mutations affecting `PlatformNamespaceEvent` */
-export interface PlatformNamespaceEventInput {
-  /** User who triggered this event; NULL only when no human actor was proven */
-  actorId?: string;
-  /** Event timestamp (partition key) */
-  createdAt?: string;
-  /** Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed */
-  eventType: string;
-  /** Unique event identifier */
-  id?: string;
-  /** Human-readable description of the event */
-  message?: string;
-  /** Structured context (old/new values, labels diff, etc.) */
-  metadata?: unknown;
-  /** Namespace this event belongs to */
-  namespaceId: string;
-}
-/** Represents an update to a `PlatformNamespaceEvent`. Fields that are set will be updated. */
-export interface PlatformNamespaceEventPatch {
-  /** User who triggered this event; NULL only when no human actor was proven */
-  actorId?: string;
-  /** Event timestamp (partition key) */
-  createdAt?: string;
-  /** Event type: created, activated, deactivated, labels_updated, annotations_updated, renamed */
-  eventType?: string;
-  /** Unique event identifier */
-  id?: string;
-  /** Human-readable description of the event */
-  message?: string;
-  /** Structured context (old/new values, labels diff, etc.) */
-  metadata?: unknown;
-  /** Namespace this event belongs to */
-  namespaceId?: string;
-}
 /** A filter to be used against `PlatformNamespace` object types. All fields are combined with a logical ‘and.’ */
 export interface PlatformNamespaceFilter {
   /** Checks for all expressions in this list. */
@@ -12102,8 +12003,6 @@ export interface PlatformNamespaceFilter {
 export interface PlatformNamespaceInput {
   /** Freeform metadata for tooling and operational notes */
   annotations?: unknown;
-  /** Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in */
-  clusterId?: string;
   createdAt?: string;
   /** Optional human-readable description of this namespace */
   description?: string;
@@ -12114,40 +12013,23 @@ export interface PlatformNamespaceInput {
   isManaged?: boolean;
   /** Key/value pairs for selecting and filtering namespaces */
   labels?: unknown;
-  /** Most recent provisioning or reconcile error message */
-  lastError?: string;
   /** Human-readable namespace name (e.g. default, production, oauth) */
   name: string;
-  /** Globally unique computed namespace identifier via inflection.underscore */
-  namespaceName: string;
-  /** Namespace provisioning lifecycle status: pending, provisioning, active, failed */
-  status?: string;
   updatedAt?: string;
 }
 /** Represents an update to a `PlatformNamespace`. Fields that are set will be updated. */
 export interface PlatformNamespacePatch {
   /** Freeform metadata for tooling and operational notes */
   annotations?: unknown;
-  /** Cluster this namespace is projected onto; NULL = the cluster the reconciler runs in */
-  clusterId?: string;
   createdAt?: string;
   /** Optional human-readable description of this namespace */
   description?: string;
-  id?: string;
   /** Whether this namespace is active (soft-disable for filtering) */
   isActive?: boolean;
-  /** true = provisioned by the platform via jobs, false = unmanaged/platform-native (bootstrapped externally) */
-  isManaged?: boolean;
   /** Key/value pairs for selecting and filtering namespaces */
   labels?: unknown;
-  /** Most recent provisioning or reconcile error message */
-  lastError?: string;
   /** Human-readable namespace name (e.g. default, production, oauth) */
   name?: string;
-  /** Globally unique computed namespace identifier via inflection.underscore */
-  namespaceName?: string;
-  /** Namespace provisioning lifecycle status: pending, provisioning, active, failed */
-  status?: string;
   updatedAt?: string;
 }
 /** A filter to be used against many `PlatformFunctionDeployment` object types. All fields are combined with a logical ‘and.’ */
@@ -12898,6 +12780,8 @@ export interface PlatformProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -12924,6 +12808,8 @@ export interface PlatformProposalsChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   platformProposalsId: string;
   updatedAt?: string;
@@ -12939,6 +12825,8 @@ export interface PlatformProposalsChunkPatch {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   platformProposalsId?: string;
   updatedAt?: string;
@@ -15734,6 +15622,8 @@ export interface ProposalsChunkFilter {
   embedding?: VectorFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `langCode` field. */
+  langCode?: StringFilter;
   /** Filter by the object’s `metadata` field. */
   metadata?: JSONFilter;
   /** Negates the expression. */
@@ -15762,6 +15652,8 @@ export interface ProposalsChunkInput {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   proposalsId: string;
   updatedAt?: string;
@@ -15779,6 +15671,8 @@ export interface ProposalsChunkPatch {
   /** Natural language text to embed server-side into the `embedding` vector column. Provide exactly one of `embedding` or `embeddingText`; sending both is an error. Requires the LLM plugin to be configured with an embedding provider. */
   embeddingText?: string;
   id?: string;
+  /** Language of the chunk text (a text search configuration such as english or french, or a BCP 47 code); its full-text vector is stemmed with it */
+  langCode?: string;
   metadata?: unknown;
   proposalsId?: string;
   updatedAt?: string;
@@ -18226,15 +18120,6 @@ export interface UpdateIntegrationProviderInput {
   /** An object where the defined keys will be set on the `IntegrationProvider` being updated. */
   integrationProviderPatch: IntegrationProviderPatch;
 }
-export interface UpdateNamespaceEventInput {
-  clientMutationId?: string;
-  /** Event timestamp (partition key) */
-  createdAt: string;
-  /** Unique event identifier */
-  id: string;
-  /** An object where the defined keys will be set on the `NamespaceEvent` being updated. */
-  namespaceEventPatch: NamespaceEventPatch;
-}
 export interface UpdateNamespaceInput {
   clientMutationId?: string;
   id: string;
@@ -18381,15 +18266,6 @@ export interface UpdatePlatformK8sSpecRuleInput {
   id: string;
   /** An object where the defined keys will be set on the `PlatformK8sSpecRule` being updated. */
   platformK8sSpecRulePatch: PlatformK8sSpecRulePatch;
-}
-export interface UpdatePlatformNamespaceEventInput {
-  clientMutationId?: string;
-  /** Event timestamp (partition key) */
-  createdAt: string;
-  /** Unique event identifier */
-  id: string;
-  /** An object where the defined keys will be set on the `PlatformNamespaceEvent` being updated. */
-  platformNamespaceEventPatch: PlatformNamespaceEventPatch;
 }
 export interface UpdatePlatformNamespaceInput {
   clientMutationId?: string;
@@ -18918,6 +18794,7 @@ export interface WebhookEventPatch {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `BuildStep` values. */
@@ -19024,6 +18901,13 @@ export interface DbPresetConnection {
   nodes: DbPreset[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
 }
 /** A connection to a list of `FunctionApiBinding` values. */
 export interface FunctionApiBindingConnection {
@@ -19634,6 +19518,15 @@ export interface ProposalsChunkConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
 /** A connection to a list of `Registry` values. */
 export interface RegistryConnection {
   edges: RegistryEdge[];
@@ -20056,12 +19949,6 @@ export interface CreateNamespacePayload {
   namespace?: Namespace | null;
   namespaceEdge?: NamespaceEdge | null;
 }
-export interface CreateNamespaceEventPayload {
-  clientMutationId?: string | null;
-  /** The `NamespaceEvent` that was created by this mutation. */
-  namespaceEvent?: NamespaceEvent | null;
-  namespaceEventEdge?: NamespaceEventEdge | null;
-}
 export interface CreatePlatformBuildPayload {
   clientMutationId?: string | null;
   /** The `PlatformBuild` that was created by this mutation. */
@@ -20181,12 +20068,6 @@ export interface CreatePlatformNamespacePayload {
   /** The `PlatformNamespace` that was created by this mutation. */
   platformNamespace?: PlatformNamespace | null;
   platformNamespaceEdge?: PlatformNamespaceEdge | null;
-}
-export interface CreatePlatformNamespaceEventPayload {
-  clientMutationId?: string | null;
-  /** The `PlatformNamespaceEvent` that was created by this mutation. */
-  platformNamespaceEvent?: PlatformNamespaceEvent | null;
-  platformNamespaceEventEdge?: PlatformNamespaceEventEdge | null;
 }
 export interface CreatePlatformProposalPayload {
   clientMutationId?: string | null;
@@ -20781,12 +20662,6 @@ export interface DeleteNamespacePayload {
   namespace?: Namespace | null;
   namespaceEdge?: NamespaceEdge | null;
 }
-export interface DeleteNamespaceEventPayload {
-  clientMutationId?: string | null;
-  /** The `NamespaceEvent` that was deleted by this mutation. */
-  namespaceEvent?: NamespaceEvent | null;
-  namespaceEventEdge?: NamespaceEventEdge | null;
-}
 export interface DeletePlatformBuildPayload {
   clientMutationId?: string | null;
   /** The `PlatformBuild` that was deleted by this mutation. */
@@ -20906,12 +20781,6 @@ export interface DeletePlatformNamespacePayload {
   /** The `PlatformNamespace` that was deleted by this mutation. */
   platformNamespace?: PlatformNamespace | null;
   platformNamespaceEdge?: PlatformNamespaceEdge | null;
-}
-export interface DeletePlatformNamespaceEventPayload {
-  clientMutationId?: string | null;
-  /** The `PlatformNamespaceEvent` that was deleted by this mutation. */
-  platformNamespaceEvent?: PlatformNamespaceEvent | null;
-  platformNamespaceEventEdge?: PlatformNamespaceEventEdge | null;
 }
 export interface DeletePlatformProposalPayload {
   clientMutationId?: string | null;
@@ -21586,12 +21455,6 @@ export interface UpdateNamespacePayload {
   namespace?: Namespace | null;
   namespaceEdge?: NamespaceEdge | null;
 }
-export interface UpdateNamespaceEventPayload {
-  clientMutationId?: string | null;
-  /** The `NamespaceEvent` that was updated by this mutation. */
-  namespaceEvent?: NamespaceEvent | null;
-  namespaceEventEdge?: NamespaceEventEdge | null;
-}
 export interface UpdatePlatformBuildPayload {
   clientMutationId?: string | null;
   /** The `PlatformBuild` that was updated by this mutation. */
@@ -21711,12 +21574,6 @@ export interface UpdatePlatformNamespacePayload {
   /** The `PlatformNamespace` that was updated by this mutation. */
   platformNamespace?: PlatformNamespace | null;
   platformNamespaceEdge?: PlatformNamespaceEdge | null;
-}
-export interface UpdatePlatformNamespaceEventPayload {
-  clientMutationId?: string | null;
-  /** The `PlatformNamespaceEvent` that was updated by this mutation. */
-  platformNamespaceEvent?: PlatformNamespaceEvent | null;
-  platformNamespaceEventEdge?: PlatformNamespaceEventEdge | null;
 }
 export interface UpdatePlatformProposalPayload {
   clientMutationId?: string | null;
@@ -21997,6 +21854,12 @@ export interface UpdateWebhookEventPayload {
 export interface ValidateFunctionGraphPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {
@@ -22657,6 +22520,19 @@ export interface ProposalsChunkEdge {
   cursor?: string | null;
   /** The `ProposalsChunk` at the end of the edge. */
   node?: ProposalsChunk | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A `Registry` edge in the connection. */
 export interface RegistryEdge {

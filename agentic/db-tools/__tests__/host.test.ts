@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import constructiveDbTools, {
   configureHost,
-  createConstructiveDbTools,
   getHost,
   toolSchema
 } from '../src';
@@ -22,15 +21,6 @@ describe('host configuration', () => {
     configureHost(host);
     expect(getHost()).toBe(host);
     expect((await getHost().account())?.userId).toBe('u1');
-  });
-
-  it('createConstructiveDbTools configures the host and returns the tools', () => {
-    const host = {
-      account: (): null => null,
-      backendConfig: (): null => null,
-    };
-    expect(createConstructiveDbTools(host)).toBe(constructiveDbTools);
-    expect(getHost()).toBe(host);
   });
 });
 
@@ -82,6 +72,7 @@ describe('constructiveDbTools', () => {
       'run_codegen',
       'explain_access',
       'set_access',
+      'set_column_guard',
       'describe_policy_type',
       'describe_node_type',
     ]);
@@ -119,10 +110,10 @@ describe('resolveOrgName', () => {
     expect(backend.requests).toEqual([]);
   });
 
-  it('sends the bearer nowhere when the host names no auth endpoint and the api host gives none to derive', async () => {
+  it('sends the bearer nowhere when the host names no auth endpoint', async () => {
     configureHost({
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
-      backendConfig: () => ({ apiEndpoint: backend.endpoint('graphql.localhost') }),
+      backendConfig: () => ({ apiEndpoint: backend.endpoint('api.localhost') }),
     });
     expect(await resolveOrgName('owner-1')).toBeUndefined();
     expect(backend.requests).toEqual([]);

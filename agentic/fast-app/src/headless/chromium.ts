@@ -18,6 +18,7 @@ export type LaunchOptions = {
   chromiumPath: string;
   stateDir: string;
   startTimeoutMs: number;
+  untrustedPage?: boolean;
 };
 
 const CLOSE_GRACE_MS = 2_000;
@@ -149,9 +150,12 @@ function within<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
 
 export async function launchChromium(options: LaunchOptions): Promise<Browser> {
   const profile = await mkdtemp(path.join(options.stateDir, 'chromium-'));
+  const flags = options.untrustedPage
+    ? CHROMIUM_FLAGS.filter((flag) => flag !== '--disable-web-security' && flag !== '--no-sandbox')
+    : CHROMIUM_FLAGS;
   const child = spawn(
     options.chromiumPath,
-    [...CHROMIUM_FLAGS, `--user-data-dir=${profile}`, 'about:blank'],
+    [...flags, `--user-data-dir=${profile}`, 'about:blank'],
     {
       stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
       env: childEnv(),

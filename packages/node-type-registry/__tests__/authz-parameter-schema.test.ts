@@ -72,6 +72,8 @@ describe('a closed parameter_schema for each Authz node', () => {
     expect(validates('AuthzAppMembership', { membership_type: 1 })).toBe(false);
     expect(validates('AuthzAppMembership', { sprt_table: 'app_sprt' })).toBe(false);
     expect(validates('AuthzOrgHierarchy', { direction: 'down', anchor_field: 'owner_id', sprt_table: 'h' })).toBe(false);
+    expect(validates('AuthzEntityMembership', { entity_field: 'id', membership_type: 3, check_function_schema: 'app_private', check_function_name: 'is_member' })).toBe(false);
+    expect(validates('AuthzEntityMembership', { entity_field: 'id', membership_type: 3, check_function_schema: 'app_private', check_function_name: 'is_member' }, 'stored')).toBe(true);
     expect(validates('AuthzValueExists', { ...SAMPLES.AuthzValueExists, protected_table_name: 'notes' })).toBe(false);
   });
 
@@ -79,7 +81,6 @@ describe('a closed parameter_schema for each Authz node', () => {
     const team = { entity_field: 'entity_id', membership_type: 2 };
     expect(validates('AuthzMemberOwner', { ...team, owner_field: 'owner_id', is_admin: true, is_owner: true, mask_column: 'required_caps' })).toBe(true);
     expect(validates('AuthzAppMembership', { mask: '0101', bitlen: 64, mask_column: 'required_caps' })).toBe(true);
-    expect(validates('AuthzEntityMembership', { ...team, check_function_schema: 'app_private', check_function_name: 'is_member' })).toBe(true);
     expect(validates('AuthzDatabaseClaim', { schema_id: '00000000-0000-0000-0000-000000000003', lane_attested: true })).toBe(true);
     expect(validates('AuthzNotReadOnly', { entity_field: 'entity_id', membership_type: 2, mask_column: 'required_caps' })).toBe(false);
   });
@@ -94,11 +95,12 @@ describe('a closed parameter_schema for each Authz node', () => {
     expect(misfits).toEqual([]);
   });
 
-  test('the team kind: a number, an entity type or the member list by name, never a number as text', () => {
+  test('the team kind: a number or an entity type, never a number as text and never the member list by name', () => {
     expect(validates('AuthzEntityMembership', { entity_field: 'entity_id' })).toBe(false);
     expect(validates('AuthzEntityMembership', { entity_field: 'entity_id', membership_type: '2' })).toBe(false);
     expect(validates('AuthzEntityMembership', { entity_field: 'entity_id', membership_type: 2, entity_type: 'org' })).toBe(true);
-    expect(validates('AuthzEntityMembership', { entity_field: 'entity_id', sprt_schema: 's', sprt_table: 'members' })).toBe(true);
+    expect(validates('AuthzEntityMembership', { entity_field: 'entity_id', sprt_schema: 's', sprt_table: 'members' })).toBe(false);
+    expect(validates('AuthzEntityMembership', { entity_field: 'entity_id', membership_type: 2, sprt_schema: 's', sprt_table: 'members' })).toBe(false);
     expect(validates('AuthzEntityMembership', { entity_field: 'entity_id', sprt_table: 'members' })).toBe(false);
     expect(validates('AuthzNotReadOnly', { entity_field: 'entity_id', entity_type: 'org' })).toBe(true);
     expect(validates('AuthzNotReadOnly', { entity_field: 'entity_id', membership_type: 1 })).toBe(false);
@@ -119,6 +121,16 @@ describe('a closed parameter_schema for each Authz node', () => {
     expect(validates('AuthzColumnSecurity', { columns: ['role'], rule: 'transition', authz: { AuthzNoPrincipal: {} } })).toBe(false);
     expect(validates('AuthzColumnSecurity', { columns: [], rule: 'immutable' })).toBe(false);
     expect(validates('AuthzValueExists', { ref_schema: 'app', ref_table: 'grants' })).toBe(false);
+  });
+
+  test('AuthzValueExists names a table in the same blueprint by ref_table alone', () => {
+    const join = [{ local_column: 'id', ref_column: 'quote_id' }];
+    expect(validates('AuthzValueExists', { ref_table: 'approval_requests', join })).toBe(true);
+    expect(validates('AuthzValueExists', { ref_schema: 'app', join })).toBe(false);
+    expect(validates('AuthzValueExists', { join })).toBe(false);
+  });
+
+  test('the required keys of the remaining nodes', () => {
     expect(validates('AuthzRelatedEntityMembership', { entity_field: 'project_id', membership_type: 2, obj_schema: 'app', obj_table: 'projects' })).toBe(false);
   });
 });

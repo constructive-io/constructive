@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { integrationProviderKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useIntegrationProvidersQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     IntegrationProviderSelect,
     IntegrationProviderFilter,
@@ -90,7 +91,7 @@ export function useIntegrationProvidersQuery(
   void _selection;
   return useQuery({
     queryKey: integrationProviderKeys.list(args),
-    queryFn: () => getClient().integrationProvider.findMany(args).unwrap(),
+    queryFn: () => client.integrationProvider.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -756,7 +756,7 @@ CLI: `--config <path>`, `--preset <name>`, `--rule CODE=off|severity` (repeatabl
 ## Scoring
 
 Each dimension is scored independently by the same function over disjoint finding sets. The
-default **density** model normalizes by the exposed surface, so a large schema doesn't saturate
+**density** model normalizes by the exposed surface, so a large schema doesn't saturate
 to 0/F:
 
 ```
@@ -768,7 +768,6 @@ score = 100 · exp(−k · riskPoints / exposedTables)
 exposed tables lands at a C). Non-exposed findings score 0; fail-closed findings score 0 unless
 `scoring.failClosedWeight` is raised; unknown exposure caps the score; any exposed critical floors
 the grade at C (`scoring.floorOnCritical`). Grades: A+ 97 · A 90 · B 80 · C 65 · D 50 · F below.
-The legacy flat-deduction model is `scoring.model: "weighted"`.
 
 Two corrections keep a rule's **shape** out of the arithmetic, because a rule's fan-out is a
 property of how it reports, not of how much risk it found.

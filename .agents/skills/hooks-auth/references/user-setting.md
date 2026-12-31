@@ -7,8 +7,8 @@ Per-user settings and preferences. Extended by other modules (i18n, notification
 ## Usage
 
 ```typescript
-useUserSettingsQuery({ selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } } })
-useUserSettingQuery({ id: '<UUID>', selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } } })
+useUserSettingsQuery({ selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } } })
+useUserSettingQuery({ id: '<UUID>', selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } } })
 useCreateUserSettingMutation({ selection: { fields: { id: true } } })
 useUpdateUserSettingMutation({ selection: { fields: { id: true } } })
 useDeleteUserSettingMutation({})
@@ -20,7 +20,7 @@ useDeleteUserSettingMutation({})
 
 ```typescript
 const { data, isLoading } = useUserSettingsQuery({
-  selection: { fields: { createdAt: true, id: true, ownerId: true, updatedAt: true } },
+  selection: { fields: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = useUserSettingsQuery({
 const { mutate } = useCreateUserSettingMutation({
   selection: { fields: { id: true } },
 });
-mutate({ ownerId: '<UUID>' });
+mutate({ chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' });
 ```

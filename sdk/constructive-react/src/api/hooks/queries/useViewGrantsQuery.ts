@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { viewGrantKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useViewGrantsQuery(
     selection: ListSelectionConfig<ViewGrantSelect, ViewGrantFilter, ViewGrantOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<ViewGrantSelect, ViewGrantFilter, ViewGrantOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useViewGrantsQuery(
   void _selection;
   return useQuery({
     queryKey: viewGrantKeys.list(args),
-    queryFn: () => getClient().viewGrant.findMany(args).unwrap(),
+    queryFn: () => client.viewGrant.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

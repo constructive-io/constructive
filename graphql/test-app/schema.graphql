@@ -14636,7 +14636,6 @@ type MembershipsModule {
   defaultLimitsTableId: UUID!
   permissionsTableId: UUID!
   defaultPermissionsTableId: UUID!
-  sprtTableId: UUID!
   adminGrantsTableId: UUID!
   adminGrantsTableName: String!
   ownerGrantsTableId: UUID!
@@ -14692,9 +14691,6 @@ type MembershipsModule {
 
   """Reads a single `Schema` that is related to this `MembershipsModule`."""
   schema: Schema
-
-  """Reads a single `Table` that is related to this `MembershipsModule`."""
-  sprtTable: Table
 }
 
 """A `MembershipsModule` edge in the connection."""
@@ -14767,9 +14763,6 @@ input MembershipsModuleCondition {
   Checks for equality with the object’s `defaultPermissionsTableId` field.
   """
   defaultPermissionsTableId: UUID
-
-  """Checks for equality with the object’s `sprtTableId` field."""
-  sprtTableId: UUID
 
   """Checks for equality with the object’s `adminGrantsTableId` field."""
   adminGrantsTableId: UUID
@@ -14865,9 +14858,6 @@ input MembershipsModuleFilter {
 
   """Filter by the object’s `defaultPermissionsTableId` field."""
   defaultPermissionsTableId: UUIDFilter
-
-  """Filter by the object’s `sprtTableId` field."""
-  sprtTableId: UUIDFilter
 
   """Filter by the object’s `adminGrantsTableId` field."""
   adminGrantsTableId: UUIDFilter
@@ -16490,15 +16480,12 @@ type HierarchyModule {
   privateSchemaId: UUID!
   chartEdgesTableId: UUID!
   chartEdgesTableName: String!
-  hierarchySprtTableId: UUID!
-  hierarchySprtTableName: String!
   chartEdgeGrantsTableId: UUID!
   chartEdgeGrantsTableName: String!
   entityTableId: UUID!
   usersTableId: UUID!
   prefix: String!
   privateSchemaName: String!
-  sprtTableName: String!
   rebuildHierarchyFunction: String!
   getSubordinatesFunction: String!
   getManagersFunction: String!
@@ -16516,9 +16503,6 @@ type HierarchyModule {
 
   """Reads a single `Table` that is related to this `HierarchyModule`."""
   entityTable: Table
-
-  """Reads a single `Table` that is related to this `HierarchyModule`."""
-  hierarchySprtTable: Table
 
   """Reads a single `Schema` that is related to this `HierarchyModule`."""
   privateSchema: Schema
@@ -21375,12 +21359,6 @@ input HierarchyModuleCondition {
   """Checks for equality with the object’s `chartEdgesTableName` field."""
   chartEdgesTableName: String
 
-  """Checks for equality with the object’s `hierarchySprtTableId` field."""
-  hierarchySprtTableId: UUID
-
-  """Checks for equality with the object’s `hierarchySprtTableName` field."""
-  hierarchySprtTableName: String
-
   """Checks for equality with the object’s `chartEdgeGrantsTableId` field."""
   chartEdgeGrantsTableId: UUID
 
@@ -21400,9 +21378,6 @@ input HierarchyModuleCondition {
 
   """Checks for equality with the object’s `privateSchemaName` field."""
   privateSchemaName: String
-
-  """Checks for equality with the object’s `sprtTableName` field."""
-  sprtTableName: String
 
   """
   Checks for equality with the object’s `rebuildHierarchyFunction` field.
@@ -21444,12 +21419,6 @@ input HierarchyModuleFilter {
   """Filter by the object’s `chartEdgesTableName` field."""
   chartEdgesTableName: StringFilter
 
-  """Filter by the object’s `hierarchySprtTableId` field."""
-  hierarchySprtTableId: UUIDFilter
-
-  """Filter by the object’s `hierarchySprtTableName` field."""
-  hierarchySprtTableName: StringFilter
-
   """Filter by the object’s `chartEdgeGrantsTableId` field."""
   chartEdgeGrantsTableId: UUIDFilter
 
@@ -21467,9 +21436,6 @@ input HierarchyModuleFilter {
 
   """Filter by the object’s `privateSchemaName` field."""
   privateSchemaName: StringFilter
-
-  """Filter by the object’s `sprtTableName` field."""
-  sprtTableName: StringFilter
 
   """Filter by the object’s `rebuildHierarchyFunction` field."""
   rebuildHierarchyFunction: StringFilter
@@ -28633,15 +28599,12 @@ input HierarchyModuleInput {
   privateSchemaId: UUID
   chartEdgesTableId: UUID
   chartEdgesTableName: String
-  hierarchySprtTableId: UUID
-  hierarchySprtTableName: String
   chartEdgeGrantsTableId: UUID
   chartEdgeGrantsTableName: String
   entityTableId: UUID!
   usersTableId: UUID!
   prefix: String
   privateSchemaName: String
-  sprtTableName: String
   rebuildHierarchyFunction: String
   getSubordinatesFunction: String
   getManagersFunction: String
@@ -29064,7 +29027,6 @@ input MembershipsModuleInput {
   defaultLimitsTableId: UUID
   permissionsTableId: UUID
   defaultPermissionsTableId: UUID
-  sprtTableId: UUID
   adminGrantsTableId: UUID
   adminGrantsTableName: String
   ownerGrantsTableId: UUID
@@ -33572,15 +33534,12 @@ input HierarchyModulePatch {
   privateSchemaId: UUID
   chartEdgesTableId: UUID
   chartEdgesTableName: String
-  hierarchySprtTableId: UUID
-  hierarchySprtTableName: String
   chartEdgeGrantsTableId: UUID
   chartEdgeGrantsTableName: String
   entityTableId: UUID
   usersTableId: UUID
   prefix: String
   privateSchemaName: String
-  sprtTableName: String
   rebuildHierarchyFunction: String
   getSubordinatesFunction: String
   getManagersFunction: String
@@ -34038,7 +33997,6 @@ input MembershipsModulePatch {
   defaultLimitsTableId: UUID
   permissionsTableId: UUID
   defaultPermissionsTableId: UUID
-  sprtTableId: UUID
   adminGrantsTableId: UUID
   adminGrantsTableName: String
   ownerGrantsTableId: UUID

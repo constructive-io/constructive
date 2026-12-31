@@ -7,7 +7,7 @@ React Query mutation hook for databaseGraphInsertNodesAtPaths
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseGraphInsertNodesAtPathsMutation(); mutate({ input: '<DatabaseGraphInsertNodesAtPathsInput>' });
+const { mutate } = useDatabaseGraphInsertNodesAtPathsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DatabaseGraphInsertNodesAtPathsInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseGraphInsertNodesAtPathsMutation(); mutate({ input:
 ### Use useDatabaseGraphInsertNodesAtPathsMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseGraphInsertNodesAtPathsMutation();
+const { mutate, isPending } = useDatabaseGraphInsertNodesAtPathsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DatabaseGraphInsertNodesAtPathsInput>' });
 ```

@@ -86,7 +86,14 @@ export type AgentModuleOptions = BaseModuleOptions & {
   has_resources?: boolean;
   has_agents?: boolean;
   has_repository_resources?: boolean;
+  has_resource_files?: boolean;
   has_runs?: boolean;
+  has_machine_placement?: boolean;
+  has_participants?: boolean;
+  max_handoffs?: number;
+  has_delegation?: boolean;
+  has_thread_status?: boolean;
+  thread_status?: { read_state?: boolean };
   resources?: unknown[];
 };
 

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformDomainVerificationKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformDomainVerificationsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformDomainVerificationSelect,
     PlatformDomainVerificationFilter,
@@ -92,7 +93,7 @@ export function usePlatformDomainVerificationsQuery(
   void _selection;
   return useQuery({
     queryKey: platformDomainVerificationKeys.list(args),
-    queryFn: () => getClient().platformDomainVerification.findMany(args).unwrap(),
+    queryFn: () => client.platformDomainVerification.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

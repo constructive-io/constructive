@@ -6,11 +6,14 @@ After running `cnc codegen`, the generated SDK client exposes search filters, sc
 
 ## Setup
 
+Use the database's published API URL as `endpoint`. Do not supply a fallback
+URL; in an app, get the endpoint from the generated `EndpointContext` registry.
+
 ```typescript
 import { createClient } from '@constructive-io/sdk';
 
 const db = createClient({
-  endpoint: process.env.GRAPHQL_ENDPOINT || 'https://api.constructive.io/graphql',
+  endpoint,
   headers: {
     Authorization: `Bearer ${process.env.API_TOKEN}`,
   },

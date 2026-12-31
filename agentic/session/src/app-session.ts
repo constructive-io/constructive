@@ -1,4 +1,4 @@
-import { deriveSubdomainEndpoint } from '@agentic-kit/db-tools';
+import type { ProjectApi } from '@agentic-kit/db-tools';
 import type { ConfigStore } from 'appstash';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -6,7 +6,7 @@ import * as path from 'path';
 import { checkContextName, storeDirs } from './account-store';
 import { writeAtomic } from './agent-store';
 import { endSignIn, proofSignIn, type SignInProof } from './auth';
-import { type BackendConfig, checkedEndpoint, type Endpoint, EndpointError } from './backend-store';
+import { checkedEndpoint, type Endpoint, EndpointError } from './backend-store';
 
 /**
  * A sign-in to an app's own auth plane, as one of the app's users: the record tools act as that user, under the app's
@@ -35,28 +35,16 @@ const appFile = (store: ConfigStore, context: string, databaseId: string): strin
 const appDeviceFile = (store: ConfigStore, context: string, databaseId: string): string =>
   path.join(storeDirs(store).cache, 'apps', checkContextName(context), `${checkDatabaseId(databaseId)}.device.json`);
 
-/** The planes the backend serves for each database, each on a host of its own. */
-export type AppEndpointPlane = 'api' | 'auth' | 'admin' | 'usage' | 'storage';
+export type AppEndpointPlane = 'app' | 'auth' | 'admin' | 'usage' | 'storage';
 
-/**
- * The `plane` endpoint of the database `databaseName` on `backend`: the backend's own host with its first label made
- * `<plane>-<name>` (api-shop, auth-shop), as the backend serves each database's planes. The auth plane comes from the
- * backend's auth host, with its query string, every other plane from its api host. The app sign-in goes to it, so it
- * passes the same check as a context's endpoint, and throws `EndpointError` when it fails it: on a backend on bare
- * localhost, auth-shop is no longer a host of this machine.
- */
-export function appEndpoint(backend: BackendConfig, databaseName: string, plane: AppEndpointPlane): Endpoint {
-  const base = plane === 'auth' ? backend.authEndpoint : backend.apiEndpoint;
-  const endpoint = new URL(deriveSubdomainEndpoint(base, `${plane}-${databaseName}`));
-  if (endpoint.hostname === new URL(base).hostname) {
-    throw new EndpointError('not-derivable', plane === 'auth' ? 'auth' : 'api', `The backend's host ${endpoint.hostname} is an IP address, which has no first label to make ${plane}-${databaseName}.`);
-  }
-  if (plane === 'auth') endpoint.search = new URL(base).search;
-  return checkedEndpoint(plane === 'auth' ? 'auth' : 'api', endpoint.toString());
+export function appEndpoint(app: Pick<ProjectApi, 'name' | 'endpoints'>, plane: AppEndpointPlane): Endpoint {
+  const endpoint = app.endpoints.find(({ name }) => name === plane)?.url;
+  if (!endpoint) throw new EndpointError('missing-endpoint', plane === 'auth' ? 'auth' : 'api', `The database ${app.name} has no published ${plane} endpoint.`);
+  return checkedEndpoint(plane === 'auth' ? 'auth' : 'api', endpoint);
 }
 
-/** The auth plane of the database `databaseName` on `backend`, where app login signs in. */
-export const appAuthEndpoint = (backend: BackendConfig, databaseName: string): Endpoint => appEndpoint(backend, databaseName, 'auth');
+/** The published auth URL where app login signs in. */
+export const appAuthEndpoint = (app: Pick<ProjectApi, 'name' | 'endpoints'>): Endpoint => appEndpoint(app, 'auth');
 
 /** The app sign-in of `databaseId` stored under `context`, or null when there is none that can be read. */
 export function loadAppSession(store: ConfigStore, context: string, databaseId: string): AppSession | null {
@@ -110,18 +98,18 @@ export function clearAppDeviceToken(store: ConfigStore, context: string, databas
 export async function appSignIn({
   store,
   context,
-  backend,
+  authEndpoint,
   database,
   email,
   ...proof
 }: {
   store: ConfigStore;
   context: string;
-  backend: BackendConfig;
+  authEndpoint: string;
   database: { id: string; name: string };
   email: string;
 } & SignInProof): Promise<AppSession> {
-  const signedIn = await proofSignIn(appAuthEndpoint(backend, database.name), email, proof as SignInProof);
+  const signedIn = await proofSignIn(checkedEndpoint('auth', authEndpoint), email, proof as SignInProof);
   return saveAppSession(store, context, {
     databaseId: database.id,
     databaseName: database.name,
@@ -136,10 +124,10 @@ export async function appSignIn({
  * End the app sign-in of `databaseId` stored under `context` and remove it. The app's server ends its session when it
  * answers; the stored sign-in goes either way. False when there was none.
  */
-export async function appSignOut({ store, context, backend, databaseId }: { store: ConfigStore; context: string; backend: BackendConfig; databaseId: string }): Promise<boolean> {
+export async function appSignOut({ store, context, authEndpoint, databaseId }: { store: ConfigStore; context: string; authEndpoint: string; databaseId: string }): Promise<boolean> {
   const session = loadAppSession(store, context, databaseId);
   if (!session) return false;
-  await endSignIn(appAuthEndpoint(backend, session.databaseName), session.accessToken).catch((): void => undefined);
+  await endSignIn(checkedEndpoint('auth', authEndpoint), session.accessToken).catch((): void => undefined);
   fs.rmSync(appFile(store, context, databaseId), { force: true });
   clearAppDeviceToken(store, context, databaseId);
   return true;

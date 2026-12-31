@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { siteReleaseKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteSiteReleaseMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SiteReleaseSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteSiteReleaseMutation(
   return useMutation({
     mutationKey: siteReleaseMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .siteRelease.delete({
+      client.siteRelease
+        .delete({
           where: {
             id,
           },

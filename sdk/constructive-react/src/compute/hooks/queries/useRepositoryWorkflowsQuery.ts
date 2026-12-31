@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { repositoryWorkflowKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useRepositoryWorkflowsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     RepositoryWorkflowSelect,
     RepositoryWorkflowFilter,
@@ -90,7 +91,7 @@ export function useRepositoryWorkflowsQuery(
   void _selection;
   return useQuery({
     queryKey: repositoryWorkflowKeys.list(args),
-    queryFn: () => getClient().repositoryWorkflow.findMany(args).unwrap(),
+    queryFn: () => client.repositoryWorkflow.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -7,7 +7,7 @@ Creates a `Function` from its `CREATE FUNCTION` source text.
 ## Usage
 
 ```typescript
-const { mutate } = useCreateFunctionFromSourceMutation(); mutate({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } });
+const { mutate } = useCreateFunctionFromSourceMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCreateFunctionFromSourceMutation(); mutate({ input: { apiE
 ### Use useCreateFunctionFromSourceMutation
 
 ```typescript
-const { mutate, isLoading } = useCreateFunctionFromSourceMutation();
+const { mutate, isPending } = useCreateFunctionFromSourceMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { apiExposed: '<Boolean>', databaseId: '<UUID>', schemaId: '<UUID>', source: '<String>' } });
 ```

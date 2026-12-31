@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appInviteKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateAppInviteMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppInviteSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateAppInviteMutation(
   return useMutation({
     mutationKey: appInviteMutationKeys.all,
     mutationFn: ({ id, appInvitePatch }: { id: string; appInvitePatch: AppInvitePatch }) =>
-      getClient()
-        .appInvite.update({
+      client.appInvite
+        .update({
           where: {
             id,
           },

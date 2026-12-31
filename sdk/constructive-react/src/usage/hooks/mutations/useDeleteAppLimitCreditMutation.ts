@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appLimitCreditKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteAppLimitCreditMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppLimitCreditSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteAppLimitCreditMutation(
   return useMutation({
     mutationKey: appLimitCreditMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .appLimitCredit.delete({
+      client.appLimitCredit
+        .delete({
           where: {
             id,
           },

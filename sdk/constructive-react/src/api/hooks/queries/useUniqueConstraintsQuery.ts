@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { uniqueConstraintKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useUniqueConstraintsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     UniqueConstraintSelect,
     UniqueConstraintFilter,
@@ -85,7 +86,7 @@ export function useUniqueConstraintsQuery(
   void _selection;
   return useQuery({
     queryKey: uniqueConstraintKeys.list(args),
-    queryFn: () => getClient().uniqueConstraint.findMany(args).unwrap(),
+    queryFn: () => client.uniqueConstraint.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

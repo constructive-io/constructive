@@ -34,7 +34,7 @@ export interface ClosureChange {
  *
  * Everything the selected changes need to actually *work*: schema/functionality
  * prerequisites they depend on, plus the fixtures that attach to them (policies,
- * grants, RLS enables, role bindings, seed rows / SPRT-style support changes).
+ * grants, RLS enables, role bindings, and seed rows).
  * References that nothing in the input produces are surfaced in `unresolved`
  * rather than silently dropped.
  */

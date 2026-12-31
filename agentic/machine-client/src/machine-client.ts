@@ -9,7 +9,7 @@ import {
 } from './remote-host-bridge';
 
 export interface MachineClientTransport {
-  /** Base HTTP(S) or WS(S) URL of the machine-relay (or loopback daemon when `local: true`). */
+  /** HTTPS/WSS URL of the machine relay, or HTTP/WS on loopback. */
   relayUrl: string;
   databaseId: string;
   machineId: string;
@@ -26,6 +26,10 @@ export interface MachineClientTransport {
   createWebSocket?: WebSocketFactory;
   reconnectInitialMs?: number;
   reconnectMaxMs?: number;
+  /** Reconnect after this many milliseconds without a stream frame. Disabled by default. */
+  deadStreamTimeoutMs?: number;
+  /** Override how often an open stream is checked for inactivity. */
+  watchdogIntervalMs?: number;
   /** Optional read-only history fallback when the host is offline. */
   offlineReader?: OfflineHistoryReader;
 }
@@ -78,6 +82,8 @@ export function createMachineClient(options: MachineClientOptions): MachineClien
     createWebSocket: transport.createWebSocket,
     reconnectInitialMs: transport.reconnectInitialMs,
     reconnectMaxMs: transport.reconnectMaxMs,
+    deadStreamTimeoutMs: transport.deadStreamTimeoutMs,
+    watchdogIntervalMs: transport.watchdogIntervalMs,
     offlineReader: transport.offlineReader,
     getBearer: authorization.getBearer,
     onAuthRefused: authorization.onAuthRefused

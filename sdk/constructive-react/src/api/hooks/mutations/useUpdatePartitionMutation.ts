@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { partitionKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdatePartitionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PartitionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdatePartitionMutation(
   return useMutation({
     mutationKey: partitionMutationKeys.all,
     mutationFn: ({ id, partitionPatch }: { id: string; partitionPatch: PartitionPatch }) =>
-      getClient()
-        .partition.update({
+      client.partition
+        .update({
           where: {
             id,
           },

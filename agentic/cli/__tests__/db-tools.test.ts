@@ -58,10 +58,15 @@ describe('materializeDbTools', () => {
     const config = loadConfig(home);
     const file = materializeDbTools(config, () => {});
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    require(file!);
+    const session = require('@agentic-kit/session');
+    const sessionToolsHost = jest.spyOn(session, 'sessionToolsHost');
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { getHost } = require('@agentic-kit/pi');
-    return getHost();
+    require(file!);
+    const host = sessionToolsHost.mock.results[0].value as ReturnType<typeof session.sessionToolsHost>;
+    sessionToolsHost.mockRestore();
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    require('@agentic-kit/pi').configureHost(host);
+    return host;
   }
 
   it('reads the session stored under CONSTRUCTIVE_STASH_DIR per call', () => {
@@ -69,8 +74,8 @@ describe('materializeDbTools', () => {
     expect(host.account()).toBeNull();
 
     const { store } = loadConfig(home);
-    selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'https://api.example.com/graphql' })).name);
-    saveSession(store, { userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', signedInAt: 1, issuedFor: backendFromEndpoints({ api: 'https://api.example.com/graphql' }) });
+    selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://api.example.com/graphql', modules: 'https://api.example.com/graphql', agent: 'https://api.example.com/graphql', compute: 'https://api.example.com/graphql' })).name);
+    saveSession(store, { userId: 'stored-user', email: 'dev@example.com', accessToken: 'stored-token', signedInAt: 1, issuedFor: backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://api.example.com/graphql', modules: 'https://api.example.com/graphql', agent: 'https://api.example.com/graphql', compute: 'https://api.example.com/graphql' }) });
 
     expect(host.account()).toMatchObject({ userId: 'stored-user', accessToken: 'stored-token' });
     expect(host.backendConfig()).toMatchObject({ apiEndpoint: 'https://api.example.com/graphql' });
@@ -140,8 +145,8 @@ describe('materializeDbTools', () => {
   it('says a stored session was issued by another backend instead of only asking to sign in', async () => {
     loadHost();
     const { store } = loadConfig(home);
-    selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'https://api.example.com/graphql' })).name);
-    saveSession(store, { userId: 'u', email: 'e', accessToken: 'secret-token', signedInAt: 1, issuedFor: backendFromEndpoints({ api: 'http://api.a.localhost/graphql' }) });
+    selectBackend(store, addBackend(store, backendFromEndpoints({ api: 'https://api.example.com/graphql', auth: 'https://api.example.com/graphql', modules: 'https://api.example.com/graphql', agent: 'https://api.example.com/graphql', compute: 'https://api.example.com/graphql' })).name);
+    saveSession(store, { userId: 'u', email: 'e', accessToken: 'secret-token', signedInAt: 1, issuedFor: backendFromEndpoints({ api: 'http://api.a.localhost/graphql', auth: 'http://api.a.localhost/graphql', modules: 'http://api.a.localhost/graphql', agent: 'http://api.a.localhost/graphql', compute: 'http://api.a.localhost/graphql' }) });
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { resolveProjectContext } = require('@agentic-kit/pi');
 

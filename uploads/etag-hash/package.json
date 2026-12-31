@@ -1,6 +1,6 @@
 {
   "name": "etag-hash",
-  "version": "2.33.3",
+  "version": "2.35.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Es6 class that generates ETag using the same algorithm as S3 via MD5 sum.",
   "main": "index.js",
@@ -38,6 +38,6 @@
     "md5"
   ],
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

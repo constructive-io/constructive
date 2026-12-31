@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { functionInvocationAttemptKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useFunctionInvocationAttemptsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FunctionInvocationAttemptSelect,
     FunctionInvocationAttemptFilter,
@@ -92,7 +93,7 @@ export function useFunctionInvocationAttemptsQuery(
   void _selection;
   return useQuery({
     queryKey: functionInvocationAttemptKeys.list(args),
-    queryFn: () => getClient().functionInvocationAttempt.findMany(args).unwrap(),
+    queryFn: () => client.functionInvocationAttempt.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

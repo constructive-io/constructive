@@ -7,7 +7,7 @@ React Query mutation hook for verifyPhone
 ## Usage
 
 ```typescript
-const { mutate } = useVerifyPhoneMutation(); mutate({ input: { code: '<String>', phone: '<String>' } });
+const { mutate } = useVerifyPhoneMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { code: '<String>', phone: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useVerifyPhoneMutation(); mutate({ input: { code: '<String>',
 ### Use useVerifyPhoneMutation
 
 ```typescript
-const { mutate, isLoading } = useVerifyPhoneMutation();
+const { mutate, isPending } = useVerifyPhoneMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { code: '<String>', phone: '<String>' } });
 ```

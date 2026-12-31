@@ -15,7 +15,7 @@ export interface Api {
   isPublished: boolean | null;
   name: string | null;
   roleName: string | null;
-  serviceHostname: string | null;
+  serviceUrl: string | null;
   updatedAt: string | null;
 }
 export interface ApiSchema {
@@ -375,6 +375,7 @@ export interface Field {
   id: string | null;
   identityGeneration: string | null;
   identityOptions: unknown | null;
+  immutable: string | null;
   isRequired: boolean | null;
   label: string | null;
   max: number | null;
@@ -553,7 +554,7 @@ export interface PlatformApi {
   isPublished: boolean | null;
   name: string | null;
   roleName: string | null;
-  serviceHostname: string | null;
+  serviceUrl: string | null;
   updatedAt: string | null;
 }
 export interface PlatformApiSchema {
@@ -744,6 +745,7 @@ export interface PlatformSite {
   id: string | null;
   installationId: string | null;
   installationMemberSlug: string | null;
+  isLocked: boolean | null;
   isPublished: boolean | null;
   name: string | null;
   resourceId: string | null;
@@ -976,6 +978,7 @@ export interface Site {
   id: string | null;
   installationId: string | null;
   installationMemberSlug: string | null;
+  isLocked: boolean | null;
   isPublished: boolean | null;
   name: string | null;
   resourceId: string | null;

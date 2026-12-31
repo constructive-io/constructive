@@ -7,7 +7,7 @@ React Query mutation hook for _internalSecretsRotate
 ## Usage
 
 ```typescript
-const { mutate } = use_internalSecretsRotateMutation(); mutate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } });
+const { mutate } = use_internalSecretsRotateMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = use_internalSecretsRotateMutation(); mutate({ input: { algo: 
 ### Use use_internalSecretsRotateMutation
 
 ```typescript
-const { mutate, isLoading } = use_internalSecretsRotateMutation();
+const { mutate, isPending } = use_internalSecretsRotateMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { algo: '<String>', databaseId: '<UUID>', realm: '<String>', secretName: '<String>', secretValue: '<String>' } });
 ```

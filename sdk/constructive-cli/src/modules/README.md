@@ -8,8 +8,8 @@
 
 ## Overview
 
-- **Tables:** 89
-- **Custom queries:** 0
+- **Tables:** 90
+- **Custom queries:** 3
 - **Custom mutations:** 3
 
 **Generators:** ORM, CLI

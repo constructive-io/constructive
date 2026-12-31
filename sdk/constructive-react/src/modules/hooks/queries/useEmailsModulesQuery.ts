@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { emailsModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useEmailsModulesQuery(
     selection: ListSelectionConfig<EmailsModuleSelect, EmailsModuleFilter, EmailsModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<EmailsModuleSelect, EmailsModuleFilter, EmailsModuleOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useEmailsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: emailsModuleKeys.list(args),
-    queryFn: () => getClient().emailsModule.findMany(args).unwrap(),
+    queryFn: () => client.emailsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

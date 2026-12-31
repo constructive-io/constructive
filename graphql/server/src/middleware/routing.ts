@@ -1,7 +1,11 @@
+import { isDeepStrictEqual } from 'node:util';
+
+import { resolveRouterPgConfig } from '@constructive-io/graphql-env';
 import { Logger } from '@pgpmjs/logger';
 import { QuoteUtils } from '@pgsql/quotes';
 import { Pool } from 'pg';
 import { getPgPool } from 'pg-cache';
+import { getPgEnvOptions } from 'pg-env';
 
 import { ApiOptions, ApiStructure } from '../types';
 
@@ -76,12 +80,13 @@ export const isValidSchemaName = (name: string): boolean =>
  * path/method routing belongs to Traefik/Ingress, not the server).
  * Returns null when there is no match (route_binding_id IS NULL) or when the
  * resolver is not installed in the target database — in both cases the caller
- * treats it as a hard no-match (→ 404); there is no legacy fallback.
+ * treats it as a hard no-match (→ 404); there is no fallback.
  */
 export const resolveRoute = async (
   pool: Pool,
   schema: string,
-  host: string
+  host: string,
+  requireResolver = false
 ): Promise<ResolvedRoute | null> => {
   if (!isValidSchemaName(schema)) {
     log.warn(`[resolve-route] invalid routing schema name: ${schema}`);
@@ -103,7 +108,7 @@ export const resolveRoute = async (
     const err = error as { code?: string; message?: string };
     // 42883 undefined_function / 3F000 invalid_schema_name: resolver not
     // installed in this database — treat as a hard no-match.
-    if (err.code === '42883' || err.code === '3F000') {
+    if (!requireResolver && (err.code === '42883' || err.code === '3F000')) {
       log.debug(`[resolve-route] resolver not installed (${err.code}); no match`);
       return null;
     }
@@ -198,12 +203,13 @@ export interface PlaneRouteMatch {
  */
 export const resolveRouteAcrossPlanes = async (
   pool: Pool,
-  host: string
+  host: string,
+  requireResolver = false
 ): Promise<PlaneRouteMatch | null> => {
   const planes = await loadRoutingPlanes(pool);
   const own = planes.find((plane) => plane.schema === ROUTING_SCHEMA);
   if (own) {
-    const route = await resolveRoute(pool, own.resolverSchema, host);
+    const route = await resolveRoute(pool, own.resolverSchema, host, requireResolver);
     if (route) return { route, planeDatabaseId: null };
   }
 
@@ -228,18 +234,93 @@ interface ApiSurfaceConfig {
   schemas?: string[];
 }
 
+/** The server always serves its own configured database. */
+export const servedDatabasePool = (opts: ApiOptions): Pool => getPgPool({ ...opts.pg });
+
+export const routerDatabasePool = (opts: ApiOptions): Pool =>
+  getPgPool(resolveRouterPgConfig(opts));
+
+export const activeRoutingPool = (opts: ApiOptions): Pool =>
+  opts.routerPg?.shadowRead === true ? servedDatabasePool(opts) : routerDatabasePool(opts);
+
+const summarizeMatch = (match: PlaneRouteMatch | null) => match && {
+  planeDatabaseId: match.planeDatabaseId,
+  routeBindingId: match.route.route_binding_id,
+  hostname: match.route.hostname,
+  targetModule: match.route.target_module,
+  targetSourceId: match.route.target_source_id
+};
+
+// Match pg-cache's connection identity before asking it for a pool: looking up
+// the served pool with router-specific settings could change its pool policy.
+const routingConnectionKey = (pg: ApiOptions['pg']) => {
+  const { host, port, database, user } = getPgEnvOptions(pg);
+  return JSON.stringify([host, port, database, user]);
+};
+
+const compareShadowRoute = async (
+  opts: ApiOptions,
+  livePool: Pool,
+  host: string,
+  liveMatch: PlaneRouteMatch | null
+): Promise<void> => {
+  const served = summarizeMatch(liveMatch);
+  try {
+    const routerPg = resolveRouterPgConfig(opts);
+    if (routerPg === opts.pg || routingConnectionKey(routerPg) === routingConnectionKey(opts.pg)) return;
+
+    const routerPool = getPgPool(routerPg);
+    if (routerPool === livePool) return;
+
+    const routerMatch = await resolveRouteAcrossPlanes(routerPool, host, true);
+    const router = summarizeMatch(routerMatch);
+    const resolvedConfigDiffers = !isDeepStrictEqual(
+      liveMatch?.route.resolved_config,
+      routerMatch?.route.resolved_config
+    );
+    if (!isDeepStrictEqual(served, router) || resolvedConfigDiffers) {
+      log.warn('[routing-shadow-read]', { host, reason: 'mismatch', served, router, resolvedConfigDiffers });
+    }
+  } catch (error: unknown) {
+    log.warn('[routing-shadow-read]', {
+      host,
+      reason: 'error',
+      served,
+      error: error instanceof Error ? error.message : String(error)
+    });
+  }
+};
+
+export const resolveRouteWithShadow = async (
+  opts: ApiOptions,
+  livePool: Pool,
+  host: string
+): Promise<PlaneRouteMatch | null> => {
+  const match = await resolveRouteAcrossPlanes(livePool, host);
+  if (opts.routerPg?.shadowRead === true) {
+    // The router is observational only: do not put its latency on the request path.
+    void compareShadowRoute(opts, livePool, host, match);
+  }
+  return match;
+};
+
 /**
  * Map a resolved api-target route onto the ApiStructure shape consumed by the
  * rest of the middleware chain. Returns null when the route target is not an
  * api surface or its resolved_config lacks the api essentials (→ 404).
  */
-/** The server always serves its own configured database. */
-export const servedDatabasePool = (opts: ApiOptions): Pool => getPgPool({ ...opts.pg });
-
 export const routeToApiStructure = (
   route: ResolvedRoute,
   opts: ApiOptions
 ): ApiStructure | null => {
+  const details = routeToApiDetails(route, opts);
+  return details && { ...details, tenantPool: servedDatabasePool(opts) };
+};
+
+export const routeToApiDetails = (
+  route: ResolvedRoute,
+  opts: ApiOptions
+): Omit<ApiStructure, 'tenantPool'> | null => {
   if (route.target_module !== 'apis' && route.target_module !== 'api') {
     return null;
   }
@@ -254,7 +335,6 @@ export const routeToApiStructure = (
 
   return {
     apiId,
-    tenantPool: servedDatabasePool(opts),
     anonRole: requireApiRole('anon_role', config.anon_role, apiId),
     roleName: requireApiRole('role_name', config.role_name, apiId),
     schema: config.schemas,

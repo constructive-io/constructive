@@ -1,6 +1,6 @@
 {
   "name": "insforge-test",
-  "version": "1.20.12",
+  "version": "1.22.0",
   "author": "Interweb <developers@interweb.io>",
   "description": "insforge-test offers isolated, role-aware, and rollback-friendly PostgreSQL environments for integration tests with InsForge defaults baked in",
   "main": "index.js",
@@ -58,6 +58,6 @@
     "pgsql-test": "workspace:^"
   },
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

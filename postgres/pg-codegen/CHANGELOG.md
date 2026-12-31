@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.30.1](https://github.com/constructive-io/constructive/compare/pg-codegen@5.30.0...pg-codegen@5.30.1) (2026-12-30)
+
+**Note:** Version bump only for package pg-codegen
+
+# [5.30.0](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.6...pg-codegen@5.30.0) (2026-12-29)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.29.6](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.5...pg-codegen@5.29.6) (2026-12-29)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.29.5](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.4...pg-codegen@5.29.5) (2026-12-29)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.29.4](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.3...pg-codegen@5.29.4) (2026-12-28)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.29.3](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.2...pg-codegen@5.29.3) (2026-12-27)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.29.2](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.1...pg-codegen@5.29.2) (2026-12-26)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.29.1](https://github.com/constructive-io/constructive/compare/pg-codegen@5.29.0...pg-codegen@5.29.1) (2026-12-25)
+
+**Note:** Version bump only for package pg-codegen
+
+# [5.29.0](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.31...pg-codegen@5.29.0) (2026-12-25)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.31](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.30...pg-codegen@5.28.31) (2026-12-25)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.30](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.29...pg-codegen@5.28.30) (2026-12-25)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.29](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.28...pg-codegen@5.28.29) (2026-12-24)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.28](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.27...pg-codegen@5.28.28) (2026-12-24)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.27](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.26...pg-codegen@5.28.27) (2026-12-23)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.26](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.25...pg-codegen@5.28.26) (2026-12-22)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.25](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.24...pg-codegen@5.28.25) (2026-12-21)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.24](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.23...pg-codegen@5.28.24) (2026-12-21)
+
+**Note:** Version bump only for package pg-codegen
+
+## [5.28.23](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.22...pg-codegen@5.28.23) (2026-12-19)
+
+**Note:** Version bump only for package pg-codegen
+
 ## [5.28.22](https://github.com/constructive-io/constructive/compare/pg-codegen@5.28.21...pg-codegen@5.28.22) (2026-12-19)
 
 **Note:** Version bump only for package pg-codegen

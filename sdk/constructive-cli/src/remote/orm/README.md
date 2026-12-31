@@ -23,6 +23,7 @@ const db = createClient({
 |-------|------------|
 | `machine` | findMany, findOne, create, update, delete |
 | `machineMessage` | findMany, findOne, create, update, delete |
+| `machineProjectLocation` | findMany, findOne, create, update, delete |
 | `machineSession` | findMany, findOne, create, update, delete |
 
 ## Table Operations
@@ -111,6 +112,45 @@ const updated = await db.machineMessage.update({ where: { id: '<UUID>' }, data: 
 const deleted = await db.machineMessage.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
+### `db.machineProjectLocation`
+
+CRUD operations for MachineProjectLocation records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `createdAt` | Datetime | No |
+| `createdBy` | UUID | Yes |
+| `createdByPrincipal` | UUID | Yes |
+| `cwd` | String | Yes |
+| `entityId` | UUID | Yes |
+| `id` | UUID | No |
+| `machineId` | UUID | Yes |
+| `projectKey` | String | Yes |
+| `updatedAt` | Datetime | No |
+| `updatedBy` | UUID | Yes |
+| `updatedByPrincipal` | UUID | Yes |
+
+**Operations:**
+
+```typescript
+// List all machineProjectLocation records
+const items = await db.machineProjectLocation.findMany({ select: { createdAt: true, createdBy: true, createdByPrincipal: true, cwd: true, entityId: true, id: true, machineId: true, projectKey: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+
+// Get one by id
+const item = await db.machineProjectLocation.findOne({ id: '<UUID>', select: { createdAt: true, createdBy: true, createdByPrincipal: true, cwd: true, entityId: true, id: true, machineId: true, projectKey: true, updatedAt: true, updatedBy: true, updatedByPrincipal: true } }).execute();
+
+// Create
+const created = await db.machineProjectLocation.create({ data: { createdBy: '<UUID>', createdByPrincipal: '<UUID>', cwd: '<String>', entityId: '<UUID>', machineId: '<UUID>', projectKey: '<String>', updatedBy: '<UUID>', updatedByPrincipal: '<UUID>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.machineProjectLocation.update({ where: { id: '<UUID>' }, data: { createdBy: '<UUID>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.machineProjectLocation.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.machineSession`
 
 CRUD operations for MachineSession records.
@@ -178,6 +218,43 @@ currentDatabaseId
 
 ```typescript
 const result = await db.query.currentDatabaseId().execute();
+```
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
 ```
 
 ### `db.mutation.machinesEnroll`

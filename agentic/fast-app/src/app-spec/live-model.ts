@@ -190,14 +190,14 @@ const ON_DELETE: Record<SchemaForeignKeyInput['onDelete'], LiveKey['onDelete']> 
 function liveDefault(d: SchemaDefaultInput | null): LiveDefault | null {
   if (!d) return null;
   switch (d.kind) {
-    case 'value':
-      return d.value === null ? null : { kind: 'literal', value: d.value };
-    case 'generated':
-      return { kind: 'expression', sql: d.fn };
-    case 'expression':
-      return { kind: 'expression', sql: d.text };
-    default:
-      return { kind: d.kind };
+  case 'value':
+    return d.value === null ? null : { kind: 'literal', value: d.value };
+  case 'generated':
+    return { kind: 'expression', sql: d.fn };
+  case 'expression':
+    return { kind: 'expression', sql: d.text };
+  default:
+    return { kind: d.kind };
   }
 }
 
@@ -241,6 +241,7 @@ function keyOf(table: SchemaTableInput, column: SchemaColumnInput): LiveKey | nu
 // lets in: the column, and the membership lookup the backend resolved.
 const PLAIN_ENTITY_DATA = new Set([
   'entity_field',
+  'entity_type',
   'sel_field',
   'sprt_table',
   'sprt_schema',
@@ -250,28 +251,48 @@ const PLAIN_ENTITY_DATA = new Set([
 ]);
 const CRUD = ['select', 'insert', 'update', 'delete'];
 
-// A table only one scope's members use: each policy is a plain entity
-// membership on the same column and lookup, and together they cover CRUD.
+const isPlainEntityMembership = (policy: SchemaPolicyInput): boolean =>
+  policy.type === 'AuthzEntityMembership' &&
+  policy.permissive &&
+  Object.keys(policy.data ?? {}).every((key) => PLAIN_ENTITY_DATA.has(key));
+
+const WRITE_PRIVILEGES = new Set(['insert', 'update', 'delete']);
+
+const isPlainReadOnlyLimit = (policy: SchemaPolicyInput): boolean =>
+  policy.type === 'AuthzNotReadOnly' &&
+  !policy.permissive &&
+  WRITE_PRIVILEGES.has(policy.privilege.toLowerCase()) &&
+  Object.keys(policy.data ?? {}).every((key) => PLAIN_ENTITY_DATA.has(key));
+
+// A table only one scope's members use: permissive plain entity membership
+// policies on the same column and lookup covering CRUD, optionally paired with
+// restrictive AuthzNotReadOnly limits on the same column and lookup.
 function scopedAccess(
   policies: readonly SchemaPolicyInput[] | undefined,
   sprtTables: Readonly<Record<string, string>> | undefined,
 ): { scoped: { scope: string; field: string } } | Record<string, never> {
   const live = (policies ?? []).filter((policy) => !policy.disabled);
   if (!live.length || !sprtTables) return {};
-  const plain = live.every(
-    (policy) =>
-      policy.type === 'AuthzEntityMembership' &&
-      policy.permissive &&
-      Object.keys(policy.data ?? {}).every((key) => PLAIN_ENTITY_DATA.has(key)),
-  );
-  if (!plain) return {};
+  if (!live.every((policy) => isPlainEntityMembership(policy) || isPlainReadOnlyLimit(policy))) {
+    return {};
+  }
+  const memberships = live.filter(isPlainEntityMembership);
+  if (!memberships.length) return {};
   const pairs = new Set(
-    live.map((policy) => `${String(policy.data?.entity_field)} ${String(policy.data?.sprt_table)}`),
+    memberships.map(
+      (policy) => `${String(policy.data?.entity_field)} ${String(policy.data?.sprt_table)}`,
+    ),
   );
   if (pairs.size !== 1) return {};
   const [field, sprt] = [...pairs][0].split(' ');
+  const limitsMatch = live.filter(isPlainReadOnlyLimit).every(
+    (policy) =>
+      String(policy.data?.entity_field) === field &&
+      (policy.data?.sprt_table === undefined || String(policy.data?.sprt_table) === sprt),
+  );
+  if (!limitsMatch) return {};
   const scope = sprtTables[sprt];
-  const privileges = new Set(live.map((policy) => policy.privilege.toLowerCase()));
+  const privileges = new Set(memberships.map((policy) => policy.privilege.toLowerCase()));
   const covered = privileges.has('all') || CRUD.every((privilege) => privileges.has(privilege));
   return scope && field && covered ? { scoped: { scope, field } } : {};
 }

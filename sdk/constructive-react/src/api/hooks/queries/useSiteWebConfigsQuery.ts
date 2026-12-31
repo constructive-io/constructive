@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { siteWebConfigKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useSiteWebConfigsQuery(
     selection: ListSelectionConfig<SiteWebConfigSelect, SiteWebConfigFilter, SiteWebConfigOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     SiteWebConfigSelect,
     SiteWebConfigFilter,
@@ -81,7 +82,7 @@ export function useSiteWebConfigsQuery(
   void _selection;
   return useQuery({
     queryKey: siteWebConfigKeys.list(args),
-    queryFn: () => getClient().siteWebConfig.findMany(args).unwrap(),
+    queryFn: () => client.siteWebConfig.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

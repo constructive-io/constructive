@@ -9,7 +9,7 @@
 // the thread it writes to is resolved from that execution rather than passed in.
 
 export type { FetchLike, GraphQLClient, HttpGraphQLClientOptions } from './client';
-export { createHttpGraphQLClient, GraphQLRequestError } from './client';
+export { createGraphQLRequestAdapter, createHttpGraphQLClient, GraphQLRequestError } from './client';
 export type {
   AppendMessageInput,
   ConversationClient,

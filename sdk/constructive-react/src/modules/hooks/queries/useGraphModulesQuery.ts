@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { graphModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useGraphModulesQuery(
     selection: ListSelectionConfig<GraphModuleSelect, GraphModuleFilter, GraphModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<GraphModuleSelect, GraphModuleFilter, GraphModuleOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useGraphModulesQuery(
   void _selection;
   return useQuery({
     queryKey: graphModuleKeys.list(args),
-    queryFn: () => getClient().graphModule.findMany(args).unwrap(),
+    queryFn: () => client.graphModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

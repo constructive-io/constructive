@@ -186,7 +186,7 @@ function createMockConstructiveContext(overrides: any = {}) {
     withPgClient: jest.fn(async (fn: any) => {
       const mockClient = {
         query: jest.fn(async (sql: string, _params?: any[]) => {
-          overrides.onQuery?.(sql);
+          overrides.onQuery?.(sql, _params);
           // Which scope's memberships table holds the entity
           if (sql.includes('AS idx')) {
             return queryResults.entityScope ?? { rows: [{ idx: 0 }] };
@@ -290,6 +290,30 @@ describe('agentic-server router', () => {
   });
 
   describe('POST /v1/threads/:thread_id/messages', () => {
+    it.each([
+      [false, false, 200, []],
+      [true, false, 200, [['working', null], ['idle', 'finished']]],
+      [true, true, 502, [['working', null], ['failed', 'error']]],
+    ])('tracks status support=%s and provider failure=%s', async (hasThreadStatus, failure, status, expected) => {
+      const transitions: unknown[] = [];
+      const ctx = createMockConstructiveContext({
+        modules: { agentChat: { scopes: AGENT_CHAT.scopes.map(scope => ({ ...scope, hasThreadStatus })) } },
+        onQuery: (sql: string, params: unknown[]) => {
+          if (sql.includes('SET status =')) transitions.push(params.slice(0, 2));
+        }
+      });
+      mockStreamFailure.message = failure ? 'fetch failed' : null;
+      try {
+        const res = await makeRequest(createTestApp(ctx))
+          .post('/v1/threads/thread-001/messages')
+          .send({ messages: [{ role: 'user', content: 'Hello' }], stream: false });
+        expect(res.status).toBe(status);
+        expect(transitions).toEqual(expected);
+      } finally {
+        mockStreamFailure.message = null;
+      }
+    });
+
     it('returns 401 when userId is null', async () => {
       const ctx = createMockConstructiveContext({ userId: null });
       const app = createTestApp(ctx);
@@ -883,6 +907,305 @@ describe('agentic-server router', () => {
       expect(res.body).toHaveProperty('id');
       // Verify entity_id was passed through (check withPgClient mock call)
       expect(ctx.withPgClient).toHaveBeenCalled();
+    });
+
+    it('binds useBilling to the route entity_id on org-scoped message sends and userId on personal sends', async () => {
+      const orgCtx = createMockConstructiveContext();
+      const orgApp = createTestApp(orgCtx);
+      await makeRequest(orgApp)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-001/messages`)
+        .send({ messages: [{ role: 'user', content: 'Hello org' }], stream: false });
+      expect(orgCtx.useBilling).toHaveBeenCalledWith(ENTITY_ID);
+
+      const personalCtx = createMockConstructiveContext();
+      const personalApp = createTestApp(personalCtx);
+      await makeRequest(personalApp)
+        .post('/v1/threads/thread-001/messages')
+        .send({ messages: [{ role: 'user', content: 'Hello personal' }], stream: false });
+      expect(personalCtx.useBilling).toHaveBeenCalledWith(USER_ID);
+    });
+  });
+
+  describe('POST /v1/orgs/:entity_id/embed', () => {
+    it('binds useBilling and logInference to the route entity_id on org-scoped embeds and userId on personal embeds', async () => {
+      const orgBilling = {
+        checkQuota: jest.fn(async () => true),
+        recordUsage: jest.fn(async () => {}),
+        logInference: jest.fn(async () => {})
+      };
+      const orgCtx = createMockConstructiveContext({ billingClient: orgBilling });
+      const orgApp = createTestApp(orgCtx);
+      const orgRes = await makeRequest(orgApp)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'semantic search query' });
+
+      expect(orgRes.status).toBe(200);
+      expect(orgCtx.useBilling).toHaveBeenCalledWith(ENTITY_ID);
+      expect(orgBilling.logInference).toHaveBeenCalledWith(
+        expect.objectContaining({ entityId: ENTITY_ID, actorId: USER_ID, service: 'embedding' })
+      );
+
+      const personalBilling = {
+        checkQuota: jest.fn(async () => true),
+        recordUsage: jest.fn(async () => {}),
+        logInference: jest.fn(async () => {})
+      };
+      const personalCtx = createMockConstructiveContext({ billingClient: personalBilling });
+      const personalApp = createTestApp(personalCtx);
+      const personalRes = await makeRequest(personalApp)
+        .post('/v1/embed')
+        .send({ input: 'personal search query' });
+
+      expect(personalRes.status).toBe(200);
+      expect(personalCtx.useBilling).toHaveBeenCalledWith(USER_ID);
+      expect(personalBilling.logInference).toHaveBeenCalledWith(
+        expect.objectContaining({ entityId: USER_ID, actorId: USER_ID, service: 'embedding' })
+      );
+    });
+
+    it('rejects invalid entity UUIDs with 404 before invoking embeddings', async () => {
+      const ctx = createMockConstructiveContext();
+      const app = createTestApp(ctx);
+      const res = await makeRequest(app)
+        .post('/v1/orgs/not-a-uuid/embed')
+        .send({ input: 'hello' });
+
+      expect(res.status).toBe(404);
+      expect(ctx.useBilling).not.toHaveBeenCalled();
+    });
+
+    it('returns 429 with entity_id when org embedding quota is exceeded', async () => {
+      const billingClient = {
+        checkQuota: jest.fn(async () => false),
+        recordUsage: jest.fn(async () => {}),
+        logInference: jest.fn(async () => {})
+      };
+      const ctx = createMockConstructiveContext({ billingClient });
+      const app = createTestApp(ctx);
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'hello' });
+
+      expect(res.status).toBe(429);
+      expect(res.body).toEqual(expect.objectContaining({ entity_id: ENTITY_ID }));
+    });
+  });
+
+  describe('AGENTIC_SERVER_URL metered gateway routing', () => {
+    const DATABASE_ID = '00000000-0000-4000-8000-00000000db01';
+    let server: http.Server;
+    let gatewayUrl: string;
+    let capturedRequests: Array<{ path: string; headers: http.IncomingHttpHeaders; body: any }>;
+    let nextStatus = 200;
+    const prevGatewayUrl = process.env.AGENTIC_SERVER_URL;
+
+    beforeAll(async () => {
+      capturedRequests = [];
+      server = http.createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          capturedRequests.push({ path: req.url ?? '', headers: req.headers, body });
+
+          if (nextStatus !== 200) {
+            res.writeHead(nextStatus, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: { message: 'upstream failed' } }));
+            return;
+          }
+
+          if (req.url === '/v1/chat/completions') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              choices: [{ message: { role: 'assistant', content: 'Answer from metered gateway' } }],
+              usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 }
+            }));
+            return;
+          }
+
+          if (req.url === '/v1/embeddings') {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              data: [{ embedding: [0.25, 0.5, 0.75], index: 0 }],
+              usage: { prompt_tokens: 4, total_tokens: 4 }
+            }));
+            return;
+          }
+
+          res.writeHead(404);
+          res.end();
+        });
+      });
+
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+      const addr = server.address();
+      if (!addr || typeof addr === 'string') throw new Error('failed to bind mock gateway');
+      gatewayUrl = `http://127.0.0.1:${addr.port}`;
+      process.env.AGENTIC_SERVER_URL = gatewayUrl;
+    });
+
+    let restoreEnv: (() => void) | undefined;
+
+    beforeEach(() => {
+      capturedRequests = [];
+      nextStatus = 200;
+    });
+
+    afterEach(() => {
+      restoreEnv?.();
+      restoreEnv = undefined;
+    });
+
+    afterAll(async () => {
+      if (prevGatewayUrl === undefined) {
+        delete process.env.AGENTIC_SERVER_URL;
+      } else {
+        process.env.AGENTIC_SERVER_URL = prevGatewayUrl;
+      }
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+
+    it('routes chat messages through AGENTIC_SERVER_URL with the deployment provider and the database model', async () => {
+      // The provider is the deployment's; the model is the database's.
+      const prevProvider = process.env.CHAT_PROVIDER;
+      process.env.CHAT_PROVIDER = 'openai';
+      restoreEnv = () => {
+        if (prevProvider === undefined) delete process.env.CHAT_PROVIDER;
+        else process.env.CHAT_PROVIDER = prevProvider;
+      };
+      const ctx = createMockConstructiveContext({
+        llmConfig: {
+          chatModel: 'gpt-4o-mini',
+          embeddingModel: 'text-embedding-3-small'
+        }
+      });
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-1/messages`)
+        .send({ messages: [{ role: 'user', content: 'Summarize my CRM contacts' }], stream: true });
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('Answer from metered gateway');
+      expect(res.text).toContain('data: [DONE]');
+
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].path).toBe('/v1/chat/completions');
+      expect(capturedRequests[0].headers['x-database-id']).toBe(DATABASE_ID);
+      expect(capturedRequests[0].headers['x-entity-id']).toBe(ENTITY_ID);
+      expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
+      expect(capturedRequests[0].headers['x-llm-provider']).toBe('openai');
+      expect(capturedRequests[0].headers['x-opencode-session']).toBe('thread-1');
+      expect(capturedRequests[0].body.model).toBe('gpt-4o-mini');
+    });
+
+    it('falls back to the runtime model when the database configures none', async () => {
+      const prevModel = process.env.CHAT_MODEL;
+      process.env.CHAT_MODEL = 'runtime-default-model';
+      restoreEnv = () => {
+        if (prevModel === undefined) delete process.env.CHAT_MODEL;
+        else process.env.CHAT_MODEL = prevModel;
+      };
+      const ctx = createMockConstructiveContext({ llmConfig: { chatModel: null, embeddingModel: null } });
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-1/messages`)
+        .send({ messages: [{ role: 'user', content: 'Hello' }] });
+
+      expect(res.status).toBe(200);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].body.model).toBe('runtime-default-model');
+    });
+
+    it('embeds with the database model, not the runtime one', async () => {
+      const ctx = createMockConstructiveContext({
+        llmConfig: { chatModel: null, embeddingModel: 'tenant-embedding-model' }
+      });
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'enterprise customers' });
+
+      expect(res.status).toBe(200);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].body.model).toBe('tenant-embedding-model');
+    });
+
+    it('forwards an explicit x-opencode-session header and isolates sessions per thread', async () => {
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const first = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-alpha/messages`)
+        .set('x-opencode-session', 'opencode-conv-42')
+        .send({ messages: [{ role: 'user', content: 'First turn' }], stream: false });
+
+      expect(first.status).toBe(200);
+
+      const second = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-beta/messages`)
+        .set('x-opencode-session', '   ')
+        .send({ messages: [{ role: 'user', content: 'Second thread' }], stream: false });
+
+      expect(second.status).toBe(200);
+
+      expect(capturedRequests).toHaveLength(2);
+      expect(capturedRequests[0].headers['x-opencode-session']).toBe('opencode-conv-42');
+      expect(capturedRequests[1].headers['x-opencode-session']).toBe('thread-beta');
+    });
+
+    it('routes embeddings through AGENTIC_SERVER_URL with identity headers', async () => {
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .send({ input: 'enterprise customers' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data[0].embedding).toEqual([0.25, 0.5, 0.75]);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].path).toBe('/v1/embeddings');
+      expect(capturedRequests[0].headers['x-database-id']).toBe(DATABASE_ID);
+      expect(capturedRequests[0].headers['x-entity-id']).toBe(ENTITY_ID);
+      expect(capturedRequests[0].headers['x-actor-id']).toBe(USER_ID);
+      expect(capturedRequests[0].headers['x-opencode-session']).toBeUndefined();
+    });
+
+    it('forwards x-opencode-session on embeddings when provided', async () => {
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/embed`)
+        .set('x-opencode-session', 'embed-session-1')
+        .send({ input: 'enterprise customers' });
+
+      expect(res.status).toBe(200);
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].headers['x-opencode-session']).toBe('embed-session-1');
+    });
+
+    it('returns 502 on batch when the gateway fails', async () => {
+      nextStatus = 502;
+      const ctx = createMockConstructiveContext();
+      (ctx as any).databaseId = DATABASE_ID;
+      const app = createTestApp(ctx);
+
+      const res = await makeRequest(app)
+        .post(`/v1/orgs/${ENTITY_ID}/threads/thread-1/messages`)
+        .send({ messages: [{ role: 'user', content: 'Hello' }], stream: false });
+
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual({ error: 'Model provider failed' });
     });
   });
 });

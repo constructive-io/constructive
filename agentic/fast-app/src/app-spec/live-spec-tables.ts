@@ -62,7 +62,13 @@ function walk(table: LiveTable, ctx: ShapeContext) {
       else
         entries.push({
           column: c,
-          key: { field: c.name, to, onDelete: c.key.onDelete, ...(label && { label }) },
+          key: {
+            field: c.name,
+            to,
+            onDelete: c.key.onDelete,
+            ...(!c.required && c.key.onDelete !== 'set_null' && { required: false }),
+            ...(label && { label }),
+          },
         });
     } else {
       const described = specFieldOf(table.name, c, ctx.intent?.fields[c.id]);
@@ -91,18 +97,15 @@ function linkOf(
   return table.name === linkTableName({ between }) ? { between } : null;
 }
 
-// A key is listed in fields when keyIsRequired would read it wrong otherwise
-// (optional, and not set to null), or when the entity has nothing else to list.
+// Optional keys carry `required: false` on belongsTo; only fall back to listing
+// keys in fields when the entity has no other columns to list.
 function entityFields(entries: Entry[], keys: Entry[]): SpecField[] {
   const keyField = (e: Entry, required: boolean): SpecField => ({
     name: e.key.field,
     type: 'uuid',
     ...(required && { required: true }),
   });
-  const listed = (e: Entry) => !e.column.required && e.key.onDelete !== 'set_null';
-  const fields = entries
-    .filter((e) => e.field || listed(e))
-    .map((e) => e.field ?? keyField(e, false));
+  const fields = entries.flatMap((e) => (e.field ? [e.field] : []));
   if (fields.length) return fields;
   return keys.map((e) => keyField(e, e.column.required && e.key.onDelete !== 'set_null'));
 }

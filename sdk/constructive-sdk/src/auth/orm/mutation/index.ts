@@ -8,11 +8,15 @@ import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
   ApproveDeviceInput,
+  BeginMfaResetSessionInput,
+  CancelMfaResetInput,
   CancelSignUpHandoffInput,
   CheckPasswordInput,
   CompleteMfaChallengeInput,
+  CompleteMfaResetTotpInput,
   ConfirmDeleteAccountInput,
   ConfirmTotpSetupInput,
+  ConfirmTotpSetupWithBackupCodesInput,
   CreateApiKeyInput,
   CreateChildPrincipalInput,
   CreateOrgApiKeyInput,
@@ -27,21 +31,28 @@ import type {
   DisableTotpInput,
   DisconnectAccountInput,
   EnableEmailMfaInput,
+  EnableEmailMfaWithBackupCodesInput,
   EnableSmsMfaInput,
+  EnableSmsMfaWithBackupCodesInput,
   EnableTotpInput,
   EnsureAuthCsrfInput,
   ExchangeNativeHandoffInput,
   ExtendTokenExpiresInput,
+  ForgetTrustedDeviceInput,
   ForgotPasswordInput,
   GenerateBackupCodesInput,
   LinkIdentityInput,
   MintAccessTokenInput,
+  MintTenantOwnerHandoffInput,
   ProvisionBucketInput,
   RefreshAccessTokenInput,
   RequestCrossOriginTokenInput,
   RequestDeviceApprovalInput,
   RequestMagicLinkInput,
+  RequestMfaResetInput,
+  RequestSelfServiceMfaResetInput,
   ResetPasswordInput,
+  ReviewMfaRecoveryRequestInput,
   RevokeApiKeyInput,
   RevokeOrgApiKeyInput,
   RevokeSessionInput,
@@ -52,8 +63,10 @@ import type {
   SendStepUpCodeInput,
   SendVerificationEmailInput,
   SetPasswordInput,
+  SetPrimaryAuthMethodInput,
   SetPrincipalEntitiesInput,
   SetPrincipalScopeInput,
+  SetSignInMethodLockInput,
   SignInInput,
   SignInCrossOriginInput,
   SignInMagicLinkInput,
@@ -62,19 +75,27 @@ import type {
   SignUpInput,
   SignUpMagicLinkInput,
   SignUpSmsInput,
+  StartMfaResetTotpInput,
+  SubmitMfaRecoveryRequestInput,
+  TrustDeviceInput,
   UpdatePrincipalInput,
   VerifyEmailInput,
   VerifyEmailHandoffInput,
   VerifyPasswordInput,
   VerifyPhoneInput,
   VerifyStepUpCodeInput,
+  VerifyStepUpProofInput,
   VerifyTotpInput,
   ApproveDevicePayload,
+  BeginMfaResetSessionPayload,
+  CancelMfaResetPayload,
   CancelSignUpHandoffPayload,
   CheckPasswordPayload,
   CompleteMfaChallengePayload,
+  CompleteMfaResetTotpPayload,
   ConfirmDeleteAccountPayload,
   ConfirmTotpSetupPayload,
+  ConfirmTotpSetupWithBackupCodesPayload,
   CreateApiKeyPayload,
   CreateChildPrincipalPayload,
   CreateOrgApiKeyPayload,
@@ -89,21 +110,28 @@ import type {
   DisableTotpPayload,
   DisconnectAccountPayload,
   EnableEmailMfaPayload,
+  EnableEmailMfaWithBackupCodesPayload,
   EnableSmsMfaPayload,
+  EnableSmsMfaWithBackupCodesPayload,
   EnableTotpPayload,
   EnsureAuthCsrfPayload,
   ExchangeNativeHandoffPayload,
   ExtendTokenExpiresPayload,
+  ForgetTrustedDevicePayload,
   ForgotPasswordPayload,
   GenerateBackupCodesPayload,
   LinkIdentityPayload,
   MintAccessTokenPayload,
+  MintTenantOwnerHandoffPayload,
   ProvisionBucketPayload,
   RefreshAccessTokenPayload,
   RequestCrossOriginTokenPayload,
   RequestDeviceApprovalPayload,
   RequestMagicLinkPayload,
+  RequestMfaResetPayload,
+  RequestSelfServiceMfaResetPayload,
   ResetPasswordPayload,
+  ReviewMfaRecoveryRequestPayload,
   RevokeApiKeyPayload,
   RevokeOrgApiKeyPayload,
   RevokeSessionPayload,
@@ -114,8 +142,10 @@ import type {
   SendStepUpCodePayload,
   SendVerificationEmailPayload,
   SetPasswordPayload,
+  SetPrimaryAuthMethodPayload,
   SetPrincipalEntitiesPayload,
   SetPrincipalScopePayload,
+  SetSignInMethodLockPayload,
   SignInPayload,
   SignInCrossOriginPayload,
   SignInMagicLinkPayload,
@@ -124,19 +154,27 @@ import type {
   SignUpPayload,
   SignUpMagicLinkPayload,
   SignUpSmsPayload,
+  StartMfaResetTotpPayload,
+  SubmitMfaRecoveryRequestPayload,
+  TrustDevicePayload,
   UpdatePrincipalPayload,
   VerifyEmailPayload,
   VerifyEmailHandoffPayload,
   VerifyPasswordPayload,
   VerifyPhonePayload,
   VerifyStepUpCodePayload,
+  VerifyStepUpProofPayload,
   VerifyTotpPayload,
   ApproveDevicePayloadSelect,
+  BeginMfaResetSessionPayloadSelect,
+  CancelMfaResetPayloadSelect,
   CancelSignUpHandoffPayloadSelect,
   CheckPasswordPayloadSelect,
   CompleteMfaChallengePayloadSelect,
+  CompleteMfaResetTotpPayloadSelect,
   ConfirmDeleteAccountPayloadSelect,
   ConfirmTotpSetupPayloadSelect,
+  ConfirmTotpSetupWithBackupCodesPayloadSelect,
   CreateApiKeyPayloadSelect,
   CreateChildPrincipalPayloadSelect,
   CreateOrgApiKeyPayloadSelect,
@@ -151,21 +189,28 @@ import type {
   DisableTotpPayloadSelect,
   DisconnectAccountPayloadSelect,
   EnableEmailMfaPayloadSelect,
+  EnableEmailMfaWithBackupCodesPayloadSelect,
   EnableSmsMfaPayloadSelect,
+  EnableSmsMfaWithBackupCodesPayloadSelect,
   EnableTotpPayloadSelect,
   EnsureAuthCsrfPayloadSelect,
   ExchangeNativeHandoffPayloadSelect,
   ExtendTokenExpiresPayloadSelect,
+  ForgetTrustedDevicePayloadSelect,
   ForgotPasswordPayloadSelect,
   GenerateBackupCodesPayloadSelect,
   LinkIdentityPayloadSelect,
   MintAccessTokenPayloadSelect,
+  MintTenantOwnerHandoffPayloadSelect,
   ProvisionBucketPayloadSelect,
   RefreshAccessTokenPayloadSelect,
   RequestCrossOriginTokenPayloadSelect,
   RequestDeviceApprovalPayloadSelect,
   RequestMagicLinkPayloadSelect,
+  RequestMfaResetPayloadSelect,
+  RequestSelfServiceMfaResetPayloadSelect,
   ResetPasswordPayloadSelect,
+  ReviewMfaRecoveryRequestPayloadSelect,
   RevokeApiKeyPayloadSelect,
   RevokeOrgApiKeyPayloadSelect,
   RevokeSessionPayloadSelect,
@@ -176,8 +221,10 @@ import type {
   SendStepUpCodePayloadSelect,
   SendVerificationEmailPayloadSelect,
   SetPasswordPayloadSelect,
+  SetPrimaryAuthMethodPayloadSelect,
   SetPrincipalEntitiesPayloadSelect,
   SetPrincipalScopePayloadSelect,
+  SetSignInMethodLockPayloadSelect,
   SignInPayloadSelect,
   SignInCrossOriginPayloadSelect,
   SignInMagicLinkPayloadSelect,
@@ -186,17 +233,27 @@ import type {
   SignUpPayloadSelect,
   SignUpMagicLinkPayloadSelect,
   SignUpSmsPayloadSelect,
+  StartMfaResetTotpPayloadSelect,
+  SubmitMfaRecoveryRequestPayloadSelect,
+  TrustDevicePayloadSelect,
   UpdatePrincipalPayloadSelect,
   VerifyEmailPayloadSelect,
   VerifyEmailHandoffPayloadSelect,
   VerifyPasswordPayloadSelect,
   VerifyPhonePayloadSelect,
   VerifyStepUpCodePayloadSelect,
+  VerifyStepUpProofPayloadSelect,
   VerifyTotpPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface ApproveDeviceVariables {
   input: ApproveDeviceInput;
+}
+export interface BeginMfaResetSessionVariables {
+  input: BeginMfaResetSessionInput;
+}
+export interface CancelMfaResetVariables {
+  input: CancelMfaResetInput;
 }
 export interface CancelSignUpHandoffVariables {
   input: CancelSignUpHandoffInput;
@@ -207,11 +264,17 @@ export interface CheckPasswordVariables {
 export interface CompleteMfaChallengeVariables {
   input: CompleteMfaChallengeInput;
 }
+export interface CompleteMfaResetTotpVariables {
+  input: CompleteMfaResetTotpInput;
+}
 export interface ConfirmDeleteAccountVariables {
   input: ConfirmDeleteAccountInput;
 }
 export interface ConfirmTotpSetupVariables {
   input: ConfirmTotpSetupInput;
+}
+export interface ConfirmTotpSetupWithBackupCodesVariables {
+  input: ConfirmTotpSetupWithBackupCodesInput;
 }
 /**
  * Variables for createApiKey
@@ -259,8 +322,14 @@ export interface DisconnectAccountVariables {
 export interface EnableEmailMfaVariables {
   input: EnableEmailMfaInput;
 }
+export interface EnableEmailMfaWithBackupCodesVariables {
+  input: EnableEmailMfaWithBackupCodesInput;
+}
 export interface EnableSmsMfaVariables {
   input: EnableSmsMfaInput;
+}
+export interface EnableSmsMfaWithBackupCodesVariables {
+  input: EnableSmsMfaWithBackupCodesInput;
 }
 export interface EnableTotpVariables {
   input: EnableTotpInput;
@@ -274,6 +343,9 @@ export interface ExchangeNativeHandoffVariables {
 export interface ExtendTokenExpiresVariables {
   input: ExtendTokenExpiresInput;
 }
+export interface ForgetTrustedDeviceVariables {
+  input: ForgetTrustedDeviceInput;
+}
 export interface ForgotPasswordVariables {
   input: ForgotPasswordInput;
 }
@@ -285,6 +357,14 @@ export interface LinkIdentityVariables {
 }
 export interface MintAccessTokenVariables {
   input: MintAccessTokenInput;
+}
+/**
+ * Variables for mintTenantOwnerHandoff
+ * Sign the owner of `databaseId` into that database's tenant without a
+password, using the platform sign-in this session already proved.
+ */
+export interface MintTenantOwnerHandoffVariables {
+  input: MintTenantOwnerHandoffInput;
 }
 /**
  * Variables for provisionBucket
@@ -310,8 +390,17 @@ export interface RequestDeviceApprovalVariables {
 export interface RequestMagicLinkVariables {
   input: RequestMagicLinkInput;
 }
+export interface RequestMfaResetVariables {
+  input: RequestMfaResetInput;
+}
+export interface RequestSelfServiceMfaResetVariables {
+  input: RequestSelfServiceMfaResetInput;
+}
 export interface ResetPasswordVariables {
   input: ResetPasswordInput;
+}
+export interface ReviewMfaRecoveryRequestVariables {
+  input: ReviewMfaRecoveryRequestInput;
 }
 export interface RevokeApiKeyVariables {
   input: RevokeApiKeyInput;
@@ -343,11 +432,17 @@ export interface SendVerificationEmailVariables {
 export interface SetPasswordVariables {
   input: SetPasswordInput;
 }
+export interface SetPrimaryAuthMethodVariables {
+  input: SetPrimaryAuthMethodInput;
+}
 export interface SetPrincipalEntitiesVariables {
   input: SetPrincipalEntitiesInput;
 }
 export interface SetPrincipalScopeVariables {
   input: SetPrincipalScopeInput;
+}
+export interface SetSignInMethodLockVariables {
+  input: SetSignInMethodLockInput;
 }
 export interface SignInVariables {
   input: SignInInput;
@@ -373,6 +468,15 @@ export interface SignUpMagicLinkVariables {
 export interface SignUpSmsVariables {
   input: SignUpSmsInput;
 }
+export interface StartMfaResetTotpVariables {
+  input: StartMfaResetTotpInput;
+}
+export interface SubmitMfaRecoveryRequestVariables {
+  input: SubmitMfaRecoveryRequestInput;
+}
+export interface TrustDeviceVariables {
+  input: TrustDeviceInput;
+}
 export interface UpdatePrincipalVariables {
   input: UpdatePrincipalInput;
 }
@@ -390,6 +494,14 @@ export interface VerifyPhoneVariables {
 }
 export interface VerifyStepUpCodeVariables {
   input: VerifyStepUpCodeInput;
+}
+/**
+ * Variables for verifyStepUpProof
+ * Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried.
+ */
+export interface VerifyStepUpProofVariables {
+  input: VerifyStepUpProofInput;
 }
 export interface VerifyTotpVariables {
   input: VerifyTotpInput;
@@ -423,6 +535,64 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'ApproveDevicePayload'
+        ),
+      }),
+    beginMfaResetSession: <S extends BeginMfaResetSessionPayloadSelect>(
+      args: BeginMfaResetSessionVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, BeginMfaResetSessionPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        beginMfaResetSession: InferSelectResult<BeginMfaResetSessionPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'BeginMfaResetSession',
+        fieldName: 'beginMfaResetSession',
+        ...buildCustomDocument(
+          'mutation',
+          'BeginMfaResetSession',
+          'beginMfaResetSession',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'BeginMfaResetSessionInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'BeginMfaResetSessionPayload'
+        ),
+      }),
+    cancelMfaReset: <S extends CancelMfaResetPayloadSelect>(
+      args: CancelMfaResetVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, CancelMfaResetPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        cancelMfaReset: InferSelectResult<CancelMfaResetPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'CancelMfaReset',
+        fieldName: 'cancelMfaReset',
+        ...buildCustomDocument(
+          'mutation',
+          'CancelMfaReset',
+          'cancelMfaReset',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'CancelMfaResetInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'CancelMfaResetPayload'
         ),
       }),
     cancelSignUpHandoff: <S extends CancelSignUpHandoffPayloadSelect>(
@@ -512,6 +682,35 @@ export function createMutationOperations(client: OrmClient) {
           'CompleteMfaChallengePayload'
         ),
       }),
+    completeMfaResetTotp: <S extends CompleteMfaResetTotpPayloadSelect>(
+      args: CompleteMfaResetTotpVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, CompleteMfaResetTotpPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        completeMfaResetTotp: InferSelectResult<CompleteMfaResetTotpPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'CompleteMfaResetTotp',
+        fieldName: 'completeMfaResetTotp',
+        ...buildCustomDocument(
+          'mutation',
+          'CompleteMfaResetTotp',
+          'completeMfaResetTotp',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'CompleteMfaResetTotpInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'CompleteMfaResetTotpPayload'
+        ),
+      }),
     confirmDeleteAccount: <S extends ConfirmDeleteAccountPayloadSelect>(
       args: ConfirmDeleteAccountVariables,
       options: {
@@ -568,6 +767,38 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'ConfirmTotpSetupPayload'
+        ),
+      }),
+    confirmTotpSetupWithBackupCodes: <S extends ConfirmTotpSetupWithBackupCodesPayloadSelect>(
+      args: ConfirmTotpSetupWithBackupCodesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, ConfirmTotpSetupWithBackupCodesPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        confirmTotpSetupWithBackupCodes: InferSelectResult<
+          ConfirmTotpSetupWithBackupCodesPayload,
+          S
+        > | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'ConfirmTotpSetupWithBackupCodes',
+        fieldName: 'confirmTotpSetupWithBackupCodes',
+        ...buildCustomDocument(
+          'mutation',
+          'ConfirmTotpSetupWithBackupCodes',
+          'confirmTotpSetupWithBackupCodes',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'ConfirmTotpSetupWithBackupCodesInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'ConfirmTotpSetupWithBackupCodesPayload'
         ),
       }),
     createApiKey: <S extends CreateApiKeyPayloadSelect>(
@@ -976,6 +1207,38 @@ export function createMutationOperations(client: OrmClient) {
           'EnableEmailMfaPayload'
         ),
       }),
+    enableEmailMfaWithBackupCodes: <S extends EnableEmailMfaWithBackupCodesPayloadSelect>(
+      args: EnableEmailMfaWithBackupCodesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, EnableEmailMfaWithBackupCodesPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        enableEmailMfaWithBackupCodes: InferSelectResult<
+          EnableEmailMfaWithBackupCodesPayload,
+          S
+        > | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'EnableEmailMfaWithBackupCodes',
+        fieldName: 'enableEmailMfaWithBackupCodes',
+        ...buildCustomDocument(
+          'mutation',
+          'EnableEmailMfaWithBackupCodes',
+          'enableEmailMfaWithBackupCodes',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'EnableEmailMfaWithBackupCodesInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'EnableEmailMfaWithBackupCodesPayload'
+        ),
+      }),
     enableSmsMfa: <S extends EnableSmsMfaPayloadSelect>(
       args: EnableSmsMfaVariables,
       options: {
@@ -1003,6 +1266,38 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'EnableSmsMfaPayload'
+        ),
+      }),
+    enableSmsMfaWithBackupCodes: <S extends EnableSmsMfaWithBackupCodesPayloadSelect>(
+      args: EnableSmsMfaWithBackupCodesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, EnableSmsMfaWithBackupCodesPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        enableSmsMfaWithBackupCodes: InferSelectResult<
+          EnableSmsMfaWithBackupCodesPayload,
+          S
+        > | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'EnableSmsMfaWithBackupCodes',
+        fieldName: 'enableSmsMfaWithBackupCodes',
+        ...buildCustomDocument(
+          'mutation',
+          'EnableSmsMfaWithBackupCodes',
+          'enableSmsMfaWithBackupCodes',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'EnableSmsMfaWithBackupCodesInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'EnableSmsMfaWithBackupCodesPayload'
         ),
       }),
     enableTotp: <S extends EnableTotpPayloadSelect>(
@@ -1121,6 +1416,35 @@ export function createMutationOperations(client: OrmClient) {
           'ExtendTokenExpiresPayload'
         ),
       }),
+    forgetTrustedDevice: <S extends ForgetTrustedDevicePayloadSelect>(
+      args: ForgetTrustedDeviceVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, ForgetTrustedDevicePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        forgetTrustedDevice: InferSelectResult<ForgetTrustedDevicePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'ForgetTrustedDevice',
+        fieldName: 'forgetTrustedDevice',
+        ...buildCustomDocument(
+          'mutation',
+          'ForgetTrustedDevice',
+          'forgetTrustedDevice',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'ForgetTrustedDeviceInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'ForgetTrustedDevicePayload'
+        ),
+      }),
     forgotPassword: <S extends ForgotPasswordPayloadSelect>(
       args: ForgotPasswordVariables,
       options: {
@@ -1235,6 +1559,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'MintAccessTokenPayload'
+        ),
+      }),
+    mintTenantOwnerHandoff: <S extends MintTenantOwnerHandoffPayloadSelect>(
+      args: MintTenantOwnerHandoffVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, MintTenantOwnerHandoffPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        mintTenantOwnerHandoff: InferSelectResult<MintTenantOwnerHandoffPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'MintTenantOwnerHandoff',
+        fieldName: 'mintTenantOwnerHandoff',
+        ...buildCustomDocument(
+          'mutation',
+          'MintTenantOwnerHandoff',
+          'mintTenantOwnerHandoff',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'MintTenantOwnerHandoffInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'MintTenantOwnerHandoffPayload'
         ),
       }),
     provisionBucket: <S extends ProvisionBucketPayloadSelect>(
@@ -1382,6 +1735,64 @@ export function createMutationOperations(client: OrmClient) {
           'RequestMagicLinkPayload'
         ),
       }),
+    requestMfaReset: <S extends RequestMfaResetPayloadSelect>(
+      args: RequestMfaResetVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, RequestMfaResetPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        requestMfaReset: InferSelectResult<RequestMfaResetPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'RequestMfaReset',
+        fieldName: 'requestMfaReset',
+        ...buildCustomDocument(
+          'mutation',
+          'RequestMfaReset',
+          'requestMfaReset',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'RequestMfaResetInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'RequestMfaResetPayload'
+        ),
+      }),
+    requestSelfServiceMfaReset: <S extends RequestSelfServiceMfaResetPayloadSelect>(
+      args: RequestSelfServiceMfaResetVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, RequestSelfServiceMfaResetPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        requestSelfServiceMfaReset: InferSelectResult<RequestSelfServiceMfaResetPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'RequestSelfServiceMfaReset',
+        fieldName: 'requestSelfServiceMfaReset',
+        ...buildCustomDocument(
+          'mutation',
+          'RequestSelfServiceMfaReset',
+          'requestSelfServiceMfaReset',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'RequestSelfServiceMfaResetInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'RequestSelfServiceMfaResetPayload'
+        ),
+      }),
     resetPassword: <S extends ResetPasswordPayloadSelect>(
       args: ResetPasswordVariables,
       options: {
@@ -1409,6 +1820,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'ResetPasswordPayload'
+        ),
+      }),
+    reviewMfaRecoveryRequest: <S extends ReviewMfaRecoveryRequestPayloadSelect>(
+      args: ReviewMfaRecoveryRequestVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, ReviewMfaRecoveryRequestPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        reviewMfaRecoveryRequest: InferSelectResult<ReviewMfaRecoveryRequestPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'ReviewMfaRecoveryRequest',
+        fieldName: 'reviewMfaRecoveryRequest',
+        ...buildCustomDocument(
+          'mutation',
+          'ReviewMfaRecoveryRequest',
+          'reviewMfaRecoveryRequest',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'ReviewMfaRecoveryRequestInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'ReviewMfaRecoveryRequestPayload'
         ),
       }),
     revokeApiKey: <S extends RevokeApiKeyPayloadSelect>(
@@ -1701,6 +2141,35 @@ export function createMutationOperations(client: OrmClient) {
           'SetPasswordPayload'
         ),
       }),
+    setPrimaryAuthMethod: <S extends SetPrimaryAuthMethodPayloadSelect>(
+      args: SetPrimaryAuthMethodVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SetPrimaryAuthMethodPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        setPrimaryAuthMethod: InferSelectResult<SetPrimaryAuthMethodPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SetPrimaryAuthMethod',
+        fieldName: 'setPrimaryAuthMethod',
+        ...buildCustomDocument(
+          'mutation',
+          'SetPrimaryAuthMethod',
+          'setPrimaryAuthMethod',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SetPrimaryAuthMethodInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SetPrimaryAuthMethodPayload'
+        ),
+      }),
     setPrincipalEntities: <S extends SetPrincipalEntitiesPayloadSelect>(
       args: SetPrincipalEntitiesVariables,
       options: {
@@ -1757,6 +2226,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'SetPrincipalScopePayload'
+        ),
+      }),
+    setSignInMethodLock: <S extends SetSignInMethodLockPayloadSelect>(
+      args: SetSignInMethodLockVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SetSignInMethodLockPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        setSignInMethodLock: InferSelectResult<SetSignInMethodLockPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SetSignInMethodLock',
+        fieldName: 'setSignInMethodLock',
+        ...buildCustomDocument(
+          'mutation',
+          'SetSignInMethodLock',
+          'setSignInMethodLock',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SetSignInMethodLockInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SetSignInMethodLockPayload'
         ),
       }),
     signIn: <S extends SignInPayloadSelect>(
@@ -1991,6 +2489,93 @@ export function createMutationOperations(client: OrmClient) {
           'SignUpSmsPayload'
         ),
       }),
+    startMfaResetTotp: <S extends StartMfaResetTotpPayloadSelect>(
+      args: StartMfaResetTotpVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, StartMfaResetTotpPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        startMfaResetTotp: InferSelectResult<StartMfaResetTotpPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'StartMfaResetTotp',
+        fieldName: 'startMfaResetTotp',
+        ...buildCustomDocument(
+          'mutation',
+          'StartMfaResetTotp',
+          'startMfaResetTotp',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'StartMfaResetTotpInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'StartMfaResetTotpPayload'
+        ),
+      }),
+    submitMfaRecoveryRequest: <S extends SubmitMfaRecoveryRequestPayloadSelect>(
+      args: SubmitMfaRecoveryRequestVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SubmitMfaRecoveryRequestPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        submitMfaRecoveryRequest: InferSelectResult<SubmitMfaRecoveryRequestPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SubmitMfaRecoveryRequest',
+        fieldName: 'submitMfaRecoveryRequest',
+        ...buildCustomDocument(
+          'mutation',
+          'SubmitMfaRecoveryRequest',
+          'submitMfaRecoveryRequest',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SubmitMfaRecoveryRequestInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SubmitMfaRecoveryRequestPayload'
+        ),
+      }),
+    trustDevice: <S extends TrustDevicePayloadSelect>(
+      args: TrustDeviceVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, TrustDevicePayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        trustDevice: InferSelectResult<TrustDevicePayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'TrustDevice',
+        fieldName: 'trustDevice',
+        ...buildCustomDocument(
+          'mutation',
+          'TrustDevice',
+          'trustDevice',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'TrustDeviceInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'TrustDevicePayload'
+        ),
+      }),
     updatePrincipal: <S extends UpdatePrincipalPayloadSelect>(
       args: UpdatePrincipalVariables,
       options: {
@@ -2163,6 +2748,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'VerifyStepUpCodePayload'
+        ),
+      }),
+    verifyStepUpProof: <S extends VerifyStepUpProofPayloadSelect>(
+      args: VerifyStepUpProofVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, VerifyStepUpProofPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        verifyStepUpProof: InferSelectResult<VerifyStepUpProofPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'VerifyStepUpProof',
+        fieldName: 'verifyStepUpProof',
+        ...buildCustomDocument(
+          'mutation',
+          'VerifyStepUpProof',
+          'verifyStepUpProof',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'VerifyStepUpProofInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'VerifyStepUpProofPayload'
         ),
       }),
     verifyTotp: <S extends VerifyTotpPayloadSelect>(

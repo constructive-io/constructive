@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.34.0](https://github.com/constructive-io/constructive/compare/agentic-server@0.33.2...agentic-server@0.34.0) (2026-12-29)
+
+**Note:** Version bump only for package agentic-server
+
+## [0.33.2](https://github.com/constructive-io/constructive/compare/agentic-server@0.33.1...agentic-server@0.33.2) (2026-12-29)
+
+**Note:** Version bump only for package agentic-server
+
+## [0.33.1](https://github.com/constructive-io/constructive/compare/agentic-server@0.33.0...agentic-server@0.33.1) (2026-12-25)
+
+**Note:** Version bump only for package agentic-server
+
+# [0.33.0](https://github.com/constructive-io/constructive/compare/agentic-server@0.32.0...agentic-server@0.33.0) (2026-12-25)
+
+**Note:** Version bump only for package agentic-server
+
+# [0.32.0](https://github.com/constructive-io/constructive/compare/agentic-server@0.31.5...agentic-server@0.32.0) (2026-12-25)
+
+### Features
+
+- **agentic:** forward x-opencode-session header per conversation ([#2258](https://github.com/constructive-io/constructive/issues/2258)) ([96d47fc](https://github.com/constructive-io/constructive/commit/96d47fcf81f1e1e10e91f37c93acb258ccd1f3aa))
+
 ## [0.31.5](https://github.com/constructive-io/constructive/compare/agentic-server@0.31.4...agentic-server@0.31.5) (2026-12-04)
 
 **Note:** Version bump only for package agentic-server

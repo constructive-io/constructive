@@ -3,6 +3,88 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.35.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.35.0...@constructive-io/graphql-codegen@5.35.1) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+# [5.35.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.34.4...@constructive-io/graphql-codegen@5.35.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.34.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.34.3...@constructive-io/graphql-codegen@5.34.4) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.34.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.34.2...@constructive-io/graphql-codegen@5.34.3) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.34.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.34.1...@constructive-io/graphql-codegen@5.34.2) (2026-12-28)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.34.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.34.0...@constructive-io/graphql-codegen@5.34.1) (2026-12-27)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+# [5.34.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.33.1...@constructive-io/graphql-codegen@5.34.0) (2026-12-26)
+
+### Features
+
+- remove endpoint URL guessing, update agent skills, and add CI guardrail ([#2295](https://github.com/constructive-io/constructive/issues/2295)) ([a0835c0](https://github.com/constructive-io/constructive/commit/a0835c0cf5cb862db2bb116db25a56c29d3d72ae))
+
+## [5.33.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.33.0...@constructive-io/graphql-codegen@5.33.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+# [5.33.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.32.1...@constructive-io/graphql-codegen@5.33.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.32.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.32.0...@constructive-io/graphql-codegen@5.32.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+# [5.32.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.31.1...@constructive-io/graphql-codegen@5.32.0) (2026-12-25)
+
+### Bug Fixes
+
+- **codegen:** document custom operation hooks with their real variables and selection params ([#2264](https://github.com/constructive-io/constructive/issues/2264)) ([382a2b8](https://github.com/constructive-io/constructive/commit/382a2b8cc5cc0a10373ad90d0fda05058ab05af2))
+
+### Features
+
+- **graphql-codegen:** emit shared sync helpers in generated ORM SDK ([#2255](https://github.com/constructive-io/constructive/issues/2255)) ([7c67d4f](https://github.com/constructive-io/constructive/commit/7c67d4fd6087cbe6175ea266f1acb00b76a1297c))
+
+## [5.31.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.31.0...@constructive-io/graphql-codegen@5.31.1) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+# [5.31.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.7...@constructive-io/graphql-codegen@5.31.0) (2026-12-24)
+
+### Features
+
+- **codegen:** add ConstructiveClientProvider React Context for generated hooks ([#2244](https://github.com/constructive-io/constructive/issues/2244)) ([4155b49](https://github.com/constructive-io/constructive/commit/4155b4957942b52cea2d5002855e99a42ff71830))
+
+## [5.30.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.6...@constructive-io/graphql-codegen@5.30.7) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.30.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.5...@constructive-io/graphql-codegen@5.30.6) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.30.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.4...@constructive-io/graphql-codegen@5.30.5) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.30.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.3...@constructive-io/graphql-codegen@5.30.4) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
+## [5.30.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.2...@constructive-io/graphql-codegen@5.30.3) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/graphql-codegen
+
 ## [5.30.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-codegen@5.30.1...@constructive-io/graphql-codegen@5.30.2) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/graphql-codegen

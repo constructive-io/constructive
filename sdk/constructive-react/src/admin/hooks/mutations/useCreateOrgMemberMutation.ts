@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgMemberKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateOrgMemberMutation(
     selection: SelectionConfig<OrgMemberSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateOrgMemberInput['orgMember']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgMemberSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateOrgMemberMutation(
   return useMutation({
     mutationKey: orgMemberMutationKeys.create(),
     mutationFn: (data: CreateOrgMemberInput['orgMember']) =>
-      getClient()
-        .orgMember.create({
+      client.orgMember
+        .create({
           data,
           select: args.select,
         })

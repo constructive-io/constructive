@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformRefusalLogKeys } from '../query-keys';
@@ -79,6 +79,7 @@ export function useDeletePlatformRefusalLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformRefusalLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -86,8 +87,8 @@ export function useDeletePlatformRefusalLogMutation(
   return useMutation({
     mutationKey: platformRefusalLogMutationKeys.all,
     mutationFn: ({ id, minuteBucket }: { id: string; minuteBucket: string }) =>
-      getClient()
-        .platformRefusalLog.delete({
+      client.platformRefusalLog
+        .delete({
           where: {
             id,
             minuteBucket,

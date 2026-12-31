@@ -1,6 +1,8 @@
 // Thread load/create.
 
-import type { GraphQLClient } from './client';
+import { agent } from '@constructive-io/sdk';
+
+import { createGraphQLRequestAdapter, type GraphQLClient } from './client';
 
 export interface AgentThreadRow {
   id: string;
@@ -13,15 +15,16 @@ export interface AgentThreadRow {
   createdAt: string | null;
 }
 
-const THREAD_FIELDS = 'id title status mode model systemPrompt agentId createdAt';
-
-const THREAD_BY_ID = `query CodeTaskThread($id: UUID!) {
-  agentThread(id: $id) { ${THREAD_FIELDS} }
-}`;
-
-const CREATE_THREAD = `mutation CodeTaskCreateThread($input: CreateAgentThreadInput!) {
-  createAgentThread(input: $input) { agentThread { ${THREAD_FIELDS} } }
-}`;
+const THREAD_SELECT = {
+  id: true,
+  title: true,
+  status: true,
+  mode: true,
+  model: true,
+  systemPrompt: true,
+  agentId: true,
+  createdAt: true,
+} as const;
 
 export interface LoadOrCreateThreadInput {
   client: GraphQLClient;
@@ -45,27 +48,23 @@ export class ThreadNotFoundError extends Error {
 export async function loadOrCreateThread(
   input: LoadOrCreateThreadInput
 ): Promise<AgentThreadRow> {
+  const { agentThread } = agent.createClient({ adapter: createGraphQLRequestAdapter(input.client) });
   if (input.threadId) {
-    const data = await input.client.request<{ agentThread: AgentThreadRow | null }>(THREAD_BY_ID, {
-      id: input.threadId,
-    });
+    const data = await agentThread.findOne({ id: input.threadId, select: THREAD_SELECT }).unwrap();
     if (!data.agentThread) throw new ThreadNotFoundError(input.threadId);
     return data.agentThread;
   }
 
-  const data = await input.client.request<{
-    createAgentThread: { agentThread: AgentThreadRow | null };
-  }>(CREATE_THREAD, {
-    input: {
-      agentThread: {
-        databaseId: input.databaseId,
-        ...(input.agentId ? { agentId: input.agentId } : {}),
-        ...(input.ownerId ? { ownerId: input.ownerId } : {}),
-        ...(input.title ? { title: input.title } : {}),
-        ...(input.mode ? { mode: input.mode } : {}),
-      },
+  const data = await agentThread.create({
+    data: {
+      databaseId: input.databaseId,
+      ...(input.agentId ? { agentId: input.agentId } : {}),
+      ...(input.ownerId ? { ownerId: input.ownerId } : {}),
+      ...(input.title ? { title: input.title } : {}),
+      ...(input.mode ? { mode: input.mode } : {}),
     },
-  });
+    select: THREAD_SELECT,
+  }).unwrap();
   const thread = data.createAgentThread?.agentThread;
   if (!thread) throw new Error('createAgentThread returned no thread');
   return thread;

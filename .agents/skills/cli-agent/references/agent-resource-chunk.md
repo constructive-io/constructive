@@ -7,7 +7,7 @@ CRUD operations for AgentResourceChunk records via csdk CLI
 **pgvector embedding fields:** `embedding`
 High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
-**Unified Search API fields:** `searchScore`
+**Unified Search API fields:** `bodyTrgmSimilarity`, `langCodeTrgmSimilarity`, `search`, `searchScore`, `searchTsvRank`
 Fields provided by the Unified Search plugin. Includes full-text search (tsvector/BM25), trigram similarity scores, and the combined searchScore. Computed fields are read-only and cannot be set in create/update operations.
 
 ## Usage
@@ -19,8 +19,8 @@ csdk agent-resource-chunk list --limit 10 --after <cursor>
 csdk agent-resource-chunk find-first --where.<field>.<op> <value>
 csdk agent-resource-chunk search <query>
 csdk agent-resource-chunk get --id <UUID>
-csdk agent-resource-chunk create --agentResourceId <UUID> --body <String> [--chunkIndex <Int>] [--databaseId <UUID>] [--embedding <Vector>] [--metadata <JSON>]
-csdk agent-resource-chunk update --id <UUID> [--agentResourceId <UUID>] [--body <String>] [--chunkIndex <Int>] [--databaseId <UUID>] [--embedding <Vector>] [--metadata <JSON>]
+csdk agent-resource-chunk create --agentResourceId <UUID> --body <String> [--chunkIndex <Int>] [--databaseId <UUID>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
+csdk agent-resource-chunk update --id <UUID> [--agentResourceId <UUID>] [--body <String>] [--chunkIndex <Int>] [--databaseId <UUID>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
 csdk agent-resource-chunk delete --id <UUID>
 ```
 
@@ -85,6 +85,30 @@ EMBEDDER_PROVIDER=ollama csdk agent-resource-chunk create --embedding "text to e
 EMBEDDER_PROVIDER=ollama csdk agent-resource-chunk update --embedding "new text to embed" --auto-embed
 ```
 
+### Fuzzy search via trigram similarity (`trgmBody`)
+
+```bash
+csdk agent-resource-chunk list --where.trgmBody.value "approximate query" --where.trgmBody.threshold 0.3 --select body,bodyTrgmSimilarity
+```
+
+### Fuzzy search via trigram similarity (`trgmLangCode`)
+
+```bash
+csdk agent-resource-chunk list --where.trgmLangCode.value "approximate query" --where.trgmLangCode.threshold 0.3 --select body,langCodeTrgmSimilarity
+```
+
+### Full-text search via tsvector (`search`)
+
+```bash
+csdk agent-resource-chunk list --where.search "search query" --select body,searchTsvRank
+```
+
+### Composite search (unifiedSearch dispatches to all text adapters)
+
+```bash
+csdk agent-resource-chunk list --where.unifiedSearch "search query" --select body,bodyTrgmSimilarity,langCodeTrgmSimilarity,searchTsvRank,searchScore
+```
+
 ### Search with pagination and field projection
 
 ```bash
@@ -95,7 +119,7 @@ csdk agent-resource-chunk search "query" --limit 10 --select id,body,searchScore
 ### Create a agentResourceChunk
 
 ```bash
-csdk agent-resource-chunk create --agentResourceId <UUID> --body <String> [--chunkIndex <Int>] [--databaseId <UUID>] [--embedding <Vector>] [--metadata <JSON>]
+csdk agent-resource-chunk create --agentResourceId <UUID> --body <String> [--chunkIndex <Int>] [--databaseId <UUID>] [--embedding <Vector>] [--langCode <String>] [--metadata <JSON>]
 ```
 
 ### Get a agentResourceChunk by id

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { functionDeploymentModuleKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useFunctionDeploymentModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     FunctionDeploymentModuleSelect,
     FunctionDeploymentModuleFilter,
@@ -92,7 +93,7 @@ export function useFunctionDeploymentModulesQuery(
   void _selection;
   return useQuery({
     queryKey: functionDeploymentModuleKeys.list(args),
-    queryFn: () => getClient().functionDeploymentModule.findMany(args).unwrap(),
+    queryFn: () => client.functionDeploymentModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

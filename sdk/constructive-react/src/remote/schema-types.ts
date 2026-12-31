@@ -7,6 +7,7 @@
 import type {
   Machine,
   MachineMessage,
+  MachineProjectLocation,
   MachineSession,
   BigFloatFilter,
   BigIntFilter,
@@ -92,6 +93,33 @@ export type MachineOrderBy =
   | 'UPDATED_BY_DESC'
   | 'UPDATED_BY_PRINCIPAL_ASC'
   | 'UPDATED_BY_PRINCIPAL_DESC';
+/** Methods to use when ordering `MachineProjectLocation`. */
+export type MachineProjectLocationOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'CREATED_BY_ASC'
+  | 'CREATED_BY_DESC'
+  | 'CREATED_BY_PRINCIPAL_ASC'
+  | 'CREATED_BY_PRINCIPAL_DESC'
+  | 'CWD_ASC'
+  | 'CWD_DESC'
+  | 'ENTITY_ID_ASC'
+  | 'ENTITY_ID_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'MACHINE_ID_ASC'
+  | 'MACHINE_ID_DESC'
+  | 'NATURAL'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'PROJECT_KEY_ASC'
+  | 'PROJECT_KEY_DESC'
+  | 'UPDATED_AT_ASC'
+  | 'UPDATED_AT_DESC'
+  | 'UPDATED_BY_ASC'
+  | 'UPDATED_BY_DESC'
+  | 'UPDATED_BY_PRINCIPAL_ASC'
+  | 'UPDATED_BY_PRINCIPAL_DESC';
 /** Methods to use when ordering `MachineSession`. */
 export type MachineSessionOrderBy =
   | 'AGENT_MODE_ASC'
@@ -163,6 +191,11 @@ export interface CreateMachineMessageInput {
   /** The `MachineMessage` to be created by this mutation. */
   machineMessage: MachineMessageInput;
 }
+export interface CreateMachineProjectLocationInput {
+  clientMutationId?: string;
+  /** The `MachineProjectLocation` to be created by this mutation. */
+  machineProjectLocation: MachineProjectLocationInput;
+}
 export interface CreateMachineSessionInput {
   clientMutationId?: string;
   /** The `MachineSession` to be created by this mutation. */
@@ -178,6 +211,10 @@ export interface DeleteMachineMessageInput {
   id: string;
   /** When the message was recorded (partition key) */
   recordedAt: string;
+}
+export interface DeleteMachineProjectLocationInput {
+  clientMutationId?: string;
+  id: string;
 }
 export interface DeleteMachineSessionInput {
   clientMutationId?: string;
@@ -205,6 +242,10 @@ export interface MachineFilter {
   label?: StringFilter;
   /** Filter by the object’s `lastSeenAt` field. */
   lastSeenAt?: DatetimeFilter;
+  /** Filter by the object’s `machineProjectLocations` relation. */
+  machineProjectLocations?: MachineToManyMachineProjectLocationFilter;
+  /** `machineProjectLocations` exist. */
+  machineProjectLocationsExist?: boolean;
   /** Filter by the object’s `machineSessions` relation. */
   machineSessions?: MachineToManyMachineSessionFilter;
   /** `machineSessions` exist. */
@@ -365,6 +406,73 @@ export interface MachinePatch {
   revokedAt?: string;
   /** Hash of the enrollment credential the runner presents */
   tokenHash?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** A filter to be used against `MachineProjectLocation` object types. All fields are combined with a logical ‘and.’ */
+export interface MachineProjectLocationFilter {
+  /** Checks for all expressions in this list. */
+  and?: MachineProjectLocationFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `createdBy` field. */
+  createdBy?: UUIDFilter;
+  /** Filter by the object’s `createdByPrincipal` field. */
+  createdByPrincipal?: UUIDFilter;
+  /** Filter by the object’s `cwd` field. */
+  cwd?: StringFilter;
+  /** Filter by the object’s `entityId` field. */
+  entityId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `machine` relation. */
+  machine?: MachineFilter;
+  /** Filter by the object’s `machineId` field. */
+  machineId?: UUIDFilter;
+  /** Negates the expression. */
+  not?: MachineProjectLocationFilter;
+  /** Checks for any expressions in this list. */
+  or?: MachineProjectLocationFilter[];
+  /** Filter by the object’s `projectKey` field. */
+  projectKey?: StringFilter;
+  /** Filter by the object’s `updatedAt` field. */
+  updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `updatedBy` field. */
+  updatedBy?: UUIDFilter;
+  /** Filter by the object’s `updatedByPrincipal` field. */
+  updatedByPrincipal?: UUIDFilter;
+}
+/** An input for mutations affecting `MachineProjectLocation` */
+export interface MachineProjectLocationInput {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  /** Machine-local project working directory, meaningful only on machine_id */
+  cwd: string;
+  id?: string;
+  /** Machine whose local filesystem this path belongs to */
+  machineId: string;
+  /** Stable client project identifier shared across devices; not a cross-module FK */
+  projectKey: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  updatedByPrincipal?: string;
+}
+/** Represents an update to a `MachineProjectLocation`. Fields that are set will be updated. */
+export interface MachineProjectLocationPatch {
+  createdAt?: string;
+  createdBy?: string;
+  createdByPrincipal?: string;
+  /** Machine-local project working directory, meaningful only on machine_id */
+  cwd?: string;
+  /** Entity that owns the machine this project location belongs to */
+  entityId?: string;
+  id?: string;
+  /** Machine whose local filesystem this path belongs to */
+  machineId?: string;
+  /** Stable client project identifier shared across devices; not a cross-module FK */
+  projectKey?: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByPrincipal?: string;
@@ -551,6 +659,15 @@ export interface MachineSessionToManyMachineMessageFilter {
   /** Filters to entities where at least one related entity matches. */
   some?: MachineMessageFilter;
 }
+/** A filter to be used against many `MachineProjectLocation` object types. All fields are combined with a logical ‘and.’ */
+export interface MachineToManyMachineProjectLocationFilter {
+  /** Filters to entities where every related entity matches. */
+  every?: MachineProjectLocationFilter;
+  /** Filters to entities where no related entity matches. */
+  none?: MachineProjectLocationFilter;
+  /** Filters to entities where at least one related entity matches. */
+  some?: MachineProjectLocationFilter;
+}
 /** A filter to be used against many `MachineSession` object types. All fields are combined with a logical ‘and.’ */
 export interface MachineToManyMachineSessionFilter {
   /** Filters to entities where every related entity matches. */
@@ -592,6 +709,12 @@ export interface UpdateMachineMessageInput {
   /** When the message was recorded (partition key) */
   recordedAt: string;
 }
+export interface UpdateMachineProjectLocationInput {
+  clientMutationId?: string;
+  id: string;
+  /** An object where the defined keys will be set on the `MachineProjectLocation` being updated. */
+  machineProjectLocationPatch: MachineProjectLocationPatch;
+}
 export interface UpdateMachineSessionInput {
   clientMutationId?: string;
   id: string;
@@ -600,12 +723,27 @@ export interface UpdateMachineSessionInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
+}
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
 }
 /** A connection to a list of `MachineMessage` values. */
 export interface MachineMessageConnection {
   edges: MachineMessageEdge[];
   nodes: MachineMessage[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+/** A connection to a list of `MachineProjectLocation` values. */
+export interface MachineProjectLocationConnection {
+  edges: MachineProjectLocationEdge[];
+  nodes: MachineProjectLocation[];
   pageInfo: PageInfo;
   totalCount: number;
 }
@@ -623,6 +761,15 @@ export interface MachineConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
 export interface CreateMachinePayload {
   clientMutationId?: string | null;
   /** The `Machine` that was created by this mutation. */
@@ -634,6 +781,12 @@ export interface CreateMachineMessagePayload {
   /** The `MachineMessage` that was created by this mutation. */
   machineMessage?: MachineMessage | null;
   machineMessageEdge?: MachineMessageEdge | null;
+}
+export interface CreateMachineProjectLocationPayload {
+  clientMutationId?: string | null;
+  /** The `MachineProjectLocation` that was created by this mutation. */
+  machineProjectLocation?: MachineProjectLocation | null;
+  machineProjectLocationEdge?: MachineProjectLocationEdge | null;
 }
 export interface CreateMachineSessionPayload {
   clientMutationId?: string | null;
@@ -652,6 +805,12 @@ export interface DeleteMachineMessagePayload {
   /** The `MachineMessage` that was deleted by this mutation. */
   machineMessage?: MachineMessage | null;
   machineMessageEdge?: MachineMessageEdge | null;
+}
+export interface DeleteMachineProjectLocationPayload {
+  clientMutationId?: string | null;
+  /** The `MachineProjectLocation` that was deleted by this mutation. */
+  machineProjectLocation?: MachineProjectLocation | null;
+  machineProjectLocationEdge?: MachineProjectLocationEdge | null;
 }
 export interface DeleteMachineSessionPayload {
   clientMutationId?: string | null;
@@ -684,11 +843,23 @@ export interface UpdateMachineMessagePayload {
   machineMessage?: MachineMessage | null;
   machineMessageEdge?: MachineMessageEdge | null;
 }
+export interface UpdateMachineProjectLocationPayload {
+  clientMutationId?: string | null;
+  /** The `MachineProjectLocation` that was updated by this mutation. */
+  machineProjectLocation?: MachineProjectLocation | null;
+  machineProjectLocationEdge?: MachineProjectLocationEdge | null;
+}
 export interface UpdateMachineSessionPayload {
   clientMutationId?: string | null;
   /** The `MachineSession` that was updated by this mutation. */
   machineSession?: MachineSession | null;
   machineSessionEdge?: MachineSessionEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {
@@ -744,6 +915,12 @@ export interface PageInfo {
   /** When paginating backwards, the cursor to continue. */
   startCursor?: string | null;
 }
+/** A `MachineProjectLocation` edge in the connection. */
+export interface MachineProjectLocationEdge {
+  cursor?: string | null;
+  /** The `MachineProjectLocation` at the end of the edge. */
+  node?: MachineProjectLocation | null;
+}
 /** A `MachineSession` edge in the connection. */
 export interface MachineSessionEdge {
   cursor?: string | null;
@@ -755,6 +932,19 @@ export interface MachineEdge {
   cursor?: string | null;
   /** The `Machine` at the end of the edge. */
   node?: Machine | null;
+}
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
 }
 /** A companion link between two tables (history, translations, chunks, realtime subscribers) */
 export interface MetaRelatedTable {

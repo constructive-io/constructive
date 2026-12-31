@@ -597,6 +597,7 @@ export interface InfraStore {
 }
 export interface IntegrationProvider {
   brand: unknown | null;
+  cardShape: string | null;
   category: string | null;
   createdAt: string | null;
   description: string | null;
@@ -609,6 +610,7 @@ export interface IntegrationProvider {
   requiredConfigs: ResourceRequirement[] | null;
   requiredSecrets: ResourceRequirement[] | null;
   slug: string | null;
+  uiSchema: unknown | null;
   updatedAt: string | null;
 }
 export interface Namespace {
@@ -1097,6 +1099,7 @@ export interface PlatformProposalsChunk {
   embedding: number[] | null;
   embeddingVectorDistance: number | null;
   id: string | null;
+  langCode: string | null;
   metadata: unknown | null;
   platformProposalsId: string | null;
   searchScore: number | null;
@@ -1643,6 +1646,7 @@ export interface ProposalsChunk {
   embedding: number[] | null;
   embeddingVectorDistance: number | null;
   id: string | null;
+  langCode: string | null;
   metadata: unknown | null;
   proposalsId: string | null;
   searchScore: number | null;

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { storageUsageLogKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useDeleteStorageUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<StorageUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useDeleteStorageUsageLogMutation(
   return useMutation({
     mutationKey: storageUsageLogMutationKeys.all,
     mutationFn: ({ id, snapshotAt }: { id: string; snapshotAt: string }) =>
-      getClient()
-        .storageUsageLog.delete({
+      client.storageUsageLog
+        .delete({
           where: {
             id,
             snapshotAt,

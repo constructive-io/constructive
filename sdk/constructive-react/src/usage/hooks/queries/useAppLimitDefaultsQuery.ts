@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { appLimitDefaultKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useAppLimitDefaultsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AppLimitDefaultSelect,
     AppLimitDefaultFilter,
@@ -85,7 +86,7 @@ export function useAppLimitDefaultsQuery(
   void _selection;
   return useQuery({
     queryKey: appLimitDefaultKeys.list(args),
-    queryFn: () => getClient().appLimitDefault.findMany(args).unwrap(),
+    queryFn: () => client.appLimitDefault.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

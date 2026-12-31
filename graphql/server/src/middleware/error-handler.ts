@@ -115,7 +115,7 @@ const sendResponse = (
     if (isGraphQLPath(req)) {
       recordGraphQLError(req, code, statusCode >= 500 ? 'internal' : 'public');
     }
-    if (wantsJson(req)) {
+    if (code.startsWith('CSRF_') || wantsJson(req)) {
       res.status(statusCode).json({ error: { code, message, requestId: req.requestId } });
     } else {
       res.status(statusCode).send(statusCode >= 500 ? errorPage50x : errorPage404Message(message));

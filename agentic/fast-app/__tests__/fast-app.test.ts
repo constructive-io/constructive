@@ -13,6 +13,7 @@ import {
   type AuthSiteApi,
   BUNDLED_APP_SPEC_SCHEMA,
   collectStaticFiles,
+  createSiteDeployClients,
   CURATED_BLUEPRINTS,
   defaultPutRouteFile,
   deploySiteByRoute,
@@ -22,6 +23,7 @@ import {
   doctorReport,
   ensureAppOrigins,
   ensureAuthSite,
+  generateApp,
   initAppProject,
   listAppFrameworks,
   listCuratedBlueprints,
@@ -31,6 +33,7 @@ import {
   planAppSpec,
   probeLiveSite,
   readBuildRecord,
+  requestRouteUploadTickets,
   resolveZeroConfigTemplateArchive,
   runAppDoctor,
   type SiteRow,
@@ -39,9 +42,9 @@ import {
   tryDownloadReleaseArchive,
   unpackTemplateTarball,
   withProjectLock,
-  writeAppEnvLocal,
   writeBuildRecord
 } from '../src';
+import { mockApiClient, mockStorageClient } from './mock-deploy-clients';
 
 function makeTarEntry(name: string, content: Buffer, typeflag = '0'): Buffer {
   const header = Buffer.alloc(512, 0);
@@ -135,6 +138,16 @@ describe('@agentic-kit/fast-app', () => {
       for (const bp of list) {
         expect(bp.tables.length).toBeGreaterThan(0);
       }
+      const dataRoomEntity = CURATED_BLUEPRINTS.data_room.entity_types?.find((e) => e.prefix === 'data_room');
+      expect(dataRoomEntity?.agents).toEqual([
+        {
+          has_agents: true,
+          has_participants: true,
+          has_resources: true,
+          has_runs: true,
+          has_attachments: true
+        }
+      ]);
     });
 
     it('validates and translates a custom AppSpec into blueprint tables and relations', async () => {
@@ -173,6 +186,178 @@ describe('@agentic-kit/fast-app', () => {
       expect(plan.summary.relationsCount).toBe(1);
       expect(plan.summary.seedRows).toBe(1);
       expect(plan.blueprintDefinition.tables).toHaveLength(2);
+      expect(plan.blueprintDefinition.tables).toEqual([
+        expect.objectContaining({
+          table_name: 'projects',
+          policies: [expect.objectContaining({ $type: 'AuthzAppMembership', data: {} })]
+        }),
+        expect.objectContaining({
+          table_name: 'tasks',
+          policies: [expect.objectContaining({ $type: 'AuthzAppMemberOwner', data: { owner_field: 'owner_id' } })]
+        })
+      ]);
+    });
+
+    it('plans organization access for custom tables and inherits it for their link table', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Projects',
+        backend: {
+          kind: 'custom',
+          entities: ['projects', 'labels'].map((name) => ({
+            name,
+            access: { scope: 'org' },
+            fields: [{ name: 'title', type: 'text' }]
+          })),
+          links: [{ name: 'project_labels', between: ['projects', 'labels'] }]
+        },
+        ui: { workspace: { scope: 'org' } }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.entity_types).toBeUndefined();
+      const policy = expect.objectContaining({
+        $type: 'AuthzEntityMembership',
+        data: { entity_field: 'entity_id', entity_type: 'org' }
+      });
+      expect(plan.blueprintDefinition.tables).toEqual([
+        ...['projects', 'labels'].map((table_name) => expect.objectContaining({
+          table_name,
+          nodes: expect.arrayContaining([{ $type: 'DataOwnershipInEntity', data: { entity_field: 'entity_id' } }]),
+          policies: [policy]
+        })),
+        expect.objectContaining({
+          table_name: 'project_labels',
+          nodes: expect.arrayContaining([{
+            $type: 'DataInheritFromParent',
+            data: { parent_fk_field: 'project_id', parent_table: 'projects', fields: ['entity_id'] }
+          }]),
+          fields: expect.arrayContaining([{ name: 'entity_id', type: 'uuid', is_required: true }]),
+          policies: [policy]
+        })
+      ]);
+    });
+
+    it('provisions one organization bucket for scoped uploads in a custom app', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Projects',
+        backend: {
+          kind: 'custom',
+          entities: ['projects', 'labels'].map((name) => ({
+            name,
+            access: { scope: 'org' },
+            fields: [{ name: 'attachment', type: 'file' }, { name: 'cover', type: 'image' }]
+          }))
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.tables).toEqual(['projects', 'labels'].map((table_name) => expect.objectContaining({
+        table_name,
+        nodes: expect.arrayContaining(['attachment', 'cover'].map((field) => ({
+          $type: 'DataFileRef',
+          data: { field, storage: { scope: 'org' }, bucket: 'org-files', is_public: false }
+        })))
+      })));
+      expect(plan.blueprintDefinition.entity_types).toEqual([{
+        prefix: 'org',
+        storage: [{
+          buckets: [{
+            name: 'org-files',
+            is_public: false,
+            tags: ['org-files', 'default'],
+            description: expect.any(String)
+          }]
+        }]
+      }]);
+    });
+
+    it('plans organization access for a curated blueprint extension', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team CRM',
+        backend: {
+          kind: 'blueprint',
+          slug: 'agentic_crm',
+          extend: {
+            entities: [{
+              name: 'campaigns',
+              access: { scope: 'org' },
+              fields: [{ name: 'title', type: 'text' }, { name: 'attachment', type: 'file' }]
+            }]
+          }
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.entity_types).toBeUndefined();
+      expect(plan.blueprintDefinition.tables).toContainEqual(expect.objectContaining({
+        table_name: 'campaigns',
+        nodes: expect.arrayContaining([
+          { $type: 'DataOwnershipInEntity', data: { entity_field: 'entity_id' } },
+          {
+            $type: 'DataFileRef',
+            data: { field: 'attachment', storage: { scope: 'org' }, bucket: 'attachments', is_public: false }
+          }
+        ]),
+        policies: [expect.objectContaining({
+          $type: 'AuthzEntityMembership',
+          data: { entity_field: 'entity_id', entity_type: 'org' }
+        })]
+      }));
+    });
+
+    it('adds scoped upload storage alongside existing curated entity types', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Data Room',
+        backend: {
+          kind: 'blueprint',
+          slug: 'data_room',
+          extend: {
+            entities: [{
+              name: 'resources',
+              access: { scope: 'org' },
+              fields: [{ name: 'attachment', type: 'file' }]
+            }]
+          }
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      expect(plan.blueprintDefinition.entity_types).toEqual([
+        ...CURATED_BLUEPRINTS.data_room.entity_types,
+        expect.objectContaining({ prefix: 'org' })
+      ]);
+    });
+
+    it.each([
+      ['bad_scope', 'has no "bad_scope" scope'],
+      ['app', 'every app member is "shared" access, not a scope']
+    ])('refuses table access with scope %s', async (scope, message) => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Projects',
+        backend: {
+          kind: 'custom',
+          entities: [{
+            name: 'projects',
+            access: { scope },
+            fields: [{ name: 'title', type: 'text' }]
+          }]
+        }
+      });
+
+      expect(plan.ok).toBe(false);
+      if (!('errors' in plan)) return;
+      const accessPath = 'backend.entities[0].access';
+      expect(plan.errors).toEqual([{ path: accessPath, message: expect.stringContaining(message) }]);
+      expect(plan.formattedErrors).toContain(`- ${accessPath}:`);
     });
 
     it('refuses entities named like module tables in the app API before provisioning (constructive-planning#2666)', async () => {
@@ -211,6 +396,209 @@ describe('@agentic-kit/fast-app', () => {
       expect(plan.errors.length).toBeGreaterThan(0);
       expect(plan.formattedErrors.length).toBeGreaterThan(0);
     });
+
+    it('wires DataOwnershipInEntity and AuthzEntityMembership for org-scoped entities and links (constructive-planning#2753 2.1)', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Team Chat',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'channels',
+              access: { scope: 'org' },
+              fields: [
+                { name: 'name', type: 'text', required: true },
+                { name: 'avatar', type: 'image' }
+              ]
+            },
+            {
+              name: 'members',
+              access: { scope: 'org' },
+              fields: [{ name: 'display_name', type: 'text', required: true }]
+            }
+          ],
+          links: [{ between: ['channels', 'members'] }]
+        },
+        ui: {
+          workspace: { scope: 'org' }
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      const tables = plan.blueprintDefinition.tables as Array<{
+        table_name: string;
+        nodes: unknown[];
+        policies: Array<{ $type: string; data?: Record<string, unknown> }>;
+      }>;
+      const channels = tables.find((t) => t.table_name === 'channels');
+      expect(channels).toBeDefined();
+      expect(channels!.nodes).toContainEqual({
+        $type: 'DataOwnershipInEntity',
+        data: { entity_field: 'entity_id' }
+      });
+      expect(channels!.nodes).toContainEqual({
+        $type: 'DataFileRef',
+        data: {
+          field: 'avatar',
+          storage: { scope: 'org' },
+          bucket: 'org-files',
+          is_public: false
+        }
+      });
+      expect(channels!.policies).toEqual([
+        {
+          $type: 'AuthzEntityMembership',
+          data: { entity_field: 'entity_id', entity_type: 'org' },
+          permissive: true,
+          policy_role: 'authenticated',
+          privileges: ['select', 'insert', 'update', 'delete']
+        }
+      ]);
+
+      const link = tables.find((t) => t.table_name === 'channel_members');
+      expect(link).toBeDefined();
+      expect(link!.policies).toEqual([
+        {
+          $type: 'AuthzEntityMembership',
+          data: { entity_field: 'entity_id', entity_type: 'org' },
+          permissive: true,
+          policy_role: 'authenticated',
+          privileges: ['select', 'insert', 'update', 'delete']
+        }
+      ]);
+      expect(plan.blueprintDefinition.entity_types).toEqual([
+        expect.objectContaining({
+          prefix: 'org',
+          storage: [
+            expect.objectContaining({
+              buckets: [expect.objectContaining({ name: 'org-files', is_public: false })]
+            })
+          ]
+        })
+      ]);
+    });
+
+    it('rejects unsupported access scopes, workspace scopes, and entity_id clashes loudly (constructive-planning#2753 2.1)', async () => {
+      const badScope = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Bad Scope',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'notes',
+              access: { scope: 'app' },
+              fields: [{ name: 'body', type: 'text' }]
+            },
+            {
+              name: 'items',
+              access: { scope: 'unknown_scope' },
+              fields: [{ name: 'title', type: 'text' }]
+            },
+            {
+              name: 'channels',
+              access: { scope: 'org' },
+              fields: [
+                { name: 'entity_id', type: 'uuid' },
+                { name: 'name', type: 'text' }
+              ]
+            }
+          ]
+        },
+        ui: {
+          workspace: { scope: 'app' }
+        }
+      });
+
+      expect(badScope.ok).toBe(false);
+      if (!('errors' in badScope)) return;
+      const paths = badScope.errors.map((e) => e.path);
+      expect(paths).toContain('backend.entities[0].access');
+      expect(paths).toContain('backend.entities[1].access');
+      expect(paths).toContain('backend.entities[2].access');
+      expect(paths).toContain('ui.workspace.scope');
+    });
+
+    it('supports explicit optional belongsTo with onDelete cascade for self-references (constructive-planning#2753 2.2)', async () => {
+      const plan = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Threaded Chat',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'channels',
+              fields: [{ name: 'name', type: 'text', required: true }]
+            },
+            {
+              name: 'messages',
+              fields: [{ name: 'body', type: 'text', required: true }],
+              belongsTo: [
+                { field: 'channel_id', to: 'channels', onDelete: 'cascade' },
+                { field: 'thread_root_id', to: 'messages', onDelete: 'cascade', required: false }
+              ]
+            }
+          ]
+        }
+      });
+
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      const relations = plan.blueprintDefinition.relations as Array<{
+        field_name: string;
+        target_table: string;
+        delete_action: string;
+        is_required: boolean;
+      }>;
+      expect(relations).toEqual([
+        expect.objectContaining({
+          field_name: 'channel_id',
+          target_table: 'channels',
+          delete_action: 'c',
+          is_required: true
+        }),
+        expect.objectContaining({
+          field_name: 'thread_root_id',
+          target_table: 'messages',
+          delete_action: 'c',
+          is_required: false
+        })
+      ]);
+    });
+
+    it('rejects set_null with required: true and contradictory belongsTo/fields required flags (constructive-planning#2753 2.2)', async () => {
+      const bad = await planAppSpec(tmp, {
+        version: 1,
+        name: 'Bad Keys',
+        backend: {
+          kind: 'custom',
+          entities: [
+            {
+              name: 'messages',
+              fields: [
+                { name: 'body', type: 'text', required: true },
+                { name: 'reply_to_id', type: 'uuid', required: true }
+              ],
+              belongsTo: [
+                { field: 'parent_id', to: 'messages', onDelete: 'set_null', required: true },
+                { field: 'reply_to_id', to: 'messages', onDelete: 'cascade', required: false }
+              ]
+            }
+          ]
+        }
+      });
+
+      expect(bad.ok).toBe(false);
+      if (!('errors' in bad)) return;
+      expect(bad.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: 'backend.entities[0].belongsTo[0].required' }),
+          expect.objectContaining({ path: 'backend.entities[0].belongsTo[1].required' })
+        ])
+      );
+    });
   });
 
   describe('Option B template tarball unpacker', () => {
@@ -242,48 +630,63 @@ describe('@agentic-kit/fast-app', () => {
   });
 
   describe('ensureAuthSite', () => {
-    it('provisions an app site, sets canonical URL, and deletes only the placeholder site', async () => {
+    it('provisions a site and returns the backend-resolved origin without client URL guessing', async () => {
       const calls: string[] = [];
-      const placeholder: SiteRow = {
-        id: 'site-placeholder',
-        name: 'mydb',
-        isPublished: false,
-        hasBucket: false,
-        metadata: null,
-        hostnames: []
-      };
       const api: AuthSiteApi = {
-        listSites: async () => [placeholder],
+        listSites: async () => [],
         provisionSite: async (name) => {
           calls.push(`provision:${name}`);
-          return { siteId: 'site-app', hostname: `${name}.localhost` };
-        },
-        createCanonicalUrl: async (siteId, url) => {
-          calls.push(`canonical:${siteId}:${url}`);
-        },
-        updateCanonicalUrl: async () => {
-          calls.push('update-canonical');
-        },
-        deleteSite: async (siteId) => {
-          calls.push(`delete:${siteId}`);
+          return { siteId: 'site-app', origin: `https://${name}.sites.example.com` };
         }
       };
 
       const res = await ensureAuthSite(api, {
         bound: null,
-        databaseName: 'mydb',
-        newSiteName: () => 'tracker-abcd',
-        siteUrl: (hostname) => `http://${hostname}`
+        newSiteName: () => 'tracker-abcd'
       });
 
       expect(res.siteId).toBe('site-app');
       expect(res.siteName).toBe('tracker-abcd');
-      expect(res.siteUrl).toBe('http://tracker-abcd.localhost');
-      expect(calls).toEqual([
-        'provision:tracker-abcd',
-        'canonical:site-app:http://tracker-abcd.localhost',
-        'delete:site-placeholder'
-      ]);
+      expect(res.siteUrl).toBe('https://tracker-abcd.sites.example.com');
+      expect(calls).toEqual(['provision:tracker-abcd']);
+    });
+
+    it('reuses an existing site and returns its backend-resolved origin', async () => {
+      const existing: SiteRow = {
+        id: 'site-existing',
+        name: 'tracker-1234',
+        isLocked: false,
+        bucketId: 'bucket-1',
+        origin: 'https://tracker-1234.sites.example.com'
+      };
+      const api: AuthSiteApi = {
+        listSites: async () => [existing],
+        provisionSite: async () => {
+          throw new Error('should not provision');
+        }
+      };
+
+      const res = await ensureAuthSite(api, {
+        bound: { siteId: 'site-existing' },
+        newSiteName: () => 'tracker-new'
+      });
+
+      expect(res.siteId).toBe('site-existing');
+      expect(res.siteUrl).toBe('https://tracker-1234.sites.example.com');
+      expect(res.changes).toEqual([]);
+    });
+
+    it('throws when an existing site has no backend-resolved origin', async () => {
+      const api: AuthSiteApi = {
+        listSites: async () => [{ id: 'site-1', name: 'unrouted', isLocked: false, bucketId: 'bucket-1', origin: null }],
+        provisionSite: async () => {
+          throw new Error('should not provision');
+        }
+      };
+
+      await expect(
+        ensureAuthSite(api, { bound: null, newSiteName: () => 'tracker-new' })
+      ).rejects.toThrow(/no backend-resolved origin/);
     });
   });
 
@@ -331,22 +734,13 @@ describe('@agentic-kit/fast-app', () => {
     });
   });
 
-  describe('project state, locking, env, and route discovery', () => {
-    it('persists build checkpoints, writes .env.local without secrets, discovers routes, and enforces project lock', async () => {
+  describe('project state, locking, and route discovery', () => {
+    it('persists build checkpoints, discovers routes, and enforces project lock', async () => {
       writeBuildRecord(tmp, { databaseName: 'mydb', steps: { init: 'done' } });
       writeBuildRecord(tmp, { siteUrl: 'http://app.localhost', steps: { deploy: 'done' } });
       const rec = readBuildRecord(tmp);
       expect(rec?.databaseName).toBe('mydb');
       expect(rec?.steps).toEqual({ init: 'done', deploy: 'done' });
-
-      const envFile = writeAppEnvLocal(tmp, {
-        databaseName: 'mydb',
-        appEndpoint: 'http://api-mydb.localhost/graphql',
-        authEndpoint: 'http://auth-mydb.localhost/graphql'
-      });
-      const envText = readFileSync(envFile, 'utf8');
-      expect(envText).toContain('NEXT_PUBLIC_APP_ENDPOINT=http://api-mydb.localhost/graphql');
-      expect(envText).not.toContain('Bearer');
 
       mkdirSync(path.join(tmp, 'packages', 'app', 'src', 'app', '(app)', 'tasks', '[id]'), { recursive: true });
       mkdirSync(path.join(tmp, 'packages', 'app', 'src', 'app', 'sign-in'), { recursive: true });
@@ -716,23 +1110,23 @@ describe('@agentic-kit/fast-app', () => {
   });
 
   describe('route-based static site deploy & capability detection', () => {
-    it('detects CAS release support from SiteRelease introspection', async () => {
+    it('detects CAS release support by reading a release through the generated client', async () => {
+      const queries: string[] = [];
       expect(
-        await supportsCasSiteReleases(async () => ({
-          __type: { fields: [{ name: 'id' }, { name: 'commitId' }] }
+        await supportsCasSiteReleases(mockApiClient((query) => {
+          queries.push(query);
+          return { siteReleases: { nodes: [] as unknown[] } };
         }))
       ).toBe(true);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain('siteReleases');
+      expect(queries[0]).toContain('commitId');
+      expect(queries[0]).not.toContain('__type');
 
       expect(
-        await supportsCasSiteReleases(async () => ({
-          __type: { fields: [{ name: 'id' }, { name: 'manifest' }] }
+        await supportsCasSiteReleases(mockApiClient(() => {
+          throw new Error('Cannot query field "commitId" on type "SiteRelease".');
         }))
-      ).toBe(false);
-
-      expect(
-        await supportsCasSiteReleases(async () => {
-          throw new Error('introspection disabled');
-        })
       ).toBe(false);
     });
 
@@ -752,7 +1146,7 @@ describe('@agentic-kit/fast-app', () => {
       let checkRound = 0;
 
       const result = await deploySiteByRoute({
-        api: async (_query, variables) => {
+        api: mockStorageClient(async (_query, variables) => {
           const input = variables.input as {
             siteId: string;
             checkOnly?: boolean;
@@ -803,7 +1197,7 @@ describe('@agentic-kit/fast-app', () => {
               }))
             }
           };
-        },
+        }),
         siteId: 'site-1',
         outDir,
         confirmPollMs: 5,
@@ -822,6 +1216,92 @@ describe('@agentic-kit/fast-app', () => {
       expect(result.published).toBe(true);
       expect(result.manifest.file_count).toBe(2);
       expect(result.commitId).toHaveLength(16);
+    });
+
+    it('requests upload tickets with the generated storage operation', async () => {
+      const seen: Array<{ query: string; variables: Record<string, unknown> }> = [];
+      const file = { key: 'index.html', absPath: '/out/index.html', size: 4, contentHash: 'a'.repeat(64), contentType: 'text/html' };
+      const ticket = {
+        uploadUrl: 'https://storage.example/signed?x=1',
+        uploadHeaders: { 'x-amz-meta-upload-id': 'f-1' },
+        fileId: 'f-1',
+        key: 'index.html',
+        logicalKey: 'index.html',
+        deduplicated: false,
+        pending: true
+      };
+
+      const tickets = await requestRouteUploadTickets(
+        mockStorageClient((query, variables) => {
+          seen.push({ query, variables });
+          return { uploadSiteFiles: { files: [ticket] } };
+        }),
+        'site-1',
+        [file]
+      );
+
+      // The signed URL and headers are the backend's, passed through untouched.
+      expect(tickets).toEqual([ticket]);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].query).toContain('mutation UploadSiteFiles($input: UploadSiteFileBulkInput!)');
+      expect(seen[0].variables).toEqual({
+        input: {
+          siteId: 'site-1',
+          files: [{ contentHash: file.contentHash, contentType: 'text/html', size: 4, route: 'index.html', filename: 'index.html' }]
+        }
+      });
+    });
+
+    it('names the files whose routes the backend refuses', async () => {
+      const files = ['ok.html', 'bad name.html'].map((key) => ({
+        key, absPath: `/out/${key}`, size: 1, contentHash: 'b'.repeat(64), contentType: 'text/html'
+      }));
+      const api = mockStorageClient((_query, variables) => {
+        const input = variables.input as { files: Array<{ route: string }> };
+        if (input.files.some((f) => f.route.includes(' '))) throw new Error('INVALID_KEY: route has unsupported characters');
+        return { uploadSiteFiles: { files: input.files.map((f) => ({ logicalKey: f.route, deduplicated: true })) } };
+      });
+
+      await expect(requestRouteUploadTickets(api, 'site-1', files)).rejects.toThrow(
+        'The site cannot serve "bad name.html": rename it with letters, digits, "-", "_" or ".", then deploy again.'
+      );
+    });
+
+    it('sends deploy requests to the published endpoints with the bearer and the caller signal', async () => {
+      const calls: Array<{ url: string; authorization: string | null; signal: AbortSignal | undefined }> = [];
+      const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(input),
+          authorization: new Headers(init?.headers).get('authorization'),
+          signal: init?.signal ?? undefined
+        });
+        return new Response(JSON.stringify({ data: { siteReleases: { nodes: [] }, uploadSiteFiles: { files: [] } } }), {
+          headers: { 'content-type': 'application/json' }
+        });
+      }) as typeof fetch;
+      const controller = new AbortController();
+      const clients = createSiteDeployClients({
+        dataEndpoint: 'https://api.example.test/graphql',
+        storageEndpoint: 'https://uploads.example.test/tickets',
+        bearer: 'owner-token',
+        signal: controller.signal,
+        fetchFn
+      });
+
+      await clients.api.siteRelease.findMany({ first: 1, select: { id: true } }).unwrap();
+      await clients.storage.mutation
+        .uploadSiteFiles({ input: { siteId: 'site-1', files: [] } }, { select: { files: { select: { logicalKey: true } } } })
+        .unwrap();
+      expect(calls.map((call) => [call.url, call.authorization])).toEqual([
+        ['https://api.example.test/graphql', 'Bearer owner-token'],
+        ['https://uploads.example.test/tickets', 'Bearer owner-token']
+      ]);
+
+      controller.abort();
+      await expect(
+        clients.api.siteRelease.findMany({ first: 1, select: { id: true } }).unwrap()
+      ).rejects.toThrow();
+      expect(calls).toHaveLength(2);
     });
 
     it('retries transient gateway 404s on PUT but fails immediately on 403', async () => {
@@ -909,7 +1389,7 @@ describe('@agentic-kit/fast-app', () => {
       expect(detectAppOutDir(tanstackDir)).toBe('dist');
     });
 
-    it('writes VITE_ env vars and discovers STATIC_ROUTES for Vite/TanStack apps', () => {
+    it('does not write .env.local during generation and discovers STATIC_ROUTES for Vite/TanStack apps', async () => {
       const appDir = path.join(tmp, 'packages', 'app');
       mkdirSync(path.join(appDir, 'src'), { recursive: true });
       writeFileSync(
@@ -921,15 +1401,17 @@ describe('@agentic-kit/fast-app', () => {
         'export const STATIC_ROUTES: readonly string[] = [\n  \'/\',\n  \'/deals\',\n  \'/deals/view\',\n  \'/sign-in\'\n];\n'
       );
 
-      const envFile = writeAppEnvLocal(tmp, {
-        databaseName: 'crm',
-        appEndpoint: 'http://api-crm.localhost/graphql',
-        authEndpoint: 'http://auth-crm.localhost/graphql'
+      await generateApp(tmp, {
+        endpoints: {
+          databaseName: 'crm',
+          appEndpoint: 'https://records.example.test/query',
+          authEndpoint: 'https://identity.example.test/query'
+        },
+        skipMetaFetch: true,
+        skipCodegen: true,
+        skipResources: true
       });
-      const envText = readFileSync(envFile, 'utf8');
-      expect(envText).toContain('VITE_APP_ENDPOINT=http://api-crm.localhost/graphql');
-      expect(envText).toContain('VITE_AUTH_ENDPOINT=http://auth-crm.localhost/graphql');
-      expect(envText).not.toContain('NEXT_PUBLIC_');
+      expect(existsSync(path.join(appDir, '.env.local'))).toBe(false);
 
       const routes = discoverAppRoutes(tmp);
       expect(routes).toEqual(expect.arrayContaining(['/', '/deals', '/deals/view', '/sign-in', '/access', '/account']));

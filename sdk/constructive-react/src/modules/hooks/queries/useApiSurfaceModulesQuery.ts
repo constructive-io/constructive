@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { apiSurfaceModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useApiSurfaceModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ApiSurfaceModuleSelect,
     ApiSurfaceModuleFilter,
@@ -85,7 +86,7 @@ export function useApiSurfaceModulesQuery(
   void _selection;
   return useQuery({
     queryKey: apiSurfaceModuleKeys.list(args),
-    queryFn: () => getClient().apiSurfaceModule.findMany(args).unwrap(),
+    queryFn: () => client.apiSurfaceModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { siteAppLinkKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateSiteAppLinkMutation(
     selection: SelectionConfig<SiteAppLinkSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSiteAppLinkInput['siteAppLink']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SiteAppLinkSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateSiteAppLinkMutation(
   return useMutation({
     mutationKey: siteAppLinkMutationKeys.create(),
     mutationFn: (data: CreateSiteAppLinkInput['siteAppLink']) =>
-      getClient()
-        .siteAppLink.create({
+      client.siteAppLink
+        .create({
           data,
           select: args.select,
         })

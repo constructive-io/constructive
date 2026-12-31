@@ -7,7 +7,7 @@ React Query mutation hook for setAndCommit
 ## Usage
 
 ```typescript
-const { mutate } = useSetAndCommitMutation(); mutate({ input: '<SetAndCommitInput>' });
+const { mutate } = useSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<SetAndCommitInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSetAndCommitMutation(); mutate({ input: '<SetAndCommitInpu
 ### Use useSetAndCommitMutation
 
 ```typescript
-const { mutate, isLoading } = useSetAndCommitMutation();
+const { mutate, isPending } = useSetAndCommitMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<SetAndCommitInput>' });
 ```

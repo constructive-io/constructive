@@ -3,6 +3,42 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.14.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.13.4...@pgpmjs/import@0.14.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.13.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.13.3...@pgpmjs/import@0.13.4) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.13.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.13.2...@pgpmjs/import@0.13.3) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.13.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.13.1...@pgpmjs/import@0.13.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.13.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.13.0...@pgpmjs/import@0.13.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+# [0.13.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.14...@pgpmjs/import@0.13.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.12.14](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.13...@pgpmjs/import@0.12.14) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.12.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.12...@pgpmjs/import@0.12.13) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/import
+
+## [0.12.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.11...@pgpmjs/import@0.12.12) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/import
+
 ## [0.12.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/import@0.12.10...@pgpmjs/import@0.12.11) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/import

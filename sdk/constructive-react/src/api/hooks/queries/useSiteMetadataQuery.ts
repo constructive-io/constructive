@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { siteMetadatumKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useSiteMetadataQuery(
     selection: ListSelectionConfig<SiteMetadatumSelect, SiteMetadatumFilter, SiteMetadatumOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     SiteMetadatumSelect,
     SiteMetadatumFilter,
@@ -81,7 +82,7 @@ export function useSiteMetadataQuery(
   void _selection;
   return useQuery({
     queryKey: siteMetadatumKeys.list(args),
-    queryFn: () => getClient().siteMetadatum.findMany(args).unwrap(),
+    queryFn: () => client.siteMetadatum.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

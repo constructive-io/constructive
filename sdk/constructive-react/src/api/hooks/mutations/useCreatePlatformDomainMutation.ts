@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformDomainKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformDomainMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformDomainSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformDomainMutation(
   return useMutation({
     mutationKey: platformDomainMutationKeys.create(),
     mutationFn: (data: CreatePlatformDomainInput['platformDomain']) =>
-      getClient()
-        .platformDomain.create({
+      client.platformDomain
+        .create({
           data,
           select: args.select,
         })

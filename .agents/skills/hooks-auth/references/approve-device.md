@@ -7,7 +7,7 @@ React Query mutation hook for approveDevice
 ## Usage
 
 ```typescript
-const { mutate } = useApproveDeviceMutation(); mutate({ input: { approvalToken: '<String>' } });
+const { mutate } = useApproveDeviceMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { approvalToken: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useApproveDeviceMutation(); mutate({ input: { approvalToken: 
 ### Use useApproveDeviceMutation
 
 ```typescript
-const { mutate, isLoading } = useApproveDeviceMutation();
+const { mutate, isPending } = useApproveDeviceMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { approvalToken: '<String>' } });
 ```

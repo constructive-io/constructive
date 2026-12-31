@@ -1,12 +1,23 @@
 import type { ToolFailure } from '@agentic-kit/harness';
+import type { GraphQLAdapter, QueryResult } from '@constructive-io/graphql-query/runtime';
 import { api } from '@constructive-io/sdk';
 
 import { failureText, signedOutFailure } from './failure';
-import { answerText, classifyBackendErrors, type GraphQLError, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
+import { answerText, classifyBackendErrors, type GraphQLError, isRunStopped, NoAnswerError, pauseInRun, postGraphQL, retryAfterOf, thrownText } from './graphql-http';
 import { getHost, noBackendReason, readAccount, readBackendConfig, replaceCall, reprovisionAdvice } from './host';
+import { probeReadiness } from './readiness';
 
 
 export type UnreachableCause = 'network' | 'server' | 'rate-limited' | 'auth' | 'error';
+
+type ProbeNode = {
+  id?: string;
+  name?: string | null;
+  ownerId?: string | null;
+  hash?: string | null;
+  suspendedAt?: string | null;
+  suspendedReason?: string | null;
+};
 
 export type DatabaseProbe =
   | { status: 'found'; databaseId: string; name?: string; ownerId?: string; hash?: string }
@@ -22,28 +33,10 @@ export type DatabaseProbe =
   | { status: 'missing'; databaseId: string }
   | { status: 'unreachable'; databaseId: string; cause: UnreachableCause; detail: string };
 
-type ProbeNode = {
-  id: string;
-  name?: string | null;
-  ownerId?: string | null;
-  hash?: string | null;
-  suspendedAt?: string | null;
-  suspendedReason?: string | null;
-};
-
-type ProbePayload = { databases: { nodes: ProbeNode[] } | null };
-
-const FIELDS = 'id name ownerId hash suspendedAt suspendedReason';
 // A backend from before `hash` and the suspension columns.
-const BASIC_FIELDS = 'id name ownerId';
+const BASIC_SELECT = { id: true, name: true, ownerId: true } as const;
+const SELECT = { ...BASIC_SELECT, hash: true, suspendedAt: true, suspendedReason: true } as const;
 const NEWER_FIELD_RE = /\b(hash|suspended_?at|suspended_?reason)\b/i;
-
-const document = (databaseId: string, fields: string) => `
-    query ProbeDatabase {
-      databases(where: { id: { equalTo: ${JSON.stringify(databaseId)} } }, first: 1) {
-        nodes { ${fields} }
-      }
-    }`;
 
 // Liveness probe for a bound database, on the platform api. Only 'missing'
 // means the binding is dead: the backend answered and the account can't see
@@ -66,20 +59,24 @@ export async function probeDatabase(args: {
 }): Promise<DatabaseProbe> {
   const post = args.post ?? postGraphQL;
   const { databaseId } = args;
-  const ask = (fields: string) =>
-    post<ProbePayload>({
-      endpoint: args.endpoint,
-      headers: { Authorization: `Bearer ${args.bearer}` },
-      query: document(databaseId, fields),
-    });
+  const headers = { Authorization: `Bearer ${args.bearer}` };
+  const adapter: GraphQLAdapter = {
+    async execute<T>(query: string, variables?: Record<string, unknown>): Promise<QueryResult<T>> {
+      const { data, errors } = await post<T>({ endpoint: args.endpoint, headers, query, variables });
+      return errors.length > 0 ? { ok: false, data: null, errors } : { ok: true, data: data as T, errors: undefined };
+    },
+  };
+  const { database } = api.createClient({ adapter });
+  const ask = (select: typeof BASIC_SELECT | typeof SELECT) =>
+    database.findMany({ select, where: { id: { equalTo: databaseId } }, first: 1 }).execute();
 
-  let result = await ask(FIELDS);
-  if (result.errors.length > 0 && result.errors.some((e) => NEWER_FIELD_RE.test(e?.message ?? ''))) {
-    result = await ask(BASIC_FIELDS);
+  let result = await ask(SELECT);
+  if (result.ok === false && result.errors.some((e) => NEWER_FIELD_RE.test(e?.message ?? ''))) {
+    result = await ask(BASIC_SELECT);
   }
-  if (result.errors.length > 0) return unreachable(databaseId, result.errors, args.signInHint);
+  if (result.ok === false) return unreachable(databaseId, result.errors, args.signInHint);
 
-  const nodes = result.data?.databases?.nodes;
+  const nodes: ProbeNode[] | undefined = result.data?.databases?.nodes;
   if (!Array.isArray(nodes)) {
     return { status: 'unreachable', databaseId, cause: 'error', detail: 'the backend answered without a databases list' };
   }
@@ -145,14 +142,37 @@ export function phantomFailure(databaseId: string): ToolFailure {
   };
 }
 
+export const DATA_PLANE_PROVISION_DEADLINE_MS = 90_000;
+export const DATA_PLANE_GRACE_MS = 10_000;
+const DEFAULT_DATA_PLANE_POLL_MS = 1_000;
+
+export type DataPlaneWait =
+  | { status: 'present' }
+  | { status: 'unrouted' }
+  | { status: 'unknown'; detail: string };
+
+export type AwaitDataPlaneOptions = {
+  deadlineMs: number;
+  pollMs?: number;
+  signal?: AbortSignal;
+  post?: typeof postGraphQL;
+};
+
 /**
  * Whether a database's app endpoint still serves a schema. The platform's `schema` rows are metadata: dropping the
  * physical schemas leaves them behind, so a metadata read calls a phantom live. The app endpoint is the truth: a
  * database with its schemas gone answers 404, or a masked internal error, and cannot build or read anything. A network
  * failure, a rate limit or a refused credential says nothing about the schema, so the answer is unknown.
  */
-export async function probeDatabaseDataPlane(dataEndpoint: string): Promise<DatabaseSchemaProbe> {
-  const answer = await postGraphQL<{ __typename?: string }>({ endpoint: dataEndpoint, query: '{ __typename }' });
+export async function probeDatabaseDataPlane(
+  dataEndpoint: string,
+  options: { post?: typeof postGraphQL; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<DatabaseSchemaProbe> {
+  const post = options.post ?? postGraphQL;
+  const answer = await probeReadiness(dataEndpoint, post, {
+    ...(options.signal ? { signal: options.signal } : {}),
+    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+  });
   if (answer.errors.length === 0) {
     return answer.data?.__typename
       ? { status: 'present' }
@@ -171,6 +191,45 @@ export async function probeDatabaseDataPlane(dataEndpoint: string): Promise<Data
     return { status: 'unknown', detail: answerText(answer.errors) };
   default:
     return { status: 'unknown', detail: answerText(answer.errors) };
+  }
+}
+
+/**
+ * Poll `probeDatabaseDataPlane` until an HTTP 404 clears or `deadlineMs` expires.
+ * Returns `present` once the data plane answers, `unknown` on a non-404 probe failure,
+ * and `unrouted` when 404 persists through the deadline. Throws `NoAnswerError('stopped')` when cancelled.
+ */
+export async function awaitDataPlane(
+  dataEndpoint: string,
+  options: AwaitDataPlaneOptions,
+): Promise<DataPlaneWait> {
+  const { deadlineMs, signal, post } = options;
+  const pollMs = options.pollMs ?? DEFAULT_DATA_PLANE_POLL_MS;
+  const deadline = Date.now() + Math.max(0, deadlineMs);
+  let finalProbe = false;
+  for (;;) {
+    if (isRunStopped(signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
+    const budget = deadline - Date.now();
+    const probe = await probeDatabaseDataPlane(dataEndpoint, {
+      ...(post ? { post } : {}),
+      ...(signal ? { signal } : {}),
+      ...(deadlineMs > 0 ? { timeoutMs: Math.max(1, budget) } : {}),
+    });
+    if (probe.status === 'present') return { status: 'present' };
+    if (probe.status === 'unknown') return probe;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0 || finalProbe) return { status: 'unrouted' };
+    let delay = pollMs;
+    if (remaining <= pollMs) {
+      delay = Math.floor(remaining / 2);
+      if (delay <= 0) return { status: 'unrouted' };
+      finalProbe = true;
+    }
+    if (await pauseInRun(delay, signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
   }
 }
 

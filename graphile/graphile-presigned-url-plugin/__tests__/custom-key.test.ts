@@ -70,7 +70,7 @@ describe('validateCustomKey', () => {
     expect(validateCustomKey(key)).toMatch(/^INVALID_KEY:/);
   });
 
-  // The legacy `.versions/` suffix remains reserved in logical-key syntax;
+  // The `.versions/` suffix remains reserved in logical-key syntax;
   // physical storage isolation no longer depends on this validation.
   it.each(['photo.png.versions/secret.webp', 'a/b.versions/c/d.txt'])('rejects %s: the versions prefix is reserved', (key) => {
     expect(validateCustomKey(key)).toMatch(/reserved/);
@@ -109,6 +109,16 @@ describe('validateCustomKey for site routes', () => {
   it('counts the .well-known/ prefix toward the full key length', () => {
     expect(validateCustomKey(`.well-known/${'a'.repeat(1012)}`, { siteRoute: true })).toBeNull();
     expect(validateCustomKey(`.well-known/${'a'.repeat(1013)}`, { siteRoute: true })).toMatch(/INVALID_KEY_LENGTH/);
+  });
+
+  it.each([
+    '.well-known/constructive/config.json',
+    '.well-known/Constructive/CONFIG.JSON',
+    '.well-known/constructive//config.json',
+    '.well-known/constructive/config.json/',
+  ])('reserves %s for the gateway for all custom uploads', (key) => {
+    expect(validateCustomKey(key, { siteRoute: true })).toMatch(/reserved/);
+    expect(validateCustomKey(key, { siteRoute: false })).toMatch(/reserved/);
   });
 
   it('leaves generic custom keys unchanged', () => {

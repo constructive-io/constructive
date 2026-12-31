@@ -3,6 +3,60 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.34.0](https://github.com/constructive-io/constructive/compare/safegres@1.33.5...safegres@1.34.0) (2026-12-29)
+
+**Note:** Version bump only for package safegres
+
+## [1.33.5](https://github.com/constructive-io/constructive/compare/safegres@1.33.4...safegres@1.33.5) (2026-12-29)
+
+**Note:** Version bump only for package safegres
+
+## [1.33.4](https://github.com/constructive-io/constructive/compare/safegres@1.33.3...safegres@1.33.4) (2026-12-29)
+
+**Note:** Version bump only for package safegres
+
+## [1.33.3](https://github.com/constructive-io/constructive/compare/safegres@1.33.2...safegres@1.33.3) (2026-12-28)
+
+**Note:** Version bump only for package safegres
+
+## [1.33.2](https://github.com/constructive-io/constructive/compare/safegres@1.33.1...safegres@1.33.2) (2026-12-26)
+
+**Note:** Version bump only for package safegres
+
+## [1.33.1](https://github.com/constructive-io/constructive/compare/safegres@1.33.0...safegres@1.33.1) (2026-12-25)
+
+**Note:** Version bump only for package safegres
+
+# [1.33.0](https://github.com/constructive-io/constructive/compare/safegres@1.32.4...safegres@1.33.0) (2026-12-25)
+
+**Note:** Version bump only for package safegres
+
+## [1.32.4](https://github.com/constructive-io/constructive/compare/safegres@1.32.3...safegres@1.32.4) (2026-12-25)
+
+**Note:** Version bump only for package safegres
+
+## [1.32.3](https://github.com/constructive-io/constructive/compare/safegres@1.32.2...safegres@1.32.3) (2026-12-25)
+
+**Note:** Version bump only for package safegres
+
+## [1.32.2](https://github.com/constructive-io/constructive/compare/safegres@1.32.1...safegres@1.32.2) (2026-12-22)
+
+**Note:** Version bump only for package safegres
+
+## [1.32.1](https://github.com/constructive-io/constructive/compare/safegres@1.32.0...safegres@1.32.1) (2026-12-21)
+
+**Note:** Version bump only for package safegres
+
+# [1.32.0](https://github.com/constructive-io/constructive/compare/safegres@1.31.13...safegres@1.32.0) (2026-12-21)
+
+### Features
+
+- **pgpm,safegres:** formally verify dependency resolution, grant lattice, and blueprint certificates ([#2219](https://github.com/constructive-io/constructive/issues/2219)) ([0d5d101](https://github.com/constructive-io/constructive/commit/0d5d10133d02001726f97f3a5d5e314a0a77a14c))
+
+## [1.31.13](https://github.com/constructive-io/constructive/compare/safegres@1.31.12...safegres@1.31.13) (2026-12-19)
+
+**Note:** Version bump only for package safegres
+
 ## [1.31.12](https://github.com/constructive-io/constructive/compare/safegres@1.31.11...safegres@1.31.12) (2026-12-19)
 
 **Note:** Version bump only for package safegres

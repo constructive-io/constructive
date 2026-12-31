@@ -37,7 +37,7 @@ beforeEach(async () => {
     req.on('end', () => {
       const { query = '' } = JSON.parse(body || '{}');
       res.setHeader('content-type', 'application/json');
-      if (/ProbeDatabase/.test(query)) {
+      if (/query DatabaseQuery\b/.test(query)) {
         return res.end(JSON.stringify({ data: { databases: { nodes: [{ ...DATABASE, hash: 'h', suspendedAt: null, suspendedReason: null }] } } }));
       }
       if (/__typename/.test(query)) {

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { transferLogModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateTransferLogModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<TransferLogModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateTransferLogModuleMutation(
   return useMutation({
     mutationKey: transferLogModuleMutationKeys.create(),
     mutationFn: (data: CreateTransferLogModuleInput['transferLogModule']) =>
-      getClient()
-        .transferLogModule.create({
+      client.transferLogModule
+        .create({
           data,
           select: args.select,
         })

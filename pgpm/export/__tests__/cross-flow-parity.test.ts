@@ -12,6 +12,7 @@
  * - A running PostgreSQL instance accessible via standard PG* env vars
  */
 
+import { type TableModel, TableModelError } from '@constructive-io/data';
 import { toCamelCase } from 'inflekt';
 import type { PgConfig } from 'pg-env';
 import type { PgTestClient } from 'pgsql-test';
@@ -21,7 +22,7 @@ import { exportGraphQLMeta } from '../src/export-graphql-meta';
 import { exportMeta } from '../src/export-meta';
 import { META_TABLE_CONFIG } from '../src/export-utils';
 import { GraphQLClient } from '../src/graphql-client';
-import { getGraphQLQueryName, getGraphQLTypeName, GraphQLTypeInfo } from '../src/graphql-naming';
+import { getGraphQLTypeName } from '../src/graphql-naming';
 import { lookupByPgUdt } from '../src/type-map';
 
 jest.setTimeout(60000);
@@ -58,19 +59,19 @@ const ROUTE_MODULE_ID = 'd5000001-0000-0000-0000-000000000001';
 function createMockGraphQLClient(pgClient: PgTestClient): GraphQLClient {
   const client = new GraphQLClient({ endpoint: 'http://mock' });
 
-  // Override introspectType to query information_schema and return GraphQL-style type info
-  client.introspectType = async (typeName: string): Promise<Map<string, GraphQLTypeInfo>> => {
-    // Reverse-lookup: find the META_TABLE_CONFIG entry whose GraphQL type name matches
+  // Override describeTable to query information_schema and return the column types a table model carries
+  client.describeTable = async (schemaName: string, typeName: string): Promise<TableModel> => {
+    // Reverse-lookup: find the META_TABLE_CONFIG entry whose schema and GraphQL type name match
     let matchedKey: string | undefined;
     for (const [key, config] of Object.entries(META_TABLE_CONFIG)) {
-      if (getGraphQLTypeName(config.table) === typeName) {
+      if (config.schema === schemaName && (config.gqlTypeName || getGraphQLTypeName(config.table)) === typeName) {
         matchedKey = key;
         break;
       }
     }
 
     if (!matchedKey) {
-      return new Map();
+      throw new TableModelError('TABLE_NOT_FOUND', `There is no table called "${typeName}".`);
     }
 
     const config = META_TABLE_CONFIG[matchedKey];
@@ -103,42 +104,47 @@ function createMockGraphQLClient(pgClient: PgTestClient): GraphQLClient {
         // Enum query failed — skip enum detection
       }
 
-      const fields = new Map<string, GraphQLTypeInfo>();
+      const columns: unknown[] = [];
       for (const row of result.rows) {
         // Convert snake_case column name to camelCase (PostGraphile style)
         const camelName = toCamelCase(row.column_name);
         const udtName = row.udt_name;
-        const isList = udtName.startsWith('_');
-        const baseUdt = isList ? udtName.slice(1) : udtName;
+        const isArray = udtName.startsWith('_');
+        const baseUdt = isArray ? udtName.slice(1) : udtName;
 
         // Check if this is an enum type
         if (enumTypes.has(baseUdt)) {
-          fields.set(camelName, { typeName: baseUdt, kind: 'ENUM', list: isList, nonNull: false });
+          columns.push({ name: camelName, readable: true, value: { typeName: baseUdt, kind: 'enum', isArray } });
           continue;
         }
 
         // Map PostgreSQL udt_name to GraphQL type info via canonical type map
         const entry = lookupByPgUdt(baseUdt);
-        const gqlTypeName = entry?.gqlTypeName ?? 'String';
-        const gqlKind = entry?.gqlKind ?? 'SCALAR';
-        fields.set(camelName, { typeName: gqlTypeName, kind: gqlKind, list: isList, nonNull: false });
+        columns.push({
+          name: camelName,
+          readable: true,
+          value: {
+            typeName: entry?.gqlTypeName ?? 'String',
+            isArray,
+            ...(entry?.gqlKind === 'OBJECT' ? { selection: '{ seconds minutes hours days months years }' } : {})
+          }
+        });
       }
-      return fields;
+      return { name: typeName, columns } as unknown as TableModel;
     } catch {
-      return new Map();
+      return { name: typeName, columns: [] } as unknown as TableModel;
     }
   };
 
   // Override fetchAllNodes to query the real database and return camelCase rows
   client.fetchAllNodes = async <T = Record<string, unknown>>(
-    queryFieldName: string,
-    _fieldsFragment: string,
-    condition?: Record<string, unknown>
+    table: TableModel,
+    { condition }: { condition?: Record<string, string | string[]> } = {}
   ): Promise<T[]> => {
-    // Find the matching config entry by reversing the GraphQL query name
+    // Find the matching config entry by the model's type name
     let matchedKey: string | undefined;
     for (const [key, config] of Object.entries(META_TABLE_CONFIG)) {
-      if (getGraphQLQueryName(config.table) === queryFieldName) {
+      if (!key.includes('.') && (config.gqlTypeName || getGraphQLTypeName(config.table)) === table.name) {
         matchedKey = key;
         break;
       }
@@ -517,15 +523,15 @@ describe('Cross-flow parity: exportMeta vs exportGraphQLMeta', () => {
           VALUES ($1, $2, $3, ARRAY['http://localhost:3000', 'https://example.com']::text[])
         `, [CORS_SETTINGS_ID, DATABASE_ID, API_ID]);
 
-        // surface module config tables (catalog / routing planes)
+        // Example module configuration.
         await pg.query(`
           INSERT INTO metaschema_modules_public.catalog_module (id, database_id, schema_id, public_schema_name, domains_table_name, apis_table_name, sites_table_name, apps_table_name, scope, policies)
-          VALUES ($1, $2, $3, 'catalog_private', 'domains', 'apis', 'sites', 'apps', 'platform', '{"select": "public"}'::jsonb)
+          VALUES ($1, $2, $3, 'example_directory', 'hostnames', 'endpoints', 'pages', 'applications', 'platform', '{"select": "public"}'::jsonb)
         `, [CATALOG_MODULE_ID, DATABASE_ID, SCHEMA_ID_PUB]);
 
         await pg.query(`
           INSERT INTO metaschema_modules_public.route_module (id, database_id, schema_id, catalog_module_id, routes_table_name, hostname_bindings_table_name, route_bindings_table_name, scope, prefix)
-          VALUES ($1, $2, $3, $4, 'routes', 'hostname_bindings', 'route_bindings', 'platform', '')
+          VALUES ($1, $2, $3, $4, 'paths', 'host_entries', 'path_entries', 'platform', '')
         `, [ROUTE_MODULE_ID, DATABASE_ID, SCHEMA_ID_PUB, CATALOG_MODULE_ID]);
 
         // user_auth_module — tests the renamed field from PR #1172
@@ -629,7 +635,7 @@ describe('Cross-flow parity: exportMeta vs exportGraphQLMeta', () => {
     expect(sqlResult['field']).toContain(FIELD_ID_3);
   });
 
-  it('SQL output for routing tables should contain seeded data', async () => {
+  it('SQL export includes the seeded APIs, sites, domains, and schema links', async () => {
     const sqlResult = await exportMeta({
       opts: { pg: dbConfig },
       dbname: dbConfig.database,

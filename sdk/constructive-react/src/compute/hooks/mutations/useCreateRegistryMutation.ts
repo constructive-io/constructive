@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { registryKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateRegistryMutation(
     selection: SelectionConfig<RegistrySelect>;
   } & Omit<UseMutationOptions<any, Error, CreateRegistryInput['registry']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RegistrySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateRegistryMutation(
   return useMutation({
     mutationKey: registryMutationKeys.create(),
     mutationFn: (data: CreateRegistryInput['registry']) =>
-      getClient()
-        .registry.create({
+      client.registry
+        .create({
           data,
           select: args.select,
         })

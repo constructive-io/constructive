@@ -1,6 +1,6 @@
 {
   "name": "graphile-postgis",
-  "version": "3.22.2",
+  "version": "3.24.0",
   "description": "PostGIS support for PostGraphile v5",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -61,7 +61,7 @@
     "@types/node": "^22.19.11",
     "graphile-connection-filter": "workspace:^",
     "graphile-test": "workspace:^",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   }
 }

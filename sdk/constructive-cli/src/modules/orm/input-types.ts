@@ -244,14 +244,23 @@ export interface AgentModule {
   eventTableName?: string | null;
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
+  hasDelegation?: boolean | null;
   hasMachinePlacement?: boolean | null;
+  hasParticipants?: boolean | null;
   hasPlans?: boolean | null;
   hasRepositoryResources?: boolean | null;
+  hasResourceFiles?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
+  hasThreadStatus?: boolean | null;
   id: string;
+  maxHandoffs?: number | null;
   messageTableId?: string | null;
   messageTableName?: string | null;
+  participantTableId?: string | null;
+  participantTableName?: string | null;
+  personaResourceTableId?: string | null;
+  personaResourceTableName?: string | null;
   personaTableId?: string | null;
   personaTableName?: string | null;
   planTableId?: string | null;
@@ -265,6 +274,8 @@ export interface AgentModule {
   promptsTableName?: string | null;
   provisions?: Record<string, unknown> | null;
   publicSchemaName?: string | null;
+  resourceFileTableId?: string | null;
+  resourceFileTableName?: string | null;
   resourceRepositoryTableId?: string | null;
   resourceRepositoryTableName?: string | null;
   resourceTableId?: string | null;
@@ -277,6 +288,11 @@ export interface AgentModule {
   settleRunCostFunctionName?: string | null;
   taskTableId?: string | null;
   taskTableName?: string | null;
+  threadLinkTableId?: string | null;
+  threadLinkTableName?: string | null;
+  threadReadTableId?: string | null;
+  threadReadTableName?: string | null;
+  threadStatus?: Record<string, unknown> | null;
   threadTableId?: string | null;
   threadTableName?: string | null;
   workspaceTableId?: string | null;
@@ -814,6 +830,8 @@ export interface DbPool {
   bootstrapError?: string | null;
   /** Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed */
   bootstrapStatus?: string | null;
+  claimDomain?: string | null;
+  claimSubdomain?: string | null;
   claimedAt?: string | null;
   /** User the database was transferred to at claim time */
   claimedBy?: string | null;
@@ -983,6 +1001,11 @@ export interface EmailsModule {
  */
 export interface EntityTypeProvision {
   agents?: Record<string, unknown> | null;
+  /**
+   * Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+   *      Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+   */
+  capabilities?: Record<string, unknown> | null;
   /** The database to provision this entity type in. Required. */
   databaseId?: string | null;
   /** Description of this entity type. Stored in the entity_types registry table. Defaults to empty string. */
@@ -1534,7 +1557,7 @@ export interface InfraConfigModule {
   schemaId?: string | null;
   scope?: string | null;
 }
-/** Namespace-backed PGP-encrypted key-value secrets module. Requires namespace_module and emits namespace:sync_secrets job triggers for K8s Secret synchronization. */
+/** Namespace-backed sealed key-value secrets module. Requires namespace_module and emits namespace:sync_secrets job triggers for K8s Secret synchronization. */
 export interface InfraSecretsModule {
   apiName?: string | null;
   databaseId?: string | null;
@@ -1595,7 +1618,7 @@ export interface InternalConfigModule {
   schemaId?: string | null;
   scope?: string | null;
 }
-/** App-scoped PGP-encrypted internal secrets store. No namespace_module dependency and no K8s synchronization. Used by identity_providers_module for OAuth2 client_secret storage. */
+/** App-scoped sealed internal secrets store. No namespace_module dependency and no K8s synchronization. Used by identity_providers_module for OAuth2 client_secret storage. */
 export interface InternalSecretsModule {
   apiName?: string | null;
   databaseId?: string | null;
@@ -1705,6 +1728,8 @@ export interface MachineModule {
   id: string;
   machineMessagesTableId?: string | null;
   machineMessagesTableName?: string | null;
+  machineProjectLocationsTableId?: string | null;
+  machineProjectLocationsTableName?: string | null;
   machineSessionsTableId?: string | null;
   machineSessionsTableName?: string | null;
   machinesTableId?: string | null;
@@ -2069,10 +2094,10 @@ export interface RefusalLogModule {
  *      - RelationBelongsTo: adds a FK field on the source table referencing the target table (child perspective: "tasks belongs to projects" -> tasks.project_id).
  *      - RelationHasMany: adds a FK field on the target table referencing the source table (parent perspective: "projects has many tasks" -> tasks.project_id). Inverse of BelongsTo.
  *      - RelationHasOne: adds a FK field with a unique constraint on the source table referencing the target table. Also supports shared-primary-key patterns where the FK field IS the primary key (set field_name to the existing PK field name).
- *      - RelationManyToMany: creates a junction table with FK fields to both source and target tables, delegating table creation and security to secure_table_provision.
+ *      - RelationManyToMany: creates a junction table with FK fields to both source and target tables, delegating table creation and security to provision_table.
  *      This is a one-and-done structural provisioner. To layer additional security onto junction tables after creation, use secure_table_provision directly.
  *      All operations are graceful: existing fields, FK constraints, and unique constraints are reused if found.
- *      The trigger never injects values the caller did not provide. All security config is forwarded to secure_table_provision as-is.
+ *      All supplied security config is forwarded to provision_table as-is.
  */
 export interface RelationProvision {
   /**
@@ -2130,12 +2155,12 @@ export interface RelationProvision {
   junctionSchemaId?: string | null;
   /**
    * For RelationManyToMany: an existing junction table to use. Defaults to uuid_nil().
-   *      - When uuid_nil(): the trigger creates a new junction table via secure_table_provision using junction_table_name.
+   *      - When uuid_nil(): the trigger creates a new junction table via provision_table using junction_table_name.
    *      - When set to a valid table UUID: the trigger skips table creation and only adds FK fields, composite key (if use_composite_key is true), and security to the existing table.
    *      Ignored for RelationBelongsTo/RelationHasOne.
    */
   junctionTableId?: string | null;
-  /** For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). Only used when junction_table_id is uuid_nil(). Ignored for RelationBelongsTo/RelationHasOne. */
+  /** For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). When junction_table_id identifies an existing table, its actual name is stored. Ignored for other relation types. */
   junctionTableName?: string | null;
   /**
    * For RelationManyToMany: array of node objects to apply to the junction table. Each element is a jsonb object with a required "$type" key and an optional "data" key. Forwarded to provision_table as-is. The trigger does not interpret or validate this value.
@@ -2168,6 +2193,8 @@ export interface RelationProvision {
    *      Each relation type uses a different subset of columns on this table. Required.
    */
   relationType?: string | null;
+  /** For RelationBelongsTo, the shared column names used to enforce that both tables are in the same scope. */
+  scopeFields?: string[] | null;
   /** For RelationManyToMany: FK field name on the junction table referencing the source table. If NULL, auto-derived from the source table name using inflection_db.get_foreign_key_field_name() (e.g., source table "projects" derives "project_id"). Ignored for RelationBelongsTo/RelationHasOne. */
   sourceFieldName?: string | null;
   /**
@@ -2489,6 +2516,17 @@ export interface StorageModule {
   schemaId?: string | null;
   scope?: string | null;
   uploadUrlExpirySeconds?: number | null;
+}
+/** Authored nodes applied to a table, with their input before registry defaults, position in nodes[], and the field IDs returned by the generator. */
+export interface TableNodeProvision {
+  createdAt?: string | null;
+  data?: Record<string, unknown> | null;
+  databaseId?: string | null;
+  id: string;
+  nodeType?: string | null;
+  outFields?: string[] | null;
+  position?: number | null;
+  tableId?: string | null;
 }
 export interface TransferLogModule {
   apiName?: string | null;
@@ -2821,6 +2859,7 @@ export interface StorageLogModuleRelations {}
 export interface StorageModuleRelations {
   fileRefFields?: ConnectionResult<FileRefFieldWithRelations>;
 }
+export interface TableNodeProvisionRelations {}
 export interface TransferLogModuleRelations {}
 export interface UserAuthModuleRelations {}
 export interface UserCredentialsModuleRelations {}
@@ -2935,6 +2974,7 @@ export type SessionsModuleWithRelations = SessionsModule & SessionsModuleRelatio
 export type SiteSurfaceModuleWithRelations = SiteSurfaceModule & SiteSurfaceModuleRelations;
 export type StorageLogModuleWithRelations = StorageLogModule & StorageLogModuleRelations;
 export type StorageModuleWithRelations = StorageModule & StorageModuleRelations;
+export type TableNodeProvisionWithRelations = TableNodeProvision & TableNodeProvisionRelations;
 export type TransferLogModuleWithRelations = TransferLogModule & TransferLogModuleRelations;
 export type UserAuthModuleWithRelations = UserAuthModule & UserAuthModuleRelations;
 export type UserCredentialsModuleWithRelations = UserCredentialsModule &
@@ -2962,14 +3002,23 @@ export type AgentModuleSelect = {
   eventTableName?: boolean;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasDelegation?: boolean;
   hasMachinePlacement?: boolean;
+  hasParticipants?: boolean;
   hasPlans?: boolean;
   hasRepositoryResources?: boolean;
+  hasResourceFiles?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
+  hasThreadStatus?: boolean;
   id?: boolean;
+  maxHandoffs?: boolean;
   messageTableId?: boolean;
   messageTableName?: boolean;
+  participantTableId?: boolean;
+  participantTableName?: boolean;
+  personaResourceTableId?: boolean;
+  personaResourceTableName?: boolean;
   personaTableId?: boolean;
   personaTableName?: boolean;
   planTableId?: boolean;
@@ -2983,6 +3032,8 @@ export type AgentModuleSelect = {
   promptsTableName?: boolean;
   provisions?: boolean;
   publicSchemaName?: boolean;
+  resourceFileTableId?: boolean;
+  resourceFileTableName?: boolean;
   resourceRepositoryTableId?: boolean;
   resourceRepositoryTableName?: boolean;
   resourceTableId?: boolean;
@@ -2995,6 +3046,11 @@ export type AgentModuleSelect = {
   settleRunCostFunctionName?: boolean;
   taskTableId?: boolean;
   taskTableName?: boolean;
+  threadLinkTableId?: boolean;
+  threadLinkTableName?: boolean;
+  threadReadTableId?: boolean;
+  threadReadTableName?: boolean;
+  threadStatus?: boolean;
   threadTableId?: boolean;
   threadTableName?: boolean;
   workspaceTableId?: boolean;
@@ -3535,6 +3591,8 @@ export type DbPoolConfigSelect = {
 export type DbPoolSelect = {
   bootstrapError?: boolean;
   bootstrapStatus?: boolean;
+  claimDomain?: boolean;
+  claimSubdomain?: boolean;
   claimedAt?: boolean;
   claimedBy?: boolean;
   createdAt?: boolean;
@@ -3704,6 +3762,7 @@ export type EmailsModuleSelect = {
 };
 export type EntityTypeProvisionSelect = {
   agents?: boolean;
+  capabilities?: boolean;
   databaseId?: boolean;
   description?: boolean;
   functions?: boolean;
@@ -4242,6 +4301,8 @@ export type MachineModuleSelect = {
   id?: boolean;
   machineMessagesTableId?: boolean;
   machineMessagesTableName?: boolean;
+  machineProjectLocationsTableId?: boolean;
+  machineProjectLocationsTableName?: boolean;
   machineSessionsTableId?: boolean;
   machineSessionsTableName?: boolean;
   machinesTableId?: boolean;
@@ -4671,6 +4732,7 @@ export type RelationProvisionSelect = {
   outTargetFieldId?: boolean;
   policies?: boolean;
   relationType?: boolean;
+  scopeFields?: boolean;
   sourceFieldName?: boolean;
   sourceTableId?: boolean;
   targetFieldName?: boolean;
@@ -4987,6 +5049,16 @@ export type StorageModuleSelect = {
     orderBy?: FileRefFieldOrderBy[];
   };
 };
+export type TableNodeProvisionSelect = {
+  createdAt?: boolean;
+  data?: boolean;
+  databaseId?: boolean;
+  id?: boolean;
+  nodeType?: boolean;
+  outFields?: boolean;
+  position?: boolean;
+  tableId?: boolean;
+};
 export type TransferLogModuleSelect = {
   apiName?: boolean;
   databaseId?: boolean;
@@ -5182,18 +5254,28 @@ export interface AgentModuleFilter {
   hasAgents?: BooleanFilter;
   /** Filter by the object’s `hasAttachments` field. */
   hasAttachments?: BooleanFilter;
+  /** Filter by the object’s `hasDelegation` field. */
+  hasDelegation?: BooleanFilter;
   /** Filter by the object’s `hasMachinePlacement` field. */
   hasMachinePlacement?: BooleanFilter;
+  /** Filter by the object’s `hasParticipants` field. */
+  hasParticipants?: BooleanFilter;
   /** Filter by the object’s `hasPlans` field. */
   hasPlans?: BooleanFilter;
   /** Filter by the object’s `hasRepositoryResources` field. */
   hasRepositoryResources?: BooleanFilter;
+  /** Filter by the object’s `hasResourceFiles` field. */
+  hasResourceFiles?: BooleanFilter;
   /** Filter by the object’s `hasResources` field. */
   hasResources?: BooleanFilter;
   /** Filter by the object’s `hasRuns` field. */
   hasRuns?: BooleanFilter;
+  /** Filter by the object’s `hasThreadStatus` field. */
+  hasThreadStatus?: BooleanFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
+  /** Filter by the object’s `maxHandoffs` field. */
+  maxHandoffs?: IntFilter;
   /** Filter by the object’s `messageTableId` field. */
   messageTableId?: UUIDFilter;
   /** Filter by the object’s `messageTableName` field. */
@@ -5202,6 +5284,14 @@ export interface AgentModuleFilter {
   not?: AgentModuleFilter;
   /** Checks for any expressions in this list. */
   or?: AgentModuleFilter[];
+  /** Filter by the object’s `participantTableId` field. */
+  participantTableId?: UUIDFilter;
+  /** Filter by the object’s `participantTableName` field. */
+  participantTableName?: StringFilter;
+  /** Filter by the object’s `personaResourceTableId` field. */
+  personaResourceTableId?: UUIDFilter;
+  /** Filter by the object’s `personaResourceTableName` field. */
+  personaResourceTableName?: StringFilter;
   /** Filter by the object’s `personaTableId` field. */
   personaTableId?: UUIDFilter;
   /** Filter by the object’s `personaTableName` field. */
@@ -5228,6 +5318,10 @@ export interface AgentModuleFilter {
   provisions?: JSONFilter;
   /** Filter by the object’s `publicSchemaName` field. */
   publicSchemaName?: StringFilter;
+  /** Filter by the object’s `resourceFileTableId` field. */
+  resourceFileTableId?: UUIDFilter;
+  /** Filter by the object’s `resourceFileTableName` field. */
+  resourceFileTableName?: StringFilter;
   /** Filter by the object’s `resourceRepositoryTableId` field. */
   resourceRepositoryTableId?: UUIDFilter;
   /** Filter by the object’s `resourceRepositoryTableName` field. */
@@ -5252,6 +5346,16 @@ export interface AgentModuleFilter {
   taskTableId?: UUIDFilter;
   /** Filter by the object’s `taskTableName` field. */
   taskTableName?: StringFilter;
+  /** Filter by the object’s `threadLinkTableId` field. */
+  threadLinkTableId?: UUIDFilter;
+  /** Filter by the object’s `threadLinkTableName` field. */
+  threadLinkTableName?: StringFilter;
+  /** Filter by the object’s `threadReadTableId` field. */
+  threadReadTableId?: UUIDFilter;
+  /** Filter by the object’s `threadReadTableName` field. */
+  threadReadTableName?: StringFilter;
+  /** Filter by the object’s `threadStatus` field. */
+  threadStatus?: JSONFilter;
   /** Filter by the object’s `threadTableId` field. */
   threadTableId?: UUIDFilter;
   /** Filter by the object’s `threadTableName` field. */
@@ -6316,6 +6420,10 @@ export interface DbPoolFilter {
   bootstrapError?: StringFilter;
   /** Filter by the object’s `bootstrapStatus` field. */
   bootstrapStatus?: StringFilter;
+  /** Filter by the object’s `claimDomain` field. */
+  claimDomain?: StringFilter;
+  /** Filter by the object’s `claimSubdomain` field. */
+  claimSubdomain?: StringFilter;
   /** Filter by the object’s `claimedAt` field. */
   claimedAt?: DatetimeFilter;
   /** Filter by the object’s `claimedBy` field. */
@@ -6674,6 +6782,8 @@ export interface EntityTypeProvisionFilter {
   agents?: JSONFilter;
   /** Checks for all expressions in this list. */
   and?: EntityTypeProvisionFilter[];
+  /** Filter by the object’s `capabilities` field. */
+  capabilities?: JSONFilter;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
   /** Filter by the object’s `description` field. */
@@ -7774,6 +7884,10 @@ export interface MachineModuleFilter {
   machineMessagesTableId?: UUIDFilter;
   /** Filter by the object’s `machineMessagesTableName` field. */
   machineMessagesTableName?: StringFilter;
+  /** Filter by the object’s `machineProjectLocationsTableId` field. */
+  machineProjectLocationsTableId?: UUIDFilter;
+  /** Filter by the object’s `machineProjectLocationsTableName` field. */
+  machineProjectLocationsTableName?: StringFilter;
   /** Filter by the object’s `machineSessionsTableId` field. */
   machineSessionsTableId?: UUIDFilter;
   /** Filter by the object’s `machineSessionsTableName` field. */
@@ -8626,6 +8740,8 @@ export interface RelationProvisionFilter {
   policies?: JSONFilter;
   /** Filter by the object’s `relationType` field. */
   relationType?: StringFilter;
+  /** Filter by the object’s `scopeFields` field. */
+  scopeFields?: StringListFilter;
   /** Filter by the object’s `sourceFieldName` field. */
   sourceFieldName?: StringFilter;
   /** Filter by the object’s `sourceTableId` field. */
@@ -9267,6 +9383,30 @@ export interface StorageModuleFilter {
   /** Filter by the object’s `uploadUrlExpirySeconds` field. */
   uploadUrlExpirySeconds?: IntFilter;
 }
+export interface TableNodeProvisionFilter {
+  /** Checks for all expressions in this list. */
+  and?: TableNodeProvisionFilter[];
+  /** Filter by the object’s `createdAt` field. */
+  createdAt?: DatetimeFilter;
+  /** Filter by the object’s `data` field. */
+  data?: JSONFilter;
+  /** Filter by the object’s `databaseId` field. */
+  databaseId?: UUIDFilter;
+  /** Filter by the object’s `id` field. */
+  id?: UUIDFilter;
+  /** Filter by the object’s `nodeType` field. */
+  nodeType?: StringFilter;
+  /** Negates the expression. */
+  not?: TableNodeProvisionFilter;
+  /** Checks for any expressions in this list. */
+  or?: TableNodeProvisionFilter[];
+  /** Filter by the object’s `outFields` field. */
+  outFields?: UUIDListFilter;
+  /** Filter by the object’s `position` field. */
+  position?: IntFilter;
+  /** Filter by the object’s `tableId` field. */
+  tableId?: UUIDFilter;
+}
 export interface TransferLogModuleFilter {
   /** Checks for all expressions in this list. */
   and?: TransferLogModuleFilter[];
@@ -9659,23 +9799,41 @@ export type AgentModuleOrderBy =
   | 'HAS_AGENTS_DESC'
   | 'HAS_ATTACHMENTS_ASC'
   | 'HAS_ATTACHMENTS_DESC'
+  | 'HAS_DELEGATION_ASC'
+  | 'HAS_DELEGATION_DESC'
   | 'HAS_MACHINE_PLACEMENT_ASC'
   | 'HAS_MACHINE_PLACEMENT_DESC'
+  | 'HAS_PARTICIPANTS_ASC'
+  | 'HAS_PARTICIPANTS_DESC'
   | 'HAS_PLANS_ASC'
   | 'HAS_PLANS_DESC'
   | 'HAS_REPOSITORY_RESOURCES_ASC'
   | 'HAS_REPOSITORY_RESOURCES_DESC'
   | 'HAS_RESOURCES_ASC'
   | 'HAS_RESOURCES_DESC'
+  | 'HAS_RESOURCE_FILES_ASC'
+  | 'HAS_RESOURCE_FILES_DESC'
   | 'HAS_RUNS_ASC'
   | 'HAS_RUNS_DESC'
+  | 'HAS_THREAD_STATUS_ASC'
+  | 'HAS_THREAD_STATUS_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
+  | 'MAX_HANDOFFS_ASC'
+  | 'MAX_HANDOFFS_DESC'
   | 'MESSAGE_TABLE_ID_ASC'
   | 'MESSAGE_TABLE_ID_DESC'
   | 'MESSAGE_TABLE_NAME_ASC'
   | 'MESSAGE_TABLE_NAME_DESC'
   | 'NATURAL'
+  | 'PARTICIPANT_TABLE_ID_ASC'
+  | 'PARTICIPANT_TABLE_ID_DESC'
+  | 'PARTICIPANT_TABLE_NAME_ASC'
+  | 'PARTICIPANT_TABLE_NAME_DESC'
+  | 'PERSONA_RESOURCE_TABLE_ID_ASC'
+  | 'PERSONA_RESOURCE_TABLE_ID_DESC'
+  | 'PERSONA_RESOURCE_TABLE_NAME_ASC'
+  | 'PERSONA_RESOURCE_TABLE_NAME_DESC'
   | 'PERSONA_TABLE_ID_ASC'
   | 'PERSONA_TABLE_ID_DESC'
   | 'PERSONA_TABLE_NAME_ASC'
@@ -9706,6 +9864,10 @@ export type AgentModuleOrderBy =
   | 'PUBLIC_SCHEMA_NAME_DESC'
   | 'RESOURCES_ASC'
   | 'RESOURCES_DESC'
+  | 'RESOURCE_FILE_TABLE_ID_ASC'
+  | 'RESOURCE_FILE_TABLE_ID_DESC'
+  | 'RESOURCE_FILE_TABLE_NAME_ASC'
+  | 'RESOURCE_FILE_TABLE_NAME_DESC'
   | 'RESOURCE_REPOSITORY_TABLE_ID_ASC'
   | 'RESOURCE_REPOSITORY_TABLE_ID_DESC'
   | 'RESOURCE_REPOSITORY_TABLE_NAME_ASC'
@@ -9728,6 +9890,16 @@ export type AgentModuleOrderBy =
   | 'TASK_TABLE_ID_DESC'
   | 'TASK_TABLE_NAME_ASC'
   | 'TASK_TABLE_NAME_DESC'
+  | 'THREAD_LINK_TABLE_ID_ASC'
+  | 'THREAD_LINK_TABLE_ID_DESC'
+  | 'THREAD_LINK_TABLE_NAME_ASC'
+  | 'THREAD_LINK_TABLE_NAME_DESC'
+  | 'THREAD_READ_TABLE_ID_ASC'
+  | 'THREAD_READ_TABLE_ID_DESC'
+  | 'THREAD_READ_TABLE_NAME_ASC'
+  | 'THREAD_READ_TABLE_NAME_DESC'
+  | 'THREAD_STATUS_ASC'
+  | 'THREAD_STATUS_DESC'
   | 'THREAD_TABLE_ID_ASC'
   | 'THREAD_TABLE_ID_DESC'
   | 'THREAD_TABLE_NAME_ASC'
@@ -10659,6 +10831,10 @@ export type DbPoolOrderBy =
   | 'CLAIMED_AT_DESC'
   | 'CLAIMED_BY_ASC'
   | 'CLAIMED_BY_DESC'
+  | 'CLAIM_DOMAIN_ASC'
+  | 'CLAIM_DOMAIN_DESC'
+  | 'CLAIM_SUBDOMAIN_ASC'
+  | 'CLAIM_SUBDOMAIN_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'DATABASE_ID_ASC'
@@ -10963,6 +11139,8 @@ export type EmailsModuleOrderBy =
 export type EntityTypeProvisionOrderBy =
   | 'AGENTS_ASC'
   | 'AGENTS_DESC'
+  | 'CAPABILITIES_ASC'
+  | 'CAPABILITIES_DESC'
   | 'DATABASE_ID_ASC'
   | 'DATABASE_ID_DESC'
   | 'DESCRIPTION_ASC'
@@ -11947,6 +12125,10 @@ export type MachineModuleOrderBy =
   | 'MACHINE_MESSAGES_TABLE_ID_DESC'
   | 'MACHINE_MESSAGES_TABLE_NAME_ASC'
   | 'MACHINE_MESSAGES_TABLE_NAME_DESC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_ID_ASC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_ID_DESC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_NAME_ASC'
+  | 'MACHINE_PROJECT_LOCATIONS_TABLE_NAME_DESC'
   | 'MACHINE_SESSIONS_TABLE_ID_ASC'
   | 'MACHINE_SESSIONS_TABLE_ID_DESC'
   | 'MACHINE_SESSIONS_TABLE_NAME_ASC'
@@ -12684,6 +12866,8 @@ export type RelationProvisionOrderBy =
   | 'PRIMARY_KEY_DESC'
   | 'RELATION_TYPE_ASC'
   | 'RELATION_TYPE_DESC'
+  | 'SCOPE_FIELDS_ASC'
+  | 'SCOPE_FIELDS_DESC'
   | 'SOURCE_FIELD_NAME_ASC'
   | 'SOURCE_FIELD_NAME_DESC'
   | 'SOURCE_TABLE_ID_ASC'
@@ -13248,6 +13432,26 @@ export type StorageModuleOrderBy =
   | 'SCOPE_DESC'
   | 'UPLOAD_URL_EXPIRY_SECONDS_ASC'
   | 'UPLOAD_URL_EXPIRY_SECONDS_DESC';
+export type TableNodeProvisionOrderBy =
+  | 'CREATED_AT_ASC'
+  | 'CREATED_AT_DESC'
+  | 'DATABASE_ID_ASC'
+  | 'DATABASE_ID_DESC'
+  | 'DATA_ASC'
+  | 'DATA_DESC'
+  | 'ID_ASC'
+  | 'ID_DESC'
+  | 'NATURAL'
+  | 'NODE_TYPE_ASC'
+  | 'NODE_TYPE_DESC'
+  | 'OUT_FIELDS_ASC'
+  | 'OUT_FIELDS_DESC'
+  | 'POSITION_ASC'
+  | 'POSITION_DESC'
+  | 'PRIMARY_KEY_ASC'
+  | 'PRIMARY_KEY_DESC'
+  | 'TABLE_ID_ASC'
+  | 'TABLE_ID_DESC';
 export type TransferLogModuleOrderBy =
   | 'API_NAME_ASC'
   | 'API_NAME_DESC'
@@ -13574,13 +13778,22 @@ export interface CreateAgentModuleInput {
     eventTableName?: string;
     hasAgents?: boolean;
     hasAttachments?: boolean;
+    hasDelegation?: boolean;
     hasMachinePlacement?: boolean;
+    hasParticipants?: boolean;
     hasPlans?: boolean;
     hasRepositoryResources?: boolean;
+    hasResourceFiles?: boolean;
     hasResources?: boolean;
     hasRuns?: boolean;
+    hasThreadStatus?: boolean;
+    maxHandoffs?: number;
     messageTableId?: string;
     messageTableName?: string;
+    participantTableId?: string;
+    participantTableName?: string;
+    personaResourceTableId?: string;
+    personaResourceTableName?: string;
     personaTableId?: string;
     personaTableName?: string;
     planTableId?: string;
@@ -13594,6 +13807,8 @@ export interface CreateAgentModuleInput {
     promptsTableName?: string;
     provisions?: Record<string, unknown>;
     publicSchemaName?: string;
+    resourceFileTableId?: string;
+    resourceFileTableName?: string;
     resourceRepositoryTableId?: string;
     resourceRepositoryTableName?: string;
     resourceTableId?: string;
@@ -13606,6 +13821,11 @@ export interface CreateAgentModuleInput {
     settleRunCostFunctionName?: string;
     taskTableId?: string;
     taskTableName?: string;
+    threadLinkTableId?: string;
+    threadLinkTableName?: string;
+    threadReadTableId?: string;
+    threadReadTableName?: string;
+    threadStatus?: Record<string, unknown>;
     threadTableId?: string;
     threadTableName?: string;
     workspaceTableId?: string;
@@ -13625,13 +13845,22 @@ export interface AgentModulePatch {
   eventTableName?: string | null;
   hasAgents?: boolean | null;
   hasAttachments?: boolean | null;
+  hasDelegation?: boolean | null;
   hasMachinePlacement?: boolean | null;
+  hasParticipants?: boolean | null;
   hasPlans?: boolean | null;
   hasRepositoryResources?: boolean | null;
+  hasResourceFiles?: boolean | null;
   hasResources?: boolean | null;
   hasRuns?: boolean | null;
+  hasThreadStatus?: boolean | null;
+  maxHandoffs?: number | null;
   messageTableId?: string | null;
   messageTableName?: string | null;
+  participantTableId?: string | null;
+  participantTableName?: string | null;
+  personaResourceTableId?: string | null;
+  personaResourceTableName?: string | null;
   personaTableId?: string | null;
   personaTableName?: string | null;
   planTableId?: string | null;
@@ -13645,6 +13874,8 @@ export interface AgentModulePatch {
   promptsTableName?: string | null;
   provisions?: Record<string, unknown> | null;
   publicSchemaName?: string | null;
+  resourceFileTableId?: string | null;
+  resourceFileTableName?: string | null;
   resourceRepositoryTableId?: string | null;
   resourceRepositoryTableName?: string | null;
   resourceTableId?: string | null;
@@ -13657,6 +13888,11 @@ export interface AgentModulePatch {
   settleRunCostFunctionName?: string | null;
   taskTableId?: string | null;
   taskTableName?: string | null;
+  threadLinkTableId?: string | null;
+  threadLinkTableName?: string | null;
+  threadReadTableId?: string | null;
+  threadReadTableName?: string | null;
+  threadStatus?: Record<string, unknown> | null;
   threadTableId?: string | null;
   threadTableName?: string | null;
   workspaceTableId?: string | null;
@@ -14758,6 +14994,8 @@ export interface CreateDbPoolInput {
   dbPool: {
     bootstrapError?: string;
     bootstrapStatus?: string;
+    claimDomain?: string;
+    claimSubdomain?: string;
     claimedAt?: string;
     claimedBy?: string;
     databaseId?: string;
@@ -14771,6 +15009,8 @@ export interface CreateDbPoolInput {
 export interface DbPoolPatch {
   bootstrapError?: string | null;
   bootstrapStatus?: string | null;
+  claimDomain?: string | null;
+  claimSubdomain?: string | null;
   claimedAt?: string | null;
   claimedBy?: string | null;
   databaseId?: string | null;
@@ -15151,6 +15391,7 @@ export interface CreateEntityTypeProvisionInput {
   clientMutationId?: string;
   entityTypeProvision: {
     agents?: Record<string, unknown>;
+    capabilities?: Record<string, unknown>;
     databaseId: string;
     description?: string;
     functions?: Record<string, unknown>;
@@ -15188,6 +15429,7 @@ export interface CreateEntityTypeProvisionInput {
 }
 export interface EntityTypeProvisionPatch {
   agents?: Record<string, unknown> | null;
+  capabilities?: Record<string, unknown> | null;
   databaseId?: string | null;
   description?: string | null;
   functions?: Record<string, unknown> | null;
@@ -16325,6 +16567,8 @@ export interface CreateMachineModuleInput {
     entityTableId?: string;
     machineMessagesTableId?: string;
     machineMessagesTableName?: string;
+    machineProjectLocationsTableId?: string;
+    machineProjectLocationsTableName?: string;
     machineSessionsTableId?: string;
     machineSessionsTableName?: string;
     machinesTableId?: string;
@@ -16351,6 +16595,8 @@ export interface MachineModulePatch {
   entityTableId?: string | null;
   machineMessagesTableId?: string | null;
   machineMessagesTableName?: string | null;
+  machineProjectLocationsTableId?: string | null;
+  machineProjectLocationsTableName?: string | null;
   machineSessionsTableId?: string | null;
   machineSessionsTableName?: string | null;
   machinesTableId?: string | null;
@@ -17218,6 +17464,7 @@ export interface CreateRelationProvisionInput {
     outTargetFieldId?: string;
     policies?: Record<string, unknown>;
     relationType: string;
+    scopeFields?: string[];
     sourceFieldName?: string;
     sourceTableId: string;
     targetFieldName?: string;
@@ -17244,6 +17491,7 @@ export interface RelationProvisionPatch {
   outTargetFieldId?: string | null;
   policies?: Record<string, unknown> | null;
   relationType?: string | null;
+  scopeFields?: string[] | null;
   sourceFieldName?: string | null;
   sourceTableId?: string | null;
   targetFieldName?: string | null;
@@ -17920,6 +18168,23 @@ export interface UpdateStorageModuleInput {
   storageModulePatch: StorageModulePatch;
 }
 export interface DeleteStorageModuleInput {
+  clientMutationId?: string;
+  id: string;
+}
+export interface TableNodeProvisionPatch {
+  data?: Record<string, unknown> | null;
+  databaseId?: string | null;
+  nodeType?: string | null;
+  outFields?: string[] | null;
+  position?: number | null;
+  tableId?: string | null;
+}
+export interface UpdateTableNodeProvisionInput {
+  clientMutationId?: string;
+  id: string;
+  tableNodeProvisionPatch: TableNodeProvisionPatch;
+}
+export interface DeleteTableNodeProvisionInput {
   clientMutationId?: string;
   id: string;
 }
@@ -18853,14 +19118,23 @@ export interface AgentModuleInput {
   eventTableName?: string;
   hasAgents?: boolean;
   hasAttachments?: boolean;
+  hasDelegation?: boolean;
   hasMachinePlacement?: boolean;
+  hasParticipants?: boolean;
   hasPlans?: boolean;
   hasRepositoryResources?: boolean;
+  hasResourceFiles?: boolean;
   hasResources?: boolean;
   hasRuns?: boolean;
+  hasThreadStatus?: boolean;
   id?: string;
+  maxHandoffs?: number;
   messageTableId?: string;
   messageTableName?: string;
+  participantTableId?: string;
+  participantTableName?: string;
+  personaResourceTableId?: string;
+  personaResourceTableName?: string;
   personaTableId?: string;
   personaTableName?: string;
   planTableId?: string;
@@ -18874,6 +19148,8 @@ export interface AgentModuleInput {
   promptsTableName?: string;
   provisions?: Record<string, unknown>;
   publicSchemaName?: string;
+  resourceFileTableId?: string;
+  resourceFileTableName?: string;
   resourceRepositoryTableId?: string;
   resourceRepositoryTableName?: string;
   resourceTableId?: string;
@@ -18886,6 +19162,11 @@ export interface AgentModuleInput {
   settleRunCostFunctionName?: string;
   taskTableId?: string;
   taskTableName?: string;
+  threadLinkTableId?: string;
+  threadLinkTableName?: string;
+  threadReadTableId?: string;
+  threadReadTableName?: string;
+  threadStatus?: Record<string, unknown>;
   threadTableId?: string;
   threadTableName?: string;
   workspaceTableId?: string;
@@ -19456,6 +19737,8 @@ export interface DbPoolInput {
   bootstrapError?: string;
   /** Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed */
   bootstrapStatus?: string;
+  claimDomain?: string;
+  claimSubdomain?: string;
   claimedAt?: string;
   /** User the database was transferred to at claim time */
   claimedBy?: string;
@@ -19624,6 +19907,11 @@ export interface EmailsModuleInput {
 /** An input for mutations affecting `EntityTypeProvision` */
 export interface EntityTypeProvisionInput {
   agents?: Record<string, unknown>;
+  /**
+   * Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+   *      Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+   */
+  capabilities?: Record<string, unknown>;
   /** The database to provision this entity type in. Required. */
   databaseId: string;
   /** Description of this entity type. Stored in the entity_types registry table. Defaults to empty string. */
@@ -20344,6 +20632,8 @@ export interface MachineModuleInput {
   id?: string;
   machineMessagesTableId?: string;
   machineMessagesTableName?: string;
+  machineProjectLocationsTableId?: string;
+  machineProjectLocationsTableName?: string;
   machineSessionsTableId?: string;
   machineSessionsTableName?: string;
   machinesTableId?: string;
@@ -20766,12 +21056,12 @@ export interface RelationProvisionInput {
   junctionSchemaId?: string;
   /**
    * For RelationManyToMany: an existing junction table to use. Defaults to uuid_nil().
-   *      - When uuid_nil(): the trigger creates a new junction table via secure_table_provision using junction_table_name.
+   *      - When uuid_nil(): the trigger creates a new junction table via provision_table using junction_table_name.
    *      - When set to a valid table UUID: the trigger skips table creation and only adds FK fields, composite key (if use_composite_key is true), and security to the existing table.
    *      Ignored for RelationBelongsTo/RelationHasOne.
    */
   junctionTableId?: string;
-  /** For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). Only used when junction_table_id is uuid_nil(). Ignored for RelationBelongsTo/RelationHasOne. */
+  /** For RelationManyToMany: name of the junction table to create or look up. If NULL, auto-derived from source and target table names using inflection_db (e.g., "projects" + "tags" derives "project_tags"). When junction_table_id identifies an existing table, its actual name is stored. Ignored for other relation types. */
   junctionTableName?: string;
   /**
    * For RelationManyToMany: array of node objects to apply to the junction table. Each element is a jsonb object with a required "$type" key and an optional "data" key. Forwarded to provision_table as-is. The trigger does not interpret or validate this value.
@@ -20804,6 +21094,8 @@ export interface RelationProvisionInput {
    *      Each relation type uses a different subset of columns on this table. Required.
    */
   relationType: string;
+  /** For RelationBelongsTo, the shared column names used to enforce that both tables are in the same scope. */
+  scopeFields?: string[];
   /** For RelationManyToMany: FK field name on the junction table referencing the source table. If NULL, auto-derived from the source table name using inflection_db.get_foreign_key_field_name() (e.g., source table "projects" derives "project_id"). Ignored for RelationBelongsTo/RelationHasOne. */
   sourceFieldName?: string;
   /**
@@ -23293,7 +23585,34 @@ export interface BigIntFilter {
   /** Not included in the specified list. */
   notIn?: string[];
 }
+/** Response from an embedText query. */
 // ============ Payload/Return Types (for custom operations) ============
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
+export type EmbedTextResponseSelect = {
+  dimensions?: boolean;
+  vector?: boolean;
+};
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
+export type RagResponseSelect = {
+  answer?: boolean;
+  sources?: {
+    select: RagSourceSelect;
+  };
+  tokensUsed?: boolean;
+};
 export interface ConstructBlueprintPayload {
   clientMutationId?: string | null;
   result?: string | null;
@@ -27329,6 +27648,26 @@ export type DeleteWebhookModulePayloadSelect = {
   webhookModuleEdge?: {
     select: WebhookModuleEdgeSelect;
   };
+};
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
+export type RagSourceSelect = {
+  artifactId?: boolean;
+  content?: boolean;
+  parentId?: boolean;
+  similarity?: boolean;
+  tableName?: boolean;
 };
 /** A `AgentModule` edge in the connection. */
 export interface AgentModuleEdge {

@@ -2,7 +2,7 @@ import { appstash, ConfigStore, createConfigStore, DIRECTORY_MODE } from 'appsta
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { BackendEndpoints } from './backend-store';
+import { type BackendEndpoints, OPTIONAL_PLATFORM_PLANES } from './backend-store';
 import { type ConstructiveEnv, getConstructiveEnv, STASH_DIR_ENV } from './env';
 
 /**
@@ -194,7 +194,10 @@ export function issuedForOf(value: unknown): BackendEndpoints | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const record = value as Record<string, unknown>;
   if (!BACKEND_KEYS.every((key) => typeof record[key] === 'string' && record[key] !== '')) return undefined;
-  return Object.fromEntries(BACKEND_KEYS.map((key) => [key, record[key]])) as unknown as BackendEndpoints;
+  const core = Object.fromEntries(BACKEND_KEYS.map((key) => [key, record[key]]));
+  const targets = record.platformEndpoints as Record<string, unknown> | undefined;
+  const platformEndpoints = Object.fromEntries(OPTIONAL_PLATFORM_PLANES.flatMap((plane) => typeof targets?.[plane] === 'string' ? [[plane, targets[plane]]] : []));
+  return { ...core, ...(Object.keys(platformEndpoints).length ? { platformEndpoints } : {}) } as unknown as BackendEndpoints;
 }
 
 type StoredCredentials = Parameters<ConfigStore['setCredentials']>[1] & { authEndpoint?: string; issuedFor?: BackendEndpoints };

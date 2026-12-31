@@ -7,7 +7,7 @@ React Query mutation hook for platformMintSitePreviewToken
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformMintSitePreviewTokenMutation(); mutate({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } });
+const { mutate } = usePlatformMintSitePreviewTokenMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformMintSitePreviewTokenMutation(); mutate({ input: { 
 ### Use usePlatformMintSitePreviewTokenMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformMintSitePreviewTokenMutation();
+const { mutate, isPending } = usePlatformMintSitePreviewTokenMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { siteId: '<UUID>', target: '<String>', targetKind: '<String>', ttlSeconds: '<Int>' } });
 ```

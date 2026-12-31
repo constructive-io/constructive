@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { infraConfigModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateInfraConfigModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InfraConfigModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateInfraConfigModuleMutation(
   return useMutation({
     mutationKey: infraConfigModuleMutationKeys.create(),
     mutationFn: (data: CreateInfraConfigModuleInput['infraConfigModule']) =>
-      getClient()
-        .infraConfigModule.create({
+      client.infraConfigModule
+        .create({
           data,
           select: args.select,
         })

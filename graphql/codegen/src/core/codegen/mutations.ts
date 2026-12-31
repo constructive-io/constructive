@@ -154,7 +154,9 @@ export function generateCreateMutationHook(
       true,
     ),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -249,6 +251,7 @@ export function generateCreateMutationHook(
   ]);
 
   const body: t.Statement[] = [];
+  body.push(constDecl('client', callExpr('useConstructiveClient', [])));
   body.push(buildSelectionArgsCall(selectTypeName));
   body.push(destructureParamsWithSelection('mutationOptions'));
   body.push(voidStatement('_selection'));
@@ -264,7 +267,7 @@ export function generateCreateMutationHook(
     )
     : undefined;
 
-  // mutationFn: (data: CreateInput['singular']) => getClient().singular.create({ data, select: ... }).unwrap()
+  // mutationFn: (data: CreateInput['singular']) => client.singular.create({ data, select: ... }).unwrap()
   const dataParam = createFunctionParam('data', createVarType);
   const mutationFnExpr = t.arrowFunctionExpression(
     [dataParam],
@@ -278,6 +281,7 @@ export function generateCreateMutationHook(
           t.memberExpression(t.identifier('args'), t.identifier('select')),
         ),
       ]),
+      t.identifier('client'),
     ),
   );
 
@@ -387,7 +391,9 @@ export function generateUpdateMutationHook(
       true,
     ),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -497,7 +503,15 @@ export function generateUpdateMutationHook(
     ),
   ]);
 
+  const updateClientVar =
+    pkField.name === 'client' ||
+    patchFieldName === 'client' ||
+    updateExtraKeys.some((ek) => ek.name === 'client')
+      ? 'ormClient'
+      : 'client';
+
   const body: t.Statement[] = [];
+  body.push(constDecl(updateClientVar, callExpr('useConstructiveClient', [])));
   body.push(buildSelectionArgsCall(selectTypeName));
   body.push(destructureParamsWithSelection('mutationOptions'));
   body.push(voidStatement('_selection'));
@@ -508,7 +522,7 @@ export function generateUpdateMutationHook(
     : undefined;
 
   // mutationFn: ({ pkField, patchFieldName }: VarType) =>
-  //   getClient().singular.update({ where: { pkField }, data: patchFieldName, select: ... }).unwrap()
+  //   client.singular.update({ where: { pkField }, data: patchFieldName, select: ... }).unwrap()
   const destructParam = t.objectPattern([
     shorthandProp(pkField.name),
     ...updateExtraKeys.map((ek) => shorthandProp(ek.name)),
@@ -531,6 +545,7 @@ export function generateUpdateMutationHook(
           t.memberExpression(t.identifier('args'), t.identifier('select')),
         ),
       ]),
+      t.identifier(updateClientVar),
     ),
   );
 
@@ -666,7 +681,9 @@ export function generateDeleteMutationHook(
       true,
     ),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -772,7 +789,14 @@ export function generateDeleteMutationHook(
     ),
   ]);
 
+  const deleteClientVar =
+    pkField.name === 'client' ||
+    deleteExtraKeys.some((ek) => ek.name === 'client')
+      ? 'ormClient'
+      : 'client';
+
   const body: t.Statement[] = [];
+  body.push(constDecl(deleteClientVar, callExpr('useConstructiveClient', [])));
   body.push(buildSelectionArgsCall(selectTypeName));
   body.push(destructureParamsWithSelection('mutationOptions'));
   body.push(voidStatement('_selection'));
@@ -783,7 +807,7 @@ export function generateDeleteMutationHook(
     : undefined;
 
   // mutationFn: ({ pkField }: { pkField: type }) =>
-  //   getClient().singular.delete({ where: { pkField }, select: ... }).unwrap()
+  //   client.singular.delete({ where: { pkField }, select: ... }).unwrap()
   const destructParam = t.objectPattern([
     shorthandProp(pkField.name),
     ...deleteExtraKeys.map((ek) => shorthandProp(ek.name)),
@@ -804,6 +828,7 @@ export function generateDeleteMutationHook(
           t.memberExpression(t.identifier('args'), t.identifier('select')),
         ),
       ]),
+      t.identifier(deleteClientVar),
     ),
   );
 
@@ -954,7 +979,9 @@ function generateBulkMutationHook(
       true,
     ),
   );
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration('../client', ['useConstructiveClient']),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -1102,6 +1129,7 @@ function generateBulkMutationHook(
   ]);
 
   const body: t.Statement[] = [];
+  body.push(constDecl('client', callExpr('useConstructiveClient', [])));
   body.push(buildSelectionArgsCall(selectTypeName));
   body.push(destructureParamsWithSelection('mutationOptions'));
   body.push(voidStatement('_selection'));
@@ -1150,7 +1178,12 @@ function generateBulkMutationHook(
   const varsParam = createFunctionParam('vars', varType);
   const mutationFnExpr = t.arrowFunctionExpression(
     [varsParam],
-    getClientCallUnwrap(singularName, ormMethodName, mutationFnArgs),
+    getClientCallUnwrap(
+      singularName,
+      ormMethodName,
+      mutationFnArgs,
+      t.identifier('client'),
+    ),
   );
 
   // onSuccess: invalidate lists

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { realtimeModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateRealtimeModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RealtimeModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateRealtimeModuleMutation(
   return useMutation({
     mutationKey: realtimeModuleMutationKeys.create(),
     mutationFn: (data: CreateRealtimeModuleInput['realtimeModule']) =>
-      getClient()
-        .realtimeModule.create({
+      client.realtimeModule
+        .create({
           data,
           select: args.select,
         })

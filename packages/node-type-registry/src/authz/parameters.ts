@@ -53,11 +53,11 @@ export const AUTHZ_EXPRESSION: JSONSchema = {
 };
 
 /**
- * The team kind, as a number or by its entity type prefix, or the member list by name: a rule gives at least one. With
- * both team kinds the entity type wins; with a team kind the backend resolves the member list and replaces a given one.
+ * The team kind, as a number or by its entity type prefix: a rule gives at least one. With both the entity type wins.
+ * The backend resolves the member list from the team kind; a rule cannot name the member list itself.
  */
 export const TEAM_KIND_GIVEN: JSONSchema = {
-  anyOf: [{ required: ['membership_type'] }, { required: ['entity_type'] }, { required: ['sprt_schema', 'sprt_table'] }]
+  anyOf: [{ required: ['membership_type'] }, { required: ['entity_type'] }]
 };
 
 /** The team kind of a team rule, as a number or by its entity type prefix. The app is not a team: its member list names none. */
@@ -76,15 +76,17 @@ export const TEAM_KIND: Record<string, JSONSchema> = {
   }
 };
 
-/** The member list a team rule reads, by name: used as given when the rule gives no team kind. */
+/** The member list a team rule reads, which the backend always resolves from the team kind: a rule a caller writes does not give it. */
 export const MEMBER_LIST: Record<string, JSONSchema> = {
   sprt_schema: {
     type: 'string',
-    description: 'The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value.'
+    readOnly: true,
+    description: 'The schema of the member list the policy reads, which the backend resolves from the team kind.'
   },
   sprt_table: {
     type: 'string',
-    description: 'The member list the policy reads. With a team kind the backend resolves it and replaces this value.'
+    readOnly: true,
+    description: 'The member list the policy reads, which the backend resolves from the team kind.'
   }
 };
 

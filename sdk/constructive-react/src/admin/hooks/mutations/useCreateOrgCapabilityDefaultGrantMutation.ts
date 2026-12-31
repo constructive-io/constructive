@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgCapabilityDefaultGrantKeys } from '../query-keys';
@@ -74,6 +74,7 @@ export function useCreateOrgCapabilityDefaultGrantMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgCapabilityDefaultGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -81,8 +82,8 @@ export function useCreateOrgCapabilityDefaultGrantMutation(
   return useMutation({
     mutationKey: orgCapabilityDefaultGrantMutationKeys.create(),
     mutationFn: (data: CreateOrgCapabilityDefaultGrantInput['orgCapabilityDefaultGrant']) =>
-      getClient()
-        .orgCapabilityDefaultGrant.create({
+      client.orgCapabilityDefaultGrant
+        .create({
           data,
           select: args.select,
         })

@@ -109,8 +109,8 @@ export default async (
 
     // Fetch databases via GraphQL
     const dbRows = await metaClient.fetchAllNodes<{ id: string; name: string }>(
-      'databases',
-      'id\nname'
+      await metaClient.describeTable('metaschema_public', 'Database'),
+      { columns: ['id', 'name'] }
     );
 
     if (!dbRows.length) {
@@ -164,9 +164,8 @@ export default async (
 
     // Fetch schemas via GraphQL
     const schemaRows = await metaClient.fetchAllNodes<{ id: string; schemaName: string; name: string }>(
-      'schemas',
-      'id\nschemaName\nname',
-      { databaseId }
+      await metaClient.describeTable('metaschema_public', 'Schema'),
+      { columns: ['id', 'schemaName', 'name'], condition: { databaseId } }
     );
 
     // Convert camelCase to snake_case for schema rows

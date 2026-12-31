@@ -25,6 +25,8 @@ const realtimeNodeId = (cacheKey: string): string => `graphile-cache:${cacheKey}
 interface GraphileInstanceOptions {
   preset: any;
   cacheKey: string;
+  /** Database whose pool `preset` queries; disposing that pool evicts the entry. */
+  database?: string;
   /**
    * When true, a RealtimeManager is created and started alongside the
    * PostGraphile instance.  The pool is extracted from the preset's
@@ -57,7 +59,7 @@ interface GraphileInstanceOptions {
 export const createGraphileInstance = async (
   opts: GraphileInstanceOptions
 ): Promise<GraphileCacheEntry> => {
-  const { preset, cacheKey, enableRealtime = false, realtimeSchema } = opts;
+  const { preset, cacheKey, database, enableRealtime = false, realtimeSchema } = opts;
 
   const heapBefore = process.memoryUsage().heapUsed;
   const pgl = postgraphile(preset);
@@ -112,6 +114,7 @@ export const createGraphileInstance = async (
     handler,
     httpServer,
     cacheKey,
+    database,
     createdAt: Date.now(),
     heapBytes,
     releasePresetServices

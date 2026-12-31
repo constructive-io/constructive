@@ -6,7 +6,7 @@ import type { AgentTool } from '@agentic-kit/agent';
 import type { ConfirmGate, GateHost } from '@agentic-kit/harness';
 import { configureHost, resolveProjectContext } from '@agentic-kit/pi';
 
-import { DATABASE_ID, projectAnswer, startFakeBackend } from '../../../agentic/db-tools/__tests__/fake-backend';
+import { clearEndpoints, DATABASE_ID, projectAnswer, startFakeBackend, storedApi, writeBinding, writeEndpointsFile } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createPiToolsHost } from '../src/host';
 import {
   isInside,
@@ -134,19 +134,21 @@ describe('project context', () => {
     });
   });
 
-
-
   it('resolves the materialized project through the pi host project store', async () => {
     const backend = await startFakeBackend(({ query }) => projectAnswer(query, 'user-1') ?? { data: {} });
     const root = await mkdtemp(path.join(tmpdir(), 'pi-host-resolve-'));
     try {
+      const dataEndpoint = backend.endpoint('records.localhost');
+      const fixture = path.join(root, 'published');
+      writeBinding(fixture, { database: { id: DATABASE_ID } });
+      writeEndpointsFile(fixture, dataEndpoint);
       const dir = await materializeProjectContext({
         dir: path.join(root, 'context'),
         workTree: path.join(root, 'repo'),
         databaseId: DATABASE_ID,
         databaseName: 'mydb',
         userId: 'user-1',
-        apiEndpoint: backend.endpoint()
+        endpoints: storedApi(dataEndpoint).endpoints
       });
       configureHost(createPiToolsHost({
         userId: 'user-1',
@@ -159,8 +161,9 @@ describe('project context', () => {
 
       expect(resolved.failure).toBeUndefined();
       expect(resolved.context).toMatchObject({ databaseId: DATABASE_ID, databaseName: 'mydb', accountUserId: 'user-1' });
-      expect(resolved.context?.dataEndpoint).toContain('api-mydb.');
+      expect(resolved.context?.dataEndpoint).toBe(dataEndpoint);
     } finally {
+      clearEndpoints();
       await backend.close();
     }
   });

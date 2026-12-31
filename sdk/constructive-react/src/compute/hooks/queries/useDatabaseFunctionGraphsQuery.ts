@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { databaseFunctionGraphKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useDatabaseFunctionGraphsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     DatabaseFunctionGraphSelect,
     DatabaseFunctionGraphFilter,
@@ -92,7 +93,7 @@ export function useDatabaseFunctionGraphsQuery(
   void _selection;
   return useQuery({
     queryKey: databaseFunctionGraphKeys.list(args),
-    queryFn: () => getClient().databaseFunctionGraph.findMany(args).unwrap(),
+    queryFn: () => client.databaseFunctionGraph.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

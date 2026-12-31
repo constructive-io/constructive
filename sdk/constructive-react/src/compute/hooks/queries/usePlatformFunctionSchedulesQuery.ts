@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformFunctionScheduleKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformFunctionSchedulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformFunctionScheduleSelect,
     PlatformFunctionScheduleFilter,
@@ -92,7 +93,7 @@ export function usePlatformFunctionSchedulesQuery(
   void _selection;
   return useQuery({
     queryKey: platformFunctionScheduleKeys.list(args),
-    queryFn: () => getClient().platformFunctionSchedule.findMany(args).unwrap(),
+    queryFn: () => client.platformFunctionSchedule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

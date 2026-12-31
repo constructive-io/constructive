@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { siteMetadatumKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateSiteMetadatumMutation(
     selection: SelectionConfig<SiteMetadatumSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSiteMetadatumInput['siteMetadatum']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SiteMetadatumSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateSiteMetadatumMutation(
   return useMutation({
     mutationKey: siteMetadatumMutationKeys.create(),
     mutationFn: (data: CreateSiteMetadatumInput['siteMetadatum']) =>
-      getClient()
-        .siteMetadatum.create({
+      client.siteMetadatum
+        .create({
           data,
           select: args.select,
         })

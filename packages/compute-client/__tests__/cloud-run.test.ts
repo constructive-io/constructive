@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 import {
+  CHAT_ASSISTANT,
   CloudRunGql,
   EXECUTION_TIMEOUT,
   type GqlExecutor,
@@ -136,6 +137,41 @@ test('start continues a run when it gets the run id', async () => {
     base_branch: 'desktop/base/thr_1',
     harness_bundle: 'desktop',
   });
+});
+
+test('a prompt to one agent of the chat runs on its own graphs, which also take agent_id', async () => {
+  for (const [graph, name, extra] of [
+    ['start-agent', 'chat-code-task-agent-v1', ['agent_id']],
+    ['resume-agent', 'chat-code-task-resume-agent-v1', ['agent_id', 'run_id']],
+  ] as const) {
+    const { executor, calls } = stub([
+      found(null),
+      { data: { databaseImportGraphJson: { result: 'graph_agent' } } },
+    ]);
+    assert.equal(await client(executor).ensureGraph('db_1', graph), 'graph_agent');
+    const input = calls[1].variables!.input as {
+      name: string;
+      graphJson: { edges: { dst: { node: string; port: string } }[] };
+    };
+    assert.equal(input.name, name);
+    const wired = input.graphJson.edges.filter((e) => e.dst.node === 'code_task').map((e) => e.dst.port);
+    assert.deepEqual(
+      wired.sort(),
+      ['base_branch', 'harness_bundle', 'park', 'prompt', 'repo', 'thread_id', ...extra].sort(),
+    );
+  }
+
+  const { executor, calls } = stub([{ data: { databaseStartExecution: { result: 'exec_3' } } }]);
+  await client(executor).start({
+    graphId: 'graph_agent',
+    threadId: 'thr_1',
+    prompt: 'hi',
+    repo: REPO,
+    harnessBundle: 'desktop',
+    agentId: CHAT_ASSISTANT,
+  });
+  const { inputPayload } = calls[0].variables!.input as { inputPayload: Record<string, unknown> };
+  assert.equal(inputPayload.agent_id, 'assistant');
 });
 
 test('execution reads the status and error of an execution', async () => {

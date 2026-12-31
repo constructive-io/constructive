@@ -76,11 +76,6 @@ export function readCachedArchive(
       // Ignore corrupt cache pointer and re-fetch cleanly.
     }
   }
-
-  const legacy = path.join(cacheDir, frameworkDescriptor(framework).archiveName);
-  if (existsSync(legacy)) {
-    return { archivePath: legacy, source: legacy };
-  }
   return null;
 }
 

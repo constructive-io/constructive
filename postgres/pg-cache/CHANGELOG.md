@@ -3,6 +3,45 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.34.0](https://github.com/constructive-io/constructive/compare/pg-cache@3.33.2...pg-cache@3.34.0) (2026-12-29)
+
+**Note:** Version bump only for package pg-cache
+
+## [3.33.2](https://github.com/constructive-io/constructive/compare/pg-cache@3.33.1...pg-cache@3.33.2) (2026-12-29)
+
+**Note:** Version bump only for package pg-cache
+
+## [3.33.1](https://github.com/constructive-io/constructive/compare/pg-cache@3.33.0...pg-cache@3.33.1) (2026-12-25)
+
+**Note:** Version bump only for package pg-cache
+
+# [3.33.0](https://github.com/constructive-io/constructive/compare/pg-cache@3.32.0...pg-cache@3.33.0) (2026-12-25)
+
+**Note:** Version bump only for package pg-cache
+
+# [3.32.0](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.12...pg-cache@3.32.0) (2026-12-25)
+
+### Bug Fixes
+
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+
+## [3.31.12](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.11...pg-cache@3.31.12) (2026-12-25)
+
+### Bug Fixes
+
+- **pg-cache:** avoid leaking pools when getPgPool races with close() ([#2266](https://github.com/constructive-io/constructive/issues/2266)) ([541fccf](https://github.com/constructive-io/constructive/commit/541fccfcfee4f59ea9b63bb95978ce594f410210))
+- **pg-cache:** key pools by connection identity ([#2262](https://github.com/constructive-io/constructive/issues/2262)) ([c768161](https://github.com/constructive-io/constructive/commit/c76816198985bcf1bdcccb213a759af53eb2f75d))
+
+## [3.31.11](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.10...pg-cache@3.31.11) (2026-12-22)
+
+### Bug Fixes
+
+- **graphql-server,pg-cache:** reset each pooled connection before another request uses it ([#2226](https://github.com/constructive-io/constructive/issues/2226)) ([a78c009](https://github.com/constructive-io/constructive/commit/a78c009c065fcc9b403a8c56cdf4ebf066926835))
+
 ## [3.31.10](https://github.com/constructive-io/constructive/compare/pg-cache@3.31.9...pg-cache@3.31.10) (2026-12-19)
 
 **Note:** Version bump only for package pg-cache

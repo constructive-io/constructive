@@ -25,6 +25,7 @@ export {
   type RunStatus,
   type RunSummary,
   TERMINAL_STATUSES,
+  type ThreadPatch,
   type ThreadSummary,
 } from './client';
 export {
@@ -34,9 +35,14 @@ export {
   createThreadDocument,
   EVENT_FIELDS,
   eventsDocument,
+  eventTableModel,
   RUN_FIELDS,
   runDocument,
   runsDocument,
+  runTableModel,
+  serverAppendDocument,
+  threadTableModel,
+  updateThreadDocument,
 } from './documents';
 export { followRun, type FollowRunOptions } from './follow-run';
 export {
@@ -97,3 +103,12 @@ export type {
   ToolStateProjection,
 } from '@agentic-kit/run-log';
 export { turnInProgress } from '@agentic-kit/run-log';
+export {
+  needsYou,
+  threadSignal,
+  THREAD_STATUSES,
+  THREAD_STATUS_REASONS,
+  type StatusDetails,
+  type ThreadSignal,
+  type ThreadStatus,
+} from './thread-status';

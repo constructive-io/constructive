@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInfraRefKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useDeletePlatformInfraRefMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInfraRefSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useDeletePlatformInfraRefMutation(
   return useMutation({
     mutationKey: platformInfraRefMutationKeys.all,
     mutationFn: ({ id, scopeId }: { id: string; scopeId: string }) =>
-      getClient()
-        .platformInfraRef.delete({
+      client.platformInfraRef
+        .delete({
           where: {
             id,
             scopeId,

@@ -1,12 +1,10 @@
 import {
-  AgentKit,
   type AssistantMessage,
   getMessageText,
   type ModelDescriptor,
   transformMessages,
 } from '../src';
 import {
-  createScriptedProvider,
   makeFakeAssistantMessage,
   makeFakeModel,
 } from './helpers';
@@ -216,85 +214,6 @@ describe('agentic-kit core', () => {
       role: 'toolResult',
       toolCallId: toolCall.id,
     });
-  });
-
-  it('keeps the legacy AgentKit generate API working through structured streams', async () => {
-    const kit = new AgentKit().addProvider(
-      createScriptedProvider({
-        responses: [createAssistantMessage(), createAssistantMessage()],
-      })
-    );
-    const chunks: string[] = [];
-    await kit.generate(
-      { model: 'demo', prompt: 'hi', stream: true },
-      { onChunk: (chunk) => chunks.push(chunk) }
-    );
-
-    expect(chunks).toEqual(['hello world']);
-    await expect(kit.generate({ model: 'demo', prompt: 'hi' })).resolves.toBe('hello world');
-  });
-
-  it('rejects legacy generate when a provider returns a terminal error in non-stream mode', async () => {
-    const kit = new AgentKit().addProvider(
-      createScriptedProvider({
-        responses: [
-          createAssistantMessage({
-            stopReason: 'error',
-            errorMessage: 'provider failed',
-            content: [{ type: 'text', text: '' }],
-          }),
-        ],
-      })
-    );
-    const onComplete = jest.fn();
-    const onError = jest.fn();
-    const onStateChange = jest.fn();
-
-    await expect(
-      kit.generate(
-        { model: 'demo', prompt: 'hi' },
-        { onComplete, onError, onStateChange }
-      )
-    ).rejects.toThrow('provider failed');
-
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onComplete).not.toHaveBeenCalled();
-    expect(onStateChange).not.toHaveBeenCalledWith('complete');
-  });
-
-  it('rejects legacy generate when a provider returns a terminal error in stream mode', async () => {
-    const kit = new AgentKit().addProvider(
-      createScriptedProvider({
-        responses: [
-          createAssistantMessage({
-            stopReason: 'error',
-            errorMessage: 'provider failed',
-            content: [{ type: 'text', text: 'partial' }],
-          }),
-        ],
-      })
-    );
-    const chunks: string[] = [];
-    const onComplete = jest.fn();
-    const onError = jest.fn();
-    const onStateChange = jest.fn();
-
-    await expect(
-      kit.generate(
-        { model: 'demo', prompt: 'hi', stream: true },
-        {
-          onChunk: (chunk) => chunks.push(chunk),
-          onComplete,
-          onError,
-          onStateChange,
-        }
-      )
-    ).rejects.toThrow('provider failed');
-
-    expect(chunks).toEqual(['partial']);
-    expect(onStateChange).toHaveBeenCalledWith('streaming');
-    expect(onComplete).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it('extracts assistant text from mixed content blocks', () => {

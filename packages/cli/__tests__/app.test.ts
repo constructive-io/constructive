@@ -1,6 +1,6 @@
 import type { NextStep } from '@agentic-kit/command';
 import { type ExplainedTable, getHost } from '@agentic-kit/db-tools';
-import { openStore, OVERRIDE_ENV_VARS } from '@agentic-kit/session';
+import { openStore, OVERRIDE_ENV_VARS, storeDirs } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -8,12 +8,13 @@ import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 
+import { tenantMetaAnswer } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createConstructiveCli } from '../src/cli';
 import { accessEntries } from '../src/commands/access';
 import { tableAddNext } from '../src/commands/tools';
 import { configureTools } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
-import { writeBinding } from '../test-utils/binding';
+import { publishedShopEndpoints, readBinding, writeBinding } from '../test-utils/binding';
 import { commandContext } from '../test-utils/command-context';
 import { storeSignedIn } from '../test-utils/sessions';
 
@@ -75,6 +76,8 @@ let savedEnv: NodeJS.ProcessEnv;
 let server: http.Server;
 let seen: Seen[];
 let at: (plane: string) => string;
+let published: ReturnType<typeof publishedShopEndpoints>;
+let publishedLookupFailure: 'unauthorized' | 'unreachable' | undefined;
 
 beforeEach(async () => {
   savedEnv = { ...process.env };
@@ -84,6 +87,7 @@ beforeEach(async () => {
   process.env.CONSTRUCTIVE_STASH_DIR = stash;
   for (const name of OVERRIDE_ENV_VARS) delete process.env[name];
   seen = [];
+  publishedLookupFailure = undefined;
   noteCount = undefined;
   appTokenEnds = '2030-01-01T00:00:00Z';
   onProvision = undefined;
@@ -103,6 +107,15 @@ beforeEach(async () => {
         return req.socket.destroy();
       }
       res.setHeader('content-type', 'application/json');
+      if (query.includes('serviceUrl')) {
+        if (publishedLookupFailure === 'unreachable') return req.socket.destroy();
+        if (publishedLookupFailure === 'unauthorized') {
+          res.statusCode = 401;
+          return res.end(JSON.stringify({ errors: [{ message: 'The platform credential expired.' }] }));
+        }
+        const nodes = published.map(({ name, url }) => ({ name: name === 'app' ? 'api' : name, serviceUrl: url }));
+        return res.end(JSON.stringify({ data: { apis: { nodes } } }));
+      }
       // The liveness probe of the app endpoint, which every bound app answers.
       if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return res.end(JSON.stringify({ data: { __typename: 'Query' } }));
       // Both planes have currentUser, and refuse a field User does not have as the backend does.
@@ -147,7 +160,7 @@ beforeEach(async () => {
       if (host === 'api-shop.localhost' && query.includes('__schema')) {
         return res.end(JSON.stringify({ data: { __schema: { queryType: { fields: [{ name: 'notes' }, { name: 'currentUser' }] }, mutationType: { fields: [{ name: 'createNote' }] } } } }));
       }
-      if (host === 'api-shop.localhost' && query.includes('_meta')) {
+      if (host === 'api-shop.localhost' && (/\bquery ConstructiveMetaContract\b/.test(query) || query.includes('_meta'))) {
         const field = (name: string, extra = {}) => ({ name, columnName: name, type: { gqlType: name === 'id' ? 'UUID' : 'String', isArray: false }, ...extra });
         const notes = {
           name: 'Note',
@@ -156,7 +169,7 @@ beforeEach(async () => {
           inflection: { tableType: 'Note' },
           fields: [field('id', { isPrimaryKey: true }), field('body'), field('done', { type: { gqlType: 'Boolean', isArray: false } })]
         };
-        return res.end(JSON.stringify({ data: { _meta: { tables: [notes] } } }));
+        return res.end(JSON.stringify(tenantMetaAnswer(query, [notes]) ?? { data: { _meta: { tables: [notes] } } }));
       }
       // The rows of notes the app user sees, as the app API reads a connection.
       if (host === 'api-shop.localhost' && /\bnotes\(/.test(query)) {
@@ -164,7 +177,7 @@ beforeEach(async () => {
         const found = NOTES.filter((note) => body === undefined || note.body === body);
         return res.end(JSON.stringify({ data: { notes: { totalCount: noteCount ?? found.length, nodes: found.slice(0, variables?.first) } } }));
       }
-      if (host === 'api.localhost' && query.includes('ProbeDatabase')) {
+      if (host === 'api.localhost' && query.includes('query DatabaseQuery')) {
         return res.end(JSON.stringify({ data: { databases: { nodes: [{ id: 'd0000000-0000-4000-8000-000000000001', name: 'shop', ownerId: 'u1', hash: 'h', suspendedAt: null, suspendedReason: null }] } } }));
       }
       if (host === 'api.localhost' && query.includes('schemas')) return res.end(JSON.stringify({ data: { schemas: { nodes: [{ id: 'schema-1', name: 'app_public' }] } } }));
@@ -181,7 +194,8 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   at = (plane) => `http://${plane}.localhost:${port}/graphql`;
-  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } });
+  published = publishedShopEndpoints(port);
+  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) });
 });
 
 afterEach(async () => {
@@ -217,10 +231,82 @@ async function run(argv: string[], input?: string) {
 const addContext = async () => {
   await run(['context', 'add', at('api'), '--name', 'dev', ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, at(plane)])]);
   await run(['context', 'use', 'dev']);
-  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'dev');
+  writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) }, 'dev');
 };
 
 describe('the app of this directory', () => {
+  it.each([
+    ['auth', 'http://identity.example.test/graphql'],
+    ['app', 'http://records.example.test/graphql']
+  ])('refreshes the %s endpoint before using it and leaves context export cache-only', async (plane, httpUrl) => {
+    await addContext();
+    const store = openStore(stash);
+    storeSignedIn(store);
+    const login = ['app', 'login', '--email', 'buyer@example.com', '--password-stdin'];
+    if (plane === 'app') expect((await run(login, 'app-pw')).code).toBe(0);
+    const database = { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' };
+    const cached = published.map((endpoint) => endpoint.name === plane ? { ...endpoint, url: httpUrl } : endpoint);
+    writeBinding(project, { database, endpoints: cached }, 'dev');
+    const httpsUrl = httpUrl.replace('http:', 'https:');
+    published = cached.map((endpoint) => endpoint.name === plane ? { ...endpoint, url: httpsUrl } : endpoint);
+    seen.length = 0;
+    const realFetch = globalThis.fetch;
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      if (String(url) !== httpsUrl) return realFetch(url, init);
+      return Promise.resolve(Response.json({ data: plane === 'auth'
+        ? { signIn: { result: { userId: 'buyer-1', accessToken: 'app-token', mfaRequired: false } } }
+        : { tasks: { nodes: [] } } }));
+    });
+    try {
+      const exported = await run(['context', 'export']);
+      expect(exported.json.data.context.targets[plane].endpoint).toBe(httpUrl);
+      expect(seen).toHaveLength(0);
+      expect(fetch).not.toHaveBeenCalled();
+
+      const result = plane === 'auth'
+        ? await run(login, 'app-pw')
+        : await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
+      expect(result.json).toMatchObject({ data: plane === 'auth' ? { account: { userId: 'buyer-1' } } : { tasks: { nodes: [] } } });
+      expect(result.code).toBe(0);
+      expect(seen).toEqual([expect.objectContaining({ host: 'api.localhost', bearer: 'token', query: expect.stringContaining('serviceUrl') })]);
+      const requests = fetch.mock.calls.filter(([url]) => String(url) === httpsUrl);
+      expect(requests).toHaveLength(1);
+      expect(new Headers(requests[0][1]?.headers).get('Authorization')).toBe(plane === 'app' ? 'Bearer app-token' : null);
+      const saved = store.getProject(readBinding(project)?.id as string)?.apis.find(({ network }) => network === 'dev');
+      expect(saved?.endpoints.find(({ name }) => name === plane)?.url).toBe(httpsUrl);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it.each(['unauthorized', 'unreachable'] as const)('keeps an app session usable when the platform lookup is %s', async (failure) => {
+    await addContext();
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
+    storeSignedIn(openStore(stash));
+    publishedLookupFailure = failure;
+    seen.length = 0;
+
+    const result = await run(['api', 'query', '{ tasks { nodes { id } } }', '--plane', 'app']);
+
+    expect(result.code).toBe(0);
+    expect(seen[0]).toMatchObject({ host: 'api.localhost', bearer: 'token', query: expect.stringContaining('serviceUrl') });
+    expect(seen.at(-1)).toMatchObject({ host: 'api-shop.localhost', bearer: 'app-token' });
+  });
+
+  it('does not send an app password when published endpoints do not match the binding', async () => {
+    await addContext();
+    storeSignedIn(openStore(stash));
+    published = published.map((endpoint) => endpoint.name === 'auth'
+      ? { ...endpoint, url: 'https://other.example.test/graphql' }
+      : endpoint);
+    seen.length = 0;
+
+    const result = await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw');
+
+    expect(result.json.error).toMatchObject({ code: 'failed', message: expect.stringContaining('unrecognized auth endpoint') });
+    expect(seen).toEqual([expect.objectContaining({ host: 'api.localhost', query: expect.stringContaining('serviceUrl') })]);
+  });
+
   it("signs in to the app's own auth plane, and api --plane app reads the app's API as that user; after app logout a document goes with no sign-in, and one the app refuses answers as records list does", async () => {
     await addContext();
 
@@ -278,6 +364,28 @@ describe('the app of this directory', () => {
     const { code, out } = await run(['api', 'mutate', 'mutation { deleteTask(input: { id: "t1" }) { clientMutationId } }', '--plane', 'app', '--dry-run', '--format', 'text']);
     expect(code).toBe(0);
     expect(out).toMatch(/^ {2}Database shop \(d0000000\) at http:\/\/api-shop\.localhost:\d+\/graphql, as buyer@example\.com$/m);
+  });
+
+  it('plans against the published TLS endpoint without changing projects.json in a dry run', async () => {
+    await addContext();
+    expect((await run(['app', 'login', '--email', 'buyer@example.com', '--password-stdin'], 'app-pw')).code).toBe(0);
+    const store = openStore(stash);
+    storeSignedIn(store);
+    const httpUrl = 'http://records.example.test/graphql';
+    const httpsUrl = 'https://records.example.test/graphql';
+    const cached = published.map((endpoint) => endpoint.name === 'app' ? { ...endpoint, url: httpUrl } : endpoint);
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: cached }, 'dev');
+    published = cached.map((endpoint) => endpoint.name === 'app' ? { ...endpoint, url: httpsUrl } : endpoint);
+    const projectsFile = path.join(storeDirs(store).config, 'projects.json');
+    const before = fs.readFileSync(projectsFile, 'utf8');
+    seen.length = 0;
+
+    const result = await run(['api', 'mutate', 'mutation { deleteTask(input: { id: "t1" }) { clientMutationId } }', '--plane', 'app', '--dry-run']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data.plan.target).toMatchObject({ apiEndpoint: httpsUrl });
+    expect(seen).toEqual([expect.objectContaining({ host: 'api.localhost', query: expect.stringContaining('serviceUrl') })]);
+    expect(fs.readFileSync(projectsFile, 'utf8')).toBe(before);
   });
 
   it('plans a change on the app plane, which sends the app sign-in, even when the platform rejects the stored key', async () => {
@@ -606,6 +714,11 @@ describe('a document the row rules of the app refuse', () => {
     const { json } = await run(argv);
     expect(json.error.code).toBe('permission-denied');
     expect(json.meta.next.map((step: { argv: string[] }) => step.argv.slice(1).filter((word) => word !== '--json'))).toEqual([['access', 'explain', 'notes']]);
+    // The read needs no `__type`, which an app can turn off, and asks for no part of a table it does not use.
+    const read = seen.find((call) => call.query.includes('query ConstructiveMeta {'))?.query;
+    expect(read).toContain('tableName');
+    expect(read).not.toMatch(/\bfields\b|\bscope\b/);
+    expect(seen.filter((call) => call.query.includes('__type('))).toEqual([]);
   });
 });
 
@@ -823,7 +936,8 @@ describe('signup', () => {
   it('asks the auth plane of the backend --api-endpoint names for an account, stores nothing, and gives the login step to that backend', async () => {
     const before = await run(['status']);
     expect(before.json.data.backend).toBeNull();
-    expect(before.json.meta.next[0].argv.slice(1, 4)).toEqual(['login', '--api-endpoint', '<url>']);
+    expect(before.json.meta.next[0].argv.slice(1, 4)).toEqual(['context', 'add', '--help']);
+    await addContext();
 
     const signup = await run(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--password-stdin'], 'new-pw');
     expect(signup.code).toBe(0);
@@ -840,10 +954,10 @@ describe('signup', () => {
     expect(refused.json.meta.next[0].argv.slice(1, 7)).toEqual(['signup', '--api-endpoint', at('api'), '--email', 'new@example.com', '--resend']);
   });
 
-  it('needs --api-endpoint when no backend is chosen, and never takes the password as a flag', async () => {
+  it('needs a configured backend when none is chosen, and never takes the password as a flag', async () => {
     const none = await run(['signup', '--email', 'new@example.com', '--password-stdin'], 'new-pw');
     expect(none.code).toBe(2);
-    expect(none.json.error).toMatchObject({ code: 'missing-input', message: expect.stringContaining('"constructive signup" needs --api-endpoint'), details: { flag: '--api-endpoint' } });
+    expect(none.json.error).toMatchObject({ code: 'missing-input', message: expect.stringContaining('"constructive signup" needs a configured backend') });
     expect(seen).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { planPricingKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePlanPricingsQuery(
     selection: ListSelectionConfig<PlanPricingSelect, PlanPricingFilter, PlanPricingOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<PlanPricingSelect, PlanPricingFilter, PlanPricingOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function usePlanPricingsQuery(
   void _selection;
   return useQuery({
     queryKey: planPricingKeys.list(args),
-    queryFn: () => getClient().planPricing.findMany(args).unwrap(),
+    queryFn: () => client.planPricing.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -271,13 +271,16 @@ function mapRuleSchemas(value: unknown, change: (name: string, path: string) => 
  * logical name (app_public) becomes its physical one. A name that is neither is refused, with the logical names.
  * The schemas are read only when a rule names one.
  */
-export async function withPhysicalSchemas<T extends { $type: string; data?: unknown }>(
+export async function withPhysicalSchemas<T extends { $type: string; data?: unknown; with_check?: { $type: string; data?: unknown } | null }>(
   context: ProjectContext,
   rules: readonly T[],
   label: (index: number) => string,
 ): Promise<Result<T[]>> {
   const named: string[] = [];
-  for (const rule of rules) mapRuleSchemas(rule.data, (name) => (named.push(name), name));
+  for (const rule of rules) {
+    mapRuleSchemas(rule.data, (name) => (named.push(name), name));
+    if (rule.with_check?.data !== undefined) mapRuleSchemas(rule.with_check.data, (name) => (named.push(name), name));
+  }
   if (named.length === 0) return { kind: 'ok', value: [...rules] };
   let schemas: Array<{ name: string; schemaName: string }>;
   try {
@@ -289,14 +292,20 @@ export async function withPhysicalSchemas<T extends { $type: string; data?: unkn
   }
   const physical = new Map(schemas.flatMap((schema) => [[schema.name, schema.schemaName], [schema.schemaName, schema.schemaName]]));
   const problems: Array<{ index: number; path: string; message: string }> = [];
-  const value = rules.map((rule, index) => rule.data === undefined ? rule : {
-    ...rule,
-    data: mapRuleSchemas(rule.data, (name, path) => {
+  const rewrite = (data: unknown, index: number, prefix: string) =>
+    mapRuleSchemas(data, (name, path) => {
       const found = physical.get(name);
-      if (found === undefined) problems.push({ index, path, message: `${path} is "${name}", which is not a schema of this database.` });
+      const fullPath = prefix ? `${prefix}.${path}` : path;
+      if (found === undefined) problems.push({ index, path: fullPath, message: `${fullPath} is "${name}", which is not a schema of this database.` });
       return found ?? name;
-    }),
-  });
+    });
+  const value = rules.map((rule, index) => ({
+    ...rule,
+    ...(rule.data !== undefined ? { data: rewrite(rule.data, index, '') } : {}),
+    ...(rule.with_check && rule.with_check.data !== undefined
+      ? { with_check: { ...rule.with_check, data: rewrite(rule.with_check.data, index, 'with_check') } }
+      : {}),
+  }));
   if (problems.length === 0) return { kind: 'ok', value };
   return {
     kind: 'failed',
@@ -329,7 +338,7 @@ export async function namedOnce(context: ProjectContext, names: ReadonlySet<stri
  * `keepsName` takes once it names one table. A name no table has, or that several have, is refused, with the tables
  * there are or the schema of each.
  */
-export async function withTableIds<T extends { $type: string; data?: unknown }>(
+export async function withTableIds<T extends { $type: string; data?: unknown; with_check?: { $type: string; data?: unknown } | null }>(
   context: ProjectContext,
   rules: readonly T[],
   tables: ReadonlyArray<{ id: string; name: string; schemaId: string }>,
@@ -337,16 +346,21 @@ export async function withTableIds<T extends { $type: string; data?: unknown }>(
   { made = new Set(), keepsName = () => false }: { made?: ReadonlySet<string>; keepsName?: (named: TableNamedAlone) => boolean } = {},
 ): Promise<Result<T[]>> {
   const unresolved: Array<{ index: number; named: TableNamedAlone; matches: typeof tables }> = [];
-  const value = rules.map((rule, index) => rule.data === undefined ? rule : {
-    ...rule,
-    data: withTableKeys(rule.data, (named) => {
+  const resolveKeys = (data: unknown, index: number, prefix: string) =>
+    withTableKeys(data, (named) => {
       if (made.has(named.name)) return undefined;
       const matches = tables.filter((table) => table.name === named.name);
       if (matches.length === 1) return keepsName(named) ? undefined : { [named.idKey]: matches[0].id };
-      unresolved.push({ index, named, matches });
+      unresolved.push({ index, named: prefix ? { ...named, path: `${prefix}.${named.path}` } : named, matches });
       return undefined;
-    }),
-  });
+    });
+  const value = rules.map((rule, index) => ({
+    ...rule,
+    ...(rule.data !== undefined ? { data: resolveKeys(rule.data, index, '') } : {}),
+    ...(rule.with_check && rule.with_check.data !== undefined
+      ? { with_check: { ...rule.with_check, data: resolveKeys(rule.with_check.data, index, 'with_check') } }
+      : {}),
+  }));
   if (unresolved.length === 0) return { kind: 'ok', value };
   const schemas = await readSchemas(context);
   if (schemas.kind === 'failed') return schemas;

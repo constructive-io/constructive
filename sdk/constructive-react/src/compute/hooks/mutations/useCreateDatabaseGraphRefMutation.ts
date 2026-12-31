@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseGraphRefKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateDatabaseGraphRefMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseGraphRefSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateDatabaseGraphRefMutation(
   return useMutation({
     mutationKey: databaseGraphRefMutationKeys.create(),
     mutationFn: (data: CreateDatabaseGraphRefInput['databaseGraphRef']) =>
-      getClient()
-        .databaseGraphRef.create({
+      client.databaseGraphRef
+        .create({
           data,
           select: args.select,
         })

@@ -38,15 +38,15 @@ describe('planTableAccess', () => {
 });
 
 describe('asWritten', () => {
-  // Stored rules as a new database's users table holds them: member lists the backend resolved, a parse tree, a recorded table.
-  const LIST = { sprt_schema: 'my-db-memberships-private', sprt_table: 'app_memberships_sprt', membership_type: 1 };
+  // Synthetic readback with fields that must be omitted from authored rules.
+  const LIST = { sprt_schema: 'example', sprt_table: 'workspace_members', membership_type: 1 };
   const stored = (type: string, data: Record<string, unknown>, privileges: TablePolicy['privileges'] = ['select']): TablePolicy => ({ type, privileges, permissive: true, role: 'authenticated', data });
 
   it('gives a stored rule in the shape a caller writes, without the keys the registry marks read-only, nested ones too', () => {
     const app = stored('AuthzAppMembership', { is_admin: true, ...LIST });
     const nested = stored('AuthzComposite', { OR: [{ AuthzAppMembership: { mask: '01', bitlen: 2, ...LIST } }, { AuthzDirectOwner: { entity_field: 'owner_id' } }] }, ['update']);
-    const exists = stored('AuthzValueExists', { join: [{ ref_column: 'user_id', local_column: 'id' }], ref_table_id: '01a2178c-dccc-7b10-8882-d489e320734c', protected_table_name: 'users', conditions_ast: { A_Const: {} } });
-    const parsed = stored('AuthzComposite', { BoolExpr: { boolop: 'AND_EXPR', args: [{ AuthzAppMembership: LIST }, { A_Expr: { kind: 'AEXPR_OP' } }] } });
+    const exists = stored('AuthzValueExists', { join: [{ ref_column: 'user_id', local_column: 'id' }], ref_table_id: '01a2178c-dccc-7b10-8882-d489e320734c', protected_table_name: 'documents', conditions_ast: { A_Const: {} } });
+    const parsed = stored('AuthzComposite', { BoolExpr: { boolop: 'AND_EXPR', args: [{ AuthzAppMembership: LIST }, { A_Expr: {} }] } });
 
     expect(asWritten(app)).toEqual({ $type: 'AuthzAppMembership', privileges: ['select'], permissive: true, policy_role: 'authenticated', data: { is_admin: true } });
     expect(asWritten(nested).data).toEqual({ OR: [{ AuthzAppMembership: { mask: '01', bitlen: 2 } }, { AuthzDirectOwner: { entity_field: 'owner_id' } }] });

@@ -68,7 +68,12 @@ jobs:
           cache: 'pnpm'
 
       - name: Validate release notification gate
-        run: node --test .github/scripts/wait-for-npm-packages.test.cjs .github/scripts/paired-change-gate.test.cjs
+        run: node --test .github/scripts/wait-for-npm-packages.test.cjs
+
+      - name: Check endpoint guardrail
+        run: |
+          node --test scripts/check-endpoint-guardrail.test.cjs
+          pnpm run check:endpoints
 
       - name: Install dependencies
         run: pnpm install
@@ -110,15 +115,17 @@ jobs:
           - batch: uploads
             packages: 'uploads/mime-bytes uploads/uuid-hash uploads/uuid-stream uploads/etag-hash uploads/etag-stream uploads/stream-to-etag uploads/content-type-stream uploads/upload-names uploads/s3-utils'
           - batch: packages-core
-            packages: 'packages/url-domains packages/coerce packages/captcha packages/csrf packages/oauth packages/12factor-env packages/orm packages/express-context packages/errors packages/llm-env packages/node-type-registry packages/query-spec packages/server-utils packages/site-deploy examples/site-deploy-ssg postgres/pg-cache postgres/pg-env postgres/supabase-test packages/compute-client'
+            packages: 'packages/url-domains packages/coerce packages/captcha packages/csrf packages/oauth packages/12factor-env packages/orm packages/express-context packages/errors packages/llm-env packages/node-type-registry packages/query-spec packages/server-utils packages/site-deploy examples/site-deploy-ssg postgres/pg-cache postgres/pg-env postgres/supabase-test packages/compute-client packages/tabular-import'
           - batch: packages-services
             packages: 'packages/postmaster packages/smtppostmaster packages/csv-to-pg packages/cli packages/perf-harness postgres/pgsql-client postgres/pg-ast'
           - batch: graphql
-            packages: 'graphql/query graphql/codegen graphql/explorer'
-          - batch: graphile-unit
-            packages: 'graphile/graphile-plugin-utils graphile/graphile-realtime-subscriptions graphile/graphile-sql-expression-validator graphile/graphile-storage-registry'
+            packages: 'graphql/query graphql/codegen graphql/explorer graphile/graphile-plugin-utils graphile/graphile-realtime-subscriptions graphile/graphile-sql-expression-validator graphile/graphile-storage-registry'
           - batch: agentic
-            packages: 'agentic/protocol agentic/agentic-kit agentic/agent agentic/harness agentic/permissions agentic/chat agentic/cli agentic/db-tools agentic/pi agentic/dsh agentic/react agentic/agentic-server agentic/anthropic agentic/openai agentic/ollama agentic/run-log agentic/metering agentic/agent-conversation agentic/conversation-sync agentic/pi-host agentic/run-log-client agentic/run-log-gate agentic/machine-protocol agentic/machine-client agentic/machine-runner agentic/agent-cli agentic/coding-host agentic/command agentic/mcp agentic/session agentic/fast-app'
+            packages: 'agentic/protocol agentic/agentic-kit agentic/agent agentic/harness agentic/permissions agentic/chat agentic/cli agentic/db-tools agentic/react agentic/agentic-server agentic/anthropic agentic/openai agentic/ollama'
+          - batch: agentic-runtime
+            packages: 'agentic/dsh agentic/run-log agentic/metering agentic/agent-conversation agentic/conversation-sync agentic/run-log-client agentic/run-log-gate agentic/machine-protocol agentic/machine-client agentic/machine-runner agentic/command agentic/mcp'
+          - batch: agentic-host
+            packages: 'agentic/pi agentic/pi-host agentic/host-daemon agentic/agent-cli agentic/coding-host agentic/session agentic/fast-app'
           - batch: pgpm-unit
             packages: 'pgpm/types pgpm/naming-spec pgpm/diff pgpm/import pgpm/slice pgpm/transform'
           - batch: pglite
@@ -232,9 +239,8 @@ jobs:
   # =========================================================================
   pg-tests:
     needs: build
-    # Keep pg-core on Luxor 4c (140s vs 244s on ubuntu-latest) so it stays
-    # under the ~200s unit-tests (agentic) critical path; lighter shards run
-    # free on public GitHub-hosted ubuntu-latest (86-162s).
+    # Keep pg-core on Luxor 4c (140s vs 244s on ubuntu-latest);
+    # lighter shards run free on public GitHub-hosted ubuntu-latest (86-162s).
     runs-on: ${{ matrix.batch == 'pg-core' && 'luxor-ubuntu-medium-4c-8g' || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -250,9 +256,9 @@ jobs:
           - batch: pg-postgres
             packages: 'postgres/pgsql-test postgres/drizzle-orm-test postgres/introspectron graphile/graphile-test graphile/graphile-connection-filter graphile/graphile-postgis'
           - batch: pg-graphql
-            packages: 'graphile/graphile-search graphile/graphile-function-source graphile/graphile-ltree graphile/graphile-bulk-mutations graphile/graphile-function-bindings graphile/graphile-history graphile/graphile-meta graphile/graphile-schema graphql/orm-test graphql/test graphql/playwright-test'
+            packages: 'graphile/graphile-search graphile/graphile-function-source graphile/graphile-ltree graphile/graphile-bulk-mutations graphile/graphile-function-bindings graphile/graphile-history graphile/graphile-meta graphql/orm-test graphql/test graphql/playwright-test'
           - batch: pg-graphile-extras
-            packages: 'graphile/graphile-cache graphile/graphile-i18n graphile/graphile-pg-aggregates graphile/graphile-query graphile/graphile-realtime-test'
+            packages: 'graphile/graphile-schema graphile/graphile-cache graphile/graphile-i18n graphile/graphile-pg-aggregates graphile/graphile-query graphile/graphile-realtime-test'
 
     env:
       PGHOST: localhost
@@ -343,8 +349,7 @@ jobs:
   # =========================================================================
   integration-tests:
     needs: build
-    # Keep integration-graphql on Luxor 4c (142s vs 366s on ubuntu-latest) so
-    # it stays under the ~200s unit-tests (agentic) critical path;
+    # Keep integration-graphql on Luxor 4c (142s vs 366s on ubuntu-latest);
     # integration-uploads runs free on public GitHub-hosted ubuntu-latest (~105s).
     runs-on: ${{ matrix.batch == 'integration-graphql' && 'luxor-ubuntu-medium-4c-8g' || 'ubuntu-latest' }}
     timeout-minutes: 15

@@ -86,6 +86,7 @@ const BAD_USER_INPUT = 'BAD_USER_INPUT';
 const INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR';
 
 const GRAPHQL_REQUEST_CODES = new Set([
+  'BAD_USER_INPUT',
   'GRAPHQL_PARSE_FAILED',
   'GRAPHQL_VALIDATION_FAILED',
   'PERSISTED_QUERY_NOT_FOUND',
@@ -98,6 +99,21 @@ const isOperationSelectionError = (error: GraphQLError): boolean =>
     error.message === 'Must provide an operation.' ||
     /^Unknown operation named "[\s\S]*"\.$/.test(error.message)
   );
+
+/**
+ * The error @dataplan/pg raises when a delete matches no row the caller may
+ * delete: the row does not exist, or row-level security keeps it from them.
+ * It is a plain `Error` with no SQLSTATE, and its message names the collection,
+ * so without this it is masked as a server failure. NOT_FOUND tells the caller
+ * nothing beyond the outcome of their own request.
+ */
+const NOTHING_DELETED =
+  /^No values were deleted in collection '.+' because no values you can delete were found matching these criteria\.$/;
+
+const isNothingDeleted = (error: GraphQLError): boolean => {
+  const original = error.originalError;
+  return original?.name === 'Error' && NOTHING_DELETED.test(original.message);
+};
 
 /**
  * Normalize any GraphQL/database error into a canonical Constructive shape.
@@ -159,12 +175,14 @@ export const formatError = (error: GraphQLError): GraphQLFormattedError => {
   const { sqlState, raised } = findPostgresError(error);
   const applicationError = raised ? parse(raised) : undefined;
   const { code, context, class: errorClass } = applicationError ?? normalizeError(error);
-  const nativeCode = sqlState ? SQLSTATE_TO_CODE[sqlState] : undefined;
+  const nativeCode = sqlState
+    ? SQLSTATE_TO_CODE[sqlState]
+    : !raised && isNothingDeleted(error) ? 'NOT_FOUND' : undefined;
   const requestError = !sqlState && !applicationError && isRequestError(error) &&
     (code ? GRAPHQL_REQUEST_CODES.has(code) : Boolean(error.locations?.length) || isOperationSelectionError(error));
   const internal = !nativeCode && !requestError && (Boolean(sqlState) || !code || errorClass === 'internal');
 
-  const extensions: Record<string, unknown> = sqlState || applicationError || internal
+  const extensions: Record<string, unknown> = sqlState || nativeCode || applicationError || internal
     ? {}
     : { ...error.extensions };
   let message = error.message;

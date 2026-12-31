@@ -32,6 +32,17 @@ export interface ConstructiveGraphQLOptions {
   api?: ApiOptions;
 }
 
+export interface ResolvedPlacement {
+  database_id: string;
+  host: string;
+  port: number;
+  dbname: string;
+  tls: boolean;
+  credential_secret_ref: string;
+  generation: string;
+  status: string;
+}
+
 /**
  * Full Constructive configuration options
  * Extends PgpmOptions with GraphQL/Graphile configuration
@@ -41,6 +52,18 @@ export interface ConstructiveOptions extends PgpmOptions, ConstructiveGraphQLOpt
   db?: Partial<PgTestConnectionOptions>;
   /** PostgreSQL connection configuration, plus pool settings for pg-cache */
   pg?: Partial<PgConfig> & { pool?: PgPoolConfig };
+  /** Optional routing database overrides; inherits the served pg configuration. */
+  routerPg?: Partial<PgConfig> & {
+    pool?: PgPoolConfig;
+    /** Compare uncached host lookups without serving routes from the router database. Defaults to false. */
+    shadowRead?: boolean;
+    /** Resolve and verify tenant database placements for incoming requests. Defaults to false. */
+    placementRouting?: boolean;
+    resolvePlacementCredentials?: (
+      secretRef: string,
+      placement: Readonly<ResolvedPlacement>
+    ) => { user: string; password?: string } | Promise<{ user: string; password?: string }>;
+  };
   /** PostGraphile/Graphile configuration */
   graphile?: GraphileOptions;
   /** HTTP server configuration, including how the GraphQL server shuts down */

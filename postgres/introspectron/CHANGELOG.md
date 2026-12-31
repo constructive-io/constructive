@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.24.1](https://github.com/constructive-io/constructive/compare/introspectron@5.24.0...introspectron@5.24.1) (2026-12-30)
+
+**Note:** Version bump only for package introspectron
+
+# [5.24.0](https://github.com/constructive-io/constructive/compare/introspectron@5.23.6...introspectron@5.24.0) (2026-12-29)
+
+**Note:** Version bump only for package introspectron
+
+## [5.23.6](https://github.com/constructive-io/constructive/compare/introspectron@5.23.5...introspectron@5.23.6) (2026-12-29)
+
+**Note:** Version bump only for package introspectron
+
+## [5.23.5](https://github.com/constructive-io/constructive/compare/introspectron@5.23.4...introspectron@5.23.5) (2026-12-29)
+
+**Note:** Version bump only for package introspectron
+
+## [5.23.4](https://github.com/constructive-io/constructive/compare/introspectron@5.23.3...introspectron@5.23.4) (2026-12-28)
+
+**Note:** Version bump only for package introspectron
+
+## [5.23.3](https://github.com/constructive-io/constructive/compare/introspectron@5.23.2...introspectron@5.23.3) (2026-12-27)
+
+**Note:** Version bump only for package introspectron
+
+## [5.23.2](https://github.com/constructive-io/constructive/compare/introspectron@5.23.1...introspectron@5.23.2) (2026-12-26)
+
+**Note:** Version bump only for package introspectron
+
+## [5.23.1](https://github.com/constructive-io/constructive/compare/introspectron@5.23.0...introspectron@5.23.1) (2026-12-25)
+
+**Note:** Version bump only for package introspectron
+
+# [5.23.0](https://github.com/constructive-io/constructive/compare/introspectron@5.22.31...introspectron@5.23.0) (2026-12-25)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.31](https://github.com/constructive-io/constructive/compare/introspectron@5.22.30...introspectron@5.22.31) (2026-12-25)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.30](https://github.com/constructive-io/constructive/compare/introspectron@5.22.29...introspectron@5.22.30) (2026-12-25)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.29](https://github.com/constructive-io/constructive/compare/introspectron@5.22.28...introspectron@5.22.29) (2026-12-24)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.28](https://github.com/constructive-io/constructive/compare/introspectron@5.22.27...introspectron@5.22.28) (2026-12-24)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.27](https://github.com/constructive-io/constructive/compare/introspectron@5.22.26...introspectron@5.22.27) (2026-12-23)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.26](https://github.com/constructive-io/constructive/compare/introspectron@5.22.25...introspectron@5.22.26) (2026-12-22)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.25](https://github.com/constructive-io/constructive/compare/introspectron@5.22.24...introspectron@5.22.25) (2026-12-21)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.24](https://github.com/constructive-io/constructive/compare/introspectron@5.22.23...introspectron@5.22.24) (2026-12-21)
+
+**Note:** Version bump only for package introspectron
+
+## [5.22.23](https://github.com/constructive-io/constructive/compare/introspectron@5.22.22...introspectron@5.22.23) (2026-12-19)
+
+**Note:** Version bump only for package introspectron
+
 ## [5.22.22](https://github.com/constructive-io/constructive/compare/introspectron@5.22.21...introspectron@5.22.22) (2026-12-19)
 
 **Note:** Version bump only for package introspectron

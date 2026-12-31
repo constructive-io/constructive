@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { imageModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useImageModulesQuery(
     selection: ListSelectionConfig<ImageModuleSelect, ImageModuleFilter, ImageModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<ImageModuleSelect, ImageModuleFilter, ImageModuleOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useImageModulesQuery(
   void _selection;
   return useQuery({
     queryKey: imageModuleKeys.list(args),
-    queryFn: () => getClient().imageModule.findMany(args).unwrap(),
+    queryFn: () => client.imageModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

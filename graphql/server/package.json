@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-server",
-  "version": "5.41.3",
+  "version": "5.49.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive GraphQL Server",
   "main": "index.js",
@@ -43,6 +43,7 @@
     "backend"
   ],
   "dependencies": {
+    "@agentic-kit/metering": "workspace:^",
     "@agentic-kit/ollama": "workspace:*",
     "@constructive-io/captcha": "workspace:^",
     "@constructive-io/csrf": "workspace:^",
@@ -59,7 +60,7 @@
     "@pgpmjs/logger": "workspace:^",
     "@pgpmjs/server-utils": "workspace:^",
     "@pgpmjs/types": "workspace:^",
-    "@pgsql/quotes": "^18.2.7",
+    "@pgsql/quotes": "^18.2.9",
     "@simplewebauthn/server": "13.3.2",
     "accept-language-parser": "^1.5.0",
     "cookie-parser": "^1.4.7",
@@ -98,7 +99,7 @@
     "@types/pg": "^8.20.4",
     "@types/supertest": "^7.2.1",
     "graphile-test": "workspace:*",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "nodemon": "^3.1.14",
     "pgsql-test": "workspace:^",
     "supertest": "^7.2.2",

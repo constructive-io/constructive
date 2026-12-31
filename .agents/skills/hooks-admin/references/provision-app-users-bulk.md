@@ -7,7 +7,7 @@ React Query mutation hook for provisionAppUsersBulk
 ## Usage
 
 ```typescript
-const { mutate } = useProvisionAppUsersBulkMutation(); mutate({ input: { users: '<JSON>' } });
+const { mutate } = useProvisionAppUsersBulkMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { users: '<JSON>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useProvisionAppUsersBulkMutation(); mutate({ input: { users: 
 ### Use useProvisionAppUsersBulkMutation
 
 ```typescript
-const { mutate, isLoading } = useProvisionAppUsersBulkMutation();
+const { mutate, isPending } = useProvisionAppUsersBulkMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { users: '<JSON>' } });
 ```

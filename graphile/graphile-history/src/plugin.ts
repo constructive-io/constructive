@@ -13,10 +13,9 @@
  *
  * All reads and writes go through the request's `withPgClient` + `pgSettings`,
  * so row-level security and mutation policies are enforced exactly as they are
- * for any other operation. Because restores write through the source table, the
- * source `DataHistory` trigger records the restore itself as a new version.
+ * for any other operation. A restore is recorded as a new version.
  *
- * Smart tag format (stamped by `metaschema_generators.data_history`):
+ * Smart tag format:
  *   @history { "history_table": "posts_history", ... }
  * The tag value may also be a bare string naming the history table, or simply a
  * truthy marker (in which case the history table is derived by suffix).

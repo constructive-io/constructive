@@ -119,6 +119,8 @@ csdk auth set-token <your-token>
 | `webauthn-setting` | webauthnSetting CRUD operations |
 | `apply-registry-defaults` | applyRegistryDefaults |
 | `email-shared-account` | emailSharedAccount |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `get-site-preview-commit` | getSitePreviewCommit |
 | `get-site-release-manifest` | getSiteReleaseManifest |
 | `page-published` | pagePublished |
@@ -128,8 +130,13 @@ csdk auth set-token <your-token>
 | `platform-sites-deep-link-url` | platformSitesDeepLinkUrl |
 | `platform-sites-site-origin` | platformSitesSiteOrigin |
 | `platform-verify-site-preview-token` | platformVerifySitePreviewToken |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `sites-deep-link-url` | sitesDeepLinkUrl |
 | `sites-site-origin` | sitesSiteOrigin |
+| `sites-site-origin-for-database` | sitesSiteOriginForDatabase |
 | `verify-site-preview-token` | verifySitePreviewToken |
 | `accept-database-transfer` | acceptDatabaseTransfer |
 | `apply-rls` | applyRls |
@@ -146,6 +153,7 @@ csdk auth set-token <your-token>
 | `platform-provision-site-preview` | platformProvisionSitePreview |
 | `platform-set-site-preview` | platformSetSitePreview |
 | `platform-site-metadata-install-robots` | platformSiteMetadataInstallRobots |
+| `platform-sites-ensure-auth-routes` | platformSitesEnsureAuthRoutes |
 | `platform-sites-install-content-preset` | platformSitesInstallContentPreset |
 | `platform-sites-install-mantra` | platformSitesInstallMantra |
 | `platform-sites-provision-static-site` | platformSitesProvisionStaticSite |
@@ -168,6 +176,7 @@ Example usage:
 | `set-field-order` | setFieldOrder |
 | `set-site-preview` | setSitePreview |
 | `site-metadata-install-robots` | siteMetadataInstallRobots |
+| `sites-ensure-auth-routes` | sitesEnsureAuthRoutes |
 | `sites-install-content-preset` | sitesInstallContentPreset |
 | `sites-install-mantra` | sitesInstallMantra |
 | `sites-provision-static-site` | sitesProvisionStaticSite |
@@ -241,7 +250,7 @@ CRUD operations for Api records.
 | `isPublished` | Boolean |
 | `name` | String |
 | `roleName` | String |
-| `serviceHostname` | String |
+| `serviceUrl` | String |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `databaseId`, `name`
@@ -1033,6 +1042,7 @@ CRUD operations for Field records.
 | `id` | UUID |
 | `identityGeneration` | String |
 | `identityOptions` | JSON |
+| `immutable` | String |
 | `isRequired` | Boolean |
 | `label` | String |
 | `max` | Float |
@@ -1046,7 +1056,7 @@ CRUD operations for Field records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`, `tableId`, `type`
-**Optional create fields (backend defaults):** `apiRequired`, `category`, `chk`, `chkExpr`, `databaseId`, `defaultValue`, `description`, `fieldOrder`, `generationExpression`, `generationType`, `identityGeneration`, `identityOptions`, `isRequired`, `label`, `max`, `min`, `regexp`, `smartTags`, `tags`
+**Optional create fields (backend defaults):** `apiRequired`, `category`, `chk`, `chkExpr`, `databaseId`, `defaultValue`, `description`, `fieldOrder`, `generationExpression`, `generationType`, `identityGeneration`, `identityOptions`, `immutable`, `isRequired`, `label`, `max`, `min`, `regexp`, `smartTags`, `tags`
 
 ### `foreign-key-constraint-behavior`
 
@@ -1454,7 +1464,7 @@ CRUD operations for PlatformApi records.
 | `isPublished` | Boolean |
 | `name` | String |
 | `roleName` | String |
-| `serviceHostname` | String |
+| `serviceUrl` | String |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`
@@ -1925,6 +1935,7 @@ CRUD operations for PlatformSite records.
 | `id` | UUID |
 | `installationId` | UUID |
 | `installationMemberSlug` | String |
+| `isLocked` | Boolean |
 | `isPublished` | Boolean |
 | `name` | String |
 | `resourceId` | UUID |
@@ -1933,7 +1944,7 @@ CRUD operations for PlatformSite records.
 | `updatedByPrincipal` | UUID |
 
 **Required create fields:** `name`
-**Optional create fields (backend defaults):** `activeCommitId`, `bucketId`, `createdByPrincipal`, `description`, `installationId`, `installationMemberSlug`, `isPublished`, `resourceId`, `title`, `updatedByPrincipal`
+**Optional create fields (backend defaults):** `activeCommitId`, `bucketId`, `createdByPrincipal`, `description`, `installationId`, `installationMemberSlug`, `isLocked`, `isPublished`, `resourceId`, `title`, `updatedByPrincipal`
 
 ### `platform-site-deep-link`
 
@@ -2479,6 +2490,7 @@ CRUD operations for Site records.
 | `id` | UUID |
 | `installationId` | UUID |
 | `installationMemberSlug` | String |
+| `isLocked` | Boolean |
 | `isPublished` | Boolean |
 | `name` | String |
 | `resourceId` | UUID |
@@ -2487,7 +2499,7 @@ CRUD operations for Site records.
 | `updatedByPrincipal` | UUID |
 
 **Required create fields:** `databaseId`, `name`
-**Optional create fields (backend defaults):** `activeCommitId`, `bucketId`, `createdByPrincipal`, `description`, `installationId`, `installationMemberSlug`, `isPublished`, `resourceId`, `title`, `updatedByPrincipal`
+**Optional create fields (backend defaults):** `activeCommitId`, `bucketId`, `createdByPrincipal`, `description`, `installationId`, `installationMemberSlug`, `isLocked`, `isPublished`, `resourceId`, `title`, `updatedByPrincipal`
 
 ### `site-deep-link`
 
@@ -3222,6 +3234,18 @@ emailSharedAccount
 - **Type:** query
 - **Arguments:** none
 
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
 ### `get-site-preview-commit`
 
 getSitePreviewCommit
@@ -3329,6 +3353,23 @@ platformVerifySitePreviewToken
   | `--siteId` | UUID |
   | `--token` | String |
 
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
+
 ### `sites-deep-link-url`
 
 sitesDeepLinkUrl
@@ -3350,6 +3391,18 @@ sitesSiteOrigin
 
   | Argument | Type |
   |----------|------|
+  | `--targetSiteId` | UUID |
+
+### `sites-site-origin-for-database`
+
+sitesSiteOriginForDatabase
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--targetDatabaseId` | UUID |
   | `--targetSiteId` | UUID |
 
 ### `verify-site-preview-token`
@@ -3576,6 +3629,20 @@ platformSiteMetadataInstallRobots
   | `--input.robotsPreset` | String |
   | `--input.siteId` | UUID |
 
+### `platform-sites-ensure-auth-routes`
+
+platformSitesEnsureAuthRoutes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.entityId` | UUID |
+  | `--input.routePreset` | String |
+  | `--input.siteId` | UUID |
+
 ### `platform-sites-install-content-preset`
 
 platformSitesInstallContentPreset
@@ -3729,6 +3796,20 @@ siteMetadataInstallRobots
   | `--input.clientMutationId` | String |
   | `--input.entityId` | UUID |
   | `--input.robotsPreset` | String |
+  | `--input.siteId` | UUID |
+
+### `sites-ensure-auth-routes`
+
+sitesEnsureAuthRoutes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.clientMutationId` | String |
+  | `--input.entityId` | UUID |
+  | `--input.routePreset` | String |
   | `--input.siteId` | UUID |
 
 ### `sites-install-content-preset`

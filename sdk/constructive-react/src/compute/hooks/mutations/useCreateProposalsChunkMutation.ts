@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { proposalsChunkKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateProposalsChunkMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ProposalsChunkSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateProposalsChunkMutation(
   return useMutation({
     mutationKey: proposalsChunkMutationKeys.create(),
     mutationFn: (data: CreateProposalsChunkInput['proposalsChunk']) =>
-      getClient()
-        .proposalsChunk.create({
+      client.proposalsChunk
+        .create({
           data,
           select: args.select,
         })

@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.43.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.42.3...@constructive-io/graphql-env@3.43.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-env
+
+## [3.42.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.42.2...@constructive-io/graphql-env@3.42.3) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-env
+
+## [3.42.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.42.1...@constructive-io/graphql-env@3.42.2) (2026-12-27)
+
+### Bug Fixes
+
+- **graphql:** remove /flush endpoints and API_FLUSH_TOKEN ([#2306](https://github.com/constructive-io/constructive/issues/2306)) ([0a8ed67](https://github.com/constructive-io/constructive/commit/0a8ed67d58df3054ee00b0aa689e671556da692c))
+
+## [3.42.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.42.0...@constructive-io/graphql-env@3.42.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-env
+
+# [3.42.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.41.0...@constructive-io/graphql-env@3.42.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-env
+
+# [3.41.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.40.0...@constructive-io/graphql-env@3.41.0) (2026-12-25)
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+- **graphql:** add shadow-read route comparison against router database ([#2272](https://github.com/constructive-io/constructive/issues/2272)) ([5f25588](https://github.com/constructive-io/constructive/commit/5f25588224504f72915adf8ddef34dd0f2a1d723))
+
+# [3.40.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.39.2...@constructive-io/graphql-env@3.40.0) (2026-12-25)
+
+### Features
+
+- **graphql:** add optional router database connection config ([#2263](https://github.com/constructive-io/constructive/issues/2263)) ([4082982](https://github.com/constructive-io/constructive/commit/4082982fa8ed2e4a0e727f00e1b84d34e4e0d9ee))
+- **server:** verifyStepUpProof records a server-verified step-up proof ([#2257](https://github.com/constructive-io/constructive/issues/2257)) ([aa473de](https://github.com/constructive-io/constructive/commit/aa473deacd029d9bfa2521d39f4cf89579330b3c))
+
+## [3.39.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.39.1...@constructive-io/graphql-env@3.39.2) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/graphql-env
+
 ## [3.39.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-env@3.39.0...@constructive-io/graphql-env@3.39.1) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/graphql-env

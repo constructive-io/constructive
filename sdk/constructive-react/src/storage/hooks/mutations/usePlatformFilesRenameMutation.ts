@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -40,14 +40,15 @@ export function usePlatformFilesRenameMutation<S extends PlatformFilesRenamePayl
   Error,
   PlatformFilesRenameVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.platformFilesRename(),
     mutationFn: (variables: PlatformFilesRenameVariables) =>
-      getClient()
-        .mutation.platformFilesRename(variables, {
+      client.mutation
+        .platformFilesRename(variables, {
           select: args.select,
         } as {
           select: S;

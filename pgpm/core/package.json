@@ -1,6 +1,6 @@
 {
   "name": "@pgpmjs/core",
-  "version": "7.36.11",
+  "version": "7.39.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PGPM Package and Migration Tools",
   "main": "index.js",
@@ -29,7 +29,8 @@
     "build:dev": "makage build --dev",
     "lint": "eslint . --fix",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "verify:dafny": "lsc check --backend=dafny src/resolution/deps-model.ts && dafny verify proofs/deps-laws.dfy"
   },
   "keywords": [
     "database",
@@ -47,7 +48,7 @@
     "@types/semver": "^7.8.0",
     "copyfiles": "^2.4.1",
     "inquirerer": "^4.9.8",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgpmjs/ast": "workspace:^",
@@ -68,8 +69,8 @@
     "pg": "^8.21.0",
     "pg-cache": "workspace:^",
     "pg-env": "workspace:^",
-    "pgsql-deparser": "^18.5.10",
-    "pgsql-parser": "^18.4.10",
+    "pgsql-deparser": "^18.5.14",
+    "pgsql-parser": "^18.4.14",
     "semver": "^7.8.5",
     "yaml": "^2.9.0",
     "yanse": "^0.2.2"

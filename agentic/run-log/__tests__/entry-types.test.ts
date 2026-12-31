@@ -3,7 +3,8 @@ import {
   APPROVAL_RESOLUTION_TYPE,
   constructiveEntryTypes,
   EntryTypeRegistry,
-  GATE_DECISION_TYPE
+  GATE_DECISION_TYPE,
+  SPEAKER_TYPE
 } from '../src';
 
 describe('EntryTypeRegistry', () => {
@@ -48,7 +49,8 @@ describe('constructiveEntryTypes', () => {
     expect(registry.list().map((entry) => entry.customType)).toEqual([
       APPROVAL_REQUEST_TYPE,
       APPROVAL_RESOLUTION_TYPE,
-      GATE_DECISION_TYPE
+      GATE_DECISION_TYPE,
+      SPEAKER_TYPE
     ]);
   });
 

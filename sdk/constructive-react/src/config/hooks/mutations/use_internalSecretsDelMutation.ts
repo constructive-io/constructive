@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -40,14 +40,15 @@ export function use_internalSecretsDelMutation<S extends _InternalSecretsDelPayl
   Error,
   _internalSecretsDelVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys._internalSecretsDel(),
     mutationFn: (variables: _internalSecretsDelVariables) =>
-      getClient()
-        .mutation._internalSecretsDel(variables, {
+      client.mutation
+        ._internalSecretsDel(variables, {
           select: args.select,
         } as {
           select: S;

@@ -8,15 +8,15 @@
  *
  * Per-request state is read from AsyncLocalStorage (`llmConfigStore`): the
  * identity the gateway attributes the call to, taken from the request's
- * `jwt.claims.*` settings, and the model override from the database's
- * `llm_module`. The same embedder function handles every request.
+ * `jwt.claims.*` settings, and the model the database configured. The same
+ * embedder function handles every request.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
+import { getEnvOptions, getEnvVars } from '@constructive-io/llm-env';
 
-import { getEnvVars, getLlmEnvOptions } from './env';
 import type { EmbedderConfig, EmbedderFunction } from './types';
 
 // ─── Per-request scope ──────────────────────────────────────────────────────
@@ -61,9 +61,9 @@ export function identityFromClaims(
 }
 
 /**
- * The scope one request's model calls run under: the database's `llm_module`
- * model overrides (when the server exposes them on the GraphQL context) and
- * the identity the request's claims carry.
+ * The scope one request's model calls run under: the models the database
+ * configured (when the server exposes them on the GraphQL context) and the
+ * identity the request's claims carry.
  */
 export async function resolveRequestScope(graphqlContext: any): Promise<LlmRequestScope> {
   const scope: LlmRequestScope = { identity: identityFromClaims(graphqlContext?.pgSettings) };
@@ -72,10 +72,10 @@ export async function resolveRequestScope(graphqlContext: any): Promise<LlmReque
 
   try {
     const llm = await ctx.useLlm();
-    if (!llm?.embeddingModel) return scope;
+    if (!llm) return scope;
     return {
       ...scope,
-      embeddingModel: llm.embeddingModel,
+      embeddingModel: llm.embeddingModel ?? undefined,
       chatModel: llm.chatModel ?? undefined
     };
   } catch {
@@ -153,7 +153,7 @@ export function createGatewayEmbedder(
  * rather than discovered later as a missing record.
  */
 export function requireGatewayUrl(what: string): string {
-  const { gateway } = getLlmEnvOptions();
+  const { gateway } = getEnvOptions();
   if (!gateway.url) {
     throw new Error(
       `graphile-llm: ${what} is configured but AGENTIC_SERVER_URL is not set. ` +
@@ -170,7 +170,7 @@ export function requireGatewayUrl(what: string): string {
  */
 export function buildEmbedder(config: EmbedderConfig): EmbedderFunction {
   const gatewayUrl = requireGatewayUrl(`an embedder (${config.provider})`);
-  return createGatewayEmbedder(gatewayUrl, config.model ?? getLlmEnvOptions().embedding.model, config.provider);
+  return createGatewayEmbedder(gatewayUrl, config.model ?? getEnvOptions().embedding.model, config.provider);
 }
 
 /**
@@ -185,7 +185,7 @@ export function buildEmbedder(config: EmbedderConfig): EmbedderFunction {
  * leaves text fields disabled.
  */
 export function buildEmbedderFromEnv(): EmbedderFunction | null {
-  const { embedding, gateway } = getLlmEnvOptions();
+  const { embedding, gateway } = getEnvOptions();
   if (gateway.url) {
     return createGatewayEmbedder(gateway.url, embedding.model, embedding.provider);
   }

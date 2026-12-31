@@ -87,7 +87,8 @@ export const authSettingsLoader: ModuleLoader<AuthSettings> = createModuleLoader
       cookiePath: row.cookie_path,
       rememberMeDuration: seconds(row.remember_me_duration_seconds),
       enableCaptcha: row.enable_captcha,
-      captchaSiteKey: row.captcha_site_key
+      captchaSiteKey: row.captcha_site_key,
+      privateSchema: resolved.schema_name
     };
   }
 });

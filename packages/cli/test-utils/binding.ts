@@ -1,4 +1,4 @@
-import { derivePlaneEndpoints, type ProjectApi, projectApiEntry } from '@agentic-kit/db-tools';
+import { type ProjectApi } from '@agentic-kit/db-tools';
 import { openStore } from '@agentic-kit/session';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs';
@@ -7,18 +7,14 @@ import * as path from 'path';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TEST_USER = 'u1';
 
-/**
- * The database entry a test binding stores. The endpoints are derived from the chosen context's api endpoint; a
- * backend on an IP host cannot carry per-database vhosts, so that link keeps an empty endpoint list.
- */
-function apiFor(store: ReturnType<typeof openStore>, network: string, id: string, name: string): ProjectApi {
-  const context = store.loadContext(network);
-  const apiEndpoint = context?.targets?.api?.endpoint ?? context?.endpoint ?? 'http://api.localhost:3000/graphql';
-  try {
-    return projectApiEntry(network, id, name, derivePlaneEndpoints(apiEndpoint, name));
-  } catch {
-    return { network, app: id, name, endpoints: [] };
-  }
+export function publishedShopEndpoints(port: number): ProjectApi['endpoints'] {
+  return [
+    { name: 'app', kind: 'graphql', url: `http://api-shop.localhost:${port}/graphql` },
+    { name: 'auth', kind: 'graphql', url: `http://auth-shop.localhost:${port}/graphql` },
+    { name: 'admin', kind: 'graphql', url: `http://admin-shop.localhost:${port}/graphql` },
+    { name: 'usage', kind: 'graphql', url: `http://usage-shop.localhost:${port}/graphql` },
+    { name: 'storage', kind: 'graphql', url: `http://storage-shop.localhost:${port}/graphql` }
+  ];
 }
 
 /** Writes a store-side test binding: the folder keeps the project id and local config, projects.json keeps the entry. */
@@ -28,6 +24,7 @@ export function writeBinding(project: string, file: Record<string, unknown>, net
   const clean: Record<string, unknown> = { ...raw };
   delete clean.database;
   delete clean.ownerId;
+  delete clean.endpoints;
 
   if (database?.id && typeof database.id === 'string') {
     const existingFile = path.join(project, '.constructive', 'project.json');
@@ -49,7 +46,7 @@ export function writeBinding(project: string, file: Record<string, unknown>, net
       const apis = (existing?.apis ?? []).filter((api) => api.network !== chosen);
       store.upsertProject(projectId, {
         name: existing?.name ?? name,
-        apis: [...apis, apiFor(store, chosen, database.id, name)],
+        apis: [...apis, { network: chosen, app: database.id, name, endpoints: raw.endpoints ?? [] }],
         scope: existing?.scope ?? { userId: TEST_USER, network: chosen },
         createdAt: existing?.createdAt ?? Date.now(),
       });

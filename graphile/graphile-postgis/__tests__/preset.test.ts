@@ -1,6 +1,7 @@
 import { PostgisAggregatePlugin } from '../src/plugins/aggregate-functions';
 import { PostgisCodecPlugin } from '../src/plugins/codec';
 import { PostgisExtensionDetectionPlugin } from '../src/plugins/detect-extension';
+import { PostgisDistanceOrderPlugin } from '../src/plugins/distance-order';
 import { PostgisGeometryFieldsPlugin } from '../src/plugins/geometry-fields';
 import { PostgisInflectionPlugin } from '../src/plugins/inflection';
 import { PostgisMeasurementFieldsPlugin } from '../src/plugins/measurement-fields';
@@ -10,8 +11,9 @@ import { PostgisTransformationFieldsPlugin } from '../src/plugins/transformation
 import { GraphilePostgisPreset } from '../src/preset';
 
 describe('GraphilePostgisPreset', () => {
-  it('should include all 9 plugins', () => {
-    expect(GraphilePostgisPreset.plugins).toHaveLength(9);
+  it('should include all 10 plugins', () => {
+    expect(GraphilePostgisPreset.plugins).toHaveLength(10);
+    expect(GraphilePostgisPreset.plugins).toContain(PostgisDistanceOrderPlugin);
   });
 
   it('should include PostgisSpatialRelationsPlugin', () => {

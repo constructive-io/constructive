@@ -1,6 +1,6 @@
 {
   "name": "pglite-test",
-  "version": "1.20.21",
+  "version": "1.22.2",
   "author": "Constructive <developers@constructive.io>",
   "description": "Drop-in pgsql-test getConnections backed by an in-process PGlite instance — no Postgres server, instance-per-suite isolation",
   "main": "index.js",
@@ -43,7 +43,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.5.4",
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgpmjs/core": "workspace:^",

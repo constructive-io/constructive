@@ -7,7 +7,7 @@ React Query mutation hook for seedOrgLimitDefaults
 ## Usage
 
 ```typescript
-const { mutate } = useSeedOrgLimitDefaultsMutation(); mutate({ input: { defaults: '<JSON>' } });
+const { mutate } = useSeedOrgLimitDefaultsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { defaults: '<JSON>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSeedOrgLimitDefaultsMutation(); mutate({ input: { defaults
 ### Use useSeedOrgLimitDefaultsMutation
 
 ```typescript
-const { mutate, isLoading } = useSeedOrgLimitDefaultsMutation();
+const { mutate, isPending } = useSeedOrgLimitDefaultsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { defaults: '<JSON>' } });
 ```

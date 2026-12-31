@@ -3,11 +3,10 @@ import { scanDeployScript } from '@pgpmjs/ast/files/sql/header';
 import { ExtendedPlanFile } from '@pgpmjs/ast/files/types';
 import { errors } from '@pgpmjs/types';
 import { readFileSync } from 'fs';
-import { sync as glob } from 'glob';
-import { join,relative } from 'path';
+import { join, relative } from 'path';
 
 import { PgpmPackage } from '../core/class/pgpm';
-import { globPattern, toPosixPath } from '../utils/glob';
+import { globPaths, toPosixPath } from '../utils/glob';
 
 /**
  * Represents a dependency graph where keys are module identifiers
@@ -474,7 +473,7 @@ export const resolveDependencies = (
   const tagMappings: Record<string, string> = {};
 
   // Process SQL files and build dependency graph
-  const files = glob(globPattern(packageDir, 'deploy/**/*.sql')).sort((a, b) => a.localeCompare(b));
+  const files = globPaths(packageDir, 'deploy/**/*.sql').sort((a, b) => a.localeCompare(b));
 
   for (const file of files) {
     const data = readFileSync(file, 'utf-8');

@@ -12,7 +12,7 @@ import { writeAgent, writeCachedToken } from '../../../agentic/session/src/agent
 import { createConstructiveCli } from '../src/cli';
 import { versionRequest } from '../src/commands/account';
 import { jsonArgv } from '../test-utils/argv';
-import { writeBinding } from '../test-utils/binding';
+import { publishedShopEndpoints, writeBinding } from '../test-utils/binding';
 import { storeSignedIn } from '../test-utils/sessions';
 import { shellWords } from '../test-utils/shell-words';
 
@@ -864,19 +864,19 @@ function useHostPlanes(): (host: string) => string {
   const port = (server.address() as AddressInfo).port;
   const at = (host: string) => `http://${host}.localhost:${port}/graphql`;
   const store = openStore(stash);
-  store.createContext('localhost', { endpoint: at('api'), targets: Object.fromEntries(PLANES.map((plane) => [plane, { endpoint: at(plane) }])) });
+  store.createContext('localhost', { endpoint: at('api'), targets: Object.fromEntries([...PLANES, ...DERIVED_PLANES].map((plane) => [plane, { endpoint: at(plane) }])) });
   store.setCurrentContext('localhost');
   storeSignedIn(store, 'localhost', { userId: 'user-1', accessToken: 'test-token', apiKey: API_KEY });
   return at;
 }
 
-describe('the planes of a backend that its context does not store', () => {
+describe('the optional planes of a backend context', () => {
   let at: (host: string) => string;
   beforeEach(() => {
     at = useHostPlanes();
   });
 
-  it.each(DERIVED_PLANES)('sends --plane %s to the host of that name beside the api host, with the session credential', async (plane) => {
+  it.each(DERIVED_PLANES)('sends --plane %s to its explicitly configured endpoint, with the session credential', async (plane) => {
     const { code } = await run(['api', 'query', '{ a }', '--plane', plane]);
     expect(code).toBe(0);
     expect(seen).toEqual([expect.objectContaining({ host: `${plane}.localhost`, authorization: `Bearer ${API_KEY}` })]);
@@ -889,11 +889,11 @@ describe('the planes of a backend that its context does not store', () => {
     expect(seen).toEqual([]);
   });
 
-  it('refuses such a plane on a backend whose api host does not start with "api.", and sends nothing', async () => {
+  it('refuses an unconfigured optional plane and sends nothing', async () => {
     const { code, json } = await run(['api', 'query', '{ a }', '--plane', 'usage', '--context', 'fake.test']);
     expect(code).toBe(2);
     expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--plane' } });
-    expect(json.error.message).toContain('"api."');
+    expect(json.error.message).toContain('does not configure the usage endpoint');
     expect(seen).toEqual([]);
   });
 });
@@ -970,7 +970,7 @@ describe('api search and api describe with no --plane', () => {
   });
 
   it('in a bound directory, searches the planes of its app too, and sends the platform credential to none of them', async () => {
-    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
+    writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) }, 'localhost');
     const { code, json } = await run(['api', 'search', 'createNote']);
     expect(code).toBe(0);
     expect(json.data.matches).toEqual([{ planes: ['app'], kind: 'mutation', name: 'createNote', type: 'CreateNotePayload' }]);
@@ -998,7 +998,7 @@ describe('api search and api describe with no --plane', () => {
 
     beforeEach(() => {
       storeAgent('localhost', 'helper');
-      writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' } }, 'localhost');
+      writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000001', name: 'shop' }, endpoints: publishedShopEndpoints((server.address() as AddressInfo).port) }, 'localhost');
     });
 
     it.each(LENT)('refuses --plane %s before anything is sent, with the same command as the person as its step', async (plane) => {

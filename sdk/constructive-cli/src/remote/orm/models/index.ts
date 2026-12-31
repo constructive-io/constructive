@@ -5,4 +5,5 @@
  */
 export { MachineModel } from './machine';
 export { MachineMessageModel } from './machineMessage';
+export { MachineProjectLocationModel } from './machineProjectLocation';
 export { MachineSessionModel } from './machineSession';

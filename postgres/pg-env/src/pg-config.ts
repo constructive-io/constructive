@@ -36,6 +36,21 @@ export interface PgPoolConfig {
    * timeout, so keep it above the longest statement the pool may run.
    */
   queryTimeoutMillis?: number;
+  /**
+   * Reset the session (`SET SESSION AUTHORIZATION DEFAULT; RESET ALL`) on
+   * every connection the pool takes back, so a role or setting made at
+   * session level (`SET`, `SET ROLE`, `set_config(..., false)`) is not carried
+   * to whoever checks the connection out next (default: false). A server that
+   * hands one pool's connections to different users turns it on. Applies to
+   * pools pg-cache creates.
+   */
+  resetSessionOnRelease?: boolean;
+  /**
+   * Settings every connection of the pool starts its session with, sent as
+   * startup options (`-c name=value`). `RESET ALL` returns to them, so they
+   * hold across a session reset where a `SET` after connecting would not.
+   */
+  sessionSettings?: Record<string, string>;
 }
 
 export const defaultPgConfig: PgConfig = {

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { phoneNumbersModuleKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function usePhoneNumbersModuleQuery(
     selection: SelectionConfig<PhoneNumbersModuleSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PhoneNumbersModuleSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: phoneNumbersModuleKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .phoneNumbersModule.findOne({
+      client.phoneNumbersModule
+        .findOne({
           id: params.id,
           select: args.select,
         })

@@ -7,7 +7,7 @@ React Query mutation hook for sendMfaChallengeCode
 ## Usage
 
 ```typescript
-const { mutate } = useSendMfaChallengeCodeMutation(); mutate({ input: { mfaChallengeToken: '<String>', mfaMethod: '<String>', userId: '<UUID>' } });
+const { mutate } = useSendMfaChallengeCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { mfaChallengeToken: '<String>', mfaMethod: '<String>', userId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSendMfaChallengeCodeMutation(); mutate({ input: { mfaChall
 ### Use useSendMfaChallengeCodeMutation
 
 ```typescript
-const { mutate, isLoading } = useSendMfaChallengeCodeMutation();
+const { mutate, isPending } = useSendMfaChallengeCodeMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { mfaChallengeToken: '<String>', mfaMethod: '<String>', userId: '<UUID>' } });
 ```

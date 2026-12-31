@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { blueprintConstructionKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useBlueprintConstructionsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     BlueprintConstructionSelect,
     BlueprintConstructionFilter,
@@ -92,7 +93,7 @@ export function useBlueprintConstructionsQuery(
   void _selection;
   return useQuery({
     queryKey: blueprintConstructionKeys.list(args),
-    queryFn: () => getClient().blueprintConstruction.findMany(args).unwrap(),
+    queryFn: () => client.blueprintConstruction.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

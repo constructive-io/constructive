@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { billingRevenueTrendRecordKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useBillingRevenueTrendQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     BillingRevenueTrendRecordSelect,
     BillingRevenueTrendRecordFilter,
@@ -92,7 +93,7 @@ export function useBillingRevenueTrendQuery(
   void _selection;
   return useQuery({
     queryKey: billingRevenueTrendRecordKeys.list(args),
-    queryFn: () => getClient().billingRevenueTrendRecord.findMany(args).unwrap(),
+    queryFn: () => client.billingRevenueTrendRecord.findMany(args).unwrap(),
     ...queryOptions,
   });
 }
