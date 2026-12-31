@@ -37,11 +37,21 @@ function App() {
 | `useCreateAppAdminGrantMutation` | Mutation | Records of admin role grants and revocations between members |
 | `useUpdateAppAdminGrantMutation` | Mutation | Records of admin role grants and revocations between members |
 | `useDeleteAppAdminGrantMutation` | Mutation | Records of admin role grants and revocations between members |
+| `useAppCapabilitiesQuery` | Query | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useAppCapabilityQuery` | Query | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useCreateAppCapabilityMutation` | Mutation | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useUpdateAppCapabilityMutation` | Mutation | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useDeleteAppCapabilityMutation` | Mutation | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
 | `useAppCapabilityDefaultCapabilitiesQuery` | Query | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useAppCapabilityDefaultCapabilityQuery` | Query | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useCreateAppCapabilityDefaultCapabilityMutation` | Mutation | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useUpdateAppCapabilityDefaultCapabilityMutation` | Mutation | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useDeleteAppCapabilityDefaultCapabilityMutation` | Mutation | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
+| `useAppCapabilityDefaultsQuery` | Query | Stores the default capability bitmask assigned to new members upon joining |
+| `useAppCapabilityDefaultQuery` | Query | Stores the default capability bitmask assigned to new members upon joining |
+| `useCreateAppCapabilityDefaultMutation` | Mutation | Stores the default capability bitmask assigned to new members upon joining |
+| `useUpdateAppCapabilityDefaultMutation` | Mutation | Stores the default capability bitmask assigned to new members upon joining |
+| `useDeleteAppCapabilityDefaultMutation` | Mutation | Stores the default capability bitmask assigned to new members upon joining |
 | `useAppCapabilityDefaultGrantsQuery` | Query | Audit log of capability additions and removals from the defaults bitmask |
 | `useAppCapabilityDefaultGrantQuery` | Query | Audit log of capability additions and removals from the defaults bitmask |
 | `useCreateAppCapabilityDefaultGrantMutation` | Mutation | Audit log of capability additions and removals from the defaults bitmask |
@@ -95,11 +105,21 @@ function App() {
 | `useCreateOrgAdminGrantMutation` | Mutation | Records of admin role grants and revocations between members |
 | `useUpdateOrgAdminGrantMutation` | Mutation | Records of admin role grants and revocations between members |
 | `useDeleteOrgAdminGrantMutation` | Mutation | Records of admin role grants and revocations between members |
+| `useOrgCapabilitiesQuery` | Query | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useOrgCapabilityQuery` | Query | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useCreateOrgCapabilityMutation` | Mutation | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useUpdateOrgCapabilityMutation` | Mutation | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
+| `useDeleteOrgCapabilityMutation` | Mutation | Defines available capabilities as named bits within a bitmask, used by the RBAC system for access control |
 | `useOrgCapabilityDefaultCapabilitiesQuery` | Query | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useOrgCapabilityDefaultCapabilityQuery` | Query | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useCreateOrgCapabilityDefaultCapabilityMutation` | Mutation | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useUpdateOrgCapabilityDefaultCapabilityMutation` | Mutation | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
 | `useDeleteOrgCapabilityDefaultCapabilityMutation` | Mutation | Join table linking capability defaults to individual capabilities; recompute trigger rebuilds the defaults bitmask |
+| `useOrgCapabilityDefaultsQuery` | Query | Stores the default capability bitmask assigned to new members upon joining |
+| `useOrgCapabilityDefaultQuery` | Query | Stores the default capability bitmask assigned to new members upon joining |
+| `useCreateOrgCapabilityDefaultMutation` | Mutation | Stores the default capability bitmask assigned to new members upon joining |
+| `useUpdateOrgCapabilityDefaultMutation` | Mutation | Stores the default capability bitmask assigned to new members upon joining |
+| `useDeleteOrgCapabilityDefaultMutation` | Mutation | Stores the default capability bitmask assigned to new members upon joining |
 | `useOrgCapabilityDefaultGrantsQuery` | Query | Audit log of capability additions and removals from the defaults bitmask |
 | `useOrgCapabilityDefaultGrantQuery` | Query | Audit log of capability additions and removals from the defaults bitmask |
 | `useCreateOrgCapabilityDefaultGrantMutation` | Mutation | Audit log of capability additions and removals from the defaults bitmask |
@@ -162,10 +182,25 @@ function App() {
 | `useCreateOrgOwnerGrantMutation` | Mutation | Records of ownership transfers and grants between members |
 | `useUpdateOrgOwnerGrantMutation` | Mutation | Records of ownership transfers and grants between members |
 | `useDeleteOrgOwnerGrantMutation` | Mutation | Records of ownership transfers and grants between members |
+| `useAppCapabilitiesGetByMaskQuery` | Query | Reads and enables pagination through a set of `AppCapability`. |
+| `useAppCapabilitiesGetMaskQuery` | Query | appCapabilitiesGetMask |
+| `useAppCapabilitiesGetMaskByNamesQuery` | Query | appCapabilitiesGetMaskByNames |
+| `useAppCapabilitiesGetPaddedMaskQuery` | Query | appCapabilitiesGetPaddedMask |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `useGetOrganizationIdQuery` | Query | getOrganizationId |
+| `useOrgCapabilitiesGetByMaskQuery` | Query | Reads and enables pagination through a set of `OrgCapability`. |
+| `useOrgCapabilitiesGetMaskQuery` | Query | orgCapabilitiesGetMask |
+| `useOrgCapabilitiesGetMaskByNamesQuery` | Query | orgCapabilitiesGetMaskByNames |
+| `useOrgCapabilitiesGetPaddedMaskQuery` | Query | orgCapabilitiesGetPaddedMask |
 | `useOrgIsManagerOfQuery` | Query | orgIsManagerOf |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useAcceptAppInviteMutation` | Mutation | acceptAppInvite |
 | `useAcceptOrgInviteMutation` | Mutation | acceptOrgInvite |
+| `useAddEntityMemberMutation` | Mutation | addEntityMember |
 | `useProvisionAppUserMutation` | Mutation | provisionAppUser |
 | `useProvisionAppUsersBulkMutation` | Mutation | provisionAppUsersBulk |
 | `useProvisionBucketMutation` | Mutation | Reconcile an S3 bucket for a logical bucket in the database.
@@ -176,6 +211,7 @@ idempotent for an already-reconciled bucket; failures become GraphQL
 errors. |
 | `useProvisionOrgUserMutation` | Mutation | provisionOrgUser |
 | `useProvisionOrgUsersBulkMutation` | Mutation | provisionOrgUsersBulk |
+| `useRemoveEntityMemberMutation` | Mutation | removeEntityMember |
 | `useSubmitAppInviteCodeMutation` | Mutation | submitAppInviteCode |
 | `useSubmitOrgInviteCodeMutation` | Mutation | submitOrgInviteCode |
 
@@ -202,6 +238,27 @@ const { mutate: create } = useCreateAppAdminGrantMutation({
 create({ actorId: '<UUID>', grantorId: '<UUID>', isGrant: '<Boolean>' });
 ```
 
+### AppCapability
+
+```typescript
+// List all appCapabilities
+const { data, isLoading } = useAppCapabilitiesQuery({
+  selection: { fields: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } },
+});
+
+// Get one appCapability
+const { data: item } = useAppCapabilityQuery({
+  id: '<UUID>',
+  selection: { fields: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } },
+});
+
+// Create a appCapability
+const { mutate: create } = useCreateAppCapabilityMutation({
+  selection: { fields: { id: true } },
+});
+create({ bitnum: '<Int>', bitstr: '<BitString>', description: '<String>', kind: '<String>', name: '<String>' });
+```
+
 ### AppCapabilityDefaultCapability
 
 ```typescript
@@ -221,6 +278,27 @@ const { mutate: create } = useCreateAppCapabilityDefaultCapabilityMutation({
   selection: { fields: { id: true } },
 });
 create({ capabilityId: '<UUID>' });
+```
+
+### AppCapabilityDefault
+
+```typescript
+// List all appCapabilityDefaults
+const { data, isLoading } = useAppCapabilityDefaultsQuery({
+  selection: { fields: { capabilities: true, id: true } },
+});
+
+// Get one appCapabilityDefault
+const { data: item } = useAppCapabilityDefaultQuery({
+  id: '<UUID>',
+  selection: { fields: { capabilities: true, id: true } },
+});
+
+// Create a appCapabilityDefault
+const { mutate: create } = useCreateAppCapabilityDefaultMutation({
+  selection: { fields: { id: true } },
+});
+create({ capabilities: '<BitString>' });
 ```
 
 ### AppCapabilityDefaultGrant
@@ -291,20 +369,20 @@ create({ actorId: '<UUID>', capabilities: '<BitString>', grantorId: '<UUID>', is
 ```typescript
 // List all appInvites
 const { data, isLoading } = useAppInvitesQuery({
-  selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } },
+  selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } },
 });
 
 // Get one appInvite
 const { data: item } = useAppInviteQuery({
   id: '<UUID>',
-  selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } },
+  selection: { fields: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } },
 });
 
 // Create a appInvite
 const { mutate: create } = useCreateAppInviteMutation({
   selection: { fields: { id: true } },
 });
-create({ channel: '<String>', data: '<JSON>', email: '<Email>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteToken: '<String>', inviteValid: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', senderId: '<UUID>' });
+create({ channel: '<String>', data: '<JSON>', email: '<Email>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteValid: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', senderId: '<UUID>' });
 ```
 
 ### AppMembership
@@ -444,6 +522,27 @@ const { mutate: create } = useCreateOrgAdminGrantMutation({
 create({ actorId: '<UUID>', entityId: '<UUID>', grantorId: '<UUID>', isGrant: '<Boolean>' });
 ```
 
+### OrgCapability
+
+```typescript
+// List all orgCapabilities
+const { data, isLoading } = useOrgCapabilitiesQuery({
+  selection: { fields: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } },
+});
+
+// Get one orgCapability
+const { data: item } = useOrgCapabilityQuery({
+  id: '<UUID>',
+  selection: { fields: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } },
+});
+
+// Create a orgCapability
+const { mutate: create } = useCreateOrgCapabilityMutation({
+  selection: { fields: { id: true } },
+});
+create({ bitnum: '<Int>', bitstr: '<BitString>', description: '<String>', kind: '<String>', name: '<String>' });
+```
+
 ### OrgCapabilityDefaultCapability
 
 ```typescript
@@ -463,6 +562,27 @@ const { mutate: create } = useCreateOrgCapabilityDefaultCapabilityMutation({
   selection: { fields: { id: true } },
 });
 create({ capabilityId: '<UUID>', entityId: '<UUID>' });
+```
+
+### OrgCapabilityDefault
+
+```typescript
+// List all orgCapabilityDefaults
+const { data, isLoading } = useOrgCapabilityDefaultsQuery({
+  selection: { fields: { capabilities: true, entityId: true, id: true } },
+});
+
+// Get one orgCapabilityDefault
+const { data: item } = useOrgCapabilityDefaultQuery({
+  id: '<UUID>',
+  selection: { fields: { capabilities: true, entityId: true, id: true } },
+});
+
+// Create a orgCapabilityDefault
+const { mutate: create } = useCreateOrgCapabilityDefaultMutation({
+  selection: { fields: { id: true } },
+});
+create({ capabilities: '<BitString>', entityId: '<UUID>' });
 ```
 
 ### OrgCapabilityDefaultGrant
@@ -595,20 +715,20 @@ create({ actorId: '<UUID>', capabilities: '<BitString>', entityId: '<UUID>', gra
 ```typescript
 // List all orgInvites
 const { data, isLoading } = useOrgInvitesQuery({
-  selection: { fields: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } },
+  selection: { fields: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, issuedToken: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } },
 });
 
 // Get one orgInvite
 const { data: item } = useOrgInviteQuery({
   id: '<UUID>',
-  selection: { fields: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } },
+  selection: { fields: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, issuedToken: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } },
 });
 
 // Create a orgInvite
 const { mutate: create } = useCreateOrgInviteMutation({
   selection: { fields: { id: true } },
 });
-create({ channel: '<String>', data: '<JSON>', email: '<Email>', entityId: '<UUID>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteToken: '<String>', inviteValid: '<Boolean>', isReadOnly: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', receiverId: '<UUID>', senderId: '<UUID>' });
+create({ channel: '<String>', data: '<JSON>', email: '<Email>', entityId: '<UUID>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteValid: '<Boolean>', isReadOnly: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', receiverId: '<UUID>', senderId: '<UUID>' });
 ```
 
 ### OrgMember
@@ -739,6 +859,65 @@ create({ actorId: '<UUID>', entityId: '<UUID>', grantorId: '<UUID>', isGrant: '<
 
 ## Custom Operation Hooks
 
+### `useAppCapabilitiesGetByMaskQuery`
+
+Reads and enables pagination through a set of `AppCapability`.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `after` | Cursor |
+  | `first` | Int |
+  | `mask` | BitString |
+  | `offset` | Int |
+
+### `useAppCapabilitiesGetMaskQuery`
+
+appCapabilitiesGetMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `ids` | [UUID] |
+
+### `useAppCapabilitiesGetMaskByNamesQuery`
+
+appCapabilitiesGetMaskByNames
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `names` | [String] |
+
+### `useAppCapabilitiesGetPaddedMaskQuery`
+
+appCapabilitiesGetPaddedMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `mask` | BitString |
+
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
 ### `useGetOrganizationIdQuery`
 
 getOrganizationId
@@ -750,6 +929,53 @@ getOrganizationId
   |----------|------|
   | `entityId` | UUID |
   | `entityType` | String |
+
+### `useOrgCapabilitiesGetByMaskQuery`
+
+Reads and enables pagination through a set of `OrgCapability`.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `after` | Cursor |
+  | `first` | Int |
+  | `mask` | BitString |
+  | `offset` | Int |
+
+### `useOrgCapabilitiesGetMaskQuery`
+
+orgCapabilitiesGetMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `ids` | [UUID] |
+
+### `useOrgCapabilitiesGetMaskByNamesQuery`
+
+orgCapabilitiesGetMaskByNames
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `names` | [String] |
+
+### `useOrgCapabilitiesGetPaddedMaskQuery`
+
+orgCapabilitiesGetPaddedMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `mask` | BitString |
 
 ### `useOrgIsManagerOfQuery`
 
@@ -764,6 +990,23 @@ orgIsManagerOf
   | `maxDepth` | Int |
   | `targetEntityId` | UUID |
   | `userId` | UUID |
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useAcceptAppInviteMutation`
 
@@ -786,6 +1029,17 @@ acceptOrgInvite
   | Argument | Type |
   |----------|------|
   | `input` | AcceptOrgInviteInput (required) |
+
+### `useAddEntityMemberMutation`
+
+addEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | AddEntityMemberInput (required) |
 
 ### `useProvisionAppUserMutation`
 
@@ -846,6 +1100,17 @@ provisionOrgUsersBulk
   | Argument | Type |
   |----------|------|
   | `input` | ProvisionOrgUsersBulkInput (required) |
+
+### `useRemoveEntityMemberMutation`
+
+removeEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RemoveEntityMemberInput (required) |
 
 ### `useSubmitAppInviteCodeMutation`
 

@@ -36,11 +36,11 @@ function storageConfig(overrides: Partial<StorageModuleConfig> = {}): StorageMod
   return {
     id: '11111111-1111-1111-1111-111111111111',
     scope: 'database',
-    bucketsQualifiedName: 'storage_public.app_buckets',
-    filesQualifiedName: 'storage_public.app_files',
-    filesTableName: 'app_files',
-    recorderQualifiedName: 'storage_private.app_files_record_file',
-    bucketPhysicalNameQualifiedName: 'storage_private.app_buckets_physical_name',
+    bucketsQualifiedName: 'example_files.buckets',
+    filesQualifiedName: 'example_files.files',
+    filesTableName: 'files',
+    recorderQualifiedName: 'example_storage.record_file',
+    bucketPhysicalNameQualifiedName: 'example_storage.read_bucket_name',
     defaultMaxFileSize: 1000,
     maxFilenameLength: 1024,
     uploadUrlExpirySeconds: 900,
@@ -94,7 +94,7 @@ function fakeTx(rowKey: string, status: string) {
         return { rows: opts.values[0] === rowKey && (!statuses || statuses.includes(`'${status}'`))
           ? [{ id: OLD_FILE_ID, key: `originals/${OLD_FILE_ID}`, mime_type: 'text/plain', size: '32', filename: 'original.txt' }] : [] };
       }
-      if (/^DELETE FROM storage_public\.app_files/.test(opts.text)) return { rows: [{ id: OLD_FILE_ID }] };
+      if (/^DELETE FROM example_files\.files/.test(opts.text)) return { rows: [{ id: OLD_FILE_ID }] };
       throw new Error(`unexpected query: ${opts.text}`);
     },
   };

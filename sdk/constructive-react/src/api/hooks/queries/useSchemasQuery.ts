@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { schemaKeys } from '../query-keys';
@@ -72,12 +72,13 @@ export function useSchemasQuery(
     selection: ListSelectionConfig<SchemaSelect, SchemaFilter, SchemaOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<SchemaSelect, SchemaFilter, SchemaOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: schemaKeys.list(args),
-    queryFn: () => getClient().schema.findMany(args).unwrap(),
+    queryFn: () => client.schema.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

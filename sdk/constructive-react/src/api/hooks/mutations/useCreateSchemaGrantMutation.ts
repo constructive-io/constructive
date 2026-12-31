@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { schemaGrantKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateSchemaGrantMutation(
     selection: SelectionConfig<SchemaGrantSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateSchemaGrantInput['schemaGrant']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SchemaGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateSchemaGrantMutation(
   return useMutation({
     mutationKey: schemaGrantMutationKeys.create(),
     mutationFn: (data: CreateSchemaGrantInput['schemaGrant']) =>
-      getClient()
-        .schemaGrant.create({
+      client.schemaGrant
+        .create({
           data,
           select: args.select,
         })

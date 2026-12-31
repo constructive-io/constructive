@@ -12,7 +12,7 @@
  */
 
 // Presets
-export { GraphileFolderPreset, GraphileLtreePreset } from './preset';
+export { GraphileLtreePreset } from './preset';
 
 // Individual plugins
 export type { LtreeExtensionInfo } from './plugins/detect-ltree';
@@ -21,8 +21,3 @@ export { LTREE_SCALAR_NAME, LtreeCodecPlugin, ltreeToSlash, slashToLtree } from 
 
 // Connection filter operator factories
 export { createFolderOperatorFactory } from './plugins/folder-filter-operators';
-
-// Deprecated — folder field plugin is no longer needed (scalar handles conversion)
-export { LtreeFolderFieldPlugin } from './plugins/folder-field';
-// Deprecated — use createFolderOperatorFactory instead (better operator names)
-export { createLtreeOperatorFactory } from './plugins/connection-filter-operators';

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { billingProviderModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeleteBillingProviderModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<BillingProviderModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeleteBillingProviderModuleMutation(
   return useMutation({
     mutationKey: billingProviderModuleMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .billingProviderModule.delete({
+      client.billingProviderModule
+        .delete({
           where: {
             id,
           },

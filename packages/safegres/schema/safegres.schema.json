@@ -216,14 +216,6 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "model": {
-              "type": "string",
-              "enum": [
-                "density",
-                "weighted"
-              ],
-              "description": "Scoring model. Default density."
-            },
             "weights": {
               "type": "object",
               "additionalProperties": {
@@ -239,10 +231,6 @@
                 "description": "Points"
               },
               "description": "Per-rule weight, beating the severity weight"
-            },
-            "maxDeductionPerRule": {
-              "type": "number",
-              "description": "Cap on one rule’s total deduction (weighted model)"
             },
             "maxRuleDensity": {
               "anyOf": [
@@ -510,14 +498,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "model": {
-          "type": "string",
-          "enum": [
-            "density",
-            "weighted"
-          ],
-          "description": "Scoring model. Default density."
-        },
         "weights": {
           "type": "object",
           "additionalProperties": {
@@ -533,10 +513,6 @@
             "description": "Points"
           },
           "description": "Per-rule weight, beating the severity weight"
-        },
-        "maxDeductionPerRule": {
-          "type": "number",
-          "description": "Cap on one rule’s total deduction (weighted model)"
         },
         "maxRuleDensity": {
           "anyOf": [
@@ -610,14 +586,6 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "model": {
-            "type": "string",
-            "enum": [
-              "density",
-              "weighted"
-            ],
-            "description": "Scoring model. Default density."
-          },
           "weights": {
             "type": "object",
             "additionalProperties": {
@@ -633,10 +601,6 @@
               "description": "Points"
             },
             "description": "Per-rule weight, beating the severity weight"
-          },
-          "maxDeductionPerRule": {
-            "type": "number",
-            "description": "Cap on one rule’s total deduction (weighted model)"
           },
           "maxRuleDensity": {
             "anyOf": [

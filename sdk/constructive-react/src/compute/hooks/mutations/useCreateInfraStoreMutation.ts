@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { infraStoreKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateInfraStoreMutation(
     selection: SelectionConfig<InfraStoreSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateInfraStoreInput['infraStore']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InfraStoreSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateInfraStoreMutation(
   return useMutation({
     mutationKey: infraStoreMutationKeys.create(),
     mutationFn: (data: CreateInfraStoreInput['infraStore']) =>
-      getClient()
-        .infraStore.create({
+      client.infraStore
+        .create({
           data,
           select: args.select,
         })

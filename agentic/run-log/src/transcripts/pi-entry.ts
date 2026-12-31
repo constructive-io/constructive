@@ -182,6 +182,16 @@ export interface PiBranchSummaryEntry extends PiEntryBase {
   [key: string]: unknown;
 }
 
+/** A message an extension put into the session. pi stores it flat, not under `message`. */
+export interface PiCustomMessageEntry extends PiEntryBase {
+  type: 'custom_message';
+  customType: string;
+  content: string | PiContent[];
+  display: boolean;
+  details?: unknown;
+  [key: string]: unknown;
+}
+
 export interface PiOtherEntry extends PiEntryBase {
   type: string;
   [key: string]: unknown;
@@ -192,6 +202,7 @@ export type PiSessionEntry =
   | PiMessageEntry
   | PiCompactionEntry
   | PiBranchSummaryEntry
+  | PiCustomMessageEntry
   | PiOtherEntry;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -208,6 +219,9 @@ export const isPiCompactionEntry = (entry: PiSessionEntry): entry is PiCompactio
 
 export const isPiBranchSummaryEntry = (entry: PiSessionEntry): entry is PiBranchSummaryEntry =>
   entry.type === 'branch_summary';
+
+export const isPiCustomMessageEntry = (entry: PiSessionEntry): entry is PiCustomMessageEntry =>
+  entry.type === 'custom_message' && typeof entry.customType === 'string';
 
 export const isAssistantMessage = (message: PiMessage): message is PiAssistantMessage =>
   message.role === 'assistant';

@@ -76,6 +76,8 @@ export interface AuthSettings {
   rememberMeDuration?: string | null;
   enableCaptcha?: boolean;
   captchaSiteKey?: string | null;
+  /** Schema holding the tenant's server-only auth procedures. */
+  privateSchema?: string;
 }
 
 /**
@@ -138,6 +140,8 @@ export interface ApiStructure {
   apiId?: string;
   /** Pool for the database this API is served from. */
   tenantPool: Pool;
+  placementGeneration?: string;
+  placementDatabase?: string;
   anonRole: string;
   roleName: string;
   schema: string[];
@@ -195,6 +199,7 @@ export interface AgentChatScope {
   entityField: string;
   schemaName: string;
   threadTableName: string | null;
+  hasThreadStatus?: boolean;
   messageTableName: string | null;
   taskTableName: string | null;
   membershipsSchemaName: string;
@@ -243,17 +248,14 @@ export interface EventsConfig {
   recordError: string | null;
 }
 
+/**
+ * The models one database's requests run against, as the database configured
+ * them. A null model is not configured there: the caller uses its runtime
+ * default. Provider and base URL are the deployment's, never the database's.
+ */
 export interface LlmConfig {
-  embeddingProvider: string;
-  embeddingModel: string;
-  embeddingBaseUrl: string;
-  embeddingDimensions: number | null;
-  chatProvider: string | null;
+  embeddingModel: string | null;
   chatModel: string | null;
-  chatBaseUrl: string | null;
-  rateLimitRpm: number | null;
-  maxTokensPerRequest: number | null;
-  ragContextLimit: number | null;
 }
 
 /**
@@ -360,23 +362,29 @@ export interface ConstructiveContext {
   };
 
   /**
-   * Resolve a shared BillingClient bound to this request's entity.
+   * Resolve a shared BillingClient bound to an entity.
+   *
+   * Defaults to the request token's `entity_id`. Callers that have already
+   * verified caller access to a route entity under RLS (e.g.
+   * `/v1/orgs/:entity_id/threads/:thread_id/messages`) may pass `entityId`
+   * so quota checks and usage recording bind to that entity instead of the
+   * token's default entity.
    *
    * Returns a BillingClient with `checkQuota`, `recordUsage`, and
    * `logInference` methods. Returns null if billing_module is not
    * provisioned for this database or if no entity ID is available.
    *
    * Lazy: only resolves billing/inferenceLog loaders on first call.
-   * Cached: subsequent calls return the same client instance.
+   * Cached per entityId for the lifetime of the request.
    */
-  useBilling(): Promise<BillingClient | null>;
+  useBilling(entityId?: string): Promise<BillingClient | null>;
 
   /**
-   * Resolve per-database LLM provider config.
+   * Resolve the models this database's requests run against.
    *
-   * Returns the resolved LlmConfig from the llm_module table, or null
-   * if the module is not provisioned for this database. Callers should
-   * fall back to environment variables when null.
+   * Returns the models the database configured, or null when it has none.
+   * Callers fall back to their runtime configuration for a null config or a
+   * null model.
    *
    * Lazy: only resolves the llm loader on first call.
    * Cached: subsequent calls return the same config instance.

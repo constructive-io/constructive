@@ -35,6 +35,7 @@ export const PostgisRegisterTypesPlugin: GraphileConfig.Plugin = {
   version: '2.0.0',
   description: 'Registers PostGIS GeoJSON scalar and geometry/geography types',
   after: ['PostgisExtensionDetectionPlugin', 'PostgisInflectionPlugin'],
+  before: ['ConnectionFilterTypesPlugin'],
 
   schema: {
     hooks: {

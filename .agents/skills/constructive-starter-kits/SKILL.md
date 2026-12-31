@@ -9,6 +9,8 @@ metadata:
 
 # Constructive Starter Kits
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 Project scaffolding for Constructive, powered by `pgpm init` — create workspaces, modules, and full-stack apps from boilerplate templates, and author your own templates.
 
 This is a **thin router**. The authoritative content lives in the `pgpm` skill's project-scaffolding references (single source of truth — this skill only makes it discoverable under starter-kit/boilerplate/scaffold trigger phrases). Read the reference matching your task.

@@ -8,9 +8,9 @@
 
 ## Overview
 
-- **Tables:** 24
-- **Custom queries:** 0
-- **Custom mutations:** 1
+- **Tables:** 47
+- **Custom queries:** 2
+- **Custom mutations:** 7
 
 **Generators:** ORM, React Query
 

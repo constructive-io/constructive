@@ -8,7 +8,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { userCredentialsModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useCreateUserCredentialsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<UserCredentialsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -79,8 +80,8 @@ export function useCreateUserCredentialsModuleMutation(
   return useMutation({
     mutationKey: userCredentialsModuleMutationKeys.create(),
     mutationFn: (data: CreateUserCredentialsModuleInput['userCredentialsModule']) =>
-      getClient()
-        .userCredentialsModule.create({
+      client.userCredentialsModule
+        .create({
           data,
           select: args.select,
         })

@@ -29,6 +29,7 @@ import {
 } from 'graphile-settings';
 import { getOperationAST, GraphQLError, parse } from 'graphql';
 import type { IncomingMessage } from 'http';
+import { getPgEnvOptions } from 'pg-env';
 
 import { isGraphqlObservabilityEnabled } from '../diagnostics/observability';
 import errorPage404Message from '../errors/404-message';
@@ -42,15 +43,19 @@ import { createErrorEventsPlugin } from '../plugins/error-events-plugin';
 import { GraphqlRequestSummaryPlugin } from '../plugins/graphql-request-summary-plugin';
 import { OwnerHandoffPlugin } from '../plugins/owner-handoff-plugin';
 import { RequestProtectionPlugin } from '../plugins/request-protection-plugin';
+import { createStepUpProofPlugin } from '../plugins/step-up-proof-plugin';
 import { WebauthnPlugin } from '../plugins/webauthn-plugin';
 import { recordRefusal } from '../refusals/recorder';
 import type { ApiOptions, DatabaseSettings } from '../types';
 import { getApiConfig, isApiError } from './api';
 import { generationOf, SERVICE_CHANGING_RETRY_AFTER_SECONDS } from './cache-generation';
+import { readDatabaseEndpoints } from './database-endpoints';
 import { formatError, logInternalError } from './format-error';
 import { makeIntrospectionWiring } from './graphile-introspection';
 import { observeGraphileBuild } from './observability/graphile-build-stats';
 import { IdleReleasingPgSubscriber } from './pg-subscriber';
+import { isCurrentPlacement } from './placement';
+import { activeRoutingPool } from './routing';
 import type { ClosableWebSocket } from './websocket';
 import {
   authenticatedWebSocketRequest,
@@ -242,6 +247,7 @@ const buildPreset = (
       AuthCookiePlugin,
       RequestProtectionPlugin,
       createCaptchaPlugin(serverOptions.captcha),
+      createStepUpProofPlugin(serverOptions.captcha),
       DatabaseConnectionLossPlugin,
       createErrorEventsPlugin(pool),
       {
@@ -359,6 +365,10 @@ const buildPreset = (
           }
         }
         const langCodes = requestLanguages(req?.headers?.['accept-language']);
+        const routedDatabaseId = req?.api?.databaseId;
+        const readMetaApis = routedDatabaseId
+          ? () => readDatabaseEndpoints(activeRoutingPool(serverOptions), routedDatabaseId)
+          : undefined;
         const context: Record<string, string> = {};
 
         // Timeouts travel with the transaction as GUCs, so they bound the work
@@ -432,7 +442,7 @@ const buildPreset = (
               pgSettings['request.id'] = req.requestId;
             }
 
-            return { pgSettings, langCodes };
+            return { pgSettings, langCodes, constructive: req.constructive, readMetaApis };
           }
 
           // Private (in-cluster) surface: there is no token — identity
@@ -469,7 +479,7 @@ const buildPreset = (
             if (req.requestId) {
               pgSettings['request.id'] = req.requestId;
             }
-            return { pgSettings, langCodes };
+            return { pgSettings, langCodes, constructive: req.constructive, readMetaApis };
           }
         }
 
@@ -493,7 +503,9 @@ const buildPreset = (
 
         return {
           pgSettings: anonSettings,
-          langCodes
+          langCodes,
+          constructive: req?.constructive,
+          readMetaApis
         };
       }
     }
@@ -531,6 +543,14 @@ const handlerFailure = (reason: string, context: Record<string, unknown>) =>
  * holds no more builds: the client's retry arrives after the changes settle.
  */
 const MAX_SERVICE_RESOLUTIONS = 3;
+const handlerPlacements = new WeakMap<GraphileCacheEntry, NonNullable<Request['api']>>();
+
+const handlerMatchesPlacement = (entry: GraphileCacheEntry, api: NonNullable<Request['api']>): boolean => {
+  const placement = handlerPlacements.get(entry);
+  if (api.placementGeneration === undefined) return placement === undefined;
+  return placement?.databaseId === api.databaseId &&
+    placement?.placementGeneration === api.placementGeneration && placement?.tenantPool === api.tenantPool;
+};
 
 export const graphile = (opts: ConstructiveOptions): RequestHandler => {
   const observabilityEnabled = isGraphqlObservabilityEnabled(opts.server?.host);
@@ -561,10 +581,11 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
     // Phase A: Cache Check (fast path)
     // =========================================================================
     const cached = graphileCache.get(key);
-    if (cached) {
+    if (cached && handlerMatchesPlacement(cached, api)) {
       log.debug(`${label} PostGraphile cache hit key=${key} databaseId=${databaseLabel} schemas=${schemaLabel}`);
       return cached;
     }
+    if (cached) graphileCache.delete(key);
 
     log.debug(`${label} PostGraphile cache miss key=${key} databaseId=${databaseLabel} schemas=${schemaLabel}`);
 
@@ -593,10 +614,11 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
 
     // Re-check cache after coalesced request failure (another retry may have succeeded)
     const recheckedCache = graphileCache.get(key);
-    if (recheckedCache) {
+    if (recheckedCache && handlerMatchesPlacement(recheckedCache, api)) {
       log.debug(`${label} PostGraphile cache hit on re-check key=${key}`);
       return recheckedCache;
     }
+    if (recheckedCache) graphileCache.delete(key);
 
     // Re-check in-flight map (another retry may have started creation)
     const retryInFlight = creating.get(key);
@@ -640,6 +662,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         () => createGraphileInstance({
           preset,
           cacheKey: key,
+          database: api.placementDatabase ?? getPgEnvOptions(opts.pg).database,
           realtimeSchema: api.realtimeModule?.schemaName,
           enableRealtime: api.databaseSettings?.enableRealtime
         }),
@@ -649,7 +672,8 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
       // The service entry this build read was evicted while it ran: the
       // handler describes a service that may no longer exist, so it is
       // released rather than admitted, and the requests resolve it again.
-      if (generationOf(key) !== startedUnder) {
+      if (generationOf(key) !== startedUnder ||
+          (api.placementGeneration !== undefined && !isCurrentPlacement(opts, api))) {
         try {
           await disposeUncachedEntry(instance);
         } catch (error) {
@@ -659,6 +683,7 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
       }
       // Admission is part of the shared promise: a handler the cache rejects
       // has been released, so coalesced waiters must not be handed it.
+      if (api.placementGeneration !== undefined) handlerPlacements.set(instance, api);
       await cacheGraphileInstance(key, instance);
       return instance;
     };
@@ -739,6 +764,11 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
       const resolveAgain = async (
         reason: 'before-build' | 'during-build'
       ): Promise<NonNullable<Request['api']> | null> => {
+        // Authentication and request context were established on the old tenant.
+        if (opts.routerPg?.placementRouting === true) {
+          serviceKeptChanging = true;
+          throw errors.SCHEMA_BUILD_UNAVAILABLE();
+        }
         log.info(
           reason === 'before-build'
             ? `${label} Service ${key} changed before its handler was built; resolving it again`
@@ -788,6 +818,10 @@ export const graphile = (opts: ConstructiveOptions): RequestHandler => {
         let instance: GraphileCacheEntry;
         try {
           instance = await handlerFor(req, api, key, label);
+          if (api.placementGeneration !== undefined &&
+              (!isCurrentPlacement(opts, api) || !handlerMatchesPlacement(instance, api))) {
+            throw new ServiceInvalidatedError(key);
+          }
         } catch (error) {
           if (!(error instanceof ServiceInvalidatedError)) throw error;
           if (resolution >= MAX_SERVICE_RESOLUTIONS) {

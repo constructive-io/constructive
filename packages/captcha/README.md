@@ -10,8 +10,8 @@ import { verifyTurnstileToken } from '@constructive-io/captcha';
 
 const verdict = await verifyTurnstileToken(token, {
   secretKey: process.env.CAPTCHA_SECRET_KEY,
-  expectedHostname: 'app.launchql.dev',
-  expectedHostnames: ['launchql.dev'],
+  expectedHostname: 'app.example.com',
+  expectedHostnames: ['example.com'],
   remoteip: req.clientIp
 });
 

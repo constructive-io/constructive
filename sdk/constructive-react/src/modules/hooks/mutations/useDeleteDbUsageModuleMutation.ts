@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { dbUsageModuleKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteDbUsageModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DbUsageModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteDbUsageModuleMutation(
   return useMutation({
     mutationKey: dbUsageModuleMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .dbUsageModule.delete({
+      client.dbUsageModule
+        .delete({
           where: {
             id,
           },

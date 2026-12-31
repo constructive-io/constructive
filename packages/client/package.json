@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/client",
-  "version": "2.34.3",
+  "version": "2.36.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL Client",
   "main": "index.js",
@@ -38,7 +38,7 @@
   ],
   "devDependencies": {
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "pg": "^8.21.0"

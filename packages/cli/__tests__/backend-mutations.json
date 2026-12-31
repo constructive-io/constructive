@@ -29,6 +29,7 @@
       "setFieldOrder",
       "setSitePreview",
       "siteMetadataInstallRobots",
+      "sitesEnsureAuthRoutes",
       "sitesInstallContentPreset",
       "sitesInstallMantra",
       "sitesProvisionStaticSite",
@@ -75,8 +76,12 @@
     },
     "generic": [
       "approveDevice",
+      "beginMfaResetSession",
+      "cancelMfaReset",
       "cancelSignUpHandoff",
       "checkPassword",
+      "completeMfaResetTotp",
+      "confirmTotpSetupWithBackupCodes",
       "createChildPrincipal",
       "createOrgApiKey",
       "createOrgPrincipal",
@@ -85,28 +90,41 @@
       "deleteUnverifiedEmail",
       "disableSmsMfa",
       "disconnectAccount",
+      "enableEmailMfaWithBackupCodes",
       "enableSmsMfa",
+      "enableSmsMfaWithBackupCodes",
       "ensureAuthCsrf",
       "exchangeNativeHandoff",
       "extendTokenExpires",
+      "forgetTrustedDevice",
       "linkIdentity",
+      "mintTenantOwnerHandoff",
       "provisionBucket",
       "refreshAccessToken",
       "requestCrossOriginToken",
       "requestDeviceApproval",
       "requestMagicLink",
+      "requestMfaReset",
+      "requestSelfServiceMfaReset",
+      "reviewMfaRecoveryRequest",
       "revokeOrgApiKey",
       "revokeSession",
       "sendPhoneVerificationCode",
       "sendSmsOtp",
+      "setPrimaryAuthMethod",
       "setPrincipalEntities",
+      "setSignInMethodLock",
       "signInCrossOrigin",
       "signInMagicLink",
       "signInSmsOtp",
       "signUpMagicLink",
       "signUpSms",
+      "startMfaResetTotp",
+      "submitMfaRecoveryRequest",
+      "trustDevice",
       "verifyEmailHandoff",
       "verifyPhone",
+      "verifyStepUpProof",
       "verifyTotp"
     ],
     "not-for-agents": {}
@@ -142,6 +160,10 @@
   "agent": {
     "typed": {},
     "generic": [
+      "agentEventAppend",
+      "agentThreadMarkRead",
+      "orgAgentEventAppend",
+      "orgAgentThreadMarkRead",
       "provisionBucket"
     ],
     "not-for-agents": {}
@@ -217,7 +239,6 @@
       "infraSetDataAtPath": "the infra store: installs and catalog releases write it",
       "infraSetManyAndCommit": "the infra store: installs and catalog releases write it",
       "InfraStore": "the infra store: installs and catalog releases write it",
-      "NamespaceEvent": "the runtime writes it",
       "RepositoryEvent": "the runtime writes it",
       "ResourceEvent": "the runtime writes it",
       "ResourceStatusCheck": "the runtime writes it",
@@ -231,11 +252,13 @@
     "generic": [
       "acceptAppInvite",
       "acceptOrgInvite",
+      "addEntityMember",
       "provisionAppUser",
       "provisionAppUsersBulk",
       "provisionBucket",
       "provisionOrgUser",
       "provisionOrgUsersBulk",
+      "removeEntityMember",
       "submitAppInviteCode",
       "submitOrgInviteCode"
     ],
@@ -244,7 +267,8 @@
   "usage": {
     "typed": {},
     "generic": [
-      "provisionBucket"
+      "provisionBucket",
+      "setBillingOverflow"
     ],
     "not-for-agents": {
       "AppLimitEvent": "the limits write it",
@@ -277,9 +301,13 @@
     "typed": {},
     "generic": [
       "filesRename",
+      "orgFilesRename",
       "provisionBucket",
       "uploadFile",
-      "uploadFiles"
+      "uploadFiles",
+      "uploadOrgFile",
+      "uploadOrgFiles",
+      "uploadSiteFiles"
     ],
     "not-for-agents": {}
   },

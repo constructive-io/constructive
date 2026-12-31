@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.12.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.11.3...@agentic-kit/run-log@0.12.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/run-log
+
+## [0.11.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.11.2...@agentic-kit/run-log@0.11.3) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/run-log
+
+## [0.11.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.11.1...@agentic-kit/run-log@0.11.2) (2026-12-26)
+
+**Note:** Version bump only for package @agentic-kit/run-log
+
+## [0.11.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.11.0...@agentic-kit/run-log@0.11.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/run-log
+
+# [0.11.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.10.0...@agentic-kit/run-log@0.11.0) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/run-log
+
+# [0.10.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.9.1...@agentic-kit/run-log@0.10.0) (2026-12-22)
+
+### Features
+
+- **agentic:** let several agents share a chat and hand it to each other ([#2233](https://github.com/constructive-io/constructive/issues/2233)) ([a250f47](https://github.com/constructive-io/constructive/commit/a250f4774319d62344acdd7f03baa1730fac3b68))
+
 ## [0.9.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/run-log@0.9.0...@agentic-kit/run-log@0.9.1) (2026-12-19)
 
 ### Bug Fixes

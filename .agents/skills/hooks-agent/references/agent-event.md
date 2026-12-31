@@ -7,8 +7,8 @@ Append-only transcript of an agent run: one agent session entry per row, stored 
 ## Usage
 
 ```typescript
-useAgentEventsQuery({ selection: { fields: { actorId: true, createdAt: true, databaseId: true, entry: true, id: true, recordedAt: true, runId: true, seq: true, transcriptFormat: true, transcriptVersion: true, updatedAt: true, visibility: true } } })
-useAgentEventQuery({ id: '<UUID>', selection: { fields: { actorId: true, createdAt: true, databaseId: true, entry: true, id: true, recordedAt: true, runId: true, seq: true, transcriptFormat: true, transcriptVersion: true, updatedAt: true, visibility: true } } })
+useAgentEventsQuery({ selection: { fields: { actorId: true, appendKey: true, createdAt: true, databaseId: true, entry: true, id: true, recordedAt: true, runId: true, seq: true, transcriptFormat: true, transcriptVersion: true, updatedAt: true, visibility: true } } })
+useAgentEventQuery({ id: '<UUID>', selection: { fields: { actorId: true, appendKey: true, createdAt: true, databaseId: true, entry: true, id: true, recordedAt: true, runId: true, seq: true, transcriptFormat: true, transcriptVersion: true, updatedAt: true, visibility: true } } })
 useCreateAgentEventMutation({ selection: { fields: { id: true } } })
 useUpdateAgentEventMutation({ selection: { fields: { id: true } } })
 useDeleteAgentEventMutation({})
@@ -20,7 +20,7 @@ useDeleteAgentEventMutation({})
 
 ```typescript
 const { data, isLoading } = useAgentEventsQuery({
-  selection: { fields: { actorId: true, createdAt: true, databaseId: true, entry: true, id: true, recordedAt: true, runId: true, seq: true, transcriptFormat: true, transcriptVersion: true, updatedAt: true, visibility: true } },
+  selection: { fields: { actorId: true, appendKey: true, createdAt: true, databaseId: true, entry: true, id: true, recordedAt: true, runId: true, seq: true, transcriptFormat: true, transcriptVersion: true, updatedAt: true, visibility: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = useAgentEventsQuery({
 const { mutate } = useCreateAgentEventMutation({
   selection: { fields: { id: true } },
 });
-mutate({ actorId: '<UUID>', databaseId: '<UUID>', entry: '<JSON>', recordedAt: '<Datetime>', runId: '<UUID>', seq: '<Int>', transcriptFormat: '<String>', transcriptVersion: '<Int>', visibility: '<String>' });
+mutate({ actorId: '<UUID>', appendKey: '<String>', databaseId: '<UUID>', entry: '<JSON>', recordedAt: '<Datetime>', runId: '<UUID>', seq: '<Int>', transcriptFormat: '<String>', transcriptVersion: '<Int>', visibility: '<String>' });
 ```

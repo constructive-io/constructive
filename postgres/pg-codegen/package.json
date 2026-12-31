@@ -1,6 +1,6 @@
 {
   "name": "pg-codegen",
-  "version": "5.28.22",
+  "version": "5.30.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Type-safe TypeScript codegen from live PostgreSQL schemas: row types, coerce-backed decoders, serializers, table metadata, and enum unions",
   "main": "index.js",
@@ -55,7 +55,7 @@
   "devDependencies": {
     "@types/babel__generator": "^7.6.8",
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   }
 }

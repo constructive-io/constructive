@@ -9,6 +9,8 @@ metadata:
 
 # PGPM Migration Bundle
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 A **migration bundle** is a portable, content-addressed artifact that fully describes a
 PGPM migration — the change plan, the deploy/revert/verify SQL, and a tamper-evident
 fingerprint — as a single serializable value. It is the "shipping container" that lets a
@@ -148,10 +150,7 @@ and deterministic. Composes the existing rename primitives for the mechanical wo
 ```ts
 transpileBundle(bundle, {
   renameChange: (name) => name.replace('schemas/app/', 'schemas/tenant/'),
-  // AST-level remap (schema names, FQ refs, RLS/FK targets, fn bodies) — caller supplies,
-  // e.g. via constructive-db transform-schemas (pgsql-parser / pgsql-deparser):
-  // Real driver: constructive-db transform-schemas `makeSchemaTranspiler({ schemaMap })`
-  // returns { renameChange, transformScript } from one schema map:
+  // Supply a SQL-aware rewrite for references to the renamed namespace.
   transformScript: (sql, ctx) => rewriteNamespace(sql, ctx),
   transformControl: (content) => content,     // control `requires` are extension deps, left alone by default
 });
@@ -217,7 +216,7 @@ materializeBundle(received, '/tmp/deployable-module');
 - **Digests exclude `createdWith`/`provenance`** — never fold tool version or lineage into
   a content digest.
 - **SQL bodies are text at this layer.** Do not parse/deparse SQL inside `pgpm/core`;
-  supply a `transformScript` from the caller (e.g. constructive-db `transform-schemas`).
+  supply a caller-defined `transformScript`.
 - **Deploy order is part of the identity** — reordering changes changes the bundle digest.
 - Deterministic & pure: `createBundle` / `transpileBundle` / `verifyBundle` / `diff` do no
   I/O and no clock reads, so identical inputs always hash identically.

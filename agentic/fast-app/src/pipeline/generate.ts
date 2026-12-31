@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { AppSpec } from '../app-spec/types';
 import { runSubcommand } from '../headless/process';
-import { detectAppFramework, detectAppOutDir, frameworkDescriptor } from '../template/frameworks';
+import { type LiveMetaTable, parseLiveMetaTables } from '../meta/live-meta';
+import { detectAppFramework, detectAppOutDir } from '../template/frameworks';
 import { assertToolchain } from '../template/toolchain';
 import {
   APP_META_RELATIVE,
@@ -13,7 +14,6 @@ import {
   fetchAndSaveLiveMeta,
   saveLiveMeta,
   withProjectLock,
-  writeAppEnvLocal,
   writeAppSpecFile,
   writeBuildRecord
 } from './project';
@@ -38,10 +38,11 @@ export type GenerateAppOptions = {
 
 export type GenerateAppResult = {
   appDir: string;
-  envFile?: string;
   metaFile?: string;
   specFile?: string;
   tablesDiscovered?: number;
+  /** Live `_meta` tables fetched (or loaded from `meta.json`) during generation. */
+  metaTables?: LiveMetaTable[];
   codegenRan: boolean;
   resourcesRan: boolean;
   resourcesOutput?: string;
@@ -70,11 +71,6 @@ export async function generateApp(
     const settled = options.schema
       ? await applyAppSchema({ ...options.schema, signal: options.signal })
       : undefined;
-    let envFile: string | undefined;
-    if (options.endpoints) {
-      envFile = writeAppEnvLocal(resolvedProject, options.endpoints);
-    }
-
     let specFile: string | undefined;
     if (options.spec) {
       specFile = writeAppSpecFile(resolvedProject, options.spec);
@@ -82,40 +78,33 @@ export async function generateApp(
 
     let metaFile: string | undefined;
     let tablesDiscovered: number | undefined;
+    let metaTables: LiveMetaTable[] | undefined;
     if (settled || (!options.skipMetaFetch && options.endpoints?.appEndpoint)) {
       const fetched = settled
-        ? saveLiveMeta(resolvedProject, settled)
+        ? { ...saveLiveMeta(resolvedProject, settled), allTables: settled }
         : await fetchAndSaveLiveMeta(resolvedProject, {
           dataEndpoint: options.endpoints.appEndpoint,
           bearer: options.bearer
         });
       metaFile = fetched.metaFile;
       tablesDiscovered = fetched.tables.length;
+      metaTables = fetched.allTables;
     } else if (existsSync(path.join(appDir, APP_META_RELATIVE))) {
       metaFile = path.join(appDir, APP_META_RELATIVE);
+      try {
+        metaTables = parseLiveMetaTables(JSON.parse(readFileSync(metaFile, 'utf8')));
+      } catch {
+        // Leave metaTables undefined if the existing meta.json is unreadable.
+      }
     }
 
     const framework = detectAppFramework(appDir);
     const outDir = detectAppOutDir(appDir);
-    const envPrefix = frameworkDescriptor(framework).envPrefix;
-    const codegenEnv: NodeJS.ProcessEnv = {
-      ...env,
-      ...(options.endpoints
-        ? {
-          CODEGEN_APP_ENDPOINT: options.endpoints.appEndpoint,
-          CODEGEN_AUTH_ENDPOINT: options.endpoints.authEndpoint,
-          [`${envPrefix}DB_NAME`]: options.endpoints.databaseName,
-          [`${envPrefix}APP_ENDPOINT`]: options.endpoints.appEndpoint,
-          [`${envPrefix}AUTH_ENDPOINT`]: options.endpoints.authEndpoint
-        }
-        : {})
-    };
-
     let codegenRan = false;
     if (!options.skipCodegen) {
       const codegen = await runSubcommand('pnpm', ['run', 'codegen'], {
         cwd: appDir,
-        env: codegenEnv,
+        env,
         timeoutMs: 120_000,
         signal: options.signal
       });
@@ -143,7 +132,7 @@ export async function generateApp(
       }
       const gen = await runSubcommand('pnpm', args, {
         cwd: appDir,
-        env: codegenEnv,
+        env,
         timeoutMs: 120_000,
         signal: options.signal
       });
@@ -167,10 +156,10 @@ export async function generateApp(
 
     return {
       appDir,
-      ...(envFile ? { envFile } : {}),
       ...(metaFile ? { metaFile } : {}),
       ...(specFile ? { specFile } : {}),
       ...(tablesDiscovered !== undefined ? { tablesDiscovered } : {}),
+      ...(metaTables ? { metaTables } : {}),
       codegenRan,
       resourcesRan,
       ...(resourcesOutput ? { resourcesOutput } : {})

@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.49.1](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.49.0...@constructive-io/s3-streamer@2.49.1) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+# [2.49.0](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.48.2...@constructive-io/s3-streamer@2.49.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+## [2.48.2](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.48.1...@constructive-io/s3-streamer@2.48.2) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+## [2.48.1](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.48.0...@constructive-io/s3-streamer@2.48.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+# [2.48.0](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.13...@constructive-io/s3-streamer@2.48.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+## [2.47.13](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.12...@constructive-io/s3-streamer@2.47.13) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+## [2.47.12](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.11...@constructive-io/s3-streamer@2.47.12) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
+## [2.47.11](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.10...@constructive-io/s3-streamer@2.47.11) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/s3-streamer
+
 ## [2.47.10](https://github.com/constructive-io/constructive/compare/@constructive-io/s3-streamer@2.47.9...@constructive-io/s3-streamer@2.47.10) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/s3-streamer

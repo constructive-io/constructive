@@ -3,6 +3,80 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.44.2](https://github.com/constructive-io/constructive/compare/pgpm@5.44.1...pgpm@5.44.2) (2026-12-30)
+
+**Note:** Version bump only for package pgpm
+
+## [5.44.1](https://github.com/constructive-io/constructive/compare/pgpm@5.44.0...pgpm@5.44.1) (2026-12-29)
+
+**Note:** Version bump only for package pgpm
+
+# [5.44.0](https://github.com/constructive-io/constructive/compare/pgpm@5.43.6...pgpm@5.44.0) (2026-12-29)
+
+**Note:** Version bump only for package pgpm
+
+## [5.43.6](https://github.com/constructive-io/constructive/compare/pgpm@5.43.5...pgpm@5.43.6) (2026-12-29)
+
+**Note:** Version bump only for package pgpm
+
+## [5.43.5](https://github.com/constructive-io/constructive/compare/pgpm@5.43.4...pgpm@5.43.5) (2026-12-29)
+
+**Note:** Version bump only for package pgpm
+
+## [5.43.4](https://github.com/constructive-io/constructive/compare/pgpm@5.43.3...pgpm@5.43.4) (2026-12-28)
+
+**Note:** Version bump only for package pgpm
+
+## [5.43.3](https://github.com/constructive-io/constructive/compare/pgpm@5.43.2...pgpm@5.43.3) (2026-12-27)
+
+**Note:** Version bump only for package pgpm
+
+## [5.43.2](https://github.com/constructive-io/constructive/compare/pgpm@5.43.1...pgpm@5.43.2) (2026-12-26)
+
+**Note:** Version bump only for package pgpm
+
+## [5.43.1](https://github.com/constructive-io/constructive/compare/pgpm@5.43.0...pgpm@5.43.1) (2026-12-25)
+
+**Note:** Version bump only for package pgpm
+
+# [5.43.0](https://github.com/constructive-io/constructive/compare/pgpm@5.42.29...pgpm@5.43.0) (2026-12-25)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.29](https://github.com/constructive-io/constructive/compare/pgpm@5.42.28...pgpm@5.42.29) (2026-12-25)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.28](https://github.com/constructive-io/constructive/compare/pgpm@5.42.27...pgpm@5.42.28) (2026-12-25)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.27](https://github.com/constructive-io/constructive/compare/pgpm@5.42.26...pgpm@5.42.27) (2026-12-24)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.26](https://github.com/constructive-io/constructive/compare/pgpm@5.42.25...pgpm@5.42.26) (2026-12-23)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.25](https://github.com/constructive-io/constructive/compare/pgpm@5.42.24...pgpm@5.42.25) (2026-12-22)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.24](https://github.com/constructive-io/constructive/compare/pgpm@5.42.23...pgpm@5.42.24) (2026-12-21)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.23](https://github.com/constructive-io/constructive/compare/pgpm@5.42.22...pgpm@5.42.23) (2026-12-21)
+
+**Note:** Version bump only for package pgpm
+
+## [5.42.22](https://github.com/constructive-io/constructive/compare/pgpm@5.42.21...pgpm@5.42.22) (2026-12-19)
+
+### Bug Fixes
+
+- **pgpm diff:** keep rules, grants and view order intact when rebuilding objects ([#2209](https://github.com/constructive-io/constructive/issues/2209)) ([ee13f75](https://github.com/constructive-io/constructive/commit/ee13f75e6dc3cbb69e596cab331e01251caf6845))
+
 ## [5.42.21](https://github.com/constructive-io/constructive/compare/pgpm@5.42.20...pgpm@5.42.21) (2026-12-19)
 
 **Note:** Version bump only for package pgpm

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformFileKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePlatformFilesQuery(
     selection: ListSelectionConfig<PlatformFileSelect, PlatformFileFilter, PlatformFileOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<PlatformFileSelect, PlatformFileFilter, PlatformFileOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function usePlatformFilesQuery(
   void _selection;
   return useQuery({
     queryKey: platformFileKeys.list(args),
-    queryFn: () => getClient().platformFile.findMany(args).unwrap(),
+    queryFn: () => client.platformFile.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

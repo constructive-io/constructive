@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformWebhookEventKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformWebhookEventsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformWebhookEventSelect,
     PlatformWebhookEventFilter,
@@ -92,7 +93,7 @@ export function usePlatformWebhookEventsQuery(
   void _selection;
   return useQuery({
     queryKey: platformWebhookEventKeys.list(args),
-    queryFn: () => getClient().platformWebhookEvent.findMany(args).unwrap(),
+    queryFn: () => client.platformWebhookEvent.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

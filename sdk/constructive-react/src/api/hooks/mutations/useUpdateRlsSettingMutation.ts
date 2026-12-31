@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { rlsSettingKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateRlsSettingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RlsSettingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateRlsSettingMutation(
   return useMutation({
     mutationKey: rlsSettingMutationKeys.all,
     mutationFn: ({ id, rlsSettingPatch }: { id: string; rlsSettingPatch: RlsSettingPatch }) =>
-      getClient()
-        .rlsSetting.update({
+      client.rlsSetting
+        .update({
           where: {
             id,
           },

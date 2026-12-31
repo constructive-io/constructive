@@ -301,7 +301,8 @@ it('resolves the agent chat loader as the login: every entity scope with its mem
     taskTableName: `${name}_agent_task`,
     membershipsSchemaName: 'tenant-memberships-public',
     membershipsTableName: `${name}_memberships`,
-    membershipsEntityField: 'entity_id'
+    membershipsEntityField: 'entity_id',
+    hasThreadStatus: false
   });
   expect(await agentChatLoader.resolve(ctx)).toEqual({ scopes: [scope('data_room'), scope('org')] });
   agentChatLoader.invalidate();
@@ -345,8 +346,7 @@ it('rejects an unknown Bearer token as UNAUTHENTICATED', async () => {
 
 it.each([
   ['/fn/resize'],
-  ['/v1/threads'],
-  ['/flush']
+  ['/v1/threads']
 ])('rejects an unknown Bearer token on %s with 401 and a JSON error', async (route) => {
   const res = await request.post(route).set('Host', API_HOST)
     .set('Authorization', 'Bearer not-a-token')
@@ -356,6 +356,19 @@ it.each([
   expect(res.body).toEqual({
     error: { code: 'UNAUTHENTICATED', message: expect.any(String), requestId: expect.any(String) }
   });
+});
+
+it('does not expose /flush anonymously or with a valid session token', async () => {
+  const anonymous = await request.post('/flush').set('Host', API_HOST);
+  expect(anonymous.status).toBe(404);
+
+  const authenticated = await request.post('/flush').set('Host', API_HOST)
+    .set('Authorization', 'Bearer session-token');
+  expect(authenticated.status).toBe(404);
+
+  const getFlush = await request.get('/flush').set('Host', API_HOST)
+    .set('Authorization', 'Bearer session-token');
+  expect(getFlush.status).toBe(404);
 });
 
 it('keeps answering an unknown Bearer token on /graphql with a 200 GraphQL error', async () => {

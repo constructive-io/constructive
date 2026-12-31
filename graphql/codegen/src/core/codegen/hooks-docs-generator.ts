@@ -2,6 +2,8 @@ import { toKebabCase } from 'inflekt';
 
 import type { Operation, Table, TypeRegistry } from '../../types/schema';
 import type { GeneratedDocFile } from './docs-utils';
+import { getSelectTypeName, getTypeBaseKind } from './select-helpers';
+import { getTypeBaseName } from './type-resolver';
 import {
   argPlaceholder,
   buildSkillFile,
@@ -36,6 +38,27 @@ function getCustomHookName(op: Operation): string {
     return `use${ucFirst(op.name)}Query`;
   }
   return `use${ucFirst(op.name)}Mutation`;
+}
+
+/**
+ * The `selection` a custom operation hook takes, or null when it returns a
+ * scalar. Lists the payload's scalar fields when the registry knows them.
+ */
+function customSelectionExample(
+  op: Operation,
+  registry?: TypeRegistry,
+): string | null {
+  if (!getSelectTypeName(op.returnType)) return null;
+  const payload = registry?.get(getTypeBaseName(op.returnType) ?? '');
+  const scalars = (payload?.fields ?? []).filter((f) => {
+    const kind = getTypeBaseKind(f.type);
+    return (kind === 'SCALAR' || kind === 'ENUM');
+  });
+  const fields =
+    scalars.length > 0
+      ? scalars.map((f) => `${f.name}: true`).join(', ')
+      : '/* fields to return */';
+  return `selection: { fields: { ${fields} } }`;
 }
 
 export function generateHooksReadme(
@@ -355,10 +378,18 @@ export function generateHooksSkills(
   // Generate reference files for custom operations
   for (const op of customOperations) {
     const hookName = getCustomHookName(op);
-    const callArgs =
+    const variables =
       op.args.length > 0
         ? `{ ${op.args.map((a) => `${a.name}: ${argPlaceholder(a, registry)}`).join(', ')} }`
         : '';
+    const selection = customSelectionExample(op, registry);
+    const mutationHookArgs = selection ? `{ ${selection} }` : '';
+    const queryParts = [
+      ...(variables ? [`variables: ${variables}`] : []),
+      ...(selection ? [selection] : []),
+    ];
+    const queryHookArgs =
+      queryParts.length > 0 ? `{ ${queryParts.join(', ')} }` : '';
 
     const refName = toKebabCase(op.name);
     referenceNames.push(refName);
@@ -373,8 +404,8 @@ export function generateHooksSkills(
         language: 'typescript',
         usage: [
           op.kind === 'mutation'
-            ? `const { mutate } = ${hookName}(); mutate(${callArgs});`
-            : `${hookName}(${callArgs})`,
+            ? `const { mutate } = ${hookName}(${mutationHookArgs}); mutate(${variables});`
+            : `${hookName}(${queryHookArgs})`,
         ],
         examples: [
           {
@@ -382,13 +413,11 @@ export function generateHooksSkills(
             code:
               op.kind === 'mutation'
                 ? [
-                  `const { mutate, isLoading } = ${hookName}();`,
-                  ...(callArgs
-                    ? [`mutate(${callArgs});`]
-                    : ['mutate();']),
+                  `const { mutate, isPending } = ${hookName}(${mutationHookArgs});`,
+                  `mutate(${variables});`,
                 ]
                 : [
-                  `const { data, isLoading } = ${hookName}(${callArgs});`,
+                  `const { data, isLoading } = ${hookName}(${queryHookArgs});`,
                 ],
           },
         ],

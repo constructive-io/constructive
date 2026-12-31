@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { rlsModuleKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateRlsModuleMutation(
     selection: SelectionConfig<RlsModuleSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateRlsModuleInput['rlsModule']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<RlsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateRlsModuleMutation(
   return useMutation({
     mutationKey: rlsModuleMutationKeys.create(),
     mutationFn: (data: CreateRlsModuleInput['rlsModule']) =>
-      getClient()
-        .rlsModule.create({
+      client.rlsModule
+        .create({
           data,
           select: args.select,
         })

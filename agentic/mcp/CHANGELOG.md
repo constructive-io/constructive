@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.5.4...@agentic-kit/mcp@0.6.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
+## [0.5.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.5.3...@agentic-kit/mcp@0.5.4) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
+## [0.5.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.5.2...@agentic-kit/mcp@0.5.3) (2026-12-27)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
+## [0.5.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.5.1...@agentic-kit/mcp@0.5.2) (2026-12-26)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
+## [0.5.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.5.0...@agentic-kit/mcp@0.5.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.4.1...@agentic-kit/mcp@0.5.0) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
+## [0.4.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.4.0...@agentic-kit/mcp@0.4.1) (2026-12-25)
+
+**Note:** Version bump only for package @agentic-kit/mcp
+
 # [0.4.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/mcp@0.3.2...@agentic-kit/mcp@0.4.0) (2026-12-14)
 
 ### Features

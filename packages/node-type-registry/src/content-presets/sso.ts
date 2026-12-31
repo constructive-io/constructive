@@ -23,10 +23,10 @@ export const sso: RouteBindingsPreset = {
   description:
     "The OAuth/OIDC browser legs served by the mantra function image: /auth/start sends the browser to the tenant's identity provider and /auth/callback consumes the return, signs the browser in and sets the session cookie, and /auth/error sends a return that failed back to /login naming why. Opt-in: install beside 'mantra' on a site whose tenant has auth:sso; without it these paths 404.",
   bindings: [
-    { path: '/auth/start', task_identifier: 'mantra:oauth_start', anonymous: true },
-    { path: '/auth/callback', task_identifier: 'mantra:oauth_callback', anonymous: true },
+    { path: '/auth/start', task_identifier: 'mantra:oauth_start', anonymous: true, requires: 'identity_providers_module' },
+    { path: '/auth/callback', task_identifier: 'mantra:oauth_callback', anonymous: true, requires: 'identity_providers_module' },
     // Where a return that failed is sent: the tenant's oauth_error_redirect_path
     // defaults here, so without it a cancelled sign-in ends on a 404.
-    { path: '/auth/error', task_identifier: 'mantra:oauth_error', anonymous: true },
+    { path: '/auth/error', task_identifier: 'mantra:oauth_error', anonymous: true, requires: 'identity_providers_module' },
   ],
 };

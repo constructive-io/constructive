@@ -2,20 +2,21 @@
 //
 // The agent module already models all four: `agent_persona.system_prompt` is the
 // prompt, `agent_persona.config` is the model/tool preferences, and
-// `agent_persona.resources` names `agent_resource` rows (kind `skill` /
-// `knowledge` / `convention`) by slug. The run reads them; it invents none of
-// them, and a persona that names a tool the lane does not carry is an error
-// rather than a silent narrowing — an operator who wrote `apply_migration` into
-// a persona should hear that the coding lane does not offer it.
+// `agent_persona_resource` joins the persona to `agent_resource` rows (kind
+// `skill` / `knowledge` / `convention`) in position order. The run reads them;
+// it invents none of them, and a persona that names a tool the lane does not
+// carry is an error rather than a silent narrowing — an operator who wrote
+// `apply_migration` into a persona should hear that the coding lane does not
+// offer it.
 
-import type { GraphQLClient } from '@agentic-kit/agent-conversation';
+import { createGraphQLRequestAdapter, type GraphQLClient } from '@agentic-kit/agent-conversation';
+import { agent } from '@constructive-io/sdk';
 
 export interface PersonaRow {
   id: string;
   slug: string;
   name: string;
   systemPrompt: string | null;
-  resources: (string | null)[] | null;
   config: PersonaConfig | null;
 }
 
@@ -37,24 +38,25 @@ export interface SkillResource {
   body: string;
 }
 
-const PERSONA_FIELDS = 'id slug name systemPrompt resources config';
-
-const PERSONA_BY_SLUG = `query CodeTaskPersonaBySlug($databaseId: UUID!, $slug: String!) {
-  agentPersonas(
-    where: { databaseId: { equalTo: $databaseId }, slug: { equalTo: $slug } }
-    first: 1
-  ) { nodes { ${PERSONA_FIELDS} } }
-}`;
-
-const PERSONA_BY_ID = `query CodeTaskPersonaById($id: UUID!) {
-  agentPersona(id: $id) { ${PERSONA_FIELDS} }
-}`;
-
-const RESOURCES_BY_SLUG = `query CodeTaskPersonaResources($databaseId: UUID!, $slugs: [String!]) {
-  agentResources(
-    where: { databaseId: { equalTo: $databaseId }, slug: { in: $slugs }, isActive: { equalTo: true } }
-  ) { nodes { slug title kind body } }
-}`;
+const PERSONA_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  systemPrompt: true,
+  config: true
+} as const;
+const PERSONA_RESOURCE_SELECT = {
+  resource: {
+    select: {
+      slug: true,
+      title: true,
+      kind: true,
+      body: true,
+      isActive: true,
+      isArchived: true
+    }
+  }
+} as const;
 
 export class PersonaNotFoundError extends Error {
   constructor(readonly ref: string) {
@@ -100,49 +102,48 @@ export interface LoadPersonaInput {
 /** The persona row, or null when the run was given neither an id nor a slug. */
 export async function loadPersona(input: LoadPersonaInput): Promise<PersonaRow | null> {
   const { client, databaseId, personaId, personaSlug } = input;
+  if (!personaId && !personaSlug) return null;
 
-  if (personaId) {
-    const data = await client.request<{ agentPersona: PersonaRow | null }>(PERSONA_BY_ID, {
-      id: personaId
-    });
-    if (!data.agentPersona) throw new PersonaNotFoundError(`id ${personaId}`);
-    return data.agentPersona;
-  }
-
-  if (personaSlug) {
-    const data = await client.request<{ agentPersonas: { nodes: PersonaRow[] } }>(
-      PERSONA_BY_SLUG,
-      { databaseId, slug: personaSlug }
-    );
-    const persona = data.agentPersonas?.nodes?.[0];
-    if (!persona) throw new PersonaNotFoundError(`slug ${personaSlug}`);
-    return persona;
-  }
-
-  return null;
+  const { agentPersona } = agent.createClient({ adapter: createGraphQLRequestAdapter(client) });
+  const { agentPersona: persona } = await (personaId
+    ? agentPersona.findOne({ id: personaId, select: PERSONA_SELECT })
+    : agentPersona.findFirst({
+      where: { databaseId: { equalTo: databaseId }, slug: { equalTo: personaSlug } },
+      select: PERSONA_SELECT
+    })).unwrap();
+  if (!persona) throw new PersonaNotFoundError(personaId ? `id ${personaId}` : `slug ${personaSlug}`);
+  return persona;
 }
 
-/** The `agent_resource` rows a persona names, in the order it named them. */
+/** The active `agent_resource` rows attached to a persona, in position order. */
 export async function loadPersonaSkills(input: {
   client: GraphQLClient;
   databaseId: string;
   persona: PersonaRow;
 }): Promise<SkillResource[]> {
-  const slugs = (input.persona.resources ?? []).filter((slug): slug is string => Boolean(slug));
-  if (slugs.length === 0) return [];
-
-  const data = await input.client.request<{ agentResources: { nodes: SkillResource[] } }>(
-    RESOURCES_BY_SLUG,
-    { databaseId: input.databaseId, slugs }
-  );
-  const found = new Map((data.agentResources?.nodes ?? []).map((row) => [row.slug, row]));
-  const missing = slugs.filter((slug) => !found.has(slug));
-  if (missing.length > 0) {
-    throw new Error(
-      `persona ${input.persona.slug} names agent_resource slug(s) that are absent or inactive: ${missing.join(', ')}`
-    );
+  const { agentPersonaResource } = agent.createClient({
+    adapter: createGraphQLRequestAdapter(input.client)
+  });
+  const data = await agentPersonaResource.findMany({
+    where: {
+      databaseId: { equalTo: input.databaseId },
+      personaId: { equalTo: input.persona.id }
+    },
+    orderBy: ['POSITION_ASC', 'ID_ASC'],
+    select: PERSONA_RESOURCE_SELECT
+  }).unwrap();
+  const skills: SkillResource[] = [];
+  for (const node of data.agentPersonaResources?.nodes ?? []) {
+    const resource = node.resource;
+    if (!resource || !resource.isActive || resource.isArchived) continue;
+    skills.push({
+      slug: resource.slug,
+      title: resource.title,
+      kind: resource.kind ?? null,
+      body: resource.body
+    });
   }
-  return slugs.map((slug) => found.get(slug)!);
+  return skills;
 }
 
 export interface PersonaSelection {
@@ -196,7 +197,7 @@ export function selectPersona(input: SelectPersonaInput): PersonaSelection {
   if (!model) throw new PersonaModelUnresolvedError(persona?.slug ?? '(none)');
 
   const base = persona?.systemPrompt?.trim() || defaultSystemPrompt;
-  const systemPrompt = [base, ...skills.map((skill) => `## ${skill.title}\n\n${skill.body.trim()}`)]
+  const systemPrompt = [base, ENDPOINT_GUIDANCE, ...skills.map((skill) => `## ${skill.title}\n\n${skill.body.trim()}`)]
     .filter(Boolean)
     .join('\n\n');
 
@@ -210,3 +211,10 @@ export function selectPersona(input: SelectPersonaInput): PersonaSelection {
     skills
   };
 }
+
+const ENDPOINT_GUIDANCE = [
+  'For Constructive API work, configure one platform entry URL per environment and discover database and platform URLs via Api.serviceUrl and PlatformApi.serviceUrl in the typed SDK, or _meta.apis (name, url, kind, tags) on a platform-returned tenant URL.',
+  'Never infer endpoint hosts or prefixes, append /graphql, or bake endpoint URLs into .env files, public endpoint variables, or source.',
+  'Use codegen EndpointContext: loadEndpoints() reads /.well-known/constructive/config.json from the site origin (gateway in production, CLI context plugin locally); SSR calls defineEndpoints(context) with the projected infrastructure config value.',
+  'All bucket, object, and site file uploads use storage, not api. Site metadata, releases, previews, and routes use api / routing_public. The static gateway serves public sites, and published site origins join cors_settings in the server CORS policy. Use Authorization bearer tokens cross-origin, or first-party auth routes for cookies.'
+].join(' ');

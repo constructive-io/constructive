@@ -6,6 +6,7 @@
  * via GraphQL queries instead of direct SQL, then uses the same csv-to-pg Parser to
  * generate SQL INSERT statements.
  */
+import { type TableModel, TableModelError, type TableModelErrorCode } from '@constructive-io/data';
 import { Parser } from 'csv-to-pg';
 import { toSnakeCase } from 'inflekt';
 
@@ -13,8 +14,6 @@ import { projectCatalogApis } from './catalog-projection';
 import { FieldType, getTimestampDefaultColumnsForTable, META_TABLE_CONFIG, META_TABLE_ORDER, TableConfig } from './export-utils';
 import { GraphQLClient } from './graphql-client';
 import {
-  buildFieldsFragment,
-  getGraphQLQueryName,
   getGraphQLTypeName,
   graphqlRowToPostgresRow,
   intervalToPostgres,
@@ -32,7 +31,7 @@ export interface ExportGraphQLMetaParams {
 export type ExportGraphQLMetaResult = Record<string, string>;
 
 /**
- * Result of dynamic field discovery from GraphQL introspection.
+ * Result of dynamic field discovery from the table model.
  * Includes the field type map and metadata needed for value normalization.
  */
 interface DynamicFieldsResult {
@@ -40,100 +39,86 @@ interface DynamicFieldsResult {
   fields: Record<string, FieldType>;
   /** Set of snake_case field names that are ENUM-typed (need lowercase normalization) */
   enumFields: Set<string>;
+  /** Snake_case field name -> the column's GraphQL field name */
+  columns: Record<string, string>;
 }
 
 /**
- * Discover fields dynamically from a GraphQL type via introspection.
- * Queries `__type` to enumerate fields and infer their `FieldType` via
+ * Discover fields dynamically from a table model and infer their `FieldType` via
  * `mapGraphQLTypeToFieldType`. Tracks ENUM fields separately so callers
  * can normalize their CONSTANT_CASE values back to lowercase.
  *
  * `typeOverrides` from the config are applied on top for special types
  * (image, upload, url) that cannot be inferred from the GraphQL type alone.
  */
-const buildDynamicFieldsFromGraphQL = async (
-  client: GraphQLClient,
-  tableConfig: TableConfig
-): Promise<DynamicFieldsResult> => {
-  const emptyResult: DynamicFieldsResult = { fields: {}, enumFields: new Set() };
-
-  const typeName = tableConfig.gqlTypeName || getGraphQLTypeName(tableConfig.table);
-
-  try {
-    const introspectedFields = await client.introspectType(typeName);
-
-    const dynamicFields: Record<string, FieldType> = {};
-    const enumFields = new Set<string>();
-    for (const [camelName, typeInfo] of introspectedFields) {
-      const snakeName = toSnakeCase(camelName);
-      // Skip internal GraphQL fields
-      if (camelName.startsWith('__')) continue;
-      // Track enum fields for lowercase normalization (custom inflector uppercases them)
-      if (typeInfo.kind === 'ENUM') {
-        enumFields.add(snakeName);
-      }
-      // Skip non-scalar fields (relations/computed columns like "database" of type Database)
-      // Only SCALAR and ENUM kinds can be selected without sub-field selections
-      // EXCEPTION: types registered as non-SCALAR in PG_TYPE_MAP (e.g. Interval=OBJECT)
-      // are handled via buildFieldsFragment sub-selections and intervalToPostgres conversion
-      if (typeInfo.kind !== 'SCALAR' && typeInfo.kind !== 'ENUM') {
-        const mapEntry = lookupByGqlType(typeInfo.typeName);
-        if (mapEntry && mapEntry.gqlKind !== 'SCALAR') {
-          dynamicFields[snakeName] = mapEntry.fieldType;
-          continue;
-        }
-        continue;
-      }
-      dynamicFields[snakeName] = mapGraphQLTypeToFieldType(typeInfo.typeName, typeInfo.list);
+const buildDynamicFields = (table: TableModel, tableConfig: TableConfig): DynamicFieldsResult => {
+  const dynamicFields: Record<string, FieldType> = {};
+  const enumFields = new Set<string>();
+  const columns: Record<string, string> = {};
+  for (const { name, readable, value } of table.columns) {
+    if (!readable) continue;
+    const snakeName = toSnakeCase(name);
+    columns[snakeName] = name;
+    // Track enum fields for lowercase normalization (custom inflector uppercases them)
+    if (value.kind === 'enum') {
+      enumFields.add(snakeName);
     }
+    // Object-valued columns are only exported when PG_TYPE_MAP knows them (e.g. Interval),
+    // so that their sub-selection can be converted back to a Postgres literal
+    if (value.selection) {
+      const mapEntry = lookupByGqlType(value.typeName);
+      if (mapEntry && mapEntry.gqlKind !== 'SCALAR') {
+        dynamicFields[snakeName] = mapEntry.fieldType;
+      }
+      continue;
+    }
+    dynamicFields[snakeName] = mapGraphQLTypeToFieldType(value.typeName, value.isArray);
+  }
 
-    // Apply type overrides (e.g., image, upload, url)
-    if (tableConfig.typeOverrides) {
-      for (const [fieldName, fieldType] of Object.entries(tableConfig.typeOverrides)) {
-        if (dynamicFields[fieldName]) {
-          dynamicFields[fieldName] = fieldType;
-        }
+  // Apply type overrides (e.g., image, upload, url)
+  if (tableConfig.typeOverrides) {
+    for (const [fieldName, fieldType] of Object.entries(tableConfig.typeOverrides)) {
+      if (dynamicFields[fieldName]) {
+        dynamicFields[fieldName] = fieldType;
       }
     }
+  }
 
-    // Omit timestamptz columns whose default supplies the current time. Their
-    // DDL DEFAULT will apply at deploy time, keeping generated INSERT rows
-    // free of literal environment-specific timestamps.
-    const timestampDefaultColumns = getTimestampDefaultColumnsForTable(tableConfig.schema, tableConfig.table);
-    if (timestampDefaultColumns.length > 0) {
-      tableConfig.columnDefaults = tableConfig.columnDefaults || {};
-      for (const colName of timestampDefaultColumns) {
-        if (dynamicFields[colName] === 'timestamptz') {
-          delete dynamicFields[colName];
-          enumFields.delete(colName);
-          tableConfig.columnDefaults[colName] = '';
-        }
-      }
-    }
-
-    // Omit columns that are explicitly marked as columnDefaults — their DDL DEFAULT (e.g.
-    // current_database()) will supply the correct value at deploy time, so the
-    // exported INSERT must not hardcode an environment-specific literal.
-    if (tableConfig.columnDefaults) {
-      for (const colName of Object.keys(tableConfig.columnDefaults)) {
+  // Omit timestamptz columns whose default supplies the current time. Their
+  // DDL DEFAULT will apply at deploy time, keeping generated INSERT rows
+  // free of literal environment-specific timestamps.
+  const timestampDefaultColumns = getTimestampDefaultColumnsForTable(tableConfig.schema, tableConfig.table);
+  if (timestampDefaultColumns.length > 0) {
+    tableConfig.columnDefaults = tableConfig.columnDefaults || {};
+    for (const colName of timestampDefaultColumns) {
+      if (dynamicFields[colName] === 'timestamptz') {
         delete dynamicFields[colName];
         enumFields.delete(colName);
+        tableConfig.columnDefaults[colName] = '';
       }
     }
-
-    return { fields: dynamicFields, enumFields };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (
-      message.includes('Cannot query field') ||
-      message.includes('is not defined by type') ||
-      message.includes('Unknown field')
-    ) {
-      // Type not available in the GraphQL schema — return empty
-      return emptyResult;
-    }
-    throw err;
   }
+
+  // Omit columns that are explicitly marked as columnDefaults — their DDL DEFAULT (e.g.
+  // current_database()) will supply the correct value at deploy time, so the
+  // exported INSERT must not hardcode an environment-specific literal.
+  if (tableConfig.columnDefaults) {
+    for (const colName of Object.keys(tableConfig.columnDefaults)) {
+      delete dynamicFields[colName];
+      enumFields.delete(colName);
+    }
+  }
+
+  return { fields: dynamicFields, enumFields, columns };
+};
+
+/**
+ * True when the API does not expose what a table's export needs: the table itself,
+ * a list of its rows, or a filter on the column that scopes them to the database.
+ */
+const isUnexposed = (err: unknown): boolean => {
+  const unexposed: TableModelErrorCode[] = ['TABLE_NOT_FOUND', 'OPERATION_UNAVAILABLE', 'FILTER_UNAVAILABLE'];
+  return err instanceof TableModelError && unexposed.includes(err.code);
 };
 
 /**
@@ -155,10 +140,10 @@ export const exportGraphQLMeta = async ({
   // domainId IN (...).
   let domainIds: string[] = [];
   if (META_TABLE_ORDER.some((k) => META_TABLE_CONFIG[k]?.filterViaDomainIds)) {
+    const { schema, table } = META_TABLE_CONFIG['domains'];
     const domainRows = await client.fetchAllNodes<{ id: string }>(
-      getGraphQLQueryName('domains'),
-      'id',
-      { databaseId: database_id }
+      await client.describeTable(schema, getGraphQLTypeName(table)),
+      { columns: ['id'], condition: { databaseId: database_id } }
     );
     domainIds = domainRows.map((r) => r.id);
   }
@@ -173,27 +158,27 @@ export const exportGraphQLMeta = async ({
     // be addressed unambiguously through the meta API in a mixed build.
     if (key.includes('.')) return;
 
-    // Build fields dynamically: either from hardcoded config or via introspection
-    const { fields: configFields, enumFields } = await buildDynamicFieldsFromGraphQL(client, tableConfig);
-    if (Object.keys(configFields).length === 0) return;
-
-    const pgFieldNames = Object.keys(configFields);
-    const graphqlFieldsFragment = buildFieldsFragment(pgFieldNames, configFields);
-    const graphqlQueryName = getGraphQLQueryName(tableConfig.table);
-
     // The 'database' table is fetched by id, not by database_id
-    const condition = key === 'database'
+    const condition: Record<string, string | string[]> = key === 'database'
       ? { id: database_id }
       : tableConfig.filterViaDomainIds
         ? { domainId: domainIds }
         : { databaseId: database_id };
 
     try {
-      const rows = await client.fetchAllNodes(
-        graphqlQueryName,
-        graphqlFieldsFragment,
-        condition
+      const table = await client.describeTable(
+        tableConfig.schema,
+        tableConfig.gqlTypeName || getGraphQLTypeName(tableConfig.table)
       );
+
+      // Build fields dynamically: either from hardcoded config or from the table model
+      const { fields: configFields, enumFields, columns } = buildDynamicFields(table, tableConfig);
+      if (Object.keys(configFields).length === 0) return;
+
+      const rows = await client.fetchAllNodes(table, {
+        columns: Object.keys(configFields).map((fieldName) => columns[fieldName]),
+        condition
+      });
 
       if (rows.length > 0) {
         // Convert camelCase GraphQL keys back to snake_case for the Parser
@@ -270,18 +255,9 @@ export const exportGraphQLMeta = async ({
         }
       }
     } catch (err: unknown) {
-      // If the GraphQL query fails (e.g. table not exposed), skip silently
-      // similar to how the SQL version handles 42P01 (undefined_table)
-      const message = err instanceof Error ? err.message : String(err);
-      if (
-        message.includes('Cannot query field') ||
-        message.includes('is not defined by type') ||
-        message.includes('Unknown field') ||
-        (message.includes('Field') && message.includes('not found'))
-      ) {
-        // Field/table not available in the GraphQL schema — skip
-        return;
-      }
+      // Skip unexposed tables silently, similar to how the SQL version
+      // handles 42P01 (undefined_table)
+      if (isUnexposed(err)) return;
       throw err;
     }
   };

@@ -7,7 +7,7 @@ React Query mutation hook for extendTokenExpires
 ## Usage
 
 ```typescript
-const { mutate } = useExtendTokenExpiresMutation(); mutate({ input: { amount: '<IntervalInput>' } });
+const { mutate } = useExtendTokenExpiresMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { amount: '<IntervalInput>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useExtendTokenExpiresMutation(); mutate({ input: { amount: '<
 ### Use useExtendTokenExpiresMutation
 
 ```typescript
-const { mutate, isLoading } = useExtendTokenExpiresMutation();
+const { mutate, isPending } = useExtendTokenExpiresMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { amount: '<IntervalInput>' } });
 ```

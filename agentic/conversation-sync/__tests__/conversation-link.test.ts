@@ -12,8 +12,7 @@ import {
   type ConversationRecord,
   heldOn,
   isThreadGone,
-  machineTags,
-  nextSyncStep,
+  createSyncOrder,
   parseThreadTags,
   projectTags,
   pushLands,
@@ -108,7 +107,7 @@ describe('conversation-link state machine', () => {
     expect(afterUnlink(conversationLink(linked), 'wrong')).toBeUndefined();
   });
 
-  it('checks takesListedTitle, canKeepHeld, isThreadGone, and nextSyncStep', () => {
+  it('checks takesListedTitle, canKeepHeld, isThreadGone, and createSyncOrder', () => {
     const clean = conversationLink({ remoteId: 't-1', syncedAt: 10 });
     expect(takesListedTitle(clean, 't-1')).toBe(true);
     expect(takesListedTitle(clean, 't-2')).toBe(false);
@@ -122,27 +121,27 @@ describe('conversation-link state machine', () => {
     expect(isThreadGone(new Error('network timeout'), 'thread-abc')).toBe(false);
     expect(isThreadGone(new Error('Parent not found: other-id'), 'thread-abc')).toBe(false);
 
-    const s1 = nextSyncStep();
-    const s2 = nextSyncStep();
+    const order = createSyncOrder();
+    const s1 = order.next();
+    const s2 = order.next();
     expect(s2).toBeGreaterThan(s1);
   });
 });
 
 describe('thread-tags and restore-target', () => {
-  it('encodes and parses project/machine tags preferring columns over tags', () => {
+  it('reads the project from tags and the machine only from columns', () => {
     const tags = [
       ...projectTags({ id: '11111111-1111-1111-1111-111111111111', name: 'App', databaseId: 'db1' }),
-      ...machineTags({ machineId: 'm-tag', agentMode: 'embedded' }),
+      'machine:m-tag',
+      'mode:embedded',
     ];
     expect(parseThreadTags(tags)).toEqual({
       projectId: '11111111-1111-1111-1111-111111111111',
       projectName: 'App',
       databaseId: 'db1',
-      machineId: 'm-tag',
-      agentMode: 'embedded',
     });
+    expect(threadMeta({ tags })).not.toHaveProperty('machineId');
 
-    // Columns win over tags for machineId + agentMode together
     expect(
       threadMeta({ tags, machineId: 'm-col', agentMode: 'daemon' })
     ).toMatchObject({

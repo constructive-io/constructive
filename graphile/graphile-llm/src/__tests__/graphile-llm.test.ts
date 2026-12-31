@@ -15,7 +15,7 @@ import { buildEmbedder, buildEmbedderFromEnv } from '../../src/embedder';
 import { createLlmModulePlugin } from '../../src/plugins/llm-module-plugin';
 import { createLlmRagPlugin } from '../../src/plugins/rag-plugin';
 import { createLlmTextMutationPlugin } from '../../src/plugins/text-mutation-plugin';
-import { createLlmTextSearchPlugin, embedTextInWhere } from '../../src/plugins/text-search-plugin';
+import { createLlmTextSearchPlugin } from '../../src/plugins/text-search-plugin';
 import type { EmbedderFunction, EmbeddingIntent } from '../../src/types';
 import {
   asTestRequest,
@@ -765,6 +765,7 @@ describe('RAG plugin schema enrichment', () => {
           similarity: number;
           tableName: string;
           parentId: string;
+          artifactId: string | null;
         }>;
         tokensUsed: number | null;
       };
@@ -777,6 +778,7 @@ describe('RAG plugin schema enrichment', () => {
             similarity
             tableName
             parentId
+            artifactId
           }
           tokensUsed
         }
@@ -804,6 +806,10 @@ describe('RAG plugin schema enrichment', () => {
       expect(source.tableName).toBe('articles');
       expect(source.parentId).toBeTruthy();
     }
+
+    // Only the second chunk was made from an artifact
+    const artifactIds = rag!.sources.slice(0, 2).map((source) => source.artifactId);
+    expect(artifactIds).toEqual([null, '0a000000-0000-0000-0000-000000000001']);
   });
 
   it('ragQuery embeds the prompt with the model the chunks vector column records', async () => {
@@ -1059,28 +1065,6 @@ describe('Real Ollama + unifiedSearch + pgvector RRF integration', () => {
 
   beforeEach(async () => { await db.beforeEach(); });
   afterEach(async () => { await db.afterEach(); });
-
-  // ─── embedTextInWhere with real Ollama ──────────────────────────────────
-
-  it('embedTextInWhere transforms unifiedSearch with real 768-dim Ollama vector', async () => {
-    const realEmbedder = async (text: string) => {
-      const result = await asTestRequest(() => embedder(text));
-      return result.embedding;
-    };
-
-    const where: any = { unifiedSearch: 'machine learning algorithms' };
-    await embedTextInWhere(where, realEmbedder, true);
-
-    expect(where.unifiedSearch).toHaveProperty('__text', 'machine learning algorithms');
-    expect(where.unifiedSearch).toHaveProperty('__vector');
-    expect(Array.isArray(where.unifiedSearch.__vector)).toBe(true);
-    expect(where.unifiedSearch.__vector.length).toBe(768);
-
-    for (const v of where.unifiedSearch.__vector) {
-      expect(typeof v).toBe('number');
-      expect(Number.isFinite(v)).toBe(true);
-    }
-  }, 30_000);
 
   // ─── unifiedSearch text embedded server-side ───────────────────────────
 

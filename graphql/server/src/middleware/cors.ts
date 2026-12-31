@@ -3,6 +3,25 @@ import './types'; // for Request type
 import corsPlugin from 'cors';
 import type { Request, RequestHandler } from 'express';
 
+const isConfiguredOrigin = (origin: string, req: Request, fallback?: string): boolean =>
+  (fallback !== '*' && origin === fallback) || (req.api?.corsOrigins?.includes(origin) ?? false);
+
+export const isAllowedCsrfOrigin = (req: Request, fallbackOrigin?: string): boolean => {
+  const origin = req.get('Origin');
+  if (!origin) return false;
+
+  try {
+    const url = new URL(origin);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== origin) return false;
+    if (isConfiguredOrigin(origin, req, fallbackOrigin?.trim())) return true;
+
+    const host = req.get('Host');
+    return Boolean(host && origin === new URL(`${req.protocol}://${host}`).origin);
+  } catch {
+    return false;
+  }
+};
+
 /**
  * CORS for the routed API, decided against `req.api`, the API the request's
  * host resolved to. Mount it both before and after the `api` middleware:
@@ -23,8 +42,7 @@ export const cors = (fallbackOrigin?: string): RequestHandler => {
   const isAllowed = (origin: string | undefined, req: Request): boolean => {
     if (fallback === '*') return true;
     if (!origin) return false;
-    if (origin === fallback) return true;
-    return req.api?.corsOrigins?.includes(origin) ?? false;
+    return isConfiguredOrigin(origin, req, fallback);
   };
 
   return (req, res, next) =>

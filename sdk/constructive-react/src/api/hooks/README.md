@@ -478,6 +478,8 @@ function App() {
 | `useDeleteWebauthnSettingMutation` | Mutation | WebAuthn/passkey runtime configuration; relying party options and typed references to the credential/session storage |
 | `useApplyRegistryDefaultsQuery` | Query | applyRegistryDefaults |
 | `useEmailSharedAccountQuery` | Query | emailSharedAccount |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
 | `useGetSitePreviewCommitQuery` | Query | getSitePreviewCommit |
 | `useGetSiteReleaseManifestQuery` | Query | getSiteReleaseManifest |
 | `usePagePublishedQuery` | Query | pagePublished |
@@ -487,8 +489,13 @@ function App() {
 | `usePlatformSitesDeepLinkUrlQuery` | Query | platformSitesDeepLinkUrl |
 | `usePlatformSitesSiteOriginQuery` | Query | platformSitesSiteOrigin |
 | `usePlatformVerifySitePreviewTokenQuery` | Query | platformVerifySitePreviewToken |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useSitesDeepLinkUrlQuery` | Query | sitesDeepLinkUrl |
 | `useSitesSiteOriginQuery` | Query | sitesSiteOrigin |
+| `useSitesSiteOriginForDatabaseQuery` | Query | sitesSiteOriginForDatabase |
 | `useVerifySitePreviewTokenQuery` | Query | verifySitePreviewToken |
 | `useAcceptDatabaseTransferMutation` | Mutation | acceptDatabaseTransfer |
 | `useApplyRlsMutation` | Mutation | applyRls |
@@ -505,6 +512,7 @@ function App() {
 | `usePlatformProvisionSitePreviewMutation` | Mutation | platformProvisionSitePreview |
 | `usePlatformSetSitePreviewMutation` | Mutation | platformSetSitePreview |
 | `usePlatformSiteMetadataInstallRobotsMutation` | Mutation | platformSiteMetadataInstallRobots |
+| `usePlatformSitesEnsureAuthRoutesMutation` | Mutation | platformSitesEnsureAuthRoutes |
 | `usePlatformSitesInstallContentPresetMutation` | Mutation | platformSitesInstallContentPreset |
 | `usePlatformSitesInstallMantraMutation` | Mutation | platformSitesInstallMantra |
 | `usePlatformSitesProvisionStaticSiteMutation` | Mutation | platformSitesProvisionStaticSite |
@@ -527,6 +535,7 @@ Example usage:
 | `useSetFieldOrderMutation` | Mutation | setFieldOrder |
 | `useSetSitePreviewMutation` | Mutation | setSitePreview |
 | `useSiteMetadataInstallRobotsMutation` | Mutation | siteMetadataInstallRobots |
+| `useSitesEnsureAuthRoutesMutation` | Mutation | sitesEnsureAuthRoutes |
 | `useSitesInstallContentPresetMutation` | Mutation | sitesInstallContentPreset |
 | `useSitesInstallMantraMutation` | Mutation | sitesInstallMantra |
 | `useSitesProvisionStaticSiteMutation` | Mutation | sitesProvisionStaticSite |
@@ -541,13 +550,13 @@ Example usage:
 ```typescript
 // List all apis
 const { data, isLoading } = useApisQuery({
-  selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } },
+  selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } },
 });
 
 // Get one api
 const { data: item } = useApiQuery({
   id: '<UUID>',
-  selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } },
+  selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } },
 });
 
 // Create a api
@@ -1019,20 +1028,20 @@ create({ databaseId: '<UUID>', fieldId: '<UUID>', modifier: '<String>', scope: '
 ```typescript
 // List all fields
 const { data, isLoading } = useFieldsQuery({
-  selection: { fields: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } },
+  selection: { fields: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, immutable: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } },
 });
 
 // Get one field
 const { data: item } = useFieldQuery({
   id: '<UUID>',
-  selection: { fields: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } },
+  selection: { fields: { apiRequired: true, category: true, chk: true, chkExpr: true, createdAt: true, databaseId: true, defaultValue: true, description: true, fieldOrder: true, generationExpression: true, generationType: true, id: true, identityGeneration: true, identityOptions: true, immutable: true, isRequired: true, label: true, max: true, min: true, name: true, regexp: true, smartTags: true, tableId: true, tags: true, type: true, updatedAt: true } },
 });
 
 // Create a field
 const { mutate: create } = useCreateFieldMutation({
   selection: { fields: { id: true } },
 });
-create({ apiRequired: '<Boolean>', category: '<ObjectCategory>', chk: '<JSON>', chkExpr: '<JSON>', databaseId: '<UUID>', defaultValue: '<JSON>', description: '<String>', fieldOrder: '<Int>', generationExpression: '<JSON>', generationType: '<String>', identityGeneration: '<String>', identityOptions: '<JSON>', isRequired: '<Boolean>', label: '<String>', max: '<Float>', min: '<Float>', name: '<String>', regexp: '<String>', smartTags: '<JSON>', tableId: '<UUID>', tags: '<String>', type: '<JSON>' });
+create({ apiRequired: '<Boolean>', category: '<ObjectCategory>', chk: '<JSON>', chkExpr: '<JSON>', databaseId: '<UUID>', defaultValue: '<JSON>', description: '<String>', fieldOrder: '<Int>', generationExpression: '<JSON>', generationType: '<String>', identityGeneration: '<String>', identityOptions: '<JSON>', immutable: '<String>', isRequired: '<Boolean>', label: '<String>', max: '<Float>', min: '<Float>', name: '<String>', regexp: '<String>', smartTags: '<JSON>', tableId: '<UUID>', tags: '<String>', type: '<JSON>' });
 ```
 
 ### ForeignKeyConstraintBehavior
@@ -1276,13 +1285,13 @@ create({ databaseId: '<UUID>', interval: '<String>', isParented: '<Boolean>', na
 ```typescript
 // List all platformApis
 const { data, isLoading } = usePlatformApisQuery({
-  selection: { fields: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } },
+  selection: { fields: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } },
 });
 
 // Get one platformApi
 const { data: item } = usePlatformApiQuery({
   id: '<UUID>',
-  selection: { fields: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } },
+  selection: { fields: { anonRole: true, config: true, createdAt: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } },
 });
 
 // Create a platformApi
@@ -1580,20 +1589,20 @@ create({ appStoreIdentityId: '<UUID>', pathComponents: '<String>', siteId: '<UUI
 ```typescript
 // List all platformSites
 const { data, isLoading } = usePlatformSitesQuery({
-  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
+  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
 });
 
 // Get one platformSite
 const { data: item } = usePlatformSiteQuery({
   id: '<UUID>',
-  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
+  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
 });
 
 // Create a platformSite
 const { mutate: create } = useCreatePlatformSiteMutation({
   selection: { fields: { id: true } },
 });
-create({ activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' });
+create({ activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isLocked: '<Boolean>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' });
 ```
 
 ### PlatformSiteDeepLink
@@ -1937,20 +1946,20 @@ create({ appStoreIdentityId: '<UUID>', databaseId: '<UUID>', pathComponents: '<S
 ```typescript
 // List all sites
 const { data, isLoading } = useSitesQuery({
-  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
+  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
 });
 
 // Get one site
 const { data: item } = useSiteQuery({
   id: '<UUID>',
-  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
+  selection: { fields: { activeCommitId: true, bucketId: true, createdAt: true, createdByPrincipal: true, databaseId: true, description: true, id: true, installationId: true, installationMemberSlug: true, isLocked: true, isPublished: true, name: true, resourceId: true, title: true, updatedAt: true, updatedByPrincipal: true } },
 });
 
 // Create a site
 const { mutate: create } = useCreateSiteMutation({
   selection: { fields: { id: true } },
 });
-create({ activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' });
+create({ activeCommitId: '<UUID>', bucketId: '<UUID>', createdByPrincipal: '<UUID>', databaseId: '<UUID>', description: '<String>', installationId: '<UUID>', installationMemberSlug: '<String>', isLocked: '<Boolean>', isPublished: '<Boolean>', name: '<String>', resourceId: '<UUID>', title: '<String>', updatedByPrincipal: '<UUID>' });
 ```
 
 ### SiteDeepLink
@@ -2431,6 +2440,18 @@ emailSharedAccount
 - **Type:** query
 - **Arguments:** none
 
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
 ### `useGetSitePreviewCommitQuery`
 
 getSitePreviewCommit
@@ -2538,6 +2559,23 @@ platformVerifySitePreviewToken
   | `siteId` | UUID |
   | `token` | String |
 
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
 ### `useSitesDeepLinkUrlQuery`
 
 sitesDeepLinkUrl
@@ -2559,6 +2597,18 @@ sitesSiteOrigin
 
   | Argument | Type |
   |----------|------|
+  | `targetSiteId` | UUID |
+
+### `useSitesSiteOriginForDatabaseQuery`
+
+sitesSiteOriginForDatabase
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `targetDatabaseId` | UUID |
   | `targetSiteId` | UUID |
 
 ### `useVerifySitePreviewTokenQuery`
@@ -2738,6 +2788,17 @@ platformSiteMetadataInstallRobots
   |----------|------|
   | `input` | PlatformSiteMetadataInstallRobotsInput (required) |
 
+### `usePlatformSitesEnsureAuthRoutesMutation`
+
+platformSitesEnsureAuthRoutes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | PlatformSitesEnsureAuthRoutesInput (required) |
+
 ### `usePlatformSitesInstallContentPresetMutation`
 
 platformSitesInstallContentPreset
@@ -2859,6 +2920,17 @@ siteMetadataInstallRobots
   | Argument | Type |
   |----------|------|
   | `input` | SiteMetadataInstallRobotsInput (required) |
+
+### `useSitesEnsureAuthRoutesMutation`
+
+sitesEnsureAuthRoutes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SitesEnsureAuthRoutesInput (required) |
 
 ### `useSitesInstallContentPresetMutation`
 

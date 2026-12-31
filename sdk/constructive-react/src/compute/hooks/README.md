@@ -240,7 +240,6 @@ function App() {
 | `useDeleteNamespaceMutation` | Mutation | Logical namespace containers for grouping secrets, config, functions, and other resources |
 | `useNamespaceEventsQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useNamespaceEventQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
-| `useCreateNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useUpdateNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useDeleteNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `usePlatformBuildsQuery` | Query | One run of a repository workflow: its commit, its job, and what it produced |
@@ -346,7 +345,6 @@ function App() {
 | `useDeletePlatformNamespaceMutation` | Mutation | Logical namespace containers for grouping secrets, config, functions, and other resources |
 | `usePlatformNamespaceEventsQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `usePlatformNamespaceEventQuery` | Query | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
-| `useCreatePlatformNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useUpdatePlatformNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `useDeletePlatformNamespaceEventMutation` | Mutation | Namespace lifecycle events — audit log of creation, activation, deactivation, label changes |
 | `usePlatformProposalCommentsQuery` | Query | Comments on a local proposal, optionally anchored to a line |
@@ -598,6 +596,12 @@ function App() {
 | `useUpdateWebhookEventMutation` | Mutation | Durable webhook acceptance log — one row per accepted delivery, deduplicated on (endpoint_id, external_event_id), linked to the pending function invocation it enqueued |
 | `useDeleteWebhookEventMutation` | Mutation | Durable webhook acceptance log — one row per accepted delivery, deduplicated on (endpoint_id, external_event_id), linked to the pending function invocation it enqueued |
 | `useDatabaseReadFunctionGraphQuery` | Query | databaseReadFunctionGraph |
+| `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `useRagQueryQuery` | Query | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `useReadFunctionGraphQuery` | Query | readFunctionGraph |
 | `useAddEdgeMutation` | Mutation | addEdge |
 | `useAddEdgeAndSaveMutation` | Mutation | addEdgeAndSave |
@@ -1514,20 +1518,20 @@ create({ databaseId: '<UUID>', hash: '<UUID>', name: '<String>' });
 ```typescript
 // List all integrationProviders
 const { data, isLoading } = useIntegrationProvidersQuery({
-  selection: { fields: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } },
+  selection: { fields: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } },
 });
 
 // Get one integrationProvider
 const { data: item } = useIntegrationProviderQuery({
   id: '<UUID>',
-  selection: { fields: { brand: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, updatedAt: true } },
+  selection: { fields: { brand: true, cardShape: true, category: true, createdAt: true, description: true, icon: true, id: true, logo: true, name: true, slug: true, uiSchema: true, updatedAt: true } },
 });
 
 // Create a integrationProvider
 const { mutate: create } = useCreateIntegrationProviderMutation({
   selection: { fields: { id: true } },
 });
-create({ brand: '<JSON>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>' });
+create({ brand: '<JSON>', cardShape: '<String>', category: '<String>', description: '<String>', icon: '<String>', logo: '<Image>', name: '<String>', requiredConfigs: '<ResourceRequirement>', requiredSecrets: '<ResourceRequirement>', slug: '<String>', uiSchema: '<JSON>' });
 ```
 
 ### Namespace
@@ -1548,7 +1552,7 @@ const { data: item } = useNamespaceQuery({
 const { mutate: create } = useCreateNamespaceMutation({
   selection: { fields: { id: true } },
 });
-create({ annotations: '<JSON>', clusterId: '<UUID>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' });
+create({ annotations: '<JSON>', databaseId: '<UUID>', description: '<String>', isActive: '<Boolean>', labels: '<JSON>', name: '<String>' });
 ```
 
 ### NamespaceEvent
@@ -1565,11 +1569,6 @@ const { data: item } = useNamespaceEventQuery({
   selection: { fields: { actorId: true, createdAt: true, databaseId: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } },
 });
 
-// Create a namespaceEvent
-const { mutate: create } = useCreateNamespaceEventMutation({
-  selection: { fields: { id: true } },
-});
-create({ actorId: '<UUID>', databaseId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' });
 ```
 
 ### PlatformBuild
@@ -1999,7 +1998,7 @@ const { data: item } = usePlatformNamespaceQuery({
 const { mutate: create } = useCreatePlatformNamespaceMutation({
   selection: { fields: { id: true } },
 });
-create({ annotations: '<JSON>', clusterId: '<UUID>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', lastError: '<String>', name: '<String>', namespaceName: '<String>', status: '<String>' });
+create({ annotations: '<JSON>', description: '<String>', isActive: '<Boolean>', isManaged: '<Boolean>', labels: '<JSON>', name: '<String>' });
 ```
 
 ### PlatformNamespaceEvent
@@ -2016,11 +2015,6 @@ const { data: item } = usePlatformNamespaceEventQuery({
   selection: { fields: { actorId: true, createdAt: true, eventType: true, id: true, message: true, metadata: true, namespaceId: true } },
 });
 
-// Create a platformNamespaceEvent
-const { mutate: create } = useCreatePlatformNamespaceEventMutation({
-  selection: { fields: { id: true } },
-});
-create({ actorId: '<UUID>', eventType: '<String>', message: '<String>', metadata: '<JSON>', namespaceId: '<UUID>' });
 ```
 
 ### PlatformProposalComment
@@ -2133,20 +2127,20 @@ create({ body: '<String>', commitSha: '<String>', createdByPrincipal: '<UUID>', 
 ```typescript
 // List all platformProposalsChunks
 const { data, isLoading } = usePlatformProposalsChunksQuery({
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one platformProposalsChunk
 const { data: item } = usePlatformProposalsChunkQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a platformProposalsChunk
 const { mutate: create } = useCreatePlatformProposalsChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformProposalsId: '<UUID>' });
+create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformProposalsId: '<UUID>' });
 ```
 
 ### PlatformRegistryBinding
@@ -2682,20 +2676,20 @@ create({ body: '<String>', commitSha: '<String>', createdByPrincipal: '<UUID>', 
 ```typescript
 // List all proposalsChunks
 const { data, isLoading } = useProposalsChunksQuery({
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Get one proposalsChunk
 const { data: item } = useProposalsChunkQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, databaseId: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, proposalsId: true, searchScore: true, updatedAt: true } },
 });
 
 // Create a proposalsChunk
 const { mutate: create } = useCreateProposalsChunkMutation({
   selection: { fields: { id: true } },
 });
-create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', metadata: '<JSON>', proposalsId: '<UUID>' });
+create({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', databaseId: '<UUID>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', proposalsId: '<UUID>' });
 ```
 
 ### RegistryBinding
@@ -3133,6 +3127,35 @@ databaseReadFunctionGraph
   | Argument | Type |
   |----------|------|
   | `graphId` | UUID |
+
+### `useEmbedTextQuery`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+### `useRagQueryQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
 
 ### `useReadFunctionGraphQuery`
 

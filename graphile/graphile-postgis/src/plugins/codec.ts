@@ -56,12 +56,6 @@ function normalizeGisType(raw: string): string {
   return GIS_TYPE_NORMALIZE[raw] ?? raw;
 }
 
-function getGeometrySubtypeName(typmod: number): string | null {
-  const { subtype } = getGISTypeDetails(typmod);
-  const subtypeName = GIS_SUBTYPE_NAME[subtype];
-  return subtypeName && subtypeName !== 'Geometry' ? subtypeName : null;
-}
-
 /**
  * Scalar PgCodec for PostGIS geometry/geography types.
  *
@@ -260,12 +254,13 @@ export const PostgisCodecPlugin: GraphileConfig.Plugin = {
         }
 
         try {
-          const subtypeName = getGeometrySubtypeName(typmod);
-          if (subtypeName) {
-            if (!attribute.extensions) {
-              attribute.extensions = {};
-            }
-            (attribute.extensions as Record<string, unknown>).geometrySubtype = subtypeName;
+          const { srid, subtype } = getGISTypeDetails(typmod);
+          const subtypeName = GIS_SUBTYPE_NAME[subtype];
+          attribute.extensions ??= {};
+          const extensions = attribute.extensions as Record<string, unknown>;
+          extensions.geometrySrid = srid;
+          if (subtypeName && subtypeName !== 'Geometry') {
+            extensions.geometrySubtype = subtypeName;
           }
         } catch {
           // If the modifier can't be decoded, silently skip — the column

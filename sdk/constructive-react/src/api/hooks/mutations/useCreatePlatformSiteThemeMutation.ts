@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformSiteThemeKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformSiteThemeMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformSiteThemeSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformSiteThemeMutation(
   return useMutation({
     mutationKey: platformSiteThemeMutationKeys.create(),
     mutationFn: (data: CreatePlatformSiteThemeInput['platformSiteTheme']) =>
-      getClient()
-        .platformSiteTheme.create({
+      client.platformSiteTheme
+        .create({
           data,
           select: args.select,
         })

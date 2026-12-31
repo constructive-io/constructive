@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgLimitEventKeys } from '../query-keys';
@@ -73,6 +73,7 @@ export function useDeleteOrgLimitEventMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgLimitEventSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -80,8 +81,8 @@ export function useDeleteOrgLimitEventMutation(
   return useMutation({
     mutationKey: orgLimitEventMutationKeys.all,
     mutationFn: ({ id, createdAt }: { id: string; createdAt: string }) =>
-      getClient()
-        .orgLimitEvent.delete({
+      client.orgLimitEvent
+        .delete({
           where: {
             id,
             createdAt,

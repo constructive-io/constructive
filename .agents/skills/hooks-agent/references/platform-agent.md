@@ -7,8 +7,8 @@ Agent instance registry (human-managed or ephemeral sub-agents)
 ## Usage
 
 ```typescript
-usePlatformAgentsQuery({ selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } } })
-usePlatformAgentQuery({ id: '<UUID>', selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } } })
+usePlatformAgentsQuery({ selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } } })
+usePlatformAgentQuery({ id: '<UUID>', selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } } })
 useCreatePlatformAgentMutation({ selection: { fields: { id: true } } })
 useUpdatePlatformAgentMutation({ selection: { fields: { id: true } } })
 useDeletePlatformAgentMutation({})
@@ -20,7 +20,7 @@ useDeletePlatformAgentMutation({})
 
 ```typescript
 const { data, isLoading } = usePlatformAgentsQuery({
-  selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, status: true, systemPrompt: true, updatedAt: true } },
+  selection: { fields: { config: true, createdAt: true, id: true, isEphemeral: true, name: true, ownerId: true, parentId: true, personaId: true, profilePicture: true, status: true, systemPrompt: true, updatedAt: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = usePlatformAgentsQuery({
 const { mutate } = useCreatePlatformAgentMutation({
   selection: { fields: { id: true } },
 });
-mutate({ config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', status: '<String>', systemPrompt: '<String>' });
+mutate({ config: '<JSON>', isEphemeral: '<Boolean>', name: '<String>', ownerId: '<UUID>', parentId: '<UUID>', personaId: '<UUID>', profilePicture: '<Image>', status: '<String>', systemPrompt: '<String>' });
 ```

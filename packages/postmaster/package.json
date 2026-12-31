@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/postmaster",
-  "version": "1.30.3",
+  "version": "1.32.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Mailgun email sender for Constructive",
   "main": "index.js",
@@ -34,7 +34,7 @@
     "mailgun.js": "^10.2.3"
   },
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "mailgun",

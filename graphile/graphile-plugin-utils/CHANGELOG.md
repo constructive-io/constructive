@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.17.0](https://github.com/constructive-io/constructive/compare/graphile-plugin-utils@1.16.2...graphile-plugin-utils@1.17.0) (2026-12-29)
+
+**Note:** Version bump only for package graphile-plugin-utils
+
+## [1.16.2](https://github.com/constructive-io/constructive/compare/graphile-plugin-utils@1.16.1...graphile-plugin-utils@1.16.2) (2026-12-29)
+
+**Note:** Version bump only for package graphile-plugin-utils
+
+## [1.16.1](https://github.com/constructive-io/constructive/compare/graphile-plugin-utils@1.16.0...graphile-plugin-utils@1.16.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-plugin-utils
+
+# [1.16.0](https://github.com/constructive-io/constructive/compare/graphile-plugin-utils@1.15.1...graphile-plugin-utils@1.16.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-plugin-utils
+
+## [1.15.1](https://github.com/constructive-io/constructive/compare/graphile-plugin-utils@1.15.0...graphile-plugin-utils@1.15.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-plugin-utils
+
 # [1.15.0](https://github.com/constructive-io/constructive/compare/graphile-plugin-utils@1.14.4...graphile-plugin-utils@1.15.0) (2026-12-14)
 
 ### Features

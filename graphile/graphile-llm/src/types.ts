@@ -99,37 +99,6 @@ export interface ChatConfig {
   model?: string;
 }
 
-// ─── LLM Module Types ───────────────────────────────────────────────────────
-
-/**
- * The shape of the `llm_module` configuration stored in `metaschema_modules_public.llm_module`.
- *
- * This is the per-database configuration that controls which LLM provider
- * and models are available for that API.
- */
-export interface LlmModuleData {
-  /** Embedding provider: 'ollama', 'openai', or 'custom' */
-  embedding_provider: string;
-  /** Embedding model identifier */
-  embedding_model?: string;
-  /** Base URL for the embedding provider */
-  embedding_base_url?: string;
-  /** Number of dimensions the embedding model produces */
-  embedding_dimensions?: number;
-  /** Chat/completion provider (for RAG/conversation features) */
-  chat_provider?: string;
-  /** Chat model identifier */
-  chat_model?: string;
-  /** Base URL for the chat provider */
-  chat_base_url?: string;
-  /** Rate limit: requests per minute */
-  rate_limit_rpm?: number;
-  /** Maximum tokens per request */
-  max_tokens_per_request?: number;
-  /** Default number of context items for RAG queries */
-  rag_context_limit?: number;
-}
-
 // ─── RAG Types ──────────────────────────────────────────────────────────────
 
 /**
@@ -185,6 +154,8 @@ export interface ChunkTableInfo {
   contentField: string;
   /** Model the chunks embedding column records (`@embeddingModel`); unset, the request's model */
   embeddingModel?: string;
+  /** FK column naming the file artifact a chunk's text came from; unset when the table has none */
+  artifactFkField?: string;
 }
 
 // ─── Plugin Options ─────────────────────────────────────────────────────────

@@ -121,7 +121,7 @@ describe('failureFromErrors', () => {
   });
 
   it('shows none of the text of an error the server logged under an id, marked internal or not', () => {
-    const failure = failureFromErrors([answer('column app_sprt.entity_id does not exist', { errorId: ERROR_ID })], 'Failed to delete table "posts"');
+    const failure = failureFromErrors([answer('column example.items.label does not exist', { errorId: ERROR_ID })], 'Failed to delete table "posts"');
     expect(failure.message).toBe(`Failed to delete table "posts": the backend failed with an internal error. Error id: ${ERROR_ID}.`);
   });
 
@@ -161,7 +161,7 @@ describe('failureFromErrors', () => {
 });
 
 describe('the text a server writes', () => {
-  // A server that passes PostgreSQL's own text through sends these; the first two are what a live backend sent.
+  // Simulate a server that includes database error text.
   const RLS = 'new row violates row-level security policy for table "field"';
   const NULL = 'null value in column "name" of relation "field" violates not-null constraint';
   const SERVER_TEXT: Array<[string, GraphQLError, ToolFailureCode, string]> = [
@@ -349,7 +349,7 @@ describe('a refusal while the backend builds access rules', () => {
   });
 
   it.each([['marked internal', { class: 'internal', errorId: ERROR_ID }]])('says an internal error (%s) while it builds the rules without the backend text, which can hold the whole rule tree', (_shape, extensions) => {
-    const tree = answer('UNSUPPORTED_EXPRESSION {"or": [{"SubLink": {}}]}', extensions);
+    const tree = answer('Could not process the supplied example rule', extensions);
 
     const failure = failureFromErrors([tree], ACTION, { policyTypes: ['AuthzComposite'] });
 
@@ -383,6 +383,56 @@ describe('a blueprint the backend refuses', () => {
     });
     expect(failure.message).not.toContain(code);
     expectTextNamesNoTool(failure);
+  });
+});
+
+describe('a field the backend refuses', () => {
+  // What the server sends for the field check's public codes: the bare code as the message, and the problem in the
+  // context's detail. The default check names the field and the type it expected, never the value it was sent.
+  const DEFAULT_DETAIL = 'The default value must be a valid uuid, given as the plain value without quotes or a SQL type cast such as ::uuid.';
+  const badDefault = answer('BAD_FIELD_INPUT_INVALID_DEFAULT', {
+    code: 'BAD_FIELD_INPUT_INVALID_DEFAULT',
+    class: 'public',
+    http: 400,
+    context: { detail: DEFAULT_DETAIL, problem: 'sql_cast_suffix', expected: 'uuid', field: 'customer_id' },
+  });
+
+  it('is invalid-input with the detail, for a default value the column type cannot read', () => {
+    const failure = failureFromErrors([badDefault], 'Failed to add field "customer_id" to "shipments"');
+
+    expect(failure).toEqual({
+      code: 'invalid-input',
+      message: `Failed to add field "customer_id" to "shipments": the backend refused the field's default value: ${DEFAULT_DETAIL}`,
+      hint: "Fix the field's default value as the message says, then send the call again; the field was not changed.",
+      context: { detail: DEFAULT_DETAIL, problem: 'sql_cast_suffix', expected: 'uuid', field: 'customer_id' },
+    });
+    expectTextNamesNoTool(failure);
+  });
+
+  it('is invalid-input with the detail, for a type not in the form the backend takes', () => {
+    const detail = 'FieldType "name" is not a valid type name: uuid(4)';
+    const failure = failureFromErrors(
+      [answer('BAD_FIELD_INPUT_INVALID_TYPE', { code: 'BAD_FIELD_INPUT_INVALID_TYPE', class: 'public', http: 400, context: { detail } })],
+      'Failed to change the type of field "customer_id"',
+    );
+
+    expect(failure).toMatchObject({
+      code: 'invalid-input',
+      message: `Failed to change the type of field "customer_id": the backend refused the field's type: ${detail}.`,
+    });
+  });
+
+  it('still reads without a detail, and an internal error stays masked whatever its code', () => {
+    const bare = answer('BAD_FIELD_INPUT_INVALID_DEFAULT', { code: 'BAD_FIELD_INPUT_INVALID_DEFAULT', class: 'public', http: 400 });
+    expect(failureFromErrors([bare], 'Failed to add field "x" to "t"')).toMatchObject({
+      code: 'invalid-input',
+      message: 'Failed to add field "x" to "t": the backend refused the field\'s default value.',
+    });
+
+    const masked = answer(UNEXPECTED, { ...internal, code: 'BAD_FIELD_INPUT_INVALID_DEFAULT', context: { detail: DEFAULT_DETAIL } });
+    const failure = failureFromErrors([masked], 'Failed to add field "x" to "t"');
+    expect(failure.code).toBe('failed');
+    expect(failure.message).not.toContain(DEFAULT_DETAIL);
   });
 });
 

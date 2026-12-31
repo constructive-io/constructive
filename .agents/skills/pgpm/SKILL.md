@@ -1,13 +1,15 @@
 ---
 name: pgpm
 description: PostgreSQL Package Manager — deterministic, plan-driven database migrations with dependency management. Use when asked to "deploy database", "run migrations", "manage pgpm modules", "add a table", "create a function", "add a migration", "write database changes", "create a workspace", "set up pgpm", "manage dependencies", "revert a migration", "verify deployments", "tag a release", "start postgres", "run database locally", "set up database environment", "load env vars", "add an extension", "install a module", "publish pgpm module", "test database", "write integration tests", "troubleshoot pgpm", or when working with PostgreSQL package management, .control files, pgpm.plan, or SQL migration scripts.
-compatibility: pgpm CLI, PostgreSQL 14+, Node.js 22+, Docker
+compatibility: pgpm CLI, PostgreSQL 18+, Node.js 22+, Docker
 metadata:
   author: constructive-io
   version: "2.0.0"
 ---
 
 # pgpm (PostgreSQL Package Manager)
+
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
 pgpm provides deterministic, plan-driven database migrations with dependency management and modular packaging. It brings npm-style modularity to PostgreSQL database development — every change is deployed exactly once and reverted exactly once.
 
@@ -386,7 +388,7 @@ Consult these reference files for detailed documentation on specific topics:
 | [references/template-authoring.md](references/template-authoring.md) | Custom boilerplate authoring | Creating `.boilerplate.json`, placeholder system, question config |
 | [references/nextjs-app.md](references/nextjs-app.md) | Constructive Next.js app boilerplate | Setting up frontend app, project structure, auth flows, SDK generation |
 
-### Database Operations (from constructive-db)
+### Database Operations
 
 | Reference | Topic | Consult When |
 |-----------|-------|--------------|

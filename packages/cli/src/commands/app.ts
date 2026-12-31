@@ -1,5 +1,5 @@
 import { CliError, type CommandContext, ExitCode, type ImmediateCommand, type NextStep, visibleText } from '@agentic-kit/command';
-import { appTokenExpiry, projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
+import { appTokenExpiry, type ProjectApi, projectBindingFromFile, readProjectFile } from '@agentic-kit/db-tools';
 import { appAuthEndpoint, appBrowserSignIn, type AppSession, appSignIn, appSignOut, EndpointError, loadAppSession, OperationStoppedError, SignInError } from '@agentic-kit/session';
 import { z } from 'zod';
 
@@ -25,13 +25,13 @@ async function boundOwnerEmail(session: Session, cwd: string): Promise<string | 
 }
 
 /** The app this directory is bound to: its database, the context its sign-in is kept under, and that sign-in, if any. */
-export type BoundApp = { database: { id: string; name: string }; context: string; backend: ActiveBackend; signIn: AppSession | null };
+export type BoundApp = { database: { id: string; name: string }; api: ProjectApi; context: string; backend: ActiveBackend; signIn: AppSession | null };
 
 /**
  * The app of the database bound to `ctx.cwd`, on the backend of `session`. An app sign-in is kept under a stored
  * context, so a backend the environment gives has none.
  */
-export async function boundApp(session: Session, ctx: CommandContext): Promise<BoundApp> {
+export async function boundApp(session: Session, ctx: CommandContext, options: { refreshEndpoints?: boolean } = {}): Promise<BoundApp> {
   const backend = activeBackend(session);
   if (!backend) throw signedOutError(session);
   if (!session.context) {
@@ -42,8 +42,22 @@ export async function boundApp(session: Session, ctx: CommandContext): Promise<B
       exitCode: ExitCode.usage
     });
   }
-  const { id, name } = await readBoundDatabase(ctx);
-  return { database: { id, name }, context: session.context, backend, signIn: loadAppSession(session.store, session.context, id) };
+  const { id, name, api } = await readBoundDatabase(ctx, session.context, options.refreshEndpoints ? session : undefined);
+  return { database: { id, name }, api, context: session.context, backend, signIn: loadAppSession(session.store, session.context, id) };
+}
+
+function boundAppAuthEndpoint(app: BoundApp) {
+  try {
+    return appAuthEndpoint(app.api);
+  } catch (error) {
+    if (!(error instanceof EndpointError)) throw error;
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: error.message,
+      hint: 'Bind the directory to a database with a published auth endpoint.',
+      exitCode: ExitCode.usage
+    });
+  }
 }
 
 /** The app user signed in to the app of the database bound to a directory, as status shows it; `user` is null when there is none. */
@@ -182,7 +196,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
       });
     }
     const session = await openSession(ctx);
-    const app = await boundApp(session, ctx);
+    const app = await boundApp(session, ctx, { refreshEndpoints: true });
     let signedIn: AppSession;
     if (input.browser) {
       if (!ctx.interactive) {
@@ -213,7 +227,9 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
           store: session.store,
           context: app.context,
           backend: app.backend,
+          siteOrigin: 'siteOriginOverride' in session.state ? session.state.siteOriginOverride : undefined,
           database: app.database,
+          tenantAuthEndpoint: boundAppAuthEndpoint(app),
           ...(input.provider ? { provider: input.provider.trim() } : {}),
           signal: ctx.signal,
           onUrl: ({ url, displayName, opened }) => {
@@ -240,20 +256,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
       }
     } else {
       const email = input.email as string;
-      let authEndpoint: string;
-      try {
-        authEndpoint = appAuthEndpoint(app.backend, app.database.name);
-      } catch (error) {
-        if (error instanceof EndpointError) {
-          throw new CliError<CliCode>({
-            code: 'invalid-input',
-            message: error.message,
-            hint: 'App sign-in requires a standard Constructive backend (api.<domain>) so the app auth endpoint can be derived.',
-            exitCode: ExitCode.usage
-          });
-        }
-        throw error;
-      }
+      const authEndpoint = boundAppAuthEndpoint(app);
       const step = {
         store: session.store,
         context: app.context,
@@ -264,7 +267,7 @@ const appLogin: ImmediateCommand<typeof AppLoginInput, AppLoginData> = {
         cause: `the app ${app.database.name}`
       };
       try {
-        signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, backend: app.backend, database: app.database, email, ...proof }));
+        signedIn = await withSignInProof(ctx, input, step, (proof) => appSignIn({ store: session.store, context: app.context, authEndpoint, database: app.database, email, ...proof }));
       } catch (error) {
         if (error instanceof SignInError) {
           throw signInFailed(error, undefined, {
@@ -320,7 +323,7 @@ const appSignup: ImmediateCommand<typeof AppSignUpInput, AppSignUpData> = {
     const session = await openSession(ctx);
     const app = await boundApp(session, ctx);
     const signedUp = await runSignUp(ctx, input, {
-      authEndpoint: appAuthEndpoint(app.backend, app.database.name),
+      authEndpoint: boundAppAuthEndpoint(app),
       command: 'app signup',
       prompt: 'Password for the new app user',
       cause: `Signing up to the app ${app.database.name}.`
@@ -347,7 +350,7 @@ const appLogout: ImmediateCommand<z.ZodObject<Record<string, never>>, { database
     personOnly(ctx, 'app logout', "signs the app's own user out of the app of this directory, and an agent has no part in it");
     const session = await openSession(ctx);
     const app = await boundApp(session, ctx);
-    const signedOut = await appSignOut({ store: session.store, context: app.context, backend: app.backend, databaseId: app.database.id });
+    const signedOut = app.signIn ? await appSignOut({ store: session.store, context: app.context, authEndpoint: boundAppAuthEndpoint(app), databaseId: app.database.id }) : false;
     return {
       data: { database: app.database, signedOut },
       text: signedOut ? `Signed out of the app ${app.database.name}.` : `No one is signed in to the app ${app.database.name}; nothing changed.`

@@ -168,6 +168,8 @@ interface ObjectUnit {
   /** The texts as written on the from side, before a declared rename rewrote them (what a revert recreates). */
   inverseTexts?: string[];
   ruleMode?: string;
+  triggerMode?: { subtype: string; sql: string; reset: string };
+  inverseTriggerMode?: string;
 }
 
 interface SideProgram {
@@ -176,6 +178,7 @@ interface SideProgram {
   /** identity key list in source order. */
   order: string[];
   graph: ReturnType<typeof buildStatementGraph>;
+  bulkTriggerModes: Map<string, BulkTriggerModes>;
 }
 
 /**
@@ -300,8 +303,100 @@ function overloadIdentity(identity: ObjectIdentity, text: string, overloaded: Se
   return sig === null ? identity : { ...identity, name: `${identity.name}(${sig})` };
 }
 
+type TriggerTarget = { List: { items: { String: { sval: string } }[] } };
+type TriggerRelation = { schemaname?: string; relname: string };
+type BulkTriggerModes = { all?: string; allPosition?: number; user?: string };
+const DEFAULT_TRIGGER_MODE = 'AT_EnableTrig';
+type TriggerStatement = {
+  CreateTrigStmt?: { trigname: string; relation: TriggerRelation };
+  DropStmt?: { removeType: string; objects: TriggerTarget[] };
+  CommentStmt?: { objtype: string; object: TriggerTarget };
+  AlterTableStmt?: { relation: TriggerRelation; cmds?: { AlterTableCmd: { subtype: string; name?: string } }[] };
+};
+
+function triggerTarget(target: TriggerTarget): ObjectIdentity {
+  const names = target.List.items.map(part => part.String.sval);
+  return { kind: 'trigger', schema: names.at(-3) ?? null, table: names.at(-2)!, name: names.at(-1)! };
+}
+
+function triggerIdentity(stmt: TriggerStatement): ObjectIdentity | null {
+  const create = stmt.CreateTrigStmt;
+  if (create) return {
+    kind: 'trigger', schema: create.relation.schemaname ?? null, table: create.relation.relname, name: create.trigname
+  };
+  if (stmt.CommentStmt?.objtype === 'OBJECT_TRIGGER') return triggerTarget(stmt.CommentStmt.object);
+  return null;
+}
+
+/** A deploy history can contain several lifetimes of a single trigger. */
+function liveTriggerFacts(
+  facts: StatementFacts[],
+  rewritten: Map<StatementFacts, string>,
+  modes: Map<string, ObjectUnit['triggerMode']>,
+  bulkModes: Map<string, BulkTriggerModes>
+): StatementFacts[] {
+  const current = new Map<string, { trigger: ObjectIdentity; statements: number[] }>();
+  const retired = new Set<number>();
+  const filtered = facts.map((fact, index) => {
+    const stmt = fact.stmt as TriggerStatement;
+    if (stmt.DropStmt?.removeType === 'OBJECT_TRIGGER') {
+      for (const target of stmt.DropStmt.objects) {
+        const key = identityKey(triggerTarget(target));
+        for (const st of current.get(key)?.statements ?? []) retired.add(st);
+        current.delete(key);
+        modes.delete(key);
+      }
+      retired.add(index);
+      return fact;
+    }
+    const trigger = triggerIdentity(stmt);
+    if (trigger) {
+      const key = identityKey(trigger);
+      const lifetime = current.get(key) ?? { trigger, statements: [] };
+      lifetime.statements.push(index);
+      current.set(key, lifetime);
+    }
+    const alter = stmt.AlterTableStmt;
+    if (!alter?.cmds) return fact;
+    const { schemaname, relname } = alter.relation;
+    const cmds = alter.cmds.filter(command => {
+      const { subtype, name } = command.AlterTableCmd;
+      const mode = /^(AT_(?:Disable|Enable|EnableReplica|EnableAlways)Trig)(All|User)?$/.exec(subtype);
+      if (!mode) return true;
+      const setMode = (key: string, triggerName: string): void => {
+        const sql = (value: string): string => deparseStmt({
+          AlterTableStmt: { ...alter, cmds: [{ AlterTableCmd: { ...command.AlterTableCmd, subtype: value, name: triggerName } }] }
+        });
+        if (mode[1] === DEFAULT_TRIGGER_MODE) modes.delete(key);
+        else modes.set(key, { subtype: mode[1], sql: sql(mode[1]), reset: sql(DEFAULT_TRIGGER_MODE) });
+      };
+      if (mode[2]) {
+        const tableKey = identityKey({ kind: 'table', schema: schemaname ?? null, name: relname });
+        bulkModes.set(tableKey, mode[2] === 'All'
+          ? { all: mode[1], allPosition: fact.span.start } : { ...bulkModes.get(tableKey), user: mode[1] });
+        for (const [key, { trigger }] of current) {
+          if (trigger.table === relname && trigger.schema === (schemaname ?? null)) setMode(key, trigger.name);
+        }
+      } else if (name) {
+        const key = identityKey({ kind: 'trigger', schema: schemaname ?? null, table: relname, name });
+        if (current.has(key)) setMode(key, name);
+      }
+      return false;
+    });
+    if (cmds.length === alter.cmds.length) return fact;
+    if (cmds.length === 0) return null;
+    const retained = { ...fact, stmt: { AlterTableStmt: { ...alter, cmds } } };
+    rewritten.set(retained, deparseStmt(retained.stmt));
+    return retained;
+  });
+  return filtered.filter((fact, index) => fact && !retired.has(index));
+}
+
 function readSide(sql: string, warnings: string[], label: string, overloaded: Set<string>): SideProgram {
-  const facts = classifyStatements(sql);
+  const rewritten = new Map<StatementFacts, string>();
+  const triggerModes = new Map<string, ObjectUnit['triggerMode']>();
+  const bulkTriggerModes = new Map<string, BulkTriggerModes>();
+  const facts = liveTriggerFacts(classifyStatements(sql), rewritten, triggerModes, bulkTriggerModes);
   const graph = buildStatementGraph(facts);
   const units = new Map<string, ObjectUnit>();
   const order: string[] = [];
@@ -311,7 +406,7 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
   const sqlBytes = sqlSourceBytes(sql);
 
   facts.forEach((f, i) => {
-    const text = sliceStatementBytes(sqlBytes, f.span.start, f.span.len).trim();
+    const text = rewritten.get(f) ?? sliceStatementBytes(sqlBytes, f.span.start, f.span.len).trim();
     if (!text) return;
 
     if (f.nodeTag === 'AlterTableStmt' && /\brule\b/i.test(text)) {
@@ -331,7 +426,7 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
       }
     }
 
-    let identity = groupingIdentity(f);
+    let identity = triggerIdentity(f.stmt as TriggerStatement) ?? groupingIdentity(f);
     if (identity && f.nodeTag === 'CreateFunctionStmt') identity = overloadIdentity(identity, text, overloaded);
     if (identity && identity.kind === 'other') {
       const asTable = identityKey({ kind: 'table', schema: identity.schema, name: identity.name });
@@ -341,7 +436,7 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
     if (identity) {
       key = identityKey(identity);
       if (!units.has(key)) {
-        units.set(key, { identity, statements: [], texts: [] });
+        units.set(key, { identity, statements: [], texts: [], triggerMode: triggerModes.get(key) });
         order.push(key);
       }
       if (!identity.table) {
@@ -367,7 +462,28 @@ function readSide(sql: string, warnings: string[], label: string, overloaded: Se
     unit.texts.push(text.endsWith(';') ? text : `${text};`);
   });
 
-  return { facts, units, order, graph };
+  return { facts, units, order, graph, bulkTriggerModes };
+}
+
+function triggerModeSql(table: ObjectIdentity, subtype: string, name?: string): string {
+  return deparseStmt({
+    AlterTableStmt: {
+      relation: { schemaname: table.schema ?? undefined, relname: table.name, inh: true, relpersistence: 'p' },
+      cmds: [{ AlterTableCmd: { subtype, name } }]
+    }
+  });
+}
+
+function bulkModeTransition(from: BulkTriggerModes, to: BulkTriggerModes): { sql: string[]; userMode?: string } {
+  const priorAll = from.all ?? DEFAULT_TRIGGER_MODE;
+  const nextAll = to.all ?? DEFAULT_TRIGGER_MODE;
+  const priorUser = from.user ?? priorAll;
+  const nextUser = to.user ?? nextAll;
+  const sql: string[] = [];
+  if (priorAll !== nextAll || (to.all && !from.all)) sql.push(nextAll + 'All');
+  const currentUser = sql.length > 0 ? nextAll : priorUser;
+  if (currentUser !== nextUser || (to.user && to.user !== from.user)) sql.push(nextUser + 'User');
+  return { sql, userMode: sql.length > 0 ? nextUser : undefined };
 }
 
 /**
@@ -1197,19 +1313,8 @@ function diffTable(
     AT_EnableRowSecurity: 'AT_DisableRowSecurity',
     AT_DisableRowSecurity: 'AT_EnableRowSecurity',
     AT_ForceRowSecurity: 'AT_NoForceRowSecurity',
-    AT_NoForceRowSecurity: 'AT_ForceRowSecurity',
-    AT_EnableTrig: 'AT_DisableTrig',
-    AT_DisableTrig: 'AT_EnableTrig',
-    AT_EnableAlwaysTrig: 'AT_EnableTrig',
-    AT_EnableReplicaTrig: 'AT_EnableTrig',
-    AT_EnableTrigAll: 'AT_DisableTrigAll',
-    AT_DisableTrigAll: 'AT_EnableTrigAll',
-    AT_EnableTrigUser: 'AT_DisableTrigUser',
-    AT_DisableTrigUser: 'AT_EnableTrigUser'
+    AT_NoForceRowSecurity: 'AT_ForceRowSecurity'
   };
-  /** The trigger an ENABLE/DISABLE TRIGGER command addresses (it must exist first). */
-  const triggerOf = (cmd: Record<string, unknown>): NamingIdentity | null =>
-    /Trig$/.test(cmd.subtype as string) && typeof cmd.name === 'string' ? { kind: 'trigger', schema, name: cmd.name, table } : null;
   const invert = (cmd: Record<string, unknown>): Record<string, unknown> =>
     cmd.name === undefined ? { subtype: INVERSE_SUBTYPE[cmd.subtype as string] } : { subtype: INVERSE_SUBTYPE[cmd.subtype as string], name: cmd.name };
 
@@ -1237,7 +1342,7 @@ function diffTable(
         sql: alter(invert(cmd)),
         inverse: alter(cmd),
         phase: 'remove',
-        sub: triggerOf(cmd),
+        sub: null,
         keyColumns: [],
         breaking: false
       });
@@ -1279,7 +1384,7 @@ function diffTable(
         sql: alter(at),
         inverse: inverse || `-- pgpm: no inverse for ${describeExtra(extra)}`,
         phase: 'add',
-        sub: conname ? { kind: 'constraint', schema, name: conname, table } : triggerOf(at),
+        sub: conname ? { kind: 'constraint', schema, name: conname, table } : null,
         keyColumns: constraintKeys(extra),
         breaking: false
       });
@@ -1383,6 +1488,94 @@ function columnMentions(texts: string[]): ColumnMentions {
 }
 
 const mentions = (m: ColumnMentions, column: string): boolean => m.star || m.names.has(column);
+
+function tableWriteFunctions(unit: ObjectUnit | undefined, indexes: unknown[]): Set<string> {
+  const functions = new Set<string>();
+  const visit = (node: unknown, writeExpression = false): void => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, writeExpression);
+      return;
+    }
+    const stmt = node as Record<string, any>;
+    if (writeExpression && stmt.FuncCall) {
+      const names: string[] = stmt.FuncCall.funcname.map((part: { String: { sval: string } }) => part.String.sval);
+      functions.add(objectKey({ schema: names.at(-2) ?? null, name: names.at(-1)! }));
+    }
+    if (stmt.Constraint && ['CONSTR_CHECK', 'CONSTR_DEFAULT', 'CONSTR_GENERATED'].includes(stmt.Constraint.contype)) {
+      visit(stmt.Constraint.raw_expr, true);
+      return;
+    }
+    if (stmt.Constraint?.contype === 'CONSTR_EXCLUSION') {
+      visit(stmt.Constraint.exclusions, true);
+      visit(stmt.Constraint.where_clause, true);
+      return;
+    }
+    if (stmt.AlterTableCmd?.subtype === 'AT_ColumnDefault') {
+      visit(stmt.AlterTableCmd.def, true);
+      return;
+    }
+    for (const value of Object.values(stmt)) visit(value, writeExpression);
+  };
+  if (unit) {
+    const shape = tableShape(unit);
+    for (const column of shape.columns.values()) visit(column.def);
+    for (const extra of shape.extras.values()) visit(extra);
+  }
+  for (const index of indexes) visit(index, true);
+  return functions;
+}
+
+type ConstraintCommand = { subtype: string; name?: string; def?: { Constraint?: ConstraintNode & { indexname?: string } } };
+type IndexElement = { IndexElem: { name?: string; expr?: unknown } };
+type ConflictTarget = { conname?: string; indexElems?: IndexElement[]; whereClause?: unknown };
+type SeedIndex = { idxname: string; unique?: boolean; relation: { schemaname?: string; relname: string }; indexParams?: IndexElement[]; whereClause?: unknown };
+
+function tableCommands(fact: StatementFacts): ConstraintCommand[] {
+  const stmt = fact.stmt as { AlterTableStmt?: { cmds?: { AlterTableCmd: ConstraintCommand }[] } };
+  return (stmt.AlterTableStmt?.cmds ?? []).map(({ AlterTableCmd }) => AlterTableCmd);
+}
+
+function tableValidationKeys(fact: StatementFacts, table: string): string[] {
+  return tableCommands(fact).flatMap(cmd => {
+    if (cmd.subtype === 'AT_SetNotNull') return [JSON.stringify([cmd.subtype, cmd.name])];
+    const constraint = cmd.def?.Constraint;
+    if (cmd.subtype !== 'AT_AddConstraint' || !constraint
+      || !['CONSTR_CHECK', 'CONSTR_FOREIGN', 'CONSTR_PRIMARY', 'CONSTR_UNIQUE', 'CONSTR_NOTNULL'].includes(constraint.contype ?? '')) return [];
+    const name = constraint.conname ?? defaultConstraintName(table, constraint);
+    return name === null ? [] : [JSON.stringify([cmd.subtype, name])];
+  });
+}
+
+function foreignKeyKeys(fact: StatementFacts): string[] {
+  if (fact.fkTargets.length === 0) return [];
+  const relation = fact.creates[0] ?? (fact.stmt as { AlterTableStmt?: { relation: TriggerRelation } }).AlterTableStmt?.relation;
+  if (!relation) return [];
+  const ref = 'relname' in relation ? { schema: relation.schemaname ?? null, name: relation.relname } : relation;
+  const commands = tableCommands(fact).filter(cmd => cmd.def?.Constraint?.contype === 'CONSTR_FOREIGN');
+  if (commands.length === 0) return fact.nodeTag === 'CreateStmt' ? [JSON.stringify([objectKey(ref)])] : [];
+  return commands.map(cmd => {
+    const constraint = cmd.def!.Constraint!;
+    return JSON.stringify([objectKey(ref), constraint.conname ?? defaultConstraintName(ref.name, constraint)]);
+  });
+}
+
+function conflictKeys(elements: IndexElement[] = []): string {
+  return elements.map(({ IndexElem: { name, expr } }) =>
+    stablePrint(name ?? canonicalizeTypes(cleanTree(expr)))).sort().join('\n');
+}
+
+function conflictIndex(target: ConflictTarget, index: SeedIndex): boolean {
+  return !!index.unique && !target.conname && (!index.whereClause || !!target.whereClause)
+    && conflictKeys(target.indexElems) === conflictKeys(index.indexParams);
+}
+
+function conflictConstraint(target: ConflictTarget, constraint: ConstraintNode, table: string): boolean {
+  if (target.conname) return target.conname === (constraint.conname ?? defaultConstraintName(table, constraint));
+  if (constraint.contype !== 'CONSTR_PRIMARY' && constraint.contype !== 'CONSTR_UNIQUE') return false;
+  const keys = (constraint.keys ?? []).map(k => ({ IndexElem: { name: k.String?.sval } }));
+  return conflictKeys(target.indexElems) === conflictKeys(keys);
+}
 
 /**
  * The part of a `CREATE FUNCTION` that `CREATE OR REPLACE` cannot change:
@@ -1597,6 +1790,11 @@ export function diffSchemas(
       );
     }
     a.units.delete(oldKey);
+    const bulkModes = a.bulkTriggerModes.get(oldKey);
+    if (bulkModes) {
+      a.bulkTriggerModes.delete(oldKey);
+      a.bulkTriggerModes.set(newKey, bulkModes);
+    }
     const renamed: ObjectUnit = {
       identity: { ...unit.identity, name: rename.to },
       statements: unit.statements,
@@ -1622,7 +1820,14 @@ export function diffSchemas(
         a.units.delete(key);
         a.order[a.order.indexOf(key)] = movedKey;
       }
-      a.units.set(movedKey, { ...other, identity, texts, inverseTexts: other.inverseTexts ?? other.texts });
+      const mode = other.triggerMode;
+      const triggerMode = mode && {
+        subtype: mode.subtype,
+        sql: renameRelation([mode.sql], rename.schema, rename.from, rename.to)[0],
+        reset: renameRelation([mode.reset], rename.schema, rename.from, rename.to)[0]
+      };
+      a.units.set(movedKey, { ...other, identity, texts, inverseTexts: other.inverseTexts ?? other.texts,
+        triggerMode, inverseTriggerMode: other.inverseTriggerMode ?? mode?.sql });
     }
   }
   const columnRenames = new Map<string, Map<string, string>>();
@@ -1644,6 +1849,7 @@ export function diffSchemas(
   const objects: SemanticObjectDiff[] = [];
   const forwardSql: string[] = [];
   const atoms: Atom[] = [];
+  const pendingSeeds: { key: string; path: string; sql: string; position: number }[] = [];
 
   const inverseOf = (deploy: string, context: string): string => {
     const facts = classifyStatements(deploy);
@@ -1740,7 +1946,7 @@ export function diffSchemas(
       incomplete.push(`${path}: no DROP derivable for kind "${unit.identity.kind}" (${objectLabel(unit.identity)}); drop it manually`);
       return null;
     }
-    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'drop', sql: drop, inverse: [recreate, unit.ruleMode].filter(Boolean).join('\n'), sub: null, keyColumns: [], rank });
+    return addAtom({ unit: identityKey(unit.identity), name: path, phase: 'drop', sql: drop, inverse: [recreate, unit.ruleMode, unit.inverseTriggerMode ?? unit.triggerMode?.sql].filter(Boolean).join('\n'), sub: null, keyColumns: [], rank });
   };
   const createOf = (unit: ObjectUnit, path: string, rank: number): Atom => {
     const deploy = unit.texts.join('\n');
@@ -1776,6 +1982,13 @@ export function diffSchemas(
     const unit = b.units.get(key)!;
     const prior = a.units.get(key);
     const path = pathFor(unit.identity, { style });
+    if (unit.identity.kind === 'seed_dml') {
+      const orderedFingerprint = (u: ObjectUnit): string => u.texts.map(fingerprint).join('\n');
+      if (prior && orderedFingerprint(prior) === orderedFingerprint(unit)) return;
+      objects.push({ identity: unit.identity, path, delta: prior ? 'modified' : 'added' });
+      unit.statements.forEach((position, i) => pendingSeeds.push({ key, path, sql: unit.texts[i], position }));
+      return;
+    }
     if (!prior) {
       objects.push({ identity: unit.identity, path, delta: 'added' });
       forwardSql.push(...unit.texts);
@@ -2105,6 +2318,140 @@ export function diffSchemas(
     }
   }
 
+  const indexExpressionsByTable = new Map<string, unknown[]>();
+  for (const fact of b.facts) {
+    const { IndexStmt: index } = fact.stmt as { IndexStmt?: SeedIndex };
+    if (!index) continue;
+    const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
+    const expressions = indexExpressionsByTable.get(key) ?? [];
+    expressions.push(index.indexParams, index.whereClause);
+    indexExpressionsByTable.set(key, expressions);
+  }
+  const changedIndexes = new Map<string, { index: SeedIndex; atom: Atom }[]>();
+  for (const atom of atoms) {
+    if (atom.phase === 'drop') continue;
+    for (const fact of atom.facts) {
+      const { IndexStmt: index } = fact.stmt as { IndexStmt?: SeedIndex };
+      if (!index?.unique) continue;
+      const key = objectKey({ schema: index.relation.schemaname ?? null, name: index.relation.relname });
+      const indexes = changedIndexes.get(key) ?? [];
+      indexes.push({ index, atom });
+      changedIndexes.set(key, indexes);
+    }
+  }
+  const writeFunctionsByTable = new Map<string, Set<string>>();
+  const seedsByTable = new Map<string, Set<number>>();
+  const seedPositions = new Map<number, number>();
+  const deferredValidation = new Set<number>();
+  let previousSeed: Atom | undefined;
+  for (const { key, path, sql, position } of pendingSeeds.sort((x, y) => x.position - y.position)) {
+    const atom = addAtom({
+      unit: key, name: path, phase: 'create', sql, inverse: inverseOf(sql, path),
+      sub: null, keyColumns: [], rank: position
+    });
+    track(key, atom);
+    if (previousSeed) atom.deps.add(previousSeed.id);
+    previousSeed = atom;
+    const fact = b.facts[position];
+    seedPositions.set(atom.id, fact.span.start);
+    const conflict = (fact.stmt as { InsertStmt?: { onConflictClause?: { infer?: ConflictTarget } } })
+      .InsertStmt?.onConflictClause?.infer;
+    for (const ref of [...fact.references, ...fact.creates]) {
+      const refKey = objectKey(ref);
+      for (const target of createAtomsByObject.get(refKey) ?? []) atom.deps.add(target.id);
+      const tableKey = identityKey({ kind: 'table', schema: ref.schema, name: ref.name });
+      const table = b.units.get(tableKey);
+      if (!table) continue;
+      if (!seedsByTable.has(tableKey)) seedsByTable.set(tableKey, new Set());
+      seedsByTable.get(tableKey)!.add(atom.id);
+      const writes = fact.creates.some(target => objectKey(target) === refKey);
+      const steps = unitPhase(tableKey, 'remove', 'add', 'alter');
+      const laterValidation = new Set(table.statements.filter(index => index > position)
+        .flatMap(index => tableValidationKeys(b.facts[index], ref.name)));
+      const deferredNotNull = new Map<string, Atom>();
+      for (const step of steps) {
+        for (const cmd of step.facts.flatMap(tableCommands)) {
+          if (cmd.subtype === 'AT_SetNotNull' && cmd.name && laterValidation.has(JSON.stringify([cmd.subtype, cmd.name]))) {
+            deferredNotNull.set(cmd.name, step);
+          }
+        }
+      }
+      for (const step of steps) {
+        const arbiters = writes && conflict ? step.facts.flatMap(tableCommands).flatMap(cmd => {
+          const constraint = cmd.def?.Constraint;
+          return constraint && conflictConstraint(conflict, constraint, ref.name) ? [constraint] : [];
+        }) : [];
+        if (arbiters.length > 0) {
+          atom.deps.add(step.id);
+          for (const { index, atom: provider } of changedIndexes.get(refKey) ?? []) {
+            if (arbiters.some(constraint => constraint.indexname === index.idxname)) step.deps.add(provider.id);
+          }
+          continue;
+        }
+        const notNullDeps = step.facts.flatMap(tableCommands).flatMap(cmd => {
+          const columns = cmd.subtype === 'AT_AddIdentity' ? [cmd.name]
+            : cmd.def?.Constraint?.contype === 'CONSTR_PRIMARY' ? step.keyColumns : [];
+          return columns.flatMap(column => {
+            const notNull = column ? deferredNotNull.get(column) : undefined;
+            return notNull ? [notNull] : [];
+          });
+        });
+        if (notNullDeps.length > 0) {
+          for (const notNull of notNullDeps) step.deps.add(notNull.id);
+          if (writes) deferredValidation.add(step.id);
+          continue;
+        }
+        const keys = step.facts.flatMap(f => tableValidationKeys(f, ref.name));
+        if (keys.length > 0) {
+          if (!writes) continue;
+          if (keys.some(key => laterValidation.has(key))) {
+            step.deps.add(atom.id);
+            deferredValidation.add(step.id);
+            continue;
+          }
+        }
+        atom.deps.add(step.id);
+      }
+    }
+    for (const targetTable of fact.creates) {
+      const k = objectKey(targetTable);
+      if (conflict) {
+        for (const { index, atom: provider } of changedIndexes.get(k) ?? []) {
+          if (conflictIndex(conflict, index)) atom.deps.add(provider.id);
+        }
+      }
+      if (!writeFunctionsByTable.has(k)) {
+        const table = b.units.get(identityKey({ kind: 'table', schema: targetTable.schema, name: targetTable.name }));
+        writeFunctionsByTable.set(k, tableWriteFunctions(table, indexExpressionsByTable.get(k) ?? []));
+      }
+      for (const dependency of writeFunctionsByTable.get(k)!) {
+        for (const target of createAtomsByObject.get(dependency) ?? []) {
+          if (target.facts.some(f => f.nodeTag === 'CreateFunctionStmt'
+            && f.creates.some(created => objectKey(created) === dependency))) atom.deps.add(target.id);
+        }
+      }
+    }
+  }
+
+  const dependsOn = (start: number, target: number): boolean => {
+    const pending = [start];
+    const seen = new Set<number>();
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      if (id === target) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const dependency of atoms[id].deps) pending.push(dependency);
+    }
+    return false;
+  };
+  for (const atom of atoms) {
+    if (!atom.facts.some(f => f.nodeTag === 'CreateFunctionStmt')) continue;
+    for (const dependency of atom.deps) {
+      if (deferredValidation.has(dependency) && dependsOn(dependency, atom.id)) atom.deps.delete(dependency);
+    }
+  }
+
   // Within a table: a column drop follows the drop of every constraint that
   // keyed on or checked that column (the column drop would take them with it,
   // and the revert must re-add the column before them); a column alteration
@@ -2117,15 +2464,96 @@ export function diffSchemas(
     }
   }
 
-  // ENABLE/DISABLE TRIGGER addresses a trigger by name: it follows the
-  // trigger's creation and precedes its drop.
+  const triggerCreates = new Map<string, Atom>();
   for (const atom of atoms) {
-    if (atom.sub?.kind !== 'trigger') continue;
-    const triggerKey = identityKey(atom.sub as ObjectIdentity);
-    const created = createAtomByName.get(pathFor(atom.sub, { style }));
-    if (created) atom.deps.add(created.id);
-    for (const create of unitPhase(triggerKey, 'create')) if (create.unit !== atom.unit) atom.deps.add(create.id);
-    for (const drop of unitPhase(triggerKey, 'drop')) drop.deps.add(atom.id);
+    if (atom.phase !== 'create') continue;
+    for (const fact of atom.facts) {
+      if (fact.nodeTag !== 'CreateTrigStmt') continue;
+      const trigger = triggerIdentity(fact.stmt as TriggerStatement);
+      if (trigger) triggerCreates.set(identityKey(trigger), atom);
+    }
+  }
+  const bulkModeTables = new Set<string>();
+  const foreignKeyPositions = new Map<string, number>();
+  for (const fact of b.facts) {
+    for (const key of foreignKeyKeys(fact)) foreignKeyPositions.set(key, fact.span.start);
+  }
+  for (const tableKey of new Set([...a.bulkTriggerModes.keys(), ...b.bulkTriggerModes.keys()])) {
+    const table = b.units.get(tableKey)?.identity;
+    if (!table) continue;
+    const from = a.bulkTriggerModes.get(tableKey) ?? {};
+    const to = b.bulkTriggerModes.get(tableKey) ?? {};
+    const deploy = bulkModeTransition(from, to);
+    if (!deploy.userMode) continue;
+    const revert = bulkModeTransition(to, from);
+    const sql = deploy.sql.map(mode => triggerModeSql(table, mode));
+    const inverse = revert.sql.map(mode => triggerModeSql(table, mode));
+    const matches = (unit: ObjectUnit): boolean =>
+      unit.identity.kind === 'trigger' && unit.identity.schema === table.schema && unit.identity.table === table.name;
+    for (const unit of b.units.values()) {
+      if (!matches(unit)) continue;
+      const mode = unit.triggerMode?.subtype ?? DEFAULT_TRIGGER_MODE;
+      if (mode !== deploy.userMode) sql.push(triggerModeSql(table, mode, unit.identity.name));
+    }
+    for (const [key, unit] of a.units) {
+      if (!matches(unit) || !b.units.has(key) || triggerCreates.has(key)) continue;
+      const mode = unit.triggerMode?.subtype ?? DEFAULT_TRIGGER_MODE;
+      const currentMode = b.units.get(key)!.triggerMode?.subtype ?? DEFAULT_TRIGGER_MODE;
+      if (mode !== (revert.userMode ?? currentMode)) inverse.push(triggerModeSql(table, mode, unit.identity.name));
+    }
+    const path = pathFor(table, { style });
+    const relation = objectKey(table);
+    const atom = addAtom({
+      unit: tableKey, name: `${path}/trigger-modes`, phase: 'alter', sql: sql.join('\n'), inverse: inverse.join('\n'),
+      sub: null, keyColumns: [], rank: b.order.indexOf(tableKey) * 1000
+    });
+    const followingForeignKeys = new Set<number>();
+    if (deploy.sql.some(mode => mode.endsWith('All'))) {
+      for (const step of atoms) {
+        if (step === atom || !['add', 'alter', 'create'].includes(step.phase)) continue;
+        const touchesTable = step.owner === tableKey || step.facts.some(f => f.fkTargets.some(ref => objectKey(ref) === relation));
+        if (!touchesTable) continue;
+        const keys = step.facts.flatMap(foreignKeyKeys);
+        if (keys.length === 0) continue;
+        if (to.allPosition !== undefined && keys.every(key => (foreignKeyPositions.get(key) ?? -1) > to.allPosition!)) {
+          step.deps.add(atom.id);
+          followingForeignKeys.add(step.id);
+        } else atom.deps.add(step.id);
+      }
+    }
+    for (const seed of seedsByTable.get(tableKey) ?? []) {
+      if (followingForeignKeys.size === 0 || seedPositions.get(seed)! < to.allPosition!) atom.deps.add(seed);
+    }
+    for (const step of [...unitPhase(tableKey, 'add', 'alter'), ...(createAtomsByObject.get(relation) ?? [])]) {
+      if (!followingForeignKeys.has(step.id)) atom.deps.add(step.id);
+    }
+    for (const [key, create] of triggerCreates) {
+      const unit = b.units.get(key);
+      if (unit && matches(unit)) atom.deps.add(create.id);
+    }
+    bulkModeTables.add(tableKey);
+    if (!unitAtoms.has(tableKey) && a.units.has(tableKey)) objects.push({ identity: table, path, delta: 'modified' });
+    track(tableKey, atom);
+  }
+  for (const key of b.order) {
+    const unit = b.units.get(key)!;
+    if (unit.identity.kind !== 'trigger') continue;
+    const tableKey = identityKey({ kind: 'table', schema: unit.identity.schema, name: unit.identity.table! });
+    if (bulkModeTables.has(tableKey)) continue;
+    const create = triggerCreates.get(key);
+    const prior = a.units.get(key);
+    const previousMode = create ? undefined : prior?.triggerMode;
+    if (previousMode?.subtype === unit.triggerMode?.subtype) continue;
+    const path = pathFor(unit.identity, { style });
+    const atom = addAtom({
+      unit: create?.unit ?? key, name: path, phase: 'alter', sql: unit.triggerMode?.sql ?? previousMode!.reset,
+      inverse: create ? '' : previousMode?.sql ?? unit.triggerMode!.reset, sub: null, keyColumns: [], rank: b.order.indexOf(key) * 1000
+    });
+    if (create) atom.deps.add(create.id);
+    for (const seed of seedsByTable.get(tableKey) ?? []) atom.deps.add(seed);
+    for (const step of unitPhase(tableKey, 'alter')) if (step.rename) atom.deps.add(step.id);
+    if (!create && !unitAtoms.has(key)) objects.push({ identity: unit.identity, path, delta: 'modified' });
+    track(key, atom);
   }
 
   // Extensions are cluster-level providers of types, functions and operators

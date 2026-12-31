@@ -10,7 +10,7 @@ import {
   writePgpmScript
 } from '../../src/files/sql/header';
 
-const LEGACY = `-- Deploy my-module:tables/users to pg
+const SQITCH = `-- Deploy my-module:tables/users to pg
 -- requires: schema
 -- requires: other-pkg:tables/accounts
 
@@ -34,8 +34,8 @@ CREATE TABLE app.users (id serial primary key);
 `;
 
 describe('parsePgpmHeader', () => {
-  it('parses the legacy sqitch-compatible format', () => {
-    const { header, body } = parsePgpmHeader(LEGACY);
+  it('parses the sqitch-compatible format', () => {
+    const { header, body } = parsePgpmHeader(SQITCH);
     expect(header.verb).toBe('Deploy');
     expect(header.project).toBe('my-module');
     expect(header.change).toBe('tables/users');
@@ -73,7 +73,7 @@ describe('parsePgpmHeader', () => {
   });
 
   it('round-trips content byte-exactly', () => {
-    for (const content of [LEGACY, MODERN, WRITER_COLON, 'SELECT 1;\n', '']) {
+    for (const content of [SQITCH, MODERN, WRITER_COLON, 'SELECT 1;\n', '']) {
       expect(writePgpmScript(parsePgpmHeader(content))).toBe(content);
     }
   });
@@ -81,7 +81,7 @@ describe('parsePgpmHeader', () => {
 
 describe('renameInHeader', () => {
   it('rewrites the header identity and matching requires', () => {
-    const script = parsePgpmHeader(LEGACY);
+    const script = parsePgpmHeader(SQITCH);
     const count = renameInHeader(script, new Map([
       ['tables/users', 'tables/app_users'],
       ['schema', 'app_schema']
@@ -115,7 +115,7 @@ describe('scanDeployScript', () => {
   const makeKey = (change: string) => `/deploy/${change}.sql`;
 
   it('collects requires lines verbatim', () => {
-    const { requires } = scanDeployScript(LEGACY, {
+    const { requires } = scanDeployScript(SQITCH, {
       key: '/deploy/tables/users.sql',
       extname: 'my-module',
       makeKey
@@ -125,13 +125,13 @@ describe('scanDeployScript', () => {
 
   it('throws on project mismatch', () => {
     expect(() =>
-      scanDeployScript(LEGACY, { key: '/deploy/tables/users.sql', extname: 'other', makeKey })
+      scanDeployScript(SQITCH, { key: '/deploy/tables/users.sql', extname: 'other', makeKey })
     ).toThrow(/Mismatched project name/);
   });
 
   it('throws on path identity mismatch', () => {
     expect(() =>
-      scanDeployScript(LEGACY, { key: '/deploy/tables/accounts.sql', extname: 'my-module', makeKey })
+      scanDeployScript(SQITCH, { key: '/deploy/tables/accounts.sql', extname: 'my-module', makeKey })
     ).toThrow(/path or internal name mismatch/);
     expect(() =>
       scanDeployScript(MODERN, { key: '/deploy/tables/accounts.sql', extname: 'my-module', makeKey })
@@ -153,7 +153,7 @@ schema 2024-01-01T00:00:00Z Test <t@e.com> # schema
 tables/users [schema] 2024-01-02T00:00:00Z Test <t@e.com> # users
 `);
     writeFileSync(join(dir, 'deploy', 'schema.sql'), '-- Deploy my-module:schema to pg\n\nCREATE SCHEMA app;\n');
-    writeFileSync(join(dir, 'deploy', 'tables', 'users.sql'), LEGACY.replace('-- requires: other-pkg:tables/accounts\n', ''));
+    writeFileSync(join(dir, 'deploy', 'tables', 'users.sql'), SQITCH.replace('-- requires: other-pkg:tables/accounts\n', ''));
   });
 
   afterEach(() => {

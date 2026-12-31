@@ -6,7 +6,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 
 import { constructiveDbTools } from '../src';
 import { configureHost } from '../src/host';
-import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
+import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, tenantMetaAnswer, testEndpointHost,writeBinding, writeEndpointsFile } from './fake-backend';
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const FORBIDDEN = { message: 'You do not have permission to do that.', extensions: { code: 'FORBIDDEN', class: 'public' } };
@@ -26,25 +26,18 @@ function schemaBackend(query: string): GraphQLAnswer {
 
 // The app's own API for add_records: one table "posts"; a row titled "taken" is a duplicate.
 function appBackend(query: string, variables: Record<string, unknown>): GraphQLAnswer {
-  if (/DbToolsMeta/.test(query)) {
-    return {
-      data: {
-        _meta: {
-          tables: [
-            {
-              name: 'Post',
-              query: { all: 'posts', one: 'post', create: 'createPost', update: 'updatePost', delete: 'deletePost' },
-              inflection: { tableType: 'Post', createInputType: 'CreatePostInput', createPayloadType: 'CreatePostPayload' },
-              fields: [
-                { name: 'id', isNotNull: true, hasDefault: true, type: { gqlType: 'UUID', isArray: false, pgType: 'uuid' } },
-                { name: 'title', isNotNull: true, hasDefault: false, type: { gqlType: 'String', isArray: false, pgType: 'text' } },
-              ],
-            },
-          ],
-        },
-      },
-    };
-  }
+  const meta = tenantMetaAnswer(query, [
+    {
+      name: 'Post',
+      query: { all: 'posts', one: 'post', create: 'createPost', update: 'updatePost', delete: 'deletePost' },
+      inflection: { tableType: 'Post', createInputType: 'CreatePostInput', createPayloadType: 'CreatePostPayload' },
+      fields: [
+        { name: 'id', isNotNull: true, hasDefault: true, type: { gqlType: 'UUID', isArray: false, pgType: 'uuid' } },
+        { name: 'title', isNotNull: true, hasDefault: false, type: { gqlType: 'String', isArray: false, pgType: 'text' } },
+      ],
+    },
+  ]);
+  if (meta) return meta;
   const row = (variables.input as { post?: { title?: string } } | undefined)?.post;
   if (row?.title === 'taken') return { data: null, errors: [DUPLICATE] };
   if (row?.title === 'refused') return { data: null, errors: [FORBIDDEN] };

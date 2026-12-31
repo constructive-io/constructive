@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.18.0](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.17.4...graphile-sql-expression-validator@3.18.0) (2026-12-29)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
+## [3.17.4](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.17.3...graphile-sql-expression-validator@3.17.4) (2026-12-29)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
+## [3.17.3](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.17.2...graphile-sql-expression-validator@3.17.3) (2026-12-29)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
+## [3.17.2](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.17.1...graphile-sql-expression-validator@3.17.2) (2026-12-28)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
+## [3.17.1](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.17.0...graphile-sql-expression-validator@3.17.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
+# [3.17.0](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.16.0...graphile-sql-expression-validator@3.17.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-sql-expression-validator
+
 # [3.16.0](https://github.com/constructive-io/constructive/compare/graphile-sql-expression-validator@3.15.13...graphile-sql-expression-validator@3.16.0) (2026-12-14)
 
 ### Features

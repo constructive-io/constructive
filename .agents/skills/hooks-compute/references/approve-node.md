@@ -7,7 +7,7 @@ React Query mutation hook for approveNode
 ## Usage
 
 ```typescript
-const { mutate } = useApproveNodeMutation(); mutate({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } });
+const { mutate } = useApproveNodeMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useApproveNodeMutation(); mutate({ input: { approved: '<Boole
 ### Use useApproveNodeMutation
 
 ```typescript
-const { mutate, isLoading } = useApproveNodeMutation();
+const { mutate, isPending } = useApproveNodeMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { approved: '<Boolean>', executionId: '<UUID>', feedback: '<JSON>', nodeName: '<String>' } });
 ```

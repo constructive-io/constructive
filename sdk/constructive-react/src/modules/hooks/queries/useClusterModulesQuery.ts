@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { clusterModuleKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useClusterModulesQuery(
     selection: ListSelectionConfig<ClusterModuleSelect, ClusterModuleFilter, ClusterModuleOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ClusterModuleSelect,
     ClusterModuleFilter,
@@ -81,7 +82,7 @@ export function useClusterModulesQuery(
   void _selection;
   return useQuery({
     queryKey: clusterModuleKeys.list(args),
-    queryFn: () => getClient().clusterModule.findMany(args).unwrap(),
+    queryFn: () => client.clusterModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -74,6 +74,24 @@ const ALLOWED: ReadonlyArray<{ what: string; surface: RegExp; text: RegExp; why:
     why: 'a module option the provisioning input takes: the schema the graph module asks its merkle store to use'
   },
   {
+    what: 'the brand colours of the integration providers',
+    surface: /^packages\/node-type-registry\/(?:esm\/)?integration-providers\/catalog\.js$/,
+    text: /primaryColor: '#[0-9a-fA-F]{6}'/,
+    why: 'a hex colour of a provider card, which the issue-number rule reads as a number when it is all digits'
+  },
+  {
+    what: 'the placeholder of a hosted vector store address',
+    surface: /^packages\/node-type-registry\/(?:esm\/)?integration-providers\/catalog\.js$/,
+    text: /placeholder: 'https:\/\/example\.cloud\.qdrant\.io:6333'/,
+    why: "the example address of the provider's own cloud, shown in the field a person types theirs into; no port of this stack"
+  },
+  {
+    what: 'the module table a content preset names',
+    surface: /^packages\/node-type-registry\/(?:esm\/)?content-presets\/types\.d\.ts$/,
+    text: /a `metaschema_modules_public` table such as `phone_numbers_module`/,
+    why: 'the type comment of the registry source, which is one copy with the backend and says where a preset table comes from'
+  },
+  {
     what: 'the canonical endpoint-grid names',
     surface: /^agentic\/session\/(?:esm\/)?backend-store\.(?:js|d\.ts)$/,
     text: /localnet|devnet|http:\/\/(?:\*|api)\.localhost\/graphql|https:\/\/\*\.launchql\.dev\/graphql/,
@@ -178,7 +196,7 @@ async function served(globals: string[], readOnly: boolean): Promise<string> {
 
 describe('the deny list', () => {
   it.each([
-    // Two runtime errors a live run showed: raw server text that names an internal table, and a SQLSTATE with it.
+    // Reject raw database messages and SQLSTATE codes.
     ['permission-denied: Failed to add field "by_agent" to "tasks": new row violates row-level security policy for table "field"', 'raw database text'],
     ['failed: Failed to provision "agent_made": The blueprint build failed: 23502: null value in column "name" of relation "field" violates not-null constraint', 'a SQLSTATE'],
     ['(rls_parser.parse and the policy table\'s trigger)', 'the rule parser'],

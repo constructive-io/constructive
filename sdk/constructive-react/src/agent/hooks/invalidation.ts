@@ -19,26 +19,49 @@ import {
   agentEventKeys,
   agentMessageKeys,
   agentPersonaKeys,
+  agentPersonaResourceKeys,
   agentPlanKeys,
   agentPromptKeys,
   agentResourceChunkKeys,
   agentResourceKeys,
+  agentResourceFileKeys,
+  agentResourceRepositoryKeys,
   agentRunKeys,
   agentRunWorkspaceKeys,
   agentTaskKeys,
   agentThreadKeys,
+  agentThreadParticipantKeys,
+  agentThreadReadKeys,
+  orgAgentKeys,
+  orgAgentEventKeys,
+  orgAgentMessageKeys,
+  orgAgentPersonaKeys,
+  orgAgentPersonaResourceKeys,
+  orgAgentPlanKeys,
+  orgAgentPromptKeys,
+  orgAgentResourceChunkKeys,
+  orgAgentResourceKeys,
+  orgAgentRunKeys,
+  orgAgentRunWorkspaceKeys,
+  orgAgentTaskKeys,
+  orgAgentThreadKeys,
+  orgAgentThreadReadKeys,
   platformAgentKeys,
   platformAgentEventKeys,
   platformAgentMessageKeys,
   platformAgentPersonaKeys,
+  platformAgentPersonaResourceKeys,
   platformAgentPlanKeys,
   platformAgentPromptKeys,
   platformAgentResourceChunkKeys,
   platformAgentResourceKeys,
+  platformAgentResourceFileKeys,
+  platformAgentResourceRepositoryKeys,
   platformAgentRunKeys,
   platformAgentRunWorkspaceKeys,
   platformAgentTaskKeys,
   platformAgentThreadKeys,
+  platformAgentThreadReadKeys,
 } from './query-keys';
 /**
 // ============================================================================
@@ -125,6 +148,23 @@ export const invalidate = {
         queryKey: agentPersonaKeys.detail(id),
       }),
   },
+  /** Invalidate agentPersonaResource queries */ agentPersonaResource: {
+    /** Invalidate all agentPersonaResource queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentPersonaResourceKeys.all,
+      }),
+    /** Invalidate agentPersonaResource list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentPersonaResourceKeys.lists(),
+      }),
+    /** Invalidate a specific agentPersonaResource */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: agentPersonaResourceKeys.detail(id),
+      }),
+  },
   /** Invalidate agentPlan queries */ agentPlan: {
     /** Invalidate all agentPlan queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -193,6 +233,40 @@ export const invalidate = {
         queryKey: agentResourceKeys.detail(id),
       }),
   },
+  /** Invalidate agentResourceFile queries */ agentResourceFile: {
+    /** Invalidate all agentResourceFile queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentResourceFileKeys.all,
+      }),
+    /** Invalidate agentResourceFile list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentResourceFileKeys.lists(),
+      }),
+    /** Invalidate a specific agentResourceFile */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: agentResourceFileKeys.detail(id),
+      }),
+  },
+  /** Invalidate agentResourceRepository queries */ agentResourceRepository: {
+    /** Invalidate all agentResourceRepository queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentResourceRepositoryKeys.all,
+      }),
+    /** Invalidate agentResourceRepository list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentResourceRepositoryKeys.lists(),
+      }),
+    /** Invalidate a specific agentResourceRepository */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: agentResourceRepositoryKeys.detail(id),
+      }),
+  },
   /** Invalidate agentRun queries */ agentRun: {
     /** Invalidate all agentRun queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -256,6 +330,275 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: agentThreadKeys.detail(id),
+      }),
+  },
+  /** Invalidate agentThreadParticipant queries */ agentThreadParticipant: {
+    /** Invalidate all agentThreadParticipant queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentThreadParticipantKeys.all,
+      }),
+    /** Invalidate agentThreadParticipant list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentThreadParticipantKeys.lists(),
+      }),
+    /** Invalidate a specific agentThreadParticipant */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: agentThreadParticipantKeys.detail(id),
+      }),
+  },
+  /** Invalidate agentThreadRead queries */ agentThreadRead: {
+    /** Invalidate all agentThreadRead queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentThreadReadKeys.all,
+      }),
+    /** Invalidate agentThreadRead list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: agentThreadReadKeys.lists(),
+      }),
+    /** Invalidate a specific agentThreadRead */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: agentThreadReadKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgent queries */ orgAgent: {
+    /** Invalidate all orgAgent queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentKeys.all,
+      }),
+    /** Invalidate orgAgent list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgent */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentEvent queries */ orgAgentEvent: {
+    /** Invalidate all orgAgentEvent queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentEventKeys.all,
+      }),
+    /** Invalidate orgAgentEvent list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentEventKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentEvent */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentEventKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentMessage queries */ orgAgentMessage: {
+    /** Invalidate all orgAgentMessage queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentMessageKeys.all,
+      }),
+    /** Invalidate orgAgentMessage list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentMessageKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentMessage */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentMessageKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentPersona queries */ orgAgentPersona: {
+    /** Invalidate all orgAgentPersona queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPersonaKeys.all,
+      }),
+    /** Invalidate orgAgentPersona list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPersonaKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentPersona */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPersonaKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentPersonaResource queries */ orgAgentPersonaResource: {
+    /** Invalidate all orgAgentPersonaResource queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPersonaResourceKeys.all,
+      }),
+    /** Invalidate orgAgentPersonaResource list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPersonaResourceKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentPersonaResource */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPersonaResourceKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentPlan queries */ orgAgentPlan: {
+    /** Invalidate all orgAgentPlan queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPlanKeys.all,
+      }),
+    /** Invalidate orgAgentPlan list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPlanKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentPlan */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPlanKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentPrompt queries */ orgAgentPrompt: {
+    /** Invalidate all orgAgentPrompt queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPromptKeys.all,
+      }),
+    /** Invalidate orgAgentPrompt list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPromptKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentPrompt */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentPromptKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentResourceChunk queries */ orgAgentResourceChunk: {
+    /** Invalidate all orgAgentResourceChunk queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentResourceChunkKeys.all,
+      }),
+    /** Invalidate orgAgentResourceChunk list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentResourceChunkKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentResourceChunk */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentResourceChunkKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentResource queries */ orgAgentResource: {
+    /** Invalidate all orgAgentResource queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentResourceKeys.all,
+      }),
+    /** Invalidate orgAgentResource list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentResourceKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentResource */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentResourceKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentRun queries */ orgAgentRun: {
+    /** Invalidate all orgAgentRun queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentRunKeys.all,
+      }),
+    /** Invalidate orgAgentRun list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentRunKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentRun */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentRunKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentRunWorkspace queries */ orgAgentRunWorkspace: {
+    /** Invalidate all orgAgentRunWorkspace queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentRunWorkspaceKeys.all,
+      }),
+    /** Invalidate orgAgentRunWorkspace list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentRunWorkspaceKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentRunWorkspace */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentRunWorkspaceKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentTask queries */ orgAgentTask: {
+    /** Invalidate all orgAgentTask queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentTaskKeys.all,
+      }),
+    /** Invalidate orgAgentTask list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentTaskKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentTask */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentTaskKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentThread queries */ orgAgentThread: {
+    /** Invalidate all orgAgentThread queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentThreadKeys.all,
+      }),
+    /** Invalidate orgAgentThread list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentThreadKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentThread */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentThreadKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgAgentThreadRead queries */ orgAgentThreadRead: {
+    /** Invalidate all orgAgentThreadRead queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentThreadReadKeys.all,
+      }),
+    /** Invalidate orgAgentThreadRead list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentThreadReadKeys.lists(),
+      }),
+    /** Invalidate a specific orgAgentThreadRead */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgAgentThreadReadKeys.detail(id),
       }),
   },
   /** Invalidate platformAgent queries */ platformAgent: {
@@ -326,6 +669,23 @@ export const invalidate = {
         queryKey: platformAgentPersonaKeys.detail(id),
       }),
   },
+  /** Invalidate platformAgentPersonaResource queries */ platformAgentPersonaResource: {
+    /** Invalidate all platformAgentPersonaResource queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentPersonaResourceKeys.all,
+      }),
+    /** Invalidate platformAgentPersonaResource list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentPersonaResourceKeys.lists(),
+      }),
+    /** Invalidate a specific platformAgentPersonaResource */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentPersonaResourceKeys.detail(id),
+      }),
+  },
   /** Invalidate platformAgentPlan queries */ platformAgentPlan: {
     /** Invalidate all platformAgentPlan queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -392,6 +752,42 @@ export const invalidate = {
     ) =>
       queryClient.invalidateQueries({
         queryKey: platformAgentResourceKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformAgentResourceFile queries */ platformAgentResourceFile: {
+    /** Invalidate all platformAgentResourceFile queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentResourceFileKeys.all,
+      }),
+    /** Invalidate platformAgentResourceFile list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentResourceFileKeys.lists(),
+      }),
+    /** Invalidate a specific platformAgentResourceFile */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentResourceFileKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformAgentResourceRepository queries */ platformAgentResourceRepository: {
+    /** Invalidate all platformAgentResourceRepository queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentResourceRepositoryKeys.all,
+      }),
+    /** Invalidate platformAgentResourceRepository list queries */ lists: (
+      queryClient: QueryClient
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentResourceRepositoryKeys.lists(),
+      }),
+    /** Invalidate a specific platformAgentResourceRepository */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentResourceRepositoryKeys.detail(id),
       }),
   },
   /** Invalidate platformAgentRun queries */ platformAgentRun: {
@@ -462,6 +858,23 @@ export const invalidate = {
         queryKey: platformAgentThreadKeys.detail(id),
       }),
   },
+  /** Invalidate platformAgentThreadRead queries */ platformAgentThreadRead: {
+    /** Invalidate all platformAgentThreadRead queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentThreadReadKeys.all,
+      }),
+    /** Invalidate platformAgentThreadRead list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentThreadReadKeys.lists(),
+      }),
+    /** Invalidate a specific platformAgentThreadRead */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformAgentThreadReadKeys.detail(id),
+      }),
+  },
 } as const;
 /**
 
@@ -504,6 +917,14 @@ export const remove = {
       queryKey: agentPersonaKeys.detail(id),
     });
   },
+  /** Remove agentPersonaResource from cache */ agentPersonaResource: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: agentPersonaResourceKeys.detail(id),
+    });
+  },
   /** Remove agentPlan from cache */ agentPlan: (queryClient: QueryClient, id: string | number) => {
     queryClient.removeQueries({
       queryKey: agentPlanKeys.detail(id),
@@ -533,6 +954,22 @@ export const remove = {
       queryKey: agentResourceKeys.detail(id),
     });
   },
+  /** Remove agentResourceFile from cache */ agentResourceFile: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: agentResourceFileKeys.detail(id),
+    });
+  },
+  /** Remove agentResourceRepository from cache */ agentResourceRepository: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: agentResourceRepositoryKeys.detail(id),
+    });
+  },
   /** Remove agentRun from cache */ agentRun: (queryClient: QueryClient, id: string | number) => {
     queryClient.removeQueries({
       queryKey: agentRunKeys.detail(id),
@@ -557,6 +994,131 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: agentThreadKeys.detail(id),
+    });
+  },
+  /** Remove agentThreadParticipant from cache */ agentThreadParticipant: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: agentThreadParticipantKeys.detail(id),
+    });
+  },
+  /** Remove agentThreadRead from cache */ agentThreadRead: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: agentThreadReadKeys.detail(id),
+    });
+  },
+  /** Remove orgAgent from cache */ orgAgent: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentEvent from cache */ orgAgentEvent: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentEventKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentMessage from cache */ orgAgentMessage: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentMessageKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentPersona from cache */ orgAgentPersona: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentPersonaKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentPersonaResource from cache */ orgAgentPersonaResource: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentPersonaResourceKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentPlan from cache */ orgAgentPlan: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentPlanKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentPrompt from cache */ orgAgentPrompt: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentPromptKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentResourceChunk from cache */ orgAgentResourceChunk: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentResourceChunkKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentResource from cache */ orgAgentResource: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentResourceKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentRun from cache */ orgAgentRun: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentRunKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentRunWorkspace from cache */ orgAgentRunWorkspace: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentRunWorkspaceKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentTask from cache */ orgAgentTask: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentTaskKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentThread from cache */ orgAgentThread: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentThreadKeys.detail(id),
+    });
+  },
+  /** Remove orgAgentThreadRead from cache */ orgAgentThreadRead: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: orgAgentThreadReadKeys.detail(id),
     });
   },
   /** Remove platformAgent from cache */ platformAgent: (
@@ -591,6 +1153,14 @@ export const remove = {
       queryKey: platformAgentPersonaKeys.detail(id),
     });
   },
+  /** Remove platformAgentPersonaResource from cache */ platformAgentPersonaResource: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformAgentPersonaResourceKeys.detail(id),
+    });
+  },
   /** Remove platformAgentPlan from cache */ platformAgentPlan: (
     queryClient: QueryClient,
     id: string | number
@@ -623,6 +1193,22 @@ export const remove = {
       queryKey: platformAgentResourceKeys.detail(id),
     });
   },
+  /** Remove platformAgentResourceFile from cache */ platformAgentResourceFile: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformAgentResourceFileKeys.detail(id),
+    });
+  },
+  /** Remove platformAgentResourceRepository from cache */ platformAgentResourceRepository: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformAgentResourceRepositoryKeys.detail(id),
+    });
+  },
   /** Remove platformAgentRun from cache */ platformAgentRun: (
     queryClient: QueryClient,
     id: string | number
@@ -653,6 +1239,14 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: platformAgentThreadKeys.detail(id),
+    });
+  },
+  /** Remove platformAgentThreadRead from cache */ platformAgentThreadRead: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformAgentThreadReadKeys.detail(id),
     });
   },
 } as const;

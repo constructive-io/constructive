@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformK8sSpecRuleKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function usePlatformK8sSpecRuleQuery(
     selection: SelectionConfig<PlatformK8sSpecRuleSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformK8sSpecRuleSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: platformK8sSpecRuleKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .platformK8sSpecRule.findOne({
+      client.platformK8sSpecRule
+        .findOne({
           id: params.id,
           select: args.select,
         })

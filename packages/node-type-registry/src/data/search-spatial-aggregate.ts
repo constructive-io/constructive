@@ -20,6 +20,14 @@ export const SearchSpatialAggregate: NodeTypeDefinition = {
         format: 'uuid',
         description: 'UUID of the source (child) table containing individual geometries'
       },
+      source_table: {
+        type: 'string',
+        description: 'Logical name of the source (child) table; use this instead of source_table_id for portable Blueprints'
+      },
+      source_schema: {
+        type: 'string',
+        description: 'Logical schema of source_table (defaults to the parent table schema)'
+      },
       source_geom_field: {
         type: 'string',
         format: 'column-ref',
@@ -88,8 +96,11 @@ export const SearchSpatialAggregate: NodeTypeDefinition = {
       }
     },
     required: [
-      'source_table_id',
       'source_fk_field'
+    ],
+    anyOf: [
+      { required: ['source_table'] },
+      { required: ['source_table_id'] }
     ]
   },
   tags: [

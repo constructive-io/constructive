@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { objectKeys } from '../query-keys';
@@ -72,12 +72,13 @@ export function useObjectsQuery(
     selection: ListSelectionConfig<ObjectSelect, ObjectFilter, ObjectOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<ObjectSelect, ObjectFilter, ObjectOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: objectKeys.list(args),
-    queryFn: () => getClient().object.findMany(args).unwrap(),
+    queryFn: () => client.object.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

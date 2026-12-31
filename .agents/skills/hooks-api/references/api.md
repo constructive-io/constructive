@@ -7,8 +7,8 @@ API surfaces exposed by this scope; publication makes a surface bindable from ot
 ## Usage
 
 ```typescript
-useApisQuery({ selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } } })
-useApiQuery({ id: '<UUID>', selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } } })
+useApisQuery({ selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } } })
+useApiQuery({ id: '<UUID>', selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } } })
 useCreateApiMutation({ selection: { fields: { id: true } } })
 useUpdateApiMutation({ selection: { fields: { id: true } } })
 useDeleteApiMutation({})
@@ -20,7 +20,7 @@ useDeleteApiMutation({})
 
 ```typescript
 const { data, isLoading } = useApisQuery({
-  selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceHostname: true, updatedAt: true } },
+  selection: { fields: { anonRole: true, config: true, createdAt: true, databaseId: true, id: true, isPublished: true, name: true, roleName: true, serviceUrl: true, updatedAt: true } },
 });
 ```
 

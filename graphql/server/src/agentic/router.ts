@@ -7,17 +7,19 @@
  *   POST /v1/threads/:thread_id/messages         → send message + stream response
  *   POST /v1/orgs/:entity_id/threads             → create thread (entity-scoped)
  *   POST /v1/orgs/:entity_id/threads/:thread_id/messages → send message (entity-scoped)
- *   POST /v1/embed                               → generate embedding
+ *   POST /v1/embed                               → generate embedding (personal billing)
+ *   POST /v1/orgs/:entity_id/embed               → generate embedding (entity-scoped billing)
  *
  * All routes require `req.constructive` (from @constructive-io/express-context).
  * Billing (check_quota + record_usage) and inference logging are automatic
  * when the billing/inference_log modules are provisioned.
  *
- * LLM provider config is resolved per-database via `ctx.useLlm()` from the
- * llm_module table, falling back to env vars (EMBEDDER_*, CHAT_*) when the
- * module is not provisioned.
+ * The model is resolved per-database via `ctx.useLlm()`, falling back to the
+ * runtime configuration (EMBEDDER_MODEL, CHAT_MODEL) when the database sets
+ * none. Provider and base URL are always the deployment's (EMBEDDER_*, CHAT_*).
  */
 
+import { buildIdentityHeaders, type MeteredIdentity, normalizeGatewayUrl } from '@agentic-kit/metering';
 import { OllamaAdapter } from '@agentic-kit/ollama';
 import type { AgentChatConfig, AgentChatScope, BillingClient, LlmConfig } from '@constructive-io/express-context';
 import { isReadOnlyCredential } from '@constructive-io/express-context';
@@ -77,23 +79,233 @@ interface UsageResult {
 
 // ─── Resolved LLM Config ────────────────────────────────────────────────────
 
+interface ChatStreamResult {
+  role?: 'assistant';
+  content: Array<{ type: string; text?: string }>;
+  usage?: Partial<UsageResult>;
+  stopReason?: string;
+  errorMessage?: string;
+}
+
+interface ChatAdapterLike {
+  createModel(modelId: string, overrides?: any): any;
+  stream(
+    model: any,
+    context: { systemPrompt?: string; messages: any[] },
+    options?: { temperature?: number }
+  ): AsyncIterable<{ type: string; delta?: string }> & { result(): Promise<ChatStreamResult> };
+}
+
+interface EmbeddingAdapterLike {
+  embed(text: string, model?: string): Promise<{ embedding: number[]; promptTokens: number }>;
+}
+
 interface ResolvedChatAdapter {
-  adapter: OllamaAdapter;
+  adapter: ChatAdapterLike;
   model: string;
   baseUrl: string;
   provider: string;
 }
 
 interface ResolvedEmbeddingAdapter {
-  adapter: OllamaAdapter;
+  adapter: EmbeddingAdapterLike;
   model: string;
   provider: string;
 }
 
-function resolveChatAdapter(llm: LlmConfig | null): ResolvedChatAdapter | null {
-  const provider = llm?.chatProvider ?? getLlmEnvOptions().chat.provider;
-  const model = llm?.chatModel ?? getLlmEnvOptions().chat.model;
-  const baseUrl = llm?.chatBaseUrl ?? getLlmEnvOptions().chat.baseUrl;
+interface GatewayChatResponse {
+  choices?: Array<{ message?: { content?: string } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+}
+
+interface GatewayEmbedResponse {
+  data?: Array<{ embedding?: number[] }>;
+  usage?: { prompt_tokens?: number; total_tokens?: number };
+}
+
+const ZERO_USAGE: UsageResult = {
+  input: 0,
+  output: 0,
+  reasoning: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0
+};
+
+function toOpenAiMessages(context: { systemPrompt?: string; messages: any[] }): Array<{ role: string; content: string }> {
+  const out: Array<{ role: string; content: string }> = [];
+  if (context.systemPrompt) {
+    out.push({ role: 'system', content: context.systemPrompt });
+  }
+  for (const m of context.messages) {
+    const text = typeof m.content === 'string'
+      ? m.content
+      : Array.isArray(m.content)
+        ? m.content.filter((b: any) => b?.type === 'text' && typeof b.text === 'string').map((b: any) => b.text).join('')
+        : '';
+    if (text) {
+      out.push({ role: m.role === 'user' ? 'user' : 'assistant', content: text });
+    }
+  }
+  return out;
+}
+
+/**
+ * Adapter that routes chat completions and embeddings through the metered
+ * Constructive agentic-server gateway (`AGENTIC_SERVER_URL`).
+ */
+class GatewayAdapter implements ChatAdapterLike, EmbeddingAdapterLike {
+  private readonly root: string;
+  private readonly provider: string;
+  private readonly identity: MeteredIdentity | null;
+  private readonly opencodeSession?: string;
+
+  constructor(
+    gatewayUrl: string,
+    provider: string,
+    identity: MeteredIdentity | null,
+    opencodeSession?: string
+  ) {
+    this.root = normalizeGatewayUrl(gatewayUrl);
+    this.provider = provider;
+    this.identity = identity;
+    this.opencodeSession = opencodeSession?.trim() || undefined;
+  }
+
+  private headers(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'X-LLM-Provider': this.provider,
+      ...(this.identity ? buildIdentityHeaders(this.identity) : {}),
+      ...(this.opencodeSession ? { 'x-opencode-session': this.opencodeSession } : {})
+    };
+  }
+
+  createModel(modelId: string, overrides?: any) {
+    return { id: modelId, provider: this.provider, baseUrl: this.root, ...overrides };
+  }
+
+  stream(
+    modelDesc: any,
+    context: { systemPrompt?: string; messages: any[] },
+    options?: { temperature?: number }
+  ) {
+    const messages = toOpenAiMessages(context);
+    const completionPromise: Promise<ChatStreamResult> = (async (): Promise<ChatStreamResult> => {
+      try {
+        const response = await fetch(`${this.root}/v1/chat/completions`, {
+          method: 'POST',
+          headers: this.headers(),
+          body: JSON.stringify({
+            model: modelDesc.id,
+            messages,
+            stream: false,
+            ...(options?.temperature !== undefined && { temperature: options.temperature })
+          })
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          return {
+            role: 'assistant' as const,
+            content: [],
+            usage: ZERO_USAGE,
+            stopReason: 'error',
+            errorMessage: `gateway chat failed: ${response.status}${detail ? ` ${detail}` : ''}`
+          };
+        }
+        const payload = (await response.json()) as GatewayChatResponse;
+        const text = payload.choices?.[0]?.message?.content ?? '';
+        const input = payload.usage?.prompt_tokens ?? 0;
+        const output = payload.usage?.completion_tokens ?? 0;
+        return {
+          role: 'assistant' as const,
+          content: text ? [{ type: 'text', text }] : [],
+          usage: {
+            input,
+            output,
+            reasoning: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: payload.usage?.total_tokens ?? input + output
+          },
+          stopReason: 'stop'
+        };
+      } catch (err: any) {
+        return {
+          role: 'assistant' as const,
+          content: [],
+          usage: ZERO_USAGE,
+          stopReason: 'error',
+          errorMessage: err?.message ?? 'gateway chat failed'
+        };
+      }
+    })();
+
+    return {
+      async *[Symbol.asyncIterator]() {
+        const res = await completionPromise;
+        if (res.stopReason === 'error') return;
+        const text = res.content.map((b) => b.text ?? '').join('');
+        if (text) {
+          yield { type: 'text_delta', delta: text };
+        }
+      },
+      result: () => completionPromise
+    };
+  }
+
+  async embed(text: string, model?: string): Promise<{ embedding: number[]; promptTokens: number }> {
+    const response = await fetch(`${this.root}/v1/embeddings`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({ model, input: text })
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(`gateway embed failed: ${response.status}${detail ? ` ${detail}` : ''}`);
+    }
+    const payload = (await response.json()) as GatewayEmbedResponse;
+    const embedding = payload.data?.[0]?.embedding;
+    if (!Array.isArray(embedding) || embedding.length === 0) {
+      throw new Error('gateway embed returned no embedding');
+    }
+    return {
+      embedding,
+      promptTokens: payload.usage?.prompt_tokens ?? payload.usage?.total_tokens ?? 0
+    };
+  }
+}
+
+function resolveMeteredIdentity(
+  ctx: NonNullable<Request['constructive']>,
+  entityId: string
+): MeteredIdentity | null {
+  if (!ctx.databaseId) return null;
+  return {
+    databaseId: ctx.databaseId,
+    entityId,
+    actorId: ctx.userId ?? undefined
+  };
+}
+
+function resolveChatAdapter(
+  llm: LlmConfig | null,
+  identity: MeteredIdentity | null,
+  opencodeSession?: string
+): ResolvedChatAdapter | null {
+  const env = getLlmEnvOptions();
+  const provider = env.chat.provider;
+  const model = llm?.chatModel ?? env.chat.model;
+  const baseUrl = env.chat.baseUrl;
+
+  if (env.gateway.url) {
+    return {
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity, opencodeSession),
+      model,
+      baseUrl: env.gateway.url,
+      provider
+    };
+  }
 
   if (provider === 'ollama') {
     return { adapter: new OllamaAdapter(baseUrl), model, baseUrl, provider };
@@ -101,10 +313,23 @@ function resolveChatAdapter(llm: LlmConfig | null): ResolvedChatAdapter | null {
   return null;
 }
 
-function resolveEmbeddingAdapter(llm: LlmConfig | null): ResolvedEmbeddingAdapter | null {
-  const provider = llm?.embeddingProvider ?? getLlmEnvOptions().embedding.provider;
-  const model = llm?.embeddingModel ?? getLlmEnvOptions().embedding.model;
-  const baseUrl = llm?.embeddingBaseUrl ?? getLlmEnvOptions().embedding.baseUrl;
+function resolveEmbeddingAdapter(
+  llm: LlmConfig | null,
+  identity: MeteredIdentity | null,
+  opencodeSession?: string
+): ResolvedEmbeddingAdapter | null {
+  const env = getLlmEnvOptions();
+  const provider = env.embedding.provider;
+  const model = llm?.embeddingModel ?? env.embedding.model;
+  const baseUrl = env.embedding.baseUrl;
+
+  if (env.gateway.url) {
+    return {
+      adapter: new GatewayAdapter(env.gateway.url, provider, identity, opencodeSession),
+      model,
+      provider
+    };
+  }
 
   if (provider === 'ollama') {
     return { adapter: new OllamaAdapter(baseUrl), model, provider };
@@ -144,6 +369,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** The tables an entity's conversations live in, quoted for interpolation. */
 interface ChatTables {
   thread: string;
+  hasThreadStatus?: boolean;
   message: string | null;
   entityColumn: string;
 }
@@ -186,6 +412,7 @@ async function resolveChatTables(
   const scope: AgentChatScope = candidates[matches[0].idx];
   return {
     thread: tableRef(scope.schemaName, scope.threadTableName),
+    hasThreadStatus: scope.hasThreadStatus,
     message: scope.messageTableName ? tableRef(scope.schemaName, scope.messageTableName) : null,
     entityColumn: escapeIdentifier(scope.entityField)
   };
@@ -300,10 +527,11 @@ async function handleSendMessage(
     return;
   }
 
-  // Resolve shared billing client and LLM config (lazy, cached per request)
-  const [billing, llm] = await Promise.all([ctx.useBilling(), ctx.useLlm()]);
+  // Resolve shared billing client bound to the RLS-verified route entity and LLM config
+  const [billing, llm] = await Promise.all([ctx.useBilling(entityId), ctx.useLlm()]);
 
-  const chatAdapter = resolveChatAdapter(llm);
+  const opencodeSession = req.get('x-opencode-session')?.trim() || threadId;
+  const chatAdapter = resolveChatAdapter(llm, resolveMeteredIdentity(ctx, entityId), opencodeSession);
   if (!chatAdapter) {
     res.status(503).json({ error: 'No LLM provider configured' });
     return;
@@ -324,6 +552,35 @@ async function handleSendMessage(
       return;
     }
   }
+
+  const setTurnStatus = async (status: 'working' | 'idle' | 'failed'): Promise<void> => {
+    if (!tables.hasThreadStatus) return;
+    const reason = status === 'idle' ? 'finished' : status === 'failed' ? 'error' : null;
+    await ctx.withPgClient(async (client) => {
+      await client.query(
+        `UPDATE ${tables.thread} SET status = $1, status_reason = $2, status_note = NULL
+         WHERE id = $3 AND ${tables.entityColumn} = $4`,
+        [status, reason, threadId, entityId]
+      );
+    });
+  };
+
+  await setTurnStatus('working');
+  try {
+    await runTurn(req, res, {
+      ctx, chatAdapter, model, body, entityId, userId, threadId, tables, billing,
+      meterSlug, hasThreadStatus: tables.hasThreadStatus === true, setTurnStatus
+    }, threadRow);
+  } catch (err) {
+    await setTurnStatus('failed').catch(statusErr => log.error('Failed to update thread status:', statusErr));
+    throw err;
+  }
+}
+
+async function runTurn(
+  req: Request, res: Response, turn: Omit<MessageContext, 'llmMessages' | 'startTime'>, threadRow: ThreadRow
+): Promise<void> {
+  const { ctx, body, tables, threadId, userId } = turn;
 
   // Persist user messages
   await ctx.withPgClient(async (client) => {
@@ -369,27 +626,17 @@ async function handleSendMessage(
     }
   }
 
-  const startTime = Date.now();
-  const shouldStream = body.stream !== false;
-
-  if (shouldStream) {
-    await handleStreamingResponse(req, res, {
-      ctx, chatAdapter, model, llmMessages, body,
-      entityId, userId, threadId,
-      tables,
-      billing, startTime, meterSlug
-    });
+  const message = { ...turn, llmMessages, startTime: Date.now() };
+  if (body.stream !== false) {
+    await handleStreamingResponse(req, res, message);
   } else {
-    await handleBatchResponse(req, res, {
-      ctx, chatAdapter, model, llmMessages, body,
-      entityId, userId, threadId,
-      tables,
-      billing, startTime, meterSlug
-    });
+    await handleBatchResponse(req, res, message);
   }
 }
 
 interface MessageContext {
+  hasThreadStatus: boolean;
+  setTurnStatus: (status: 'working' | 'idle' | 'failed') => Promise<void>;
   ctx: NonNullable<Request['constructive']>;
   chatAdapter: ResolvedChatAdapter;
   model: string;
@@ -454,6 +701,7 @@ async function handleStreamingResponse(
     if (failure) {
       // Headers are sent: the failure travels as an event, and no reply is stored.
       log.error('Model provider failed:', failure);
+      await mc.setTurnStatus('failed');
       res.write(`data: ${JSON.stringify({ id: messageId, error: { message: 'Model provider failed' } })}\n\n`);
       res.write('data: [DONE]\n\n');
       res.end();
@@ -470,22 +718,7 @@ async function handleStreamingResponse(
       totalTokens: result.usage.totalTokens
     };
 
-    res.write('data: [DONE]\n\n');
-    res.end();
-
-    // Persist assistant message (fire-and-forget)
-    if (content) {
-      ctx.withPgClient(async (client) => {
-        await client.query(
-          `INSERT INTO ${tables.message}
-           (thread_id, actor_id, ${tables.entityColumn}, author_role, parts, model)
-           VALUES ($1, $2, (SELECT ${tables.entityColumn} FROM ${tables.thread} WHERE id = $1), $3, $4, $5)`,
-          [threadId, userId, 'assistant', JSON.stringify([{ type: 'text', text: content }]), model]
-        );
-      }).catch((err) => log.error('Failed to persist assistant message:', err));
-    }
-
-    // Record billing usage + inference log (fire-and-forget)
+    // Record billing usage + inference log before persistence/status updates so storage errors never skip metering
     if (billing && usage.totalTokens > 0) {
       billing.recordUsage(meterSlug, usage.totalTokens, {
         input_tokens: usage.input,
@@ -504,8 +737,27 @@ async function handleStreamingResponse(
         totalTokens: usage.totalTokens, latencyMs, status: 'ok'
       }).catch(() => {});
     }
+
+    const persistAssistant = () => ctx.withPgClient(async (client) => {
+      await client.query(
+        `INSERT INTO ${tables.message}
+           (thread_id, actor_id, ${tables.entityColumn}, author_role, parts, model)
+           VALUES ($1, $2, (SELECT ${tables.entityColumn} FROM ${tables.thread} WHERE id = $1), $3, $4, $5)`,
+        [threadId, userId, 'assistant', JSON.stringify([{ type: 'text', text: content }]), model]
+      );
+    });
+    if (mc.hasThreadStatus) {
+      if (content) await persistAssistant();
+      await mc.setTurnStatus('idle');
+    }
+    res.write('data: [DONE]\n\n');
+    res.end();
+    if (content && !mc.hasThreadStatus) {
+      void persistAssistant().catch(err => log.error('Failed to persist assistant message:', err));
+    }
   } catch (streamErr: any) {
     log.error('Streaming error:', streamErr);
+    await mc.setTurnStatus('failed').catch(err => log.error('Failed to update thread status:', err));
     const errorEvent = { error: { message: streamErr.message, type: 'stream_error' } };
     res.write(`data: ${JSON.stringify(errorEvent)}\n\n`);
     res.write('data: [DONE]\n\n');
@@ -535,6 +787,7 @@ async function handleBatchResponse(
   const failure = providerFailure(result);
   if (failure) {
     log.error('Model provider failed:', failure);
+    await mc.setTurnStatus('failed');
     res.status(502).json({ error: 'Model provider failed' });
     return;
   }
@@ -582,6 +835,7 @@ async function handleBatchResponse(
     }).catch(() => {});
   }
 
+  await mc.setTurnStatus('idle');
   res.json({
     id: `msg_${Date.now()}`,
     choices: [{
@@ -600,11 +854,34 @@ async function handleBatchResponse(
 
 // ─── Embedding Handler ──────────────────────────────────────────────────────
 
-async function handleEmbed(req: Request, res: Response): Promise<void> {
+async function handleEmbed(
+  req: Request,
+  res: Response,
+  entityId: string,
+  verifyOrgMembership = false
+): Promise<void> {
   const ctx = req.constructive;
   if (!ctx?.userId) {
     res.status(401).json({ error: 'Authentication required' });
     return;
+  }
+
+  if (verifyOrgMembership) {
+    if (!UUID_RE.test(entityId)) {
+      res.status(404).json({ error: 'Entity not found' });
+      return;
+    }
+    const agentChat = await ctx.useModule('agentChat');
+    if (agentChat) {
+      const tables = await resolveChatTables(ctx, agentChat, entityId);
+      if (!tables) {
+        res.status(404).json({ error: 'Entity not found' });
+        return;
+      }
+    } else if (ctx.token?.entity_id !== entityId) {
+      res.status(404).json({ error: 'Entity not found' });
+      return;
+    }
   }
 
   const body: EmbedBody = req.body || {};
@@ -614,7 +891,8 @@ async function handleEmbed(req: Request, res: Response): Promise<void> {
   }
 
   const llm = await ctx.useLlm();
-  const embedAdapter = resolveEmbeddingAdapter(llm);
+  const opencodeSession = req.get('x-opencode-session')?.trim() || undefined;
+  const embedAdapter = resolveEmbeddingAdapter(llm, resolveMeteredIdentity(ctx, entityId), opencodeSession);
   if (!embedAdapter) {
     res.status(503).json({ error: 'No embedding provider configured' });
     return;
@@ -623,14 +901,18 @@ async function handleEmbed(req: Request, res: Response): Promise<void> {
   const model = body.model ?? embedAdapter.model;
   const inputs = Array.isArray(body.input) ? body.input : [body.input];
 
-  // Resolve shared billing client
-  const billing = await ctx.useBilling();
+  // Resolve shared billing client bound to the verified entity
+  const billing = await ctx.useBilling(entityId);
 
   // Quota check
   if (billing) {
     const allowed = await billing.checkQuota(model);
     if (!allowed) {
-      res.status(429).json({ error: 'Embedding quota exceeded', meter: model });
+      res.status(429).json({
+        error: 'Embedding quota exceeded',
+        meter: model,
+        entity_id: entityId
+      });
       return;
     }
   }
@@ -655,7 +937,7 @@ async function handleEmbed(req: Request, res: Response): Promise<void> {
       }).catch(() => {});
 
       billing.logInference({
-        entityId: ctx.userId!,
+        entityId,
         actorId: ctx.userId!,
         model,
         provider: embedAdapter.provider,
@@ -743,10 +1025,24 @@ export function createAgenticRouter(): Router {
     }
   });
 
-  // Embedding endpoint
+  // Embedding endpoints (entity-scoped and personal)
+  router.post('/v1/orgs/:entity_id/embed', async (req: Request, res: Response) => {
+    try {
+      await handleEmbed(req, res, req.params.entity_id, true);
+    } catch (err: any) {
+      log.error('Error in org embed endpoint:', err);
+      if (!res.headersSent) sendRouteError(res, err);
+    }
+  });
+
   router.post('/v1/embed', async (req: Request, res: Response) => {
     try {
-      await handleEmbed(req, res);
+      const userId = req.constructive?.userId;
+      if (!userId) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+      await handleEmbed(req, res, userId, false);
     } catch (err: any) {
       log.error('Error in embed endpoint:', err);
       if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });

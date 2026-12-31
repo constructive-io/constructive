@@ -3,18 +3,12 @@ import type { AnyHarnessTool, ConstructiveGateDeps } from '@agentic-kit/harness'
 import { prewarmAppWorkspaceForHost, type RunCommand } from './app-workspace';
 import { resolveDataToken, resolveProjectContext } from './context';
 import { constructiveGateDeps } from './gate';
-import { configureHost, type ToolsHost, withToolsHost } from './host';
+import { type ToolsHost, withToolsHost } from './host';
 import { constructiveDbTools, servedTools } from './tools';
 
 export { constructiveDbTools };
 
-/** Configure the host and get the tools in one call. */
-export function createConstructiveDbTools(host: ToolsHost): readonly AnyHarnessTool[] {
-  configureHost(host);
-  return constructiveDbTools;
-}
-
-/** Bind a host for this set of tools and its context, without changing the legacy host. */
+/** Bind a host for this set of tools and its context, leaving the process host unchanged. */
 export function createDbTools({ host }: { host: ToolsHost }): DbToolsInstance {
   const bind = <Args extends unknown[], Result>(work: (...args: Args) => Result) =>
     (...args: Args): Result => withToolsHost(host, () => work(...args));
@@ -116,7 +110,6 @@ export {
   CONTEXT_ENV_PREFIX,
   type ContextEnvKey,
   type ContextSource,
-  deriveSubdomainEndpoint,
   fromEnvironment,
   type ModulesClient,
   type ProjectContext,
@@ -126,8 +119,13 @@ export {
   type ResolveResult,
 } from './context';
 export {
+  awaitDataPlane,
+  type AwaitDataPlaneOptions,
+  DATA_PLANE_GRACE_MS,
+  DATA_PLANE_PROVISION_DEADLINE_MS,
   type DatabaseProbe,
   type DatabaseSchemaProbe,
+  type DataPlaneWait,
   probeBoundDatabase,
   probeDatabase,
   probeDatabaseDataPlane,
@@ -167,6 +165,7 @@ export {
   type SecretDelivery,
   type StepUpRequest,
   type ToolsHost,
+  withToolsHost,
 } from './host';
 export {
   projectBindingFromFile,
@@ -221,17 +220,19 @@ export { checkSelector, ONE_SELECTOR } from './records/delete-selection';
 export { type RecordsDetails } from './records/rows';
 export {
   contextNameError,
-  derivePlaneEndpoints,
   type EndpointContext,
   endpointContextFromApi,
   endpointMissingHint,
   type EndpointsCache,
   endpointsCacheFromApi,
+  endpointsFromApiRows,
   type EndpointTarget,
   type EndpointTargetName,
   type EndpointTargets,
+  fetchDatabaseEndpoints,
   projectApiEndpoints,
   projectApiEntry,
+  refreshBoundProjectEndpoints,
 } from './run-codegen/endpoints';
 export {
   accessOf,
@@ -257,9 +258,9 @@ export { type AddRelationDetails } from './tools/add-relation';
 export { type CreateApiKeyDetails } from './tools/create-api-key';
 export { type DescribeSchemaDetails } from './tools/describe-schema';
 export { type EntityTypesDetails, type EntityTypeSummary } from './tools/entity-types';
-export { TABLE_NODE_TYPES } from './tools/node-types';
 export { checkRowsOrWhere, type ListRecordsDetails, ROWS_OR_WHERE } from './tools/list-records';
 export { type MutationDetails } from './tools/mutations';
+export { TABLE_NODE_TYPES } from './tools/node-types';
 export { type ProvisionBlueprintDetails } from './tools/provision-blueprint';
 export { type RunCodegenDetails, type RunCodegenTimings } from './tools/run-codegen';
 export { type CreateTemplateDetails, createTemplatePreviewTables, type ListTemplatesDetails, type TemplateDetails } from './tools/templates';
@@ -291,6 +292,7 @@ export const {
   retypeFieldTool,
   runCodegenTool,
   setAccessTool,
+  setColumnGuardTool,
   updateFieldTool,
   updateRecordsTool,
   updateTemplateTool

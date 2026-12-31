@@ -45,6 +45,7 @@ export type ProjectEntryInput = Partial<StoredProject>;
 export type HostProjectStore = {
   listProjects(): StoredProject[];
   getProject(id: string): StoredProject | null;
+  /** Read patch properties while holding the project store's write lock. */
   upsertProject(id: string, entry: ProjectEntryInput): StoredProject;
   removeProject(id: string): boolean;
 };
@@ -74,6 +75,33 @@ export function upsertProjectApi(
     // The folder is core: the CLI binds from inside the project, and the desktop reads this to show the entry.
     ...((fallback.cwd ?? existing?.cwd) ? { cwd: fallback.cwd ?? existing?.cwd } : {}),
   });
+}
+
+/** Update endpoints only if the network still has the binding that was checked. */
+export function refreshProjectApi(
+  store: HostProjectStore,
+  projectId: string,
+  checked: ProjectApi,
+  refreshed: ProjectApi,
+): void {
+  const changed = Symbol('binding changed');
+  try {
+    store.upsertProject(projectId, {
+      // appstash evaluates the patch's properties inside its projects.json lock.
+      get apis() {
+        const apis = store.getProject(projectId)?.apis;
+        const current = apis?.find((entry) => entry.network === checked.network);
+        if (!current || current.app !== checked.app || current.endpoints.length !== checked.endpoints.length ||
+          current.endpoints.some(({ name, url }, index) => name !== checked.endpoints[index].name || url !== checked.endpoints[index].url)) {
+          throw changed;
+        }
+        const endpoints = current.endpoints.map((endpoint, index) => ({ ...endpoint, url: refreshed.endpoints[index].url }));
+        return apis.map((entry) => entry === current ? { ...current, endpoints } : entry);
+      },
+    });
+  } catch (err) {
+    if (err !== changed) throw err;
+  }
 }
 
 /**

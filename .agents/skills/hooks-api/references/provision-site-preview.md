@@ -7,7 +7,7 @@ React Query mutation hook for provisionSitePreview
 ## Usage
 
 ```typescript
-const { mutate } = useProvisionSitePreviewMutation(); mutate({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } });
+const { mutate } = useProvisionSitePreviewMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useProvisionSitePreviewMutation(); mutate({ input: { apex: '<
 ### Use useProvisionSitePreviewMutation
 
 ```typescript
-const { mutate, isLoading } = useProvisionSitePreviewMutation();
+const { mutate, isPending } = useProvisionSitePreviewMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { apex: '<String>', commitId: '<UUID>', name: '<String>', siteId: '<UUID>' } });
 ```

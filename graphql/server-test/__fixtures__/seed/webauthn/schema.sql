@@ -5,7 +5,7 @@
 -- exercised by constructive-db's suites.
 --
 -- Compose after auth-cookie/schema.sql (its `authenticate` accepts the
--- `session-token` that `webauthn_finish_sign_in` hands out).
+-- session tokens that `webauthn_finish_sign_in` hands out).
 
 CREATE TABLE "simple-pets-auth-private".webauthn_challenges (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -16,13 +16,15 @@ CREATE TABLE "simple-pets-auth-private".webauthn_challenges (
 );
 
 CREATE TABLE "simple-pets-auth-private".webauthn_credentials (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
   credential_id text PRIMARY KEY,
   user_id uuid NOT NULL,
   public_key bytea NOT NULL,
   sign_count bigint NOT NULL,
   transports text[] NOT NULL,
   webauthn_user_id text NOT NULL,
-  name text
+  name text,
+  user_verified boolean NOT NULL DEFAULT false
 );
 
 CREATE FUNCTION "simple-pets-auth-private".webauthn_begin_registration(user_id uuid)
@@ -59,10 +61,11 @@ $$ LANGUAGE sql STABLE SECURITY DEFINER;
 CREATE FUNCTION "simple-pets-auth-private".webauthn_finish_registration(
   credential_id text, public_key bytea, sign_count bigint, transports text[],
   credential_device_type text, backup_eligible boolean, backup_state boolean,
-  webauthn_user_id text, user_id uuid, challenge text, name text DEFAULT NULL
-) RETURNS text AS $$
+  webauthn_user_id text, user_id uuid, challenge text, name text DEFAULT NULL,
+  user_verified boolean DEFAULT false
+) RETURNS uuid AS $$
 DECLARE
-  v_credential_id text;
+  v_id uuid;
 BEGIN
   UPDATE "simple-pets-auth-private".webauthn_challenges c SET consumed = true
   WHERE c.name = 'webauthn_register_challenge'
@@ -73,10 +76,10 @@ BEGIN
     RAISE EXCEPTION 'WEBAUTHN_REGISTER_CHALLENGE_NOT_FOUND_OR_EXPIRED' USING ERRCODE = 'P0001';
   END IF;
   INSERT INTO "simple-pets-auth-private".webauthn_credentials
-    (credential_id, user_id, public_key, sign_count, transports, webauthn_user_id, name)
-  VALUES (credential_id, user_id, public_key, sign_count, transports, webauthn_user_id, name)
-  RETURNING webauthn_credentials.credential_id INTO v_credential_id;
-  RETURN v_credential_id;
+    (credential_id, user_id, public_key, sign_count, transports, webauthn_user_id, name, user_verified)
+  VALUES (credential_id, user_id, public_key, sign_count, transports, webauthn_user_id, name, user_verified)
+  RETURNING id INTO v_id;
+  RETURN v_id;
 END;
 $$ LANGUAGE plpgsql VOLATILE SECURITY DEFINER;
 
@@ -114,7 +117,9 @@ $$ LANGUAGE plpgsql STABLE SECURITY DEFINER;
 CREATE FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(
   credential_id text, new_sign_count bigint, new_backup_state boolean,
   credential_kind text DEFAULT 'access_token', challenge_id uuid DEFAULT NULL,
-  OUT user_id uuid, OUT access_token text, OUT access_token_expires_at timestamptz
+  user_verified boolean DEFAULT false,
+  OUT user_id uuid, OUT access_token text, OUT access_token_expires_at timestamptz,
+  OUT mfa_required boolean, OUT mfa_challenge_token text
 ) AS $$
 BEGIN
   UPDATE "simple-pets-auth-private".webauthn_challenges c SET consumed = true
@@ -125,7 +130,16 @@ BEGIN
   UPDATE "simple-pets-auth-private".webauthn_credentials w SET sign_count = new_sign_count
   WHERE w.credential_id = webauthn_finish_sign_in.credential_id
   RETURNING w.user_id INTO user_id;
-  access_token := 'session-token';
+  -- The fixture's second account has MFA enrolled.
+  mfa_required := user_id = 'bbbbbbbb-0000-4000-8000-000000000003'::uuid AND user_verified IS NOT TRUE;
+  IF mfa_required THEN
+    mfa_challenge_token := 'passkey-mfa-challenge';
+    RETURN;
+  END IF;
+  access_token := CASE user_id
+    WHEN 'bbbbbbbb-0000-4000-8000-000000000003'::uuid THEN 'mfa-user-session-token'
+    ELSE 'session-token'
+  END;
   access_token_expires_at := now() + interval '1 hour';
 END;
 $$ LANGUAGE plpgsql VOLATILE SECURITY DEFINER;
@@ -175,11 +189,11 @@ $$ LANGUAGE plpgsql VOLATILE SECURITY DEFINER;
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA "simple-pets-auth-private" FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".authenticate(text) TO administrator, authenticated, anonymous;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_begin_registration(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_registration(text, bytea, bigint, text[], text, boolean, boolean, text, uuid, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_registration(text, bytea, bigint, text[], text, boolean, boolean, text, uuid, text, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_begin_sign_in(uuid) TO anonymous, authenticated;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_challenge_matches(text, text, uuid) TO administrator;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_credential_for_assertion(text, uuid) TO administrator;
-GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(text, bigint, boolean, text, uuid) TO administrator;
+GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_sign_in(text, bigint, boolean, text, uuid, boolean) TO administrator;
 GRANT EXECUTE ON FUNCTION "simple-pets-auth-private".webauthn_finish_step_up(text, bigint, boolean, boolean, uuid) TO administrator;
 
 -- ─── Routing-plane policy ────────────────────────────────────────────────────

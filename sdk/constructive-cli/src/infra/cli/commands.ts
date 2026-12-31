@@ -17,6 +17,8 @@ import platformInfraRefCmd from './commands/platform-infra-ref';
 import platformInfraStoreCmd from './commands/platform-infra-store';
 import platformNamespaceCmd from './commands/platform-namespace';
 import platformNamespaceEventCmd from './commands/platform-namespace-event';
+import embedTextCmd from './commands/embed-text';
+import ragQueryCmd from './commands/rag-query';
 import platformInfraInitEmptyRepoCmd from './commands/platform-infra-init-empty-repo';
 import platformInfraInsertNodeAtPathCmd from './commands/platform-infra-insert-node-at-path';
 import platformInfraInsertNodesAtPathsCmd from './commands/platform-infra-insert-nodes-at-paths';
@@ -45,6 +47,8 @@ const createCommandMap: () => Record<
   'platform-infra-store': platformInfraStoreCmd,
   'platform-namespace': platformNamespaceCmd,
   'platform-namespace-event': platformNamespaceEventCmd,
+  'embed-text': embedTextCmd,
+  'rag-query': ragQueryCmd,
   'platform-infra-init-empty-repo': platformInfraInitEmptyRepoCmd,
   'platform-infra-insert-node-at-path': platformInfraInsertNodeAtPathCmd,
   'platform-infra-insert-nodes-at-paths': platformInfraInsertNodesAtPathsCmd,
@@ -54,7 +58,7 @@ const createCommandMap: () => Record<
   'provision-bucket': provisionBucketCmd,
 });
 const usage =
-  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  content-preset       contentPreset CRUD operations\n  db-preset            dbPreset CRUD operations\n  namespace            namespace CRUD operations\n  namespace-event      namespaceEvent CRUD operations\n  platform-infra-commit platformInfraCommit CRUD operations\n  platform-infra-get-all-tree-nodes-record platformInfraGetAllTreeNodesRecord CRUD operations\n  platform-infra-object platformInfraObject CRUD operations\n  platform-infra-ref   platformInfraRef CRUD operations\n  platform-infra-store platformInfraStore CRUD operations\n  platform-namespace   platformNamespace CRUD operations\n  platform-namespace-event platformNamespaceEvent CRUD operations\n  platform-infra-init-empty-repo platformInfraInitEmptyRepo\n  platform-infra-insert-node-at-path platformInfraInsertNodeAtPath\n  platform-infra-insert-nodes-at-paths platformInfraInsertNodesAtPaths\n  platform-infra-set-and-commit platformInfraSetAndCommit\n  platform-infra-set-data-at-path platformInfraSetDataAtPath\n  platform-infra-set-many-and-commit platformInfraSetManyAndCommit\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
+  "\ncsdk <command>\n\nCommands:\n  context               Manage API contexts\n  auth                  Manage authentication\n  content-preset       contentPreset CRUD operations\n  db-preset            dbPreset CRUD operations\n  namespace            namespace CRUD operations\n  namespace-event      namespaceEvent CRUD operations\n  platform-infra-commit platformInfraCommit CRUD operations\n  platform-infra-get-all-tree-nodes-record platformInfraGetAllTreeNodesRecord CRUD operations\n  platform-infra-object platformInfraObject CRUD operations\n  platform-infra-ref   platformInfraRef CRUD operations\n  platform-infra-store platformInfraStore CRUD operations\n  platform-namespace   platformNamespace CRUD operations\n  platform-namespace-event platformNamespaceEvent CRUD operations\n  embed-text           Convert text to a vector embedding using the configured embedding provider.\nUseful for client-side vector operations when you need the raw vector.\n  rag-query            RAG (Retrieval-Augmented Generation) query.\nEmbeds the prompt, searches chunk-aware tables for similar content,\nassembles context, and calls the chat LLM to generate an answer.\nRequires both an embedding provider and a chat provider to be configured.\n  platform-infra-init-empty-repo platformInfraInitEmptyRepo\n  platform-infra-insert-node-at-path platformInfraInsertNodeAtPath\n  platform-infra-insert-nodes-at-paths platformInfraInsertNodesAtPaths\n  platform-infra-set-and-commit platformInfraSetAndCommit\n  platform-infra-set-data-at-path platformInfraSetDataAtPath\n  platform-infra-set-many-and-commit platformInfraSetManyAndCommit\n  provision-bucket     Reconcile an S3 bucket for a logical bucket in the database.\nRecords the request on the bucket row via RLS; the bucket's job\ntrigger then enqueues the same storage:provision_bucket job used on\nINSERT, and repeated requests collapse into one pending job. This is\nidempotent for an already-reconciled bucket; failures become GraphQL\nerrors.\n\n  --help, -h            Show this help message\n  --version, -v         Show version\n";
 export const commands = async (
   argv: Partial<Record<string, unknown>>,
   prompter: Inquirerer,

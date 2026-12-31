@@ -9,29 +9,35 @@ import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
   AcceptAppInviteInput,
   AcceptOrgInviteInput,
+  AddEntityMemberInput,
   ProvisionAppUserInput,
   ProvisionAppUsersBulkInput,
   ProvisionBucketInput,
   ProvisionOrgUserInput,
   ProvisionOrgUsersBulkInput,
+  RemoveEntityMemberInput,
   SubmitAppInviteCodeInput,
   SubmitOrgInviteCodeInput,
   AcceptAppInvitePayload,
   AcceptOrgInvitePayload,
+  AddEntityMemberPayload,
   ProvisionAppUserPayload,
   ProvisionAppUsersBulkPayload,
   ProvisionBucketPayload,
   ProvisionOrgUserPayload,
   ProvisionOrgUsersBulkPayload,
+  RemoveEntityMemberPayload,
   SubmitAppInviteCodePayload,
   SubmitOrgInviteCodePayload,
   AcceptAppInvitePayloadSelect,
   AcceptOrgInvitePayloadSelect,
+  AddEntityMemberPayloadSelect,
   ProvisionAppUserPayloadSelect,
   ProvisionAppUsersBulkPayloadSelect,
   ProvisionBucketPayloadSelect,
   ProvisionOrgUserPayloadSelect,
   ProvisionOrgUsersBulkPayloadSelect,
+  RemoveEntityMemberPayloadSelect,
   SubmitAppInviteCodePayloadSelect,
   SubmitOrgInviteCodePayloadSelect,
 } from '../input-types';
@@ -41,6 +47,9 @@ export interface AcceptAppInviteVariables {
 }
 export interface AcceptOrgInviteVariables {
   input: AcceptOrgInviteInput;
+}
+export interface AddEntityMemberVariables {
+  input: AddEntityMemberInput;
 }
 export interface ProvisionAppUserVariables {
   input: ProvisionAppUserInput;
@@ -65,6 +74,9 @@ export interface ProvisionOrgUserVariables {
 }
 export interface ProvisionOrgUsersBulkVariables {
   input: ProvisionOrgUsersBulkInput;
+}
+export interface RemoveEntityMemberVariables {
+  input: RemoveEntityMemberInput;
 }
 export interface SubmitAppInviteCodeVariables {
   input: SubmitAppInviteCodeInput;
@@ -130,6 +142,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'AcceptOrgInvitePayload'
+        ),
+      }),
+    addEntityMember: <S extends AddEntityMemberPayloadSelect>(
+      args: AddEntityMemberVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, AddEntityMemberPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        addEntityMember: InferSelectResult<AddEntityMemberPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'AddEntityMember',
+        fieldName: 'addEntityMember',
+        ...buildCustomDocument(
+          'mutation',
+          'AddEntityMember',
+          'addEntityMember',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'AddEntityMemberInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'AddEntityMemberPayload'
         ),
       }),
     provisionAppUser: <S extends ProvisionAppUserPayloadSelect>(
@@ -275,6 +316,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'ProvisionOrgUsersBulkPayload'
+        ),
+      }),
+    removeEntityMember: <S extends RemoveEntityMemberPayloadSelect>(
+      args: RemoveEntityMemberVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, RemoveEntityMemberPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        removeEntityMember: InferSelectResult<RemoveEntityMemberPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'RemoveEntityMember',
+        fieldName: 'removeEntityMember',
+        ...buildCustomDocument(
+          'mutation',
+          'RemoveEntityMember',
+          'removeEntityMember',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'RemoveEntityMemberInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'RemoveEntityMemberPayload'
         ),
       }),
     submitAppInviteCode: <S extends SubmitAppInviteCodePayloadSelect>(

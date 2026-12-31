@@ -7,7 +7,7 @@ React Query mutation hook for platformSecretsDel
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformSecretsDelMutation(); mutate({ input: { namespaceId: '<UUID>', realm: '<String>', secretName: '<String>' } });
+const { mutate } = usePlatformSecretsDelMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { namespaceId: '<UUID>', realm: '<String>', secretName: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformSecretsDelMutation(); mutate({ input: { namespaceI
 ### Use usePlatformSecretsDelMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformSecretsDelMutation();
+const { mutate, isPending } = usePlatformSecretsDelMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { namespaceId: '<UUID>', realm: '<String>', secretName: '<String>' } });
 ```

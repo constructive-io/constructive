@@ -7,7 +7,7 @@ React Query mutation hook for startExecution
 ## Usage
 
 ```typescript
-const { mutate } = useStartExecutionMutation(); mutate({ input: '<StartExecutionInput>' });
+const { mutate } = useStartExecutionMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<StartExecutionInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useStartExecutionMutation(); mutate({ input: '<StartExecution
 ### Use useStartExecutionMutation
 
 ```typescript
-const { mutate, isLoading } = useStartExecutionMutation();
+const { mutate, isPending } = useStartExecutionMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<StartExecutionInput>' });
 ```

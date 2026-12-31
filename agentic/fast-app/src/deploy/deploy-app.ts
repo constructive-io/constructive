@@ -5,16 +5,18 @@ import {
   type DeployProgress,
   deploySite,
   type DeploySiteResult,
-  type GraphQLExecutor
+  type SiteDeployApiClient
 } from '@constructive-io/site-deploy';
 
-import { createGraphQLExecutor } from '../graphql';
+import { createSiteDeployClients } from '../graphql';
 import { ensureAppOrigins, type OriginFinding, type OriginsBackend } from '../origins/ensure-origins';
 import { type AppOrigins, originOf } from '../origins/origins';
 import { type AuthSite, ensureAuthSite } from './auth-site';
 import { authSiteApi } from './auth-site-gql';
+import { type CorsPreflightResult, probeCorsPreflights } from './cors';
 import { deploySiteByRoute, isBucketNotReconciledError, type PutRouteFile } from './route-upload';
-import { makeSiteName, siteUrlFor } from './site-name';
+import { makeSiteName } from './site-name';
+import { isReservedStaticPath } from './static-build';
 
 export type DeployStaticAppOptions = {
   /** Static output directory (typically `<cwd>/packages/app/out`). */
@@ -23,14 +25,18 @@ export type DeployStaticAppOptions = {
   databaseId: string;
   /** Tenant database name. */
   databaseName: string;
-  /** Tenant app data GraphQL endpoint (`api-<db>.<domain>/graphql`). */
+  /** Published tenant app data GraphQL endpoint. */
   dataEndpoint: string;
+  /** Published tenant auth GraphQL endpoint, when available. */
+  authEndpoint?: string;
+  /** Published tenant storage GraphQL endpoint. */
+  storageEndpoint: string;
   /** Tenant app owner bearer token (from `constructive app login`). */
   ownerBearer: string;
   /** Project name used for initial site slug if no site is bound yet. */
   projectName?: string;
   /** Existing bound site, if any. */
-  boundSite?: { siteName: string; siteUrl: string } | null;
+  boundSite?: { siteId: string } | null;
   /** Optional origins backend for keeping CORS & storage origins synced with the deployed site. */
   originsBackend?: OriginsBackend;
   /** Additional origins (preview / dashboard) to keep listed alongside the deployed site. */
@@ -45,6 +51,10 @@ export type DeployStaticAppOptions = {
   dryRun?: boolean;
   /** Verify deployed URL responds with HTTP 2xx after publish. Defaults to true. */
   verifyLive?: boolean;
+  /** Verify browser CORS after publishing and syncing origins. Defaults to the live-check setting. */
+  verifyCors?: boolean;
+  /** Optional fetch implementation for verification requests. */
+  fetchImpl?: typeof fetch;
   /** Progress callback from `@constructive-io/site-deploy`. */
   onProgress?: (event: DeployProgress) => void;
   /** Cancellation signal. */
@@ -55,6 +65,7 @@ export type DeployStaticAppOptions = {
 
 export type LiveCheckResult = {
   url: string;
+  finalOrigin?: string;
   ok: boolean;
   status: number | null;
   error?: string;
@@ -68,23 +79,18 @@ export type DeployStaticAppResult = {
   mode: DeployMode;
   origins?: OriginFinding[];
   liveCheck?: LiveCheckResult;
+  originMismatch?: { reported: string; final: string };
+  corsChecks?: CorsPreflightResult[];
 };
 
-const SITE_RELEASE_CAPABILITY_QUERY = `
-  query SiteReleaseCapabilities {
-    __type(name: "SiteRelease") {
-      fields { name }
-    }
-  }
-`;
-
-export async function supportsCasSiteReleases(api: GraphQLExecutor): Promise<boolean> {
+/**
+ * Whether the backend serves versioned site releases. Reads one release through the generated client: a backend
+ * without `SiteRelease.commitId` rejects the selection.
+ */
+export async function supportsCasSiteReleases(api: SiteDeployApiClient): Promise<boolean> {
   try {
-    const data = (await api(SITE_RELEASE_CAPABILITY_QUERY, {})) as {
-      __type?: { fields?: Array<{ name?: string }> | null } | null;
-    };
-    const fields = data.__type?.fields ?? [];
-    return fields.some((field) => field?.name === 'commitId');
+    await api.siteRelease.findMany({ first: 1, select: { id: true, commitId: true } }).unwrap();
+    return true;
   } catch {
     return false;
   }
@@ -106,6 +112,35 @@ function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<boolean> {
   });
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'localhost' ||
+    lower.endsWith('.localhost') ||
+    lower === '127.0.0.1' ||
+    lower === '::1' ||
+    lower === '[::1]'
+  );
+}
+
+function upgradeSchemeForHttpsBackend(siteUrl: string, dataEndpoint: string): string {
+  try {
+    const api = new URL(dataEndpoint);
+    const site = new URL(siteUrl);
+    if (
+      api.protocol === 'https:' &&
+      site.protocol === 'http:' &&
+      !site.port &&
+      !isLoopbackHost(site.hostname)
+    ) {
+      return `https://${site.hostname}`;
+    }
+  } catch {
+    // Keep siteUrl when either URL cannot be parsed.
+  }
+  return siteUrl;
+}
+
 export async function probeLiveSite(
   url: string,
   signal?: AbortSignal,
@@ -116,6 +151,8 @@ export async function probeLiveSite(
   const fetchFn = options.fetchImpl ?? fetch;
   let lastStatus: number | null = null;
   let lastError: string | undefined;
+  let finalOrigin: string | null = null;
+  let resolvedUrl = url;
   if (signal?.aborted) {
     return { url, ok: false, status: null, error: 'aborted' };
   }
@@ -126,20 +163,22 @@ export async function probeLiveSite(
     const timeout = AbortSignal.timeout(10_000);
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
-      const res = await fetchFn(url, { signal: combinedSignal });
+      const res = await fetchFn(url, { redirect: 'follow', signal: combinedSignal });
       if (signal?.aborted) {
         return { url, ok: false, status: null, error: 'aborted' };
       }
       lastStatus = res.status;
+      finalOrigin = originOf(res.url);
+      resolvedUrl = finalOrigin && (res.redirected || finalOrigin !== originOf(url)) ? finalOrigin : url;
       if (res.ok) {
         const body = await res.text();
         if (signal?.aborted) {
           return { url, ok: false, status: null, error: 'aborted' };
         }
-        if (body.trim().length > 0) {
-          return { url, ok: true, status: res.status };
+        if (/<(?:!doctype\s+html\b|[a-z][\w:-]*(?:[\s/>]))/i.test(body)) {
+          return { url: resolvedUrl, ...(finalOrigin ? { finalOrigin } : {}), ok: true, status: res.status };
         }
-        lastError = 'empty response body';
+        lastError = body.trim() ? 'response body is not HTML' : 'empty response body';
       } else {
         await res.body?.cancel?.().catch(() => {});
         lastError = `HTTP ${res.status}`;
@@ -158,15 +197,15 @@ export async function probeLiveSite(
       }
     }
   }
-  return { url, ok: false, status: lastStatus, error: lastError };
+  return { url: resolvedUrl, ...(finalOrigin ? { finalOrigin } : {}), ok: false, status: lastStatus, error: lastError };
 }
 
 /**
  * Publishes a static build directory (`packages/app/out`) to Constructive static site hosting:
- *   1. Ensures a single auth-ready site via `ensureAuthSite` (removing any placeholder site).
+ *   1. Ensures a bucket-backed app site via `ensureAuthSite`, never the locked account site.
  *   2. Uploads deduplicated content-addressed assets & publishes an immutable release via `@constructive-io/site-deploy`.
- *   3. Syncs CORS + storage `allowed_origins` for the deployed site origin if `originsBackend` is supplied.
- *   4. Probes the live site URL to verify HTTP 200 delivery.
+ *   3. Probes the live site and follows redirects to determine its browser origin.
+ *   4. Syncs CORS + storage `allowed_origins` when `originsBackend` is supplied, then verifies preflights.
  */
 export async function deployStaticApp(options: DeployStaticAppOptions): Promise<DeployStaticAppResult> {
   const resolvedOut = path.resolve(options.outDir);
@@ -177,19 +216,21 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     throw new Error(`Static build output is missing index.html at ${resolvedOut}. Run "pnpm build" and check your framework's static build output directory.`);
   }
 
-  const siteApi = authSiteApi(options.dataEndpoint, options.ownerBearer, options.databaseId);
+  const siteApi = authSiteApi(options.dataEndpoint, options.ownerBearer);
   const site = await ensureAuthSite(siteApi, {
     bound: options.boundSite ?? null,
-    databaseName: options.databaseName,
-    newSiteName: () => makeSiteName(options.projectName || options.databaseName),
-    siteUrl: (hostname) => siteUrlFor(options.dataEndpoint, hostname)
+    newSiteName: () => makeSiteName(options.projectName || options.databaseName)
   });
 
-  const apiExecutor = createGraphQLExecutor(options.dataEndpoint, options.ownerBearer);
-  const ignore = (logicalPath: string) =>
-    logicalPath === '.well-known' || logicalPath.startsWith('.well-known/');
+  const { api: apiClient, storage: uploadApi } = createSiteDeployClients({
+    dataEndpoint: options.dataEndpoint,
+    storageEndpoint: options.storageEndpoint,
+    bearer: options.ownerBearer,
+    signal: options.signal
+  });
+  const ignore = isReservedStaticPath;
 
-  const casSupported = await supportsCasSiteReleases(apiExecutor);
+  const casSupported = await supportsCasSiteReleases(apiClient);
   let deploy: DeploySiteResult;
   const mode: DeployMode = casSupported ? 'cas' : 'route';
 
@@ -198,7 +239,8 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     for (;;) {
       try {
         deploy = await deploySite({
-          api: apiExecutor,
+          api: apiClient,
+          uploadApi,
           siteId: site.siteId,
           databaseId: options.databaseId,
           source: resolvedOut,
@@ -224,7 +266,7 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
       throw new Error('Preview releases require CAS site releases (SiteRelease.commitId) on the target backend.');
     }
     deploy = await deploySiteByRoute({
-      api: apiExecutor,
+      api: uploadApi,
       siteId: site.siteId,
       outDir: resolvedOut,
       dryRun: options.dryRun,
@@ -234,26 +276,45 @@ export async function deployStaticApp(options: DeployStaticAppOptions): Promise<
     });
   }
 
+  const canVerify = !options.dryRun && options.publish !== false && (deploy.published || deploy.unchanged);
+  const liveCheck = canVerify && options.verifyLive !== false
+    ? await probeLiveSite(site.siteUrl, options.signal, { fetchImpl: options.fetchImpl })
+    : undefined;
+
+  const effectiveSiteUrl = liveCheck?.ok || liveCheck?.finalOrigin
+    ? liveCheck.url
+    : upgradeSchemeForHttpsBackend(site.siteUrl, options.dataEndpoint);
+  const resolvedSite: AuthSite =
+    effectiveSiteUrl !== site.siteUrl ? { ...site, siteUrl: effectiveSiteUrl } : site;
+  const reported = originOf(site.siteUrl);
+  const final = originOf(effectiveSiteUrl);
+  const originMismatch = reported && final && reported !== final ? { reported, final } : undefined;
+
   let originFindings: OriginFinding[] | undefined;
   if (options.originsBackend && !options.dryRun) {
     const appOrigins: AppOrigins = {
       preview: originOf(options.origins?.preview ?? null),
-      site: originOf(site.siteUrl),
+      site: final,
       dashboard: originOf(options.origins?.dashboard ?? null)
     };
     originFindings = await ensureAppOrigins(options.originsBackend, appOrigins);
   }
 
-  const liveCheck =
-    options.verifyLive !== false && !options.dryRun && options.publish !== false && (deploy.published || deploy.unchanged)
-      ? await probeLiveSite(site.siteUrl, options.signal)
-      : undefined;
+  const corsChecks = canVerify && final && (options.verifyCors ?? options.verifyLive !== false)
+    ? await probeCorsPreflights(
+      { data: options.dataEndpoint, auth: options.authEndpoint, storage: options.storageEndpoint },
+      final,
+      { fetchImpl: options.fetchImpl, signal: options.signal }
+    )
+    : undefined;
 
   return {
-    site,
+    site: resolvedSite,
     deploy,
     mode,
     ...(originFindings ? { origins: originFindings } : {}),
-    ...(liveCheck ? { liveCheck } : {})
+    ...(liveCheck ? { liveCheck } : {}),
+    ...(originMismatch ? { originMismatch } : {}),
+    ...(corsChecks ? { corsChecks } : {})
   };
 }

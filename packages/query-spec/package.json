@@ -1,6 +1,6 @@
 {
   "name": "query-spec",
-  "version": "0.14.3",
+  "version": "0.16.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "The Constructive query language specification — shared filter, ordering, and pagination types",
   "main": "index.js",
@@ -37,6 +37,6 @@
     "constructive"
   ],
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

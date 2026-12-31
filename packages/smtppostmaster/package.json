@@ -1,6 +1,6 @@
 {
   "name": "simple-smtp-server",
-  "version": "0.35.10",
+  "version": "0.37.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "SMTP email sender for Constructive",
   "main": "index.js",
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@types/nodemailer": "^7.0.11",
     "@types/smtp-server": "^3.5.13",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "smtp-server": "^3.18.4",
     "ts-node": "^10.9.2"
   },

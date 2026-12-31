@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../../errors';
 import { changeExamples, CLI_NAME, failureNext, openSession, type StoredCredentialUse } from '../../session';
+import { tablesWithRootFields } from './meta';
 import { ORGANIZATIONS_OF_ACCOUNT } from './schema';
 import {
   documentError,
@@ -22,6 +23,9 @@ import {
   targetWarnings,
   targetWords
 } from './target';
+
+// `api query` and `api mutate` are generic GraphQL protocol tooling: they send the document the user wrote, as it is.
+// What they know about Constructive tables comes from `./meta`.
 
 const DOCUMENT_INPUT = z
   .object({
@@ -213,19 +217,6 @@ function otherCommand(ctx: CommandContext, from: string, to: string, why: string
   });
 }
 
-/** The tables of the app's API whose root fields the operation names, by the API's own list of its tables; none when it cannot say. */
-async function appTablesOf(operation: Operation, target: Target): Promise<string[]> {
-  const names = new Set(operation.fields.map((field) => field.name));
-  try {
-    const data = (await send(target, { query: '{ _meta { tables { tableName query { all one create update delete } } } }' }, `Reading the tables of ${target.endpoint}`, () => [])) as {
-      _meta: { tables: Array<{ tableName: string; query: Record<string, string | null> }> };
-    };
-    return data._meta.tables.filter((table) => Object.values(table.query ?? {}).some((name) => name !== null && names.has(name))).map((table) => table.tableName);
-  } catch {
-    return [];
-  }
-}
-
 /**
  * The next steps for a failed document: for one the row rules of the app refused, the read of the rules of its tables,
  * since the platform account says nothing there; for one too large, where to read the arguments that limit its root fields.
@@ -233,7 +224,7 @@ async function appTablesOf(operation: Operation, target: Target): Promise<string
 function documentNext(input: DocumentInput, operation: Operation, target: Target, ctx: CommandContext, command: string): RequestNext {
   return async (failure) => {
     if (failure.code === 'permission-denied' && target.plane === 'app') {
-      const tables = await appTablesOf(operation, target);
+      const tables = await tablesWithRootFields(target, new Set(operation.fields.map((field) => field.name)));
       if (tables.length) return tables.map((table) => ctx.nextFor('access explain', { table_name: table }, `See the rules of ${table}, which refused this ${operation.type} to the user signed in to the app`));
     }
     if (failure.code !== 'query-too-large') return failureNext(failure, ctx, [], command);

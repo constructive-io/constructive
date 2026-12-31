@@ -7,8 +7,8 @@ React Query hooks for PlatformProposalsChunk data operations
 ## Usage
 
 ```typescript
-usePlatformProposalsChunksQuery({ selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } } })
-usePlatformProposalsChunkQuery({ id: '<UUID>', selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } } })
+usePlatformProposalsChunksQuery({ selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } } })
+usePlatformProposalsChunkQuery({ id: '<UUID>', selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } } })
 useCreatePlatformProposalsChunkMutation({ selection: { fields: { id: true } } })
 useUpdatePlatformProposalsChunkMutation({ selection: { fields: { id: true } } })
 useDeletePlatformProposalsChunkMutation({})
@@ -20,7 +20,7 @@ useDeletePlatformProposalsChunkMutation({})
 
 ```typescript
 const { data, isLoading } = usePlatformProposalsChunksQuery({
-  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
+  selection: { fields: { actorId: true, body: true, chunkIndex: true, createdAt: true, embedding: true, embeddingVectorDistance: true, id: true, langCode: true, metadata: true, platformProposalsId: true, searchScore: true, updatedAt: true } },
 });
 ```
 
@@ -30,5 +30,5 @@ const { data, isLoading } = usePlatformProposalsChunksQuery({
 const { mutate } = useCreatePlatformProposalsChunkMutation({
   selection: { fields: { id: true } },
 });
-mutate({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', metadata: '<JSON>', platformProposalsId: '<UUID>' });
+mutate({ actorId: '<UUID>', body: '<String>', chunkIndex: '<Int>', embedding: '<Vector>', langCode: '<String>', metadata: '<JSON>', platformProposalsId: '<UUID>' });
 ```

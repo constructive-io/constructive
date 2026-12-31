@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.25.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.25.1...@pgpmjs/migrate-client@1.25.2) (2026-12-30)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.25.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.25.0...@pgpmjs/migrate-client@1.25.1) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+# [1.25.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.6...@pgpmjs/migrate-client@1.25.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.24.6](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.5...@pgpmjs/migrate-client@1.24.6) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.24.5](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.4...@pgpmjs/migrate-client@1.24.5) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.24.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.3...@pgpmjs/migrate-client@1.24.4) (2026-12-28)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.24.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.2...@pgpmjs/migrate-client@1.24.3) (2026-12-27)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.24.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.1...@pgpmjs/migrate-client@1.24.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.24.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.24.0...@pgpmjs/migrate-client@1.24.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+# [1.24.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.20...@pgpmjs/migrate-client@1.24.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.20](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.19...@pgpmjs/migrate-client@1.23.20) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.19](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.18...@pgpmjs/migrate-client@1.23.19) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.18](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.17...@pgpmjs/migrate-client@1.23.18) (2026-12-24)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.17](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.16...@pgpmjs/migrate-client@1.23.17) (2026-12-23)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.16](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.15...@pgpmjs/migrate-client@1.23.16) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.15](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.14...@pgpmjs/migrate-client@1.23.15) (2026-12-21)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.14](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.13...@pgpmjs/migrate-client@1.23.14) (2026-12-21)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
+## [1.23.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.12...@pgpmjs/migrate-client@1.23.13) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/migrate-client
+
 ## [1.23.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/migrate-client@1.23.11...@pgpmjs/migrate-client@1.23.12) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/migrate-client

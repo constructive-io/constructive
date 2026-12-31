@@ -22,7 +22,9 @@ const db = createClient({
 | Model | Operations |
 |-------|------------|
 | `appAdminGrant` | findMany, findOne, create, update, delete |
+| `appCapability` | findMany, findOne, create, update, delete |
 | `appCapabilityDefaultCapability` | findMany, findOne, create, update, delete |
+| `appCapabilityDefault` | findMany, findOne, create, update, delete |
 | `appCapabilityDefaultGrant` | findMany, findOne, create, update, delete |
 | `appClaimedInvite` | findMany, findOne, create, update, delete |
 | `appGrant` | findMany, findOne, create, update, delete |
@@ -34,7 +36,9 @@ const db = createClient({
 | `myPendingAppInvitesRecord` | findMany, findOne, update, delete |
 | `myPendingOrgInvitesRecord` | findMany, findOne, update, delete |
 | `orgAdminGrant` | findMany, findOne, create, update, delete |
+| `orgCapability` | findMany, findOne, create, update, delete |
 | `orgCapabilityDefaultCapability` | findMany, findOne, create, update, delete |
+| `orgCapabilityDefault` | findMany, findOne, create, update, delete |
 | `orgCapabilityDefaultGrant` | findMany, findOne, create, update, delete |
 | `orgChartEdge` | findMany, findOne, create, update, delete |
 | `orgChartEdgeGrant` | findMany, findOne, create, update, delete |
@@ -86,6 +90,40 @@ const updated = await db.appAdminGrant.update({ where: { id: '<UUID>' }, data: {
 const deleted = await db.appAdminGrant.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
+### `db.appCapability`
+
+CRUD operations for AppCapability records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `bitnum` | Int | Yes |
+| `bitstr` | BitString | Yes |
+| `description` | String | Yes |
+| `id` | UUID | No |
+| `kind` | String | Yes |
+| `name` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all appCapability records
+const items = await db.appCapability.findMany({ select: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } }).execute();
+
+// Get one by id
+const item = await db.appCapability.findOne({ id: '<UUID>', select: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } }).execute();
+
+// Create
+const created = await db.appCapability.create({ data: { bitnum: '<Int>', bitstr: '<BitString>', description: '<String>', kind: '<String>', name: '<String>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.appCapability.update({ where: { id: '<UUID>' }, data: { bitnum: '<Int>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.appCapability.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.appCapabilityDefaultCapability`
 
 CRUD operations for AppCapabilityDefaultCapability records.
@@ -116,6 +154,36 @@ const updated = await db.appCapabilityDefaultCapability.update({ where: { id: '<
 
 // Delete
 const deleted = await db.appCapabilityDefaultCapability.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.appCapabilityDefault`
+
+CRUD operations for AppCapabilityDefault records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `capabilities` | BitString | Yes |
+| `id` | UUID | No |
+
+**Operations:**
+
+```typescript
+// List all appCapabilityDefault records
+const items = await db.appCapabilityDefault.findMany({ select: { capabilities: true, id: true } }).execute();
+
+// Get one by id
+const item = await db.appCapabilityDefault.findOne({ id: '<UUID>', select: { capabilities: true, id: true } }).execute();
+
+// Create
+const created = await db.appCapabilityDefault.create({ data: { capabilities: '<BitString>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.appCapabilityDefault.update({ where: { id: '<UUID>' }, data: { capabilities: '<BitString>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.appCapabilityDefault.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.appCapabilityDefaultGrant`
@@ -237,8 +305,9 @@ CRUD operations for AppInvite records.
 | `id` | UUID | No |
 | `inviteCount` | Int | Yes |
 | `inviteLimit` | Int | Yes |
-| `inviteToken` | String | Yes |
+| `inviteToken` | String | No |
 | `inviteValid` | Boolean | Yes |
+| `issuedToken` | String | No |
 | `multiple` | Boolean | Yes |
 | `phone` | String | Yes |
 | `profileId` | UUID | Yes |
@@ -249,13 +318,13 @@ CRUD operations for AppInvite records.
 
 ```typescript
 // List all appInvite records
-const items = await db.appInvite.findMany({ select: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } }).execute();
+const items = await db.appInvite.findMany({ select: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.appInvite.findOne({ id: '<UUID>', select: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } }).execute();
+const item = await db.appInvite.findOne({ id: '<UUID>', select: { channel: true, createdAt: true, data: true, email: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, issuedToken: true, multiple: true, phone: true, profileId: true, senderId: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.appInvite.create({ data: { channel: '<String>', data: '<JSON>', email: '<Email>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteToken: '<String>', inviteValid: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', senderId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.appInvite.create({ data: { channel: '<String>', data: '<JSON>', email: '<Email>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteValid: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', senderId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.appInvite.update({ where: { id: '<UUID>' }, data: { channel: '<String>' }, select: { id: true } }).execute();
@@ -511,6 +580,40 @@ const updated = await db.orgAdminGrant.update({ where: { id: '<UUID>' }, data: {
 const deleted = await db.orgAdminGrant.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
+### `db.orgCapability`
+
+CRUD operations for OrgCapability records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `bitnum` | Int | Yes |
+| `bitstr` | BitString | Yes |
+| `description` | String | Yes |
+| `id` | UUID | No |
+| `kind` | String | Yes |
+| `name` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all orgCapability records
+const items = await db.orgCapability.findMany({ select: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } }).execute();
+
+// Get one by id
+const item = await db.orgCapability.findOne({ id: '<UUID>', select: { bitnum: true, bitstr: true, description: true, id: true, kind: true, name: true } }).execute();
+
+// Create
+const created = await db.orgCapability.create({ data: { bitnum: '<Int>', bitstr: '<BitString>', description: '<String>', kind: '<String>', name: '<String>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.orgCapability.update({ where: { id: '<UUID>' }, data: { bitnum: '<Int>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.orgCapability.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.orgCapabilityDefaultCapability`
 
 CRUD operations for OrgCapabilityDefaultCapability records.
@@ -542,6 +645,37 @@ const updated = await db.orgCapabilityDefaultCapability.update({ where: { id: '<
 
 // Delete
 const deleted = await db.orgCapabilityDefaultCapability.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.orgCapabilityDefault`
+
+CRUD operations for OrgCapabilityDefault records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `capabilities` | BitString | Yes |
+| `entityId` | UUID | Yes |
+| `id` | UUID | No |
+
+**Operations:**
+
+```typescript
+// List all orgCapabilityDefault records
+const items = await db.orgCapabilityDefault.findMany({ select: { capabilities: true, entityId: true, id: true } }).execute();
+
+// Get one by id
+const item = await db.orgCapabilityDefault.findOne({ id: '<UUID>', select: { capabilities: true, entityId: true, id: true } }).execute();
+
+// Create
+const created = await db.orgCapabilityDefault.create({ data: { capabilities: '<BitString>', entityId: '<UUID>' }, select: { id: true } }).execute();
+
+// Update
+const updated = await db.orgCapabilityDefault.update({ where: { id: '<UUID>' }, data: { capabilities: '<BitString>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.orgCapabilityDefault.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.orgCapabilityDefaultGrant`
@@ -794,9 +928,10 @@ CRUD operations for OrgInvite records.
 | `id` | UUID | No |
 | `inviteCount` | Int | Yes |
 | `inviteLimit` | Int | Yes |
-| `inviteToken` | String | Yes |
+| `inviteToken` | String | No |
 | `inviteValid` | Boolean | Yes |
 | `isReadOnly` | Boolean | Yes |
+| `issuedToken` | String | No |
 | `multiple` | Boolean | Yes |
 | `phone` | String | Yes |
 | `profileId` | UUID | Yes |
@@ -808,13 +943,13 @@ CRUD operations for OrgInvite records.
 
 ```typescript
 // List all orgInvite records
-const items = await db.orgInvite.findMany({ select: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } }).execute();
+const items = await db.orgInvite.findMany({ select: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, issuedToken: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.orgInvite.findOne({ id: '<UUID>', select: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } }).execute();
+const item = await db.orgInvite.findOne({ id: '<UUID>', select: { channel: true, createdAt: true, data: true, email: true, entityId: true, expiresAt: true, id: true, inviteCount: true, inviteLimit: true, inviteToken: true, inviteValid: true, isReadOnly: true, issuedToken: true, multiple: true, phone: true, profileId: true, receiverId: true, senderId: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.orgInvite.create({ data: { channel: '<String>', data: '<JSON>', email: '<Email>', entityId: '<UUID>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteToken: '<String>', inviteValid: '<Boolean>', isReadOnly: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', receiverId: '<UUID>', senderId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.orgInvite.create({ data: { channel: '<String>', data: '<JSON>', email: '<Email>', entityId: '<UUID>', expiresAt: '<Datetime>', inviteCount: '<Int>', inviteLimit: '<Int>', inviteValid: '<Boolean>', isReadOnly: '<Boolean>', multiple: '<Boolean>', phone: '<String>', profileId: '<UUID>', receiverId: '<UUID>', senderId: '<UUID>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.orgInvite.update({ where: { id: '<UUID>' }, data: { channel: '<String>' }, select: { id: true } }).execute();
@@ -1064,6 +1199,85 @@ const deleted = await db.orgOwnerGrant.delete({ where: { id: '<UUID>' } }).execu
 
 ## Custom Operations
 
+### `db.query.appCapabilitiesGetByMask`
+
+Reads and enables pagination through a set of `AppCapability`.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `after` | Cursor |
+  | `first` | Int |
+  | `mask` | BitString |
+  | `offset` | Int |
+
+```typescript
+const result = await db.query.appCapabilitiesGetByMask({ after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' }).execute();
+```
+
+### `db.query.appCapabilitiesGetMask`
+
+appCapabilitiesGetMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `ids` | [UUID] |
+
+```typescript
+const result = await db.query.appCapabilitiesGetMask({ ids: '<UUID>' }).execute();
+```
+
+### `db.query.appCapabilitiesGetMaskByNames`
+
+appCapabilitiesGetMaskByNames
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `names` | [String] |
+
+```typescript
+const result = await db.query.appCapabilitiesGetMaskByNames({ names: '<String>' }).execute();
+```
+
+### `db.query.appCapabilitiesGetPaddedMask`
+
+appCapabilitiesGetPaddedMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `mask` | BitString |
+
+```typescript
+const result = await db.query.appCapabilitiesGetPaddedMask({ mask: '<BitString>' }).execute();
+```
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
 ### `db.query.getOrganizationId`
 
 getOrganizationId
@@ -1078,6 +1292,69 @@ getOrganizationId
 
 ```typescript
 const result = await db.query.getOrganizationId({ entityId: '<UUID>', entityType: '<String>' }).execute();
+```
+
+### `db.query.orgCapabilitiesGetByMask`
+
+Reads and enables pagination through a set of `OrgCapability`.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `after` | Cursor |
+  | `first` | Int |
+  | `mask` | BitString |
+  | `offset` | Int |
+
+```typescript
+const result = await db.query.orgCapabilitiesGetByMask({ after: '<Cursor>', first: '<Int>', mask: '<BitString>', offset: '<Int>' }).execute();
+```
+
+### `db.query.orgCapabilitiesGetMask`
+
+orgCapabilitiesGetMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `ids` | [UUID] |
+
+```typescript
+const result = await db.query.orgCapabilitiesGetMask({ ids: '<UUID>' }).execute();
+```
+
+### `db.query.orgCapabilitiesGetMaskByNames`
+
+orgCapabilitiesGetMaskByNames
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `names` | [String] |
+
+```typescript
+const result = await db.query.orgCapabilitiesGetMaskByNames({ names: '<String>' }).execute();
+```
+
+### `db.query.orgCapabilitiesGetPaddedMask`
+
+orgCapabilitiesGetPaddedMask
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `mask` | BitString |
+
+```typescript
+const result = await db.query.orgCapabilitiesGetPaddedMask({ mask: '<BitString>' }).execute();
 ```
 
 ### `db.query.orgIsManagerOf`
@@ -1096,6 +1373,27 @@ orgIsManagerOf
 
 ```typescript
 const result = await db.query.orgIsManagerOf({ managerId: '<UUID>', maxDepth: '<Int>', targetEntityId: '<UUID>', userId: '<UUID>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
 ```
 
 ### `db.mutation.acceptAppInvite`
@@ -1126,6 +1424,21 @@ acceptOrgInvite
 
 ```typescript
 const result = await db.mutation.acceptOrgInvite({ input: { inviteId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.addEntityMember`
+
+addEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | AddEntityMemberInput (required) |
+
+```typescript
+const result = await db.mutation.addEntityMember({ input: { actorId: '<UUID>', entityId: '<UUID>', entityType: '<String>' } }).execute();
 ```
 
 ### `db.mutation.provisionAppUser`
@@ -1206,6 +1519,21 @@ provisionOrgUsersBulk
 
 ```typescript
 const result = await db.mutation.provisionOrgUsersBulk({ input: { entityId: '<UUID>', users: '<JSON>' } }).execute();
+```
+
+### `db.mutation.removeEntityMember`
+
+removeEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RemoveEntityMemberInput (required) |
+
+```typescript
+const result = await db.mutation.removeEntityMember({ input: { actorId: '<UUID>', entityId: '<UUID>', entityType: '<String>' } }).execute();
 ```
 
 ### `db.mutation.submitAppInviteCode`

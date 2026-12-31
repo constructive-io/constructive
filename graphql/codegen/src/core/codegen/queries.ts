@@ -17,6 +17,7 @@ import {
   buildListSelectionArgsCall,
   buildSelectionArgsCall,
   callExpr,
+  constDecl,
   createFunctionParam,
   createImportDeclaration,
   createSAndTDataTypeParams,
@@ -109,7 +110,12 @@ export function generateListQueryHook(
       ),
     );
   }
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration(
+      '../client',
+      reactQueryEnabled ? ['getClient', 'useConstructiveClient'] : ['getClient'],
+    ),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildListSelectionArgs']),
   );
@@ -218,8 +224,11 @@ export function generateListQueryHook(
   };
 
   // Helper for findMany queryFn
-  const buildFindManyFn = () =>
-    t.arrowFunctionExpression([], buildFindManyCallExpr(singularName, 'args'));
+  const buildFindManyFn = (clientExpr?: t.Expression) =>
+    t.arrowFunctionExpression(
+      [],
+      buildFindManyCallExpr(singularName, 'args', clientExpr),
+    );
 
   // Options type builder with optional scope
   const buildOptionsType = (queryDataType: t.TSType, dataType: t.TSType) => {
@@ -312,6 +321,7 @@ export function generateListQueryHook(
     ]);
 
     const body: t.Statement[] = [];
+    body.push(constDecl('client', callExpr('useConstructiveClient', [])));
     body.push(
       buildListSelectionArgsCall(
         selectTypeName,
@@ -326,7 +336,7 @@ export function generateListQueryHook(
       body.push(
         returnUseQuery(
           buildListQueryKey(t.identifier('args'), t.identifier('scope')),
-          buildFindManyFn(),
+          buildFindManyFn(t.identifier('client')),
           [spreadObj(t.identifier('queryOptions'))],
         ),
       );
@@ -336,7 +346,7 @@ export function generateListQueryHook(
       body.push(
         returnUseQuery(
           buildListQueryKey(t.identifier('args')),
-          buildFindManyFn(),
+          buildFindManyFn(t.identifier('client')),
           [spreadObj(t.identifier('queryOptions'))],
         ),
       );
@@ -604,7 +614,12 @@ export function generateSingleQueryHook(
       ),
     );
   }
-  statements.push(createImportDeclaration('../client', ['getClient']));
+  statements.push(
+    createImportDeclaration(
+      '../client',
+      reactQueryEnabled ? ['getClient', 'useConstructiveClient'] : ['getClient'],
+    ),
+  );
   statements.push(
     createImportDeclaration('../selection', ['buildSelectionArgs']),
   );
@@ -695,10 +710,16 @@ export function generateSingleQueryHook(
   };
 
   // Helper for findOne queryFn
-  const buildFindOneFn = () =>
+  const buildFindOneFn = (clientExpr?: t.Expression) =>
     t.arrowFunctionExpression(
       [],
-      buildFindOneCallExpr(singularName, pkFieldName, 'args'),
+      buildFindOneCallExpr(
+        singularName,
+        pkFieldName,
+        'args',
+        'params',
+        clientExpr,
+      ),
     );
 
   // Options type builder with optional scope
@@ -789,6 +810,7 @@ export function generateSingleQueryHook(
     ]);
 
     const body: t.Statement[] = [];
+    body.push(constDecl('client', callExpr('useConstructiveClient', [])));
     body.push(buildSelectionArgsCall(selectTypeName));
 
     const pkMemberExpr = t.memberExpression(
@@ -802,7 +824,7 @@ export function generateSingleQueryHook(
       body.push(
         returnUseQuery(
           buildDetailQueryKey(pkMemberExpr, t.identifier('scope')),
-          buildFindOneFn(),
+          buildFindOneFn(t.identifier('client')),
           [spreadObj(t.identifier('queryOptions'))],
         ),
       );
@@ -810,9 +832,11 @@ export function generateSingleQueryHook(
       body.push(destructureParamsWithSelection('queryOptions'));
       body.push(voidStatement('_selection'));
       body.push(
-        returnUseQuery(buildDetailQueryKey(pkMemberExpr), buildFindOneFn(), [
-          spreadObj(t.identifier('queryOptions')),
-        ]),
+        returnUseQuery(
+          buildDetailQueryKey(pkMemberExpr),
+          buildFindOneFn(t.identifier('client')),
+          [spreadObj(t.identifier('queryOptions'))],
+        ),
       );
     }
 

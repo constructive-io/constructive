@@ -681,6 +681,9 @@ export const customQueryKeys = {
     ['captureAppLimitDefaults'] as const,
   /** Query key for captureOrgLimitDefaults */ captureOrgLimitDefaults: () =>
     ['captureOrgLimitDefaults'] as const,
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
 } as const;
 /**
 

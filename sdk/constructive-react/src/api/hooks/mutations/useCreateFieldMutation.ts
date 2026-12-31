@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { fieldKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateFieldMutation(
     selection: SelectionConfig<FieldSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateFieldInput['field']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FieldSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateFieldMutation(
   return useMutation({
     mutationKey: fieldMutationKeys.create(),
     mutationFn: (data: CreateFieldInput['field']) =>
-      getClient()
-        .field.create({
+      client.field
+        .create({
           data,
           select: args.select,
         })

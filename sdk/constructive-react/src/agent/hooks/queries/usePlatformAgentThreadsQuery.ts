@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformAgentThreadKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function usePlatformAgentThreadsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformAgentThreadSelect,
     PlatformAgentThreadFilter,
@@ -90,7 +91,7 @@ export function usePlatformAgentThreadsQuery(
   void _selection;
   return useQuery({
     queryKey: platformAgentThreadKeys.list(args),
-    queryFn: () => getClient().platformAgentThread.findMany(args).unwrap(),
+    queryFn: () => client.platformAgentThread.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

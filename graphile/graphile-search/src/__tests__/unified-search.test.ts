@@ -42,6 +42,52 @@ type QueryFn = <TResult = unknown>(
   variables?: Record<string, unknown>
 ) => Promise<GraphQLResponse<TResult>>;
 
+describe('search ordering with a custom filter argument', () => {
+  let connections: Awaited<ReturnType<typeof getConnections>>;
+
+  beforeAll(async () => {
+    connections = await getConnections({
+      schemas: ['unified_search_test'],
+      preset: {
+        extends: [ConnectionFilterPreset({ connectionFilterArgumentName: 'filter' })],
+        plugins: [
+          VectorCodecPlugin,
+          createUnifiedSearchPlugin({ adapters: [createTrgmAdapter({ requireIntentionalSearch: false })] }),
+        ],
+      },
+      useRoot: true,
+      authRole: 'postgres',
+    }, [seed.sqlfile([join(__dirname, './setup.sql')])]);
+  }, 30000);
+
+  beforeEach(async () => { await connections.db.beforeEach(); });
+  afterEach(async () => { await connections?.db.afterEach(); });
+  afterAll(async () => { await connections?.teardown(); });
+
+  it('uses the custom argument when a scoring filter is supplied', async () => {
+    const result = await connections.query<{ allDocuments: { nodes: { title: string }[] } }>(`
+      {
+        allDocuments(
+          filter: { trgmTitle: { value: "Learning", threshold: 0.05 } }
+          orderBy: TITLE_TRGM_SIMILARITY_DESC
+        ) { nodes { title } }
+      }
+    `);
+    expect(result.errors).toBeUndefined();
+    expect(result.data?.allDocuments.nodes.length).toBeGreaterThan(0);
+  });
+
+  it('names the custom argument in the error', async () => {
+    const result = await connections.query(`
+      { allDocuments(orderBy: TITLE_TRGM_SIMILARITY_DESC) { nodes { title } } }
+    `);
+    expect(result.errors?.[0]).toMatchObject({
+      message: expect.stringContaining('filter.trgmTitle'),
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+  });
+});
+
 // ─── Test Suite ──────────────────────────────────────────────────────────────
 
 describe('graphile-search (unified search plugin)', () => {
@@ -451,6 +497,21 @@ describe('graphile-search (unified search plugin)', () => {
           nodes![i + 1].titleTrgmSimilarity!
         );
       }
+    });
+
+    it.each(['', ' \t '])('rejects a blank trigram scoring filter (%j)', async (value) => {
+      const result = await query(`
+        query ($value: String!) {
+          allDocuments(
+            where: { trgmTitle: { value: $value } }
+            orderBy: TITLE_TRGM_SIMILARITY_DESC
+          ) { nodes { title } }
+        }
+      `, { value });
+      expect(result.errors?.[0]).toMatchObject({
+        message: expect.stringContaining('where.trgmTitle'),
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
     });
 
     it('supports composite orderBy with multiple enums', async () => {

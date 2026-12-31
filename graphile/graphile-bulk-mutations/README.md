@@ -103,6 +103,8 @@ mutation {
 }
 ```
 
+Without `updateColumns`, a conflicting row overwrites only the updatable, non-key columns that row provides.
+
 ### Bulk Update
 
 ```graphql

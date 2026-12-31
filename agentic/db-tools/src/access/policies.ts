@@ -52,12 +52,13 @@ const STRIPPED_KEYS = new Set(['rls_role_schema', 'rls_role', 'current_user_ast'
  * Keys the backend writes from other keys when it stores a rule. They carry no meaning of their own, so two rules that
  * differ only in them mean the same. The member list (sprt_*) comes from the team kind, and only when a rule gives one;
  * without it the backend keeps a given member list, which then decides who passes. An app rule's membership_type is
- * derived only when it is the app's own (1): another one names the member list the rule reads.
+ * derived only when it is the app's own (1): another one names the member list the rule reads. A membership rule's
+ * check function is never the caller's: the backend drops a given one and writes its own where the team kind has one.
  */
 export const DERIVED_KEYS: Record<string, string[]> = {
   AuthzAppMemberOwner: [...SPRT, 'bitlen', 'membership_type'],
   AuthzAppMembership: [...SPRT, 'bitlen', 'membership_type'],
-  AuthzEntityMembership: [...SPRT, 'bitlen', 'mask_table'],
+  AuthzEntityMembership: [...SPRT, 'bitlen', 'mask_table', 'check_function_schema', 'check_function_name'],
   AuthzMemberOwner: [...SPRT, 'bitlen'],
   AuthzNotReadOnly: SPRT,
   AuthzOrgHierarchy: SPRT,

@@ -35,8 +35,8 @@ export const mantra: RouteBindingsPreset = {
     // The phone-number lane under it: one page that signs a registered number
     // in and provisions an unregistered one, so it nests under /login rather
     // than sitting beside it as a second sign-up surface.
-    { path: '/login/phone', task_identifier: 'mantra:phone_signin', anonymous: true },
-    { path: '/login/magic', task_identifier: 'mantra:magic_link', anonymous: true },
+    { path: '/login/phone', task_identifier: 'mantra:phone_signin', anonymous: true, requires: 'phone_numbers_module' },
+    { path: '/login/magic', task_identifier: 'mantra:magic_link', anonymous: true, requires: 'session_secrets_module' },
     { path: '/logout', task_identifier: 'mantra:signout', anonymous: true },
     { path: '/signup', task_identifier: 'mantra:signup', anonymous: true },
     { path: '/forgot-password', task_identifier: 'mantra:forgot', anonymous: true },
@@ -45,7 +45,7 @@ export const mantra: RouteBindingsPreset = {
     { path: '/device-approval', task_identifier: 'mantra:device_approval', anonymous: true },
     // Turning a second factor on; /login sends a require_mfa sign-in here.
     { path: '/setup-2fa', task_identifier: 'mantra:setup_two_factor', anonymous: true },
-    { path: '/auth/magic', task_identifier: 'mantra:magic_landing', anonymous: true },
+    { path: '/auth/magic', task_identifier: 'mantra:magic_landing', anonymous: true, requires: 'session_secrets_module' },
     // The confirmation link a sign-up mails: a password sign-up stays pending
     // until this is followed, so without it a new account cannot sign in.
     { path: '/verify-email', task_identifier: 'mantra:verify_email', anonymous: true },

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionApiBindingKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDeleteFunctionApiBindingMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionApiBindingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -83,8 +84,8 @@ export function useDeleteFunctionApiBindingMutation(
   return useMutation({
     mutationKey: functionApiBindingMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .functionApiBinding.delete({
+      client.functionApiBinding
+        .delete({
           where: {
             id,
           },

@@ -7,7 +7,7 @@ React Query mutation hook for enableTotp
 ## Usage
 
 ```typescript
-const { mutate } = useEnableTotpMutation(); mutate({ input: '<EnableTotpInput>' });
+const { mutate } = useEnableTotpMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<EnableTotpInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useEnableTotpMutation(); mutate({ input: '<EnableTotpInput>' 
 ### Use useEnableTotpMutation
 
 ```typescript
-const { mutate, isLoading } = useEnableTotpMutation();
+const { mutate, isPending } = useEnableTotpMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<EnableTotpInput>' });
 ```

@@ -1,8 +1,10 @@
 import {
   classifyGqlError,
+  ComputeGqlError,
   execGql,
   fetchExecutor,
   gqlRefusal,
+  isNothingDeleted,
   parseRetryAfterSeconds,
   timedFetch,
 } from '../src';
@@ -111,6 +113,20 @@ test('unknown codes stay unknown, and an RLS refusal stays denied', () => {
     { extensions: { code: 'FORBIDDEN' } },
   ])).toMatchObject({ kind: 'denied', code: 'FORBIDDEN' });
   expect(gqlRefusal('No details', undefined)).toMatchObject({ kind: 'unknown' });
+});
+
+// The server answers NOT_FOUND; an older server passed the database's message through.
+test('a delete that matched no row is recognised by its code or by the older message', async () => {
+  const executor = fetchExecutor(endpoint, 'token', async () =>
+    Response.json({ data: null, errors: [{ message: 'Not found.', extensions: { code: 'NOT_FOUND', class: 'public' } }] }),
+  );
+  const refusal = await execGql(executor, query, {}).catch((err: unknown) => err);
+
+  expect(isNothingDeleted(refusal)).toBe(true);
+  expect(isNothingDeleted(new ComputeGqlError('unknown',
+    "No values were deleted in collection 'functionSchedules' because no values you can delete were found matching these criteria."))).toBe(true);
+  expect(isNothingDeleted(new ComputeGqlError('server', 'An unexpected error occurred.', 'INTERNAL_SERVER_ERROR'))).toBe(false);
+  expect(isNothingDeleted(Object.assign(new Error('Not found.'), { code: 'NOT_FOUND' }))).toBe(false);
 });
 
 test('Retry-After accepts seconds and HTTP dates but not invalid values', () => {

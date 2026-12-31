@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { billingProductKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useBillingProductsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     BillingProductSelect,
     BillingProductFilter,
@@ -85,7 +86,7 @@ export function useBillingProductsQuery(
   void _selection;
   return useQuery({
     queryKey: billingProductKeys.list(args),
-    queryFn: () => getClient().billingProduct.findMany(args).unwrap(),
+    queryFn: () => client.billingProduct.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

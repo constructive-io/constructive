@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { viewBehaviorKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateViewBehaviorMutation(
     selection: SelectionConfig<ViewBehaviorSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateViewBehaviorInput['viewBehavior']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ViewBehaviorSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateViewBehaviorMutation(
   return useMutation({
     mutationKey: viewBehaviorMutationKeys.create(),
     mutationFn: (data: CreateViewBehaviorInput['viewBehavior']) =>
-      getClient()
-        .viewBehavior.create({
+      client.viewBehavior
+        .create({
           data,
           select: args.select,
         })

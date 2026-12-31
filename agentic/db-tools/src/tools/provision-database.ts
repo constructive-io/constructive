@@ -19,7 +19,7 @@ const ProvisionDatabaseZod = strictObject('the input', {
     .max(63)
     .regex(DATABASE_NAME_PATTERN, { message: 'must start with a letter and hold only letters, digits, _ and -' })
     .describe(
-      '3 to 63 characters: a letter, then letters, digits, _ or -. It becomes the subdomain (api-<name>.<domain>), so keep it short and lowercase.',
+      '3 to 63 characters: a letter, then letters, digits, _ or -. Keep it short and lowercase.',
     ),
   with_site: z
     .boolean()

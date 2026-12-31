@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { transferUsageLogKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateTransferUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<TransferUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateTransferUsageLogMutation(
   return useMutation({
     mutationKey: transferUsageLogMutationKeys.create(),
     mutationFn: (data: CreateTransferUsageLogInput['transferUsageLog']) =>
-      getClient()
-        .transferUsageLog.create({
+      client.transferUsageLog
+        .create({
           data,
           select: args.select,
         })

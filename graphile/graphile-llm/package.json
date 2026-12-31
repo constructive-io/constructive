@@ -1,6 +1,6 @@
 {
   "name": "graphile-llm",
-  "version": "1.27.2",
+  "version": "1.32.0",
   "description": "LLM integration plugin for PostGraphile v5 — server-side text-to-vector embedding and text companion fields for pgvector columns",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -58,7 +58,7 @@
     "graphile-connection-filter": "workspace:^",
     "graphile-search": "workspace:^",
     "graphile-test": "workspace:^",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   },
   "keywords": [

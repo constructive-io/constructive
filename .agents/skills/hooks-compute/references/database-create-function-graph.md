@@ -7,7 +7,7 @@ React Query mutation hook for databaseCreateFunctionGraph
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseCreateFunctionGraphMutation(); mutate({ input: '<DatabaseCreateFunctionGraphInput>' });
+const { mutate } = useDatabaseCreateFunctionGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<DatabaseCreateFunctionGraphInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseCreateFunctionGraphMutation(); mutate({ input: '<D
 ### Use useDatabaseCreateFunctionGraphMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseCreateFunctionGraphMutation();
+const { mutate, isPending } = useDatabaseCreateFunctionGraphMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<DatabaseCreateFunctionGraphInput>' });
 ```

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformDbTableStatsUsageLogKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function usePlatformDbTableStatsUsageLogsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformDbTableStatsUsageLogSelect,
     PlatformDbTableStatsUsageLogFilter,
@@ -96,7 +97,7 @@ export function usePlatformDbTableStatsUsageLogsQuery(
   void _selection;
   return useQuery({
     queryKey: platformDbTableStatsUsageLogKeys.list(args),
-    queryFn: () => getClient().platformDbTableStatsUsageLog.findMany(args).unwrap(),
+    queryFn: () => client.platformDbTableStatsUsageLog.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

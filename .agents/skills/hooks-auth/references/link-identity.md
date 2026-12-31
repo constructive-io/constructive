@@ -7,7 +7,7 @@ React Query mutation hook for linkIdentity
 ## Usage
 
 ```typescript
-const { mutate } = useLinkIdentityMutation(); mutate({ input: { ticket: '<String>' } });
+const { mutate } = useLinkIdentityMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { ticket: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useLinkIdentityMutation(); mutate({ input: { ticket: '<String
 ### Use useLinkIdentityMutation
 
 ```typescript
-const { mutate, isLoading } = useLinkIdentityMutation();
+const { mutate, isPending } = useLinkIdentityMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { ticket: '<String>' } });
 ```

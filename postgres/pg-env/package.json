@@ -1,6 +1,6 @@
 {
   "name": "pg-env",
-  "version": "1.33.4",
+  "version": "1.35.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL environment configuration utilities",
   "main": "index.js",
@@ -39,6 +39,6 @@
     "12factor-env": "workspace:^"
   },
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

@@ -7,7 +7,7 @@ React Query mutation hook for insertNodesAtPaths
 ## Usage
 
 ```typescript
-const { mutate } = useInsertNodesAtPathsMutation(); mutate({ input: '<InsertNodesAtPathsInput>' });
+const { mutate } = useInsertNodesAtPathsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: '<InsertNodesAtPathsInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useInsertNodesAtPathsMutation(); mutate({ input: '<InsertNode
 ### Use useInsertNodesAtPathsMutation
 
 ```typescript
-const { mutate, isLoading } = useInsertNodesAtPathsMutation();
+const { mutate, isPending } = useInsertNodesAtPathsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: '<InsertNodesAtPathsInput>' });
 ```

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { userConnectedAccountKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useUserConnectedAccountsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     UserConnectedAccountSelect,
     UserConnectedAccountFilter,
@@ -92,7 +93,7 @@ export function useUserConnectedAccountsQuery(
   void _selection;
   return useQuery({
     queryKey: userConnectedAccountKeys.list(args),
-    queryFn: () => getClient().userConnectedAccount.findMany(args).unwrap(),
+    queryFn: () => client.userConnectedAccount.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

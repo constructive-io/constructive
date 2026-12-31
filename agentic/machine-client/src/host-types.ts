@@ -19,6 +19,8 @@ export interface ExternalSessionRef {
   harness: HarnessId;
   sessionId: string;
   hostMachineId?: string;
+  /** Working directory where the native CLI session was created. */
+  cwd?: string;
   updatedAt?: number;
 }
 
@@ -55,6 +57,8 @@ export interface HostChatSummary {
 
 export interface HostMessage {
   id: string;
+  /** Client-generated ID for reconciling the host's prompt echo. */
+  clientMessageId?: string;
   role: 'user' | 'assistant' | 'system';
   text: string;
   thinking?: string;
@@ -252,6 +256,7 @@ export interface HostBridge {
       text: string;
       whenBusy?: 'queue' | 'steer';
       images?: Array<{ name: string; mimeType: string; base64: string }>;
+      clientMessageId?: string;
     }
   ): Promise<{ turnId: string; steered: boolean }>;
   steer(chatId: string, text: string): Promise<{ steered: boolean }>;

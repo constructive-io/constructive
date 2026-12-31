@@ -1,6 +1,6 @@
 {
   "name": "graphile-realtime-test",
-  "version": "1.21.1",
+  "version": "1.23.0",
   "description": "Subscription testing utilities for graphile-realtime-subscriptions — smart tag injection, grafast.subscribe() helpers, and pg_notify simulation",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -59,7 +59,7 @@
     "@types/ws": "^8.18.1",
     "express": "^5.2.1",
     "grafserv": "1.0.4",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^",
     "postgraphile": "5.3.0"
   }

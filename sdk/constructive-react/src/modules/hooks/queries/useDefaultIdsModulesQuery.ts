@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { defaultIdsModuleKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDefaultIdsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     DefaultIdsModuleSelect,
     DefaultIdsModuleFilter,
@@ -85,7 +86,7 @@ export function useDefaultIdsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: defaultIdsModuleKeys.list(args),
-    queryFn: () => getClient().defaultIdsModule.findMany(args).unwrap(),
+    queryFn: () => client.defaultIdsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

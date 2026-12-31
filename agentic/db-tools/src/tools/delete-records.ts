@@ -91,6 +91,11 @@ function plannedRows(tables: RawMetaTable[], rows: ReadonlyArray<{ tableName: st
 
 const NO_ROW_DELETED = 'The backend answered without the deleted row, so it does not exist, or this account may not delete it.';
 
+// The server answers a delete that matched no row this account may delete with NOT_FOUND. The row was on the card,
+// so it may have gone since, or a policy may let this account read it but not delete it: the same as no row.
+const nothingDeleted = (errors: readonly GraphQLError[]): boolean =>
+  errors.length > 0 && errors.every((error) => error?.extensions?.code === 'NOT_FOUND' && error.extensions.class !== 'internal');
+
 /** One delete per row, in order, until the database is suspended, and the call's result from each row's answer. */
 async function deleteRows({ adapter, tables }: AppReady, planned: readonly Planned[], kept: readonly string[]): Promise<HarnessToolResult<DeleteRecordsDetails>> {
   const all = tables.map(cleanTable);
@@ -116,6 +121,10 @@ async function deleteRows({ adapter, tables }: AppReady, planned: readonly Plann
         if (isSuspended(answer.errors)) {
           suspended = true;
           break;
+        }
+        if (nothingDeleted(answer.errors)) {
+          result.failed.push({ key, message: NO_ROW_DELETED });
+          continue;
         }
         rowErrors = answer.errors;
       } catch (err) {

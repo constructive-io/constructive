@@ -11,7 +11,7 @@ import * as path from 'path';
 import { loadSession, openStore } from '../src/account-store';
 import { loadAppSession } from '../src/app-session';
 import { SignInError, signInFailure } from '../src/auth-error';
-import { BackendConfig, backendFromEndpoints, Endpoint, hostedPagesOrigin } from '../src/backend-store';
+import { BackendConfig, backendFromEndpoints, Endpoint } from '../src/backend-store';
 import {
   appBrowserSignIn,
   browserLaunchSpec,
@@ -166,14 +166,9 @@ describe('browser-auth', () => {
     expect(challenge).toBe(createHash('sha256').update(verifier).digest('base64url'));
   });
 
-  it('derives hostedPagesOrigin for standard plane grids and returns null otherwise', () => {
-    expect(hostedPagesOrigin(backendFromEndpoints({ api: 'https://api.example.com/graphql' }))).toBe(
-      'https://app.example.com'
-    );
-    expect(hostedPagesOrigin(backendFromEndpoints({ api: 'http://api.localhost/graphql' }))).toBe(
-      'http://app.localhost'
-    );
-    expect(hostedPagesOrigin(fake.backend())).toBeNull();
+  it('requires a sign-in site origin even when the API hostname has an api prefix', async () => {
+    await expect(browserSignIn({ store, backend: { ...fake.backend(), apiEndpoint: 'https://api.example.com/graphql' as Endpoint }, context: 'demo' }))
+      .rejects.toThrow('configured sign-in site origin');
   });
 
   it('builds /auth/start URL with provider, native_redirect_uri, and code_challenge', () => {
@@ -682,42 +677,19 @@ describe('browser-auth', () => {
     }
   });
 
-  it('falls back cleanly on HTTP 400 unknown signInOptions and unknown nativeSignUpHandoff errors', async () => {
+  it.each([
+    ['signInOptions', 'Query'],
+    ['nativeSignUpHandoff', 'SignInOptionsRecord']
+  ])('fails after one request when the schema lacks %s', async (field, type) => {
     fake.replies.signInOptions = () => ({
       _status: 400,
-      errors: [{ message: 'Cannot query field "signInOptions" on type "Query".' }]
+      errors: [{ message: `Cannot query field "${field}" on type "${type}".` }]
     });
-    expect(await fetchSignInOptions(fake.endpoint as Endpoint)).toBeNull();
-
-    fake.calls = [];
-    fake.replies.signInOptions = (call) => {
-      if (call.query.includes('nativeSignUpHandoff')) {
-        return {
-          _status: 400,
-          errors: [{ message: 'Cannot query field "nativeSignUpHandoff" on type "SignInOptionsRecord".' }]
-        };
-      }
-      return {
-        data: {
-          signInOptions: {
-            allowPasswordSignIn: true,
-            allowIdentitySignIn: true,
-            identityProviders: [{ slug: 'google', kind: 'oidc', display_name: 'Google' }]
-          }
-        }
-      };
-    };
-    const legacy = await fetchSignInOptions(fake.endpoint as Endpoint);
-    expect(legacy).toEqual({
-      password: true,
-      identity: true,
-      providers: [{ slug: 'google', kind: 'oidc', displayName: 'Google' }],
-      nativeSignUpHandoff: false
-    });
-    expect(fake.calls.filter((c) => c.op === 'signInOptions')).toHaveLength(2);
+    await expect(fetchSignInOptions(fake.endpoint as Endpoint)).rejects.toThrow('HTTP 400');
+    expect(fake.calls.filter((c) => c.op === 'signInOptions')).toHaveLength(1);
   });
 
-  it('treats signInOptions: null as empty providers rather than legacy fallback, trims provider slugs, and rejects empty requested provider', async () => {
+  it('treats signInOptions: null as empty providers, trims provider slugs, and rejects empty requested provider', async () => {
     fake.replies.signInOptions = () => ({ data: { signInOptions: null } });
     const opts = await fetchSignInOptions(fake.endpoint as Endpoint);
     expect(opts).toEqual({ password: false, identity: false, providers: [], nativeSignUpHandoff: false });
@@ -1030,5 +1002,75 @@ describe('browser-auth', () => {
     } finally {
       await tenant.stop();
     }
+  });
+
+  describe('generated owner handoff operations', () => {
+    const dbId = 'd0000000-0000-4000-8000-000000000055';
+    let tenant: FakeBrowserAuth;
+
+    beforeEach(async () => {
+      tenant = new FakeBrowserAuth();
+      await tenant.start();
+    });
+
+    afterEach(() => tenant.stop());
+
+    const approvalRequired = () => ({
+      data: {
+        mintTenantOwnerHandoff: {
+          code: null as string | null,
+          userId: 'u-sso-1',
+          mfaRequired: false,
+          mfaSetupRequired: false,
+          deviceApprovalRequired: true,
+          deviceToken: 'dev-tok-55'
+        }
+      }
+    });
+
+    const signIn = () =>
+      appBrowserSignIn({
+        store,
+        context: 'sso.test',
+        backend: fake.backend(),
+        database: { id: dbId, name: 'myapp' },
+        siteOrigin: 'https://app.example.com',
+        tenantAuthEndpoint: tenant.endpoint as Endpoint,
+        openBrowser: async (startUrl) => {
+          const redirectUri = new URL(startUrl).searchParams.get('native_redirect_uri')!;
+          await getUrl(`${redirectUri}?code=platform-code-55`);
+          return true;
+        }
+      });
+
+    it('mints with the platform bearer and requests approval on the tenant realm without one', async () => {
+      fake.replies.mintTenantOwnerHandoff = approvalRequired;
+      tenant.replies.requestDeviceApproval = () => ({ data: { requestDeviceApproval: { result: true } } });
+
+      await expect(signIn()).rejects.toMatchObject({ message: expect.stringContaining('approval email was sent') });
+
+      const mint = fake.calls.find((c) => c.op === 'mintTenantOwnerHandoff')!;
+      expect(mint.bearer).toBe('handoff-token-1');
+      expect(mint.variables).toEqual({ input: { databaseId: dbId, codeChallenge: expect.any(String) } });
+      expect(mint.query).not.toContain('mfaChallengeToken');
+      expect(fake.calls.find((c) => c.op === 'signInOptions')!.bearer).toBeUndefined();
+      expect(tenant.calls.map((c) => [c.op, c.bearer])).toEqual([['requestDeviceApproval', undefined]]);
+      expect(fake.calls.map((c) => c.op)).not.toContain('requestDeviceApproval');
+    });
+
+    it.each<[string, Reply]>([
+      ['answers false', { data: { requestDeviceApproval: { result: false } } }],
+      ['refuses', { errors: [{ message: 'RATE_LIMITED' }] }],
+      ['fails', { _status: 500, _rawBody: 'oops' }],
+      ['answers no JSON', { _rawBody: '<html>' }]
+    ])('does not claim an approval email was sent when the tenant %s', async (_what, reply) => {
+      fake.replies.mintTenantOwnerHandoff = approvalRequired;
+      tenant.replies.requestDeviceApproval = () => reply;
+
+      await expect(signIn()).rejects.toMatchObject({
+        kind: 'refused',
+        message: 'The app database requires device approval by email before issuing an owner session. Approve this device and retry.'
+      });
+    });
   });
 });

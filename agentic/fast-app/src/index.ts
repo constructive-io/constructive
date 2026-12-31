@@ -97,14 +97,19 @@ export type {
   AuthSite,
   AuthSiteApi,
   AuthSiteInput,
+  CorsPreflightResult,
   DeployMode,
   DeploySiteByRouteOptions,
   DeployStaticAppOptions,
   DeployStaticAppResult,
   LiveCheckResult,
+  PrepareStaticDeployOptions,
   PutRouteFile,
+  SignupCheckResult,
   SiteRow,
   SiteWebConfigRow,
+  SmokeDeployedSiteOptions,
+  SmokeDeployedSiteResult,
   StaticFile,
   UnconfirmedFile,
   UploadFileInput,
@@ -117,26 +122,31 @@ export {
   defaultPutRouteFile,
   deploySiteByRoute,
   deployStaticApp,
+  describeCorsFailure,
   ensureAuthSite,
   extraSitesMessage,
   fetchSiteId,
+  fetchSiteOrigin,
   fetchSiteWithConfig,
-  isPlaceholderSite,
+  findStaticBuildOutput,
   makeSiteName,
+  prepareStaticDeploy,
+  probeCorsPreflight,
+  probeCorsPreflights,
   probeLiveSite,
   provisionStaticSite,
   requestRouteUploadTickets,
-  siteUrlFor,
   slugifySiteName,
+  smokeDeployedSite,
   supportsCasSiteReleases,
   updateSiteWebConfig,
   waitForUploadConfirmation
 } from './deploy';
-export type { OrmExecutable } from './graphql';
+export type { OrmExecutable, SiteDeployClients } from './graphql';
 export {
   createApiClient,
-  createGraphQLExecutor,
   createModulesClient,
+  createSiteDeployClients,
   errorMessage,
   runOrm
 } from './graphql';
@@ -192,7 +202,6 @@ export {
   buildLiveMetaQuery,
   createGraphqlExecute,
   fetchLiveMeta,
-  FIELD_EXTRA_SELECTIONS,
   graphqlErrorText,
   introspectMetaContract,
   isPlatformTable,
@@ -200,7 +209,6 @@ export {
   META_TABLE_TYPE_NAME,
   parseLiveMetaTables,
   resolveLiveMetaQuery,
-  TABLE_FIELD_SELECTIONS,
   TYPE_FIELDS_QUERY
 } from './meta/live-meta';
 export type { FieldHint, FieldRules } from './meta/live-meta-index';
@@ -245,12 +253,15 @@ export {
 } from './origins';
 export type {
   AppEndpointsConfig,
+  AppProvisionNameDecision,
+  AppProvisionRequest,
   AppSchemaOptions,
   BuildStepState,
   FastAppBuildRecord,
   GenerateAppOptions,
   GenerateAppResult,
   PlanAppResult,
+  ProvisionAppDatabaseOptions,
   ResolvedAppPlan,
   RouteHttpCheck,
   SchemaExpectation,
@@ -258,7 +269,6 @@ export type {
   VerifyAppResult
 } from './pipeline';
 export {
-  APP_ENV_RELATIVE,
   APP_META_RELATIVE,
   APP_SPEC_RELATIVE,
   appDirOf,
@@ -271,16 +281,41 @@ export {
   PROJECT_BUILD_FILE,
   PROJECT_CONSTRUCTIVE_DIR,
   PROJECT_LOCK_FILE,
+  provisionAppDatabase,
   readAppSpecFile,
   readBuildRecord,
   resolveAppPlan,
   schemaExpectations,
   verifyApp,
   withProjectLock,
-  writeAppEnvLocal,
   writeAppSpecFile,
   writeBuildRecord
 } from './pipeline';
+export type {
+  AppSeedPipelineOptions,
+  FindSkippedSeedTablesInput,
+  LandedRows,
+  RunSeedStepInput,
+  SeededIds,
+  SeedOptions,
+  SeedRequestMeta,
+  SeedResult,
+  SeedSession,
+  SeedStepResult,
+  SkippedSeed
+} from './seed';
+export {
+  countDocument,
+  countRows,
+  findSkippedSeedTables,
+  mergeSeedRows,
+  parseCounts,
+  pendingSeedRowCount,
+  runAppSeedPipeline,
+  runSeed,
+  runSeedStep,
+  skippedSeedText
+} from './seed';
 export type {
   AppFramework,
   AssertToolchainOptions,

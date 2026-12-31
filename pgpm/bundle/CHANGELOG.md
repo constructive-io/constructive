@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.22.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.21.3...@pgpmjs/bundle@0.22.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
+## [0.21.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.21.2...@pgpmjs/bundle@0.21.3) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
+## [0.21.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.21.1...@pgpmjs/bundle@0.21.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
+## [0.21.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.21.0...@pgpmjs/bundle@0.21.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
+# [0.21.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.20.12...@pgpmjs/bundle@0.21.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
+## [0.20.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.20.11...@pgpmjs/bundle@0.20.12) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
+## [0.20.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.20.10...@pgpmjs/bundle@0.20.11) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/bundle
+
 ## [0.20.10](https://github.com/constructive-io/constructive/compare/@pgpmjs/bundle@0.20.9...@pgpmjs/bundle@0.20.10) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/bundle

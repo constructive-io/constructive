@@ -227,6 +227,35 @@ function blueprintRefusal(context: Context): Why {
   };
 }
 
+function fieldPartRefusal(part: string, context: Context): Omit<Why, 'code'> {
+  const detail = typeof context?.detail === 'string' ? context.detail : undefined;
+  return {
+    message: `the backend refused ${part}${detail ? `: ${detail.replace(/\.?$/, '.')}` : '.'}`,
+    hint: `Fix ${part} as the message says, then send the call again; the field was not changed.`,
+  };
+}
+
+// Public field checks report the refused part of the field without echoing its value.
+const FIELD_CODES: Record<string, (context: Context) => Omit<Why, 'code'>> = {
+  BAD_FIELD_INPUT_INVALID_DEFAULT: (context) => fieldPartRefusal("the field's default value", context),
+  BAD_FIELD_INPUT_INVALID_TYPE: (context) => fieldPartRefusal("the field's type", context),
+  BAD_FIELD_INPUT_INVALID_GENERATION_EXPRESSION: (context) => ({
+    message: `the backend refused the expression of the computed column.${backendDetail(context)}`,
+    hint: 'Change the part of generation_expression the detail names, then retry; nothing was added.',
+  }),
+  BAD_FIELD_INPUT_INVALID_GENERATION_TYPE: () => ({
+    message: 'the backend keeps a computed column as "stored" or "virtual", and as nothing else.',
+  }),
+  BAD_FIELD_INPUT_GENERATED_FIELD_CANNOT_HAVE_DEFAULT: () => ({
+    message: 'a computed column takes no default.',
+    hint: 'Leave default_value out.',
+  }),
+};
+
+function fieldRefusal(code: string, context: Context): Why | undefined {
+  return Object.hasOwn(FIELD_CODES, code) ? { code: 'invalid-input', ...FIELD_CODES[code](context) } : undefined;
+}
+
 // An internal error while the backend builds the rules: its text is not for the person, and can hold the whole rule tree.
 function policyInternal(meaning: FailureMeaning, errorId: string | undefined): Why {
   return {
@@ -335,19 +364,8 @@ function byCode(code: string, meaning: FailureMeaning, context: Context): Why | 
       message: `the request body is larger than this backend allows${measured(context, ['bytes', 'limit'])}.`,
       hint: 'Send less in one request, for example fewer rows in each call.',
     };
-  // The backend's own check of a computed column, with the part it refused in its detail.
-  case 'BAD_FIELD_INPUT_INVALID_GENERATION_EXPRESSION':
-    return {
-      code: 'invalid-input',
-      message: `the backend refused the expression of the computed column.${backendDetail(context)}`,
-      hint: 'Change the part of generation_expression the detail names, then retry; nothing was added.',
-    };
-  case 'BAD_FIELD_INPUT_INVALID_GENERATION_TYPE':
-    return { code: 'invalid-input', message: 'the backend keeps a computed column as "stored" or "virtual", and as nothing else.' };
-  case 'BAD_FIELD_INPUT_GENERATED_FIELD_CANNOT_HAVE_DEFAULT':
-    return { code: 'invalid-input', message: 'a computed column takes no default.', hint: 'Leave default_value out.' };
   default:
-    return BLUEPRINT_CODES.has(code) ? blueprintRefusal(context) : policyRefusal(code, meaning, context);
+    return BLUEPRINT_CODES.has(code) ? blueprintRefusal(context) : (fieldRefusal(code, context) ?? policyRefusal(code, meaning, context));
   }
 }
 

@@ -22,6 +22,7 @@ import type {
   PlatformProvisionSitePreviewInput,
   PlatformSetSitePreviewInput,
   PlatformSiteMetadataInstallRobotsInput,
+  PlatformSitesEnsureAuthRoutesInput,
   PlatformSitesInstallContentPresetInput,
   PlatformSitesInstallMantraInput,
   PlatformSitesProvisionStaticSiteInput,
@@ -32,6 +33,7 @@ import type {
   SetFieldOrderInput,
   SetSitePreviewInput,
   SiteMetadataInstallRobotsInput,
+  SitesEnsureAuthRoutesInput,
   SitesInstallContentPresetInput,
   SitesInstallMantraInput,
   SitesProvisionStaticSiteInput,
@@ -53,6 +55,7 @@ import type {
   PlatformProvisionSitePreviewPayload,
   PlatformSetSitePreviewPayload,
   PlatformSiteMetadataInstallRobotsPayload,
+  PlatformSitesEnsureAuthRoutesPayload,
   PlatformSitesInstallContentPresetPayload,
   PlatformSitesInstallMantraPayload,
   PlatformSitesProvisionStaticSitePayload,
@@ -63,6 +66,7 @@ import type {
   SetFieldOrderPayload,
   SetSitePreviewPayload,
   SiteMetadataInstallRobotsPayload,
+  SitesEnsureAuthRoutesPayload,
   SitesInstallContentPresetPayload,
   SitesInstallMantraPayload,
   SitesProvisionStaticSitePayload,
@@ -84,6 +88,7 @@ import type {
   PlatformProvisionSitePreviewPayloadSelect,
   PlatformSetSitePreviewPayloadSelect,
   PlatformSiteMetadataInstallRobotsPayloadSelect,
+  PlatformSitesEnsureAuthRoutesPayloadSelect,
   PlatformSitesInstallContentPresetPayloadSelect,
   PlatformSitesInstallMantraPayloadSelect,
   PlatformSitesProvisionStaticSitePayloadSelect,
@@ -94,6 +99,7 @@ import type {
   SetFieldOrderPayloadSelect,
   SetSitePreviewPayloadSelect,
   SiteMetadataInstallRobotsPayloadSelect,
+  SitesEnsureAuthRoutesPayloadSelect,
   SitesInstallContentPresetPayloadSelect,
   SitesInstallMantraPayloadSelect,
   SitesProvisionStaticSitePayloadSelect,
@@ -151,6 +157,9 @@ export interface PlatformSetSitePreviewVariables {
 export interface PlatformSiteMetadataInstallRobotsVariables {
   input: PlatformSiteMetadataInstallRobotsInput;
 }
+export interface PlatformSitesEnsureAuthRoutesVariables {
+  input: PlatformSitesEnsureAuthRoutesInput;
+}
 export interface PlatformSitesInstallContentPresetVariables {
   input: PlatformSitesInstallContentPresetInput;
 }
@@ -200,6 +209,9 @@ export interface SetSitePreviewVariables {
 }
 export interface SiteMetadataInstallRobotsVariables {
   input: SiteMetadataInstallRobotsInput;
+}
+export interface SitesEnsureAuthRoutesVariables {
+  input: SitesEnsureAuthRoutesInput;
 }
 export interface SitesInstallContentPresetVariables {
   input: SitesInstallContentPresetInput;
@@ -672,6 +684,38 @@ export function createMutationOperations(client: OrmClient) {
           'PlatformSiteMetadataInstallRobotsPayload'
         ),
       }),
+    platformSitesEnsureAuthRoutes: <S extends PlatformSitesEnsureAuthRoutesPayloadSelect>(
+      args: PlatformSitesEnsureAuthRoutesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformSitesEnsureAuthRoutesPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        platformSitesEnsureAuthRoutes: InferSelectResult<
+          PlatformSitesEnsureAuthRoutesPayload,
+          S
+        > | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'PlatformSitesEnsureAuthRoutes',
+        fieldName: 'platformSitesEnsureAuthRoutes',
+        ...buildCustomDocument(
+          'mutation',
+          'PlatformSitesEnsureAuthRoutes',
+          'platformSitesEnsureAuthRoutes',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'PlatformSitesEnsureAuthRoutesInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformSitesEnsureAuthRoutesPayload'
+        ),
+      }),
     platformSitesInstallContentPreset: <S extends PlatformSitesInstallContentPresetPayloadSelect>(
       args: PlatformSitesInstallContentPresetVariables,
       options: {
@@ -966,6 +1010,35 @@ export function createMutationOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'SiteMetadataInstallRobotsPayload'
+        ),
+      }),
+    sitesEnsureAuthRoutes: <S extends SitesEnsureAuthRoutesPayloadSelect>(
+      args: SitesEnsureAuthRoutesVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, SitesEnsureAuthRoutesPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        sitesEnsureAuthRoutes: InferSelectResult<SitesEnsureAuthRoutesPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'SitesEnsureAuthRoutes',
+        fieldName: 'sitesEnsureAuthRoutes',
+        ...buildCustomDocument(
+          'mutation',
+          'SitesEnsureAuthRoutes',
+          'sitesEnsureAuthRoutes',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'SitesEnsureAuthRoutesInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'SitesEnsureAuthRoutesPayload'
         ),
       }),
     sitesInstallContentPreset: <S extends SitesInstallContentPresetPayloadSelect>(

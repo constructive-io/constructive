@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { planMeterLimitKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlanMeterLimitMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlanMeterLimitSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlanMeterLimitMutation(
   return useMutation({
     mutationKey: planMeterLimitMutationKeys.create(),
     mutationFn: (data: CreatePlanMeterLimitInput['planMeterLimit']) =>
-      getClient()
-        .planMeterLimit.create({
+      client.planMeterLimit
+        .create({
           data,
           select: args.select,
         })

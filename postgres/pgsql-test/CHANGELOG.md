@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.23.0](https://github.com/constructive-io/constructive/compare/pgsql-test@5.22.5...pgsql-test@5.23.0) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.22.5](https://github.com/constructive-io/constructive/compare/pgsql-test@5.22.4...pgsql-test@5.22.5) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.22.4](https://github.com/constructive-io/constructive/compare/pgsql-test@5.22.3...pgsql-test@5.22.4) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.22.3](https://github.com/constructive-io/constructive/compare/pgsql-test@5.22.2...pgsql-test@5.22.3) (2026-12-28)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.22.2](https://github.com/constructive-io/constructive/compare/pgsql-test@5.22.1...pgsql-test@5.22.2) (2026-12-26)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.22.1](https://github.com/constructive-io/constructive/compare/pgsql-test@5.22.0...pgsql-test@5.22.1) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-test
+
+# [5.22.0](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.18...pgsql-test@5.22.0) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.21.18](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.17...pgsql-test@5.21.18) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.21.17](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.16...pgsql-test@5.21.17) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.21.16](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.15...pgsql-test@5.21.16) (2026-12-22)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.21.15](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.14...pgsql-test@5.21.15) (2026-12-21)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.21.14](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.13...pgsql-test@5.21.14) (2026-12-21)
+
+**Note:** Version bump only for package pgsql-test
+
+## [5.21.13](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.12...pgsql-test@5.21.13) (2026-12-19)
+
+**Note:** Version bump only for package pgsql-test
+
 ## [5.21.12](https://github.com/constructive-io/constructive/compare/pgsql-test@5.21.11...pgsql-test@5.21.12) (2026-12-19)
 
 **Note:** Version bump only for package pgsql-test

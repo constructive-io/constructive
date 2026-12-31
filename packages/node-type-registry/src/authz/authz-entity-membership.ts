@@ -63,11 +63,13 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
       },
       check_function_name: {
         type: 'string',
-        description: 'A function that checks the membership instead of the member list; it is called with the row\'s team column.'
+        readOnly: true,
+        description: 'A function that checks the membership instead of the member list, which the backend resolves from the team kind where one applies.'
       },
       check_function_schema: {
         type: 'string',
-        description: 'The schema of that function.'
+        readOnly: true,
+        description: 'The schema of that function, which the backend resolves.'
       }
     },
     required: [
@@ -91,7 +93,7 @@ export const AuthzEntityMembership: NodeTypeDefinition = {
   risks: [
     ACTIVE_MEMBER_RISK,
     'On create and update, the row can only name a team the person belongs to.',
-    'Read-only members pass this policy. The platform adds a block on them only when it builds the table with this policy, grants to change rows and the team kind given as a number (2 or more); with entity_type, or for a policy added on its own, add AuthzNotReadOnly as a limit.',
+    'Read-only members pass this policy on its own. When the platform builds a table or replaces its rules with this policy, it adds a restrictive AuthzNotReadOnly limit for the table\'s write grants; for a policy added on its own without write grants, add AuthzNotReadOnly as a limit.',
     'The team kind must be a number or entity_type: a number written as text is refused when the policy is built.',
     PERSONAL_ORG_RISK
   ]

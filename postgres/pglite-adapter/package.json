@@ -1,6 +1,6 @@
 {
   "name": "@pgpmjs/pglite-adapter",
-  "version": "1.21.21",
+  "version": "1.23.2",
   "author": "Constructive <developers@constructive.io>",
   "description": "PGlite driver for pgpm — registers an in-process PGlite instance as the pg-cache pool factory so the unmodified pgpm engine deploys into PGlite (WASM Postgres) with no server",
   "main": "index.js",
@@ -44,7 +44,7 @@
     "@pgpmjs/core": "workspace:^",
     "@pgpmjs/types": "workspace:^",
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgpm": "workspace:^"
   },
   "dependencies": {

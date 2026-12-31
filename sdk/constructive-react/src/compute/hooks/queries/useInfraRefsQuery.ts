@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { infraRefKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useInfraRefsQuery(
     selection: ListSelectionConfig<InfraRefSelect, InfraRefFilter, InfraRefOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<InfraRefSelect, InfraRefFilter, InfraRefOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useInfraRefsQuery(
   void _selection;
   return useQuery({
     queryKey: infraRefKeys.list(args),
-    queryFn: () => getClient().infraRef.findMany(args).unwrap(),
+    queryFn: () => client.infraRef.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

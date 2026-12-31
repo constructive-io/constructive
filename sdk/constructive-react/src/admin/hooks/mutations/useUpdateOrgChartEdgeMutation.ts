@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgChartEdgeKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateOrgChartEdgeMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgChartEdgeSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateOrgChartEdgeMutation(
   return useMutation({
     mutationKey: orgChartEdgeMutationKeys.all,
     mutationFn: ({ id, orgChartEdgePatch }: { id: string; orgChartEdgePatch: OrgChartEdgePatch }) =>
-      getClient()
-        .orgChartEdge.update({
+      client.orgChartEdge
+        .update({
           where: {
             id,
           },

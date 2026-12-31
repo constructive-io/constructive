@@ -3,6 +3,110 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.49.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.49.0...@constructive-io/graphql-server@5.49.1) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+# [5.49.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.48.4...@constructive-io/graphql-server@5.49.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+## [5.48.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.48.3...@constructive-io/graphql-server@5.48.4) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+## [5.48.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.48.2...@constructive-io/graphql-server@5.48.3) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+## [5.48.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.48.1...@constructive-io/graphql-server@5.48.2) (2026-12-28)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+## [5.48.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.48.0...@constructive-io/graphql-server@5.48.1) (2026-12-27)
+
+### Bug Fixes
+
+- **graphql:** remove /flush endpoints and API_FLUSH_TOKEN ([#2306](https://github.com/constructive-io/constructive/issues/2306)) ([0a8ed67](https://github.com/constructive-io/constructive/commit/0a8ed67d58df3054ee00b0aa689e671556da692c))
+
+# [5.48.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.47.1...@constructive-io/graphql-server@5.48.0) (2026-12-26)
+
+### Features
+
+- **agentic:** add thread status helper, approval waiting writers, and chat route status ([#2278](https://github.com/constructive-io/constructive/issues/2278)) ([a81a7e3](https://github.com/constructive-io/constructive/commit/a81a7e3b86e8ff0579b2e6d2b97ec4b8a3196dfe))
+- **auth:** forward passkey user verification and MFA challenges ([#2296](https://github.com/constructive-io/constructive/issues/2296)) ([75a1cb3](https://github.com/constructive-io/constructive/commit/75a1cb3d8ad3ba458cb745949f1e40276bae0ec9))
+- **graphile:** move site uploads to storage, reserve config path, add _meta.apis ([#2293](https://github.com/constructive-io/constructive/issues/2293)) ([d088c76](https://github.com/constructive-io/constructive/commit/d088c76a42d03dad118d9800828c1d1a6ff3f3b0))
+
+## [5.47.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.47.0...@constructive-io/graphql-server@5.47.1) (2026-12-25)
+
+### Bug Fixes
+
+- **server:** enforce Origin checks on cookie-authenticated requests ([#2281](https://github.com/constructive-io/constructive/issues/2281)) ([0c4479d](https://github.com/constructive-io/constructive/commit/0c4479d8a844184dca47295080f1dc017c598839))
+
+# [5.47.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.46.0...@constructive-io/graphql-server@5.47.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+# [5.46.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.45.0...@constructive-io/graphql-server@5.46.0) (2026-12-25)
+
+### Bug Fixes
+
+- **graphql-server:** refuse foreign and private tenant schemas ([#2275](https://github.com/constructive-io/constructive/issues/2275)) ([9bc0adf](https://github.com/constructive-io/constructive/commit/9bc0adfb3daa849a726a3b76d648149236a5951d))
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
+### Features
+
+- **graphql:** add opt-in generation-aware placement pool routing ([#2277](https://github.com/constructive-io/constructive/issues/2277)) ([cc42d6c](https://github.com/constructive-io/constructive/commit/cc42d6c4ce833deec03e62dc1bbe6381258b19d0))
+- **graphql:** add shadow-read route comparison against router database ([#2272](https://github.com/constructive-io/constructive/issues/2272)) ([5f25588](https://github.com/constructive-io/constructive/commit/5f25588224504f72915adf8ddef34dd0f2a1d723))
+
+# [5.45.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.44.1...@constructive-io/graphql-server@5.45.0) (2026-12-25)
+
+### Features
+
+- **agentic:** forward x-opencode-session header per conversation ([#2258](https://github.com/constructive-io/constructive/issues/2258)) ([96d47fc](https://github.com/constructive-io/constructive/commit/96d47fcf81f1e1e10e91f37c93acb258ccd1f3aa))
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+- **graphql:** add optional router database connection config ([#2263](https://github.com/constructive-io/constructive/issues/2263)) ([4082982](https://github.com/constructive-io/constructive/commit/4082982fa8ed2e4a0e727f00e1b84d34e4e0d9ee))
+- **server:** verifyStepUpProof records a server-verified step-up proof ([#2257](https://github.com/constructive-io/constructive/issues/2257)) ([aa473de](https://github.com/constructive-io/constructive/commit/aa473deacd029d9bfa2521d39f4cf89579330b3c))
+
+## [5.44.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.44.0...@constructive-io/graphql-server@5.44.1) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+# [5.44.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.43.0...@constructive-io/graphql-server@5.44.0) (2026-12-23)
+
+### Features
+
+- **llm:** enable RAG in ConstructivePreset and route agentic router via AGENTIC_SERVER_URL ([#2242](https://github.com/constructive-io/constructive/issues/2242)) ([5303def](https://github.com/constructive-io/constructive/commit/5303deff06b8d3824b4b1d9131718fbff54ae7db))
+
+# [5.43.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.2...@constructive-io/graphql-server@5.43.0) (2026-12-22)
+
+### Features
+
+- **graphql-server:** add org-scoped /v1/orgs/:entity_id/embed and harness-editing skill ([#2234](https://github.com/constructive-io/constructive/issues/2234)) ([05fefca](https://github.com/constructive-io/constructive/commit/05fefca47bbddafd150aea9213552145ba39c0f2))
+
+## [5.42.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.1...@constructive-io/graphql-server@5.42.2) (2026-12-22)
+
+### Bug Fixes
+
+- **agentic:** bind useBilling to RLS-verified route entityId on chat routes ([#2231](https://github.com/constructive-io/constructive/issues/2231)) ([dd23d79](https://github.com/constructive-io/constructive/commit/dd23d796d3082d68198cdf44c95b43f58494e321))
+- **graphile-settings:** refuse malformed BigInt and BigFloat input as a request error ([#2215](https://github.com/constructive-io/constructive/issues/2215)) ([0687e95](https://github.com/constructive-io/constructive/commit/0687e95546ab9770759bb7db30cb3cc4cc17d20f))
+- **graphql-server,pg-cache:** reset each pooled connection before another request uses it ([#2226](https://github.com/constructive-io/constructive/issues/2226)) ([a78c009](https://github.com/constructive-io/constructive/commit/a78c009c065fcc9b403a8c56cdf4ebf066926835))
+- **graphql-server:** answer a delete that matches no row as NOT_FOUND ([#2213](https://github.com/constructive-io/constructive/issues/2213)) ([23ead0d](https://github.com/constructive-io/constructive/commit/23ead0d68637d5201f6ddc2611aa192dc885b20a))
+
+## [5.42.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.42.0...@constructive-io/graphql-server@5.42.1) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
+# [5.42.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.41.4...@constructive-io/graphql-server@5.42.0) (2026-12-21)
+
+### Features
+
+- **graphql-server:** export the owner hand-off plugin ([#2225](https://github.com/constructive-io/constructive/issues/2225)) ([d97fd3a](https://github.com/constructive-io/constructive/commit/d97fd3a2040a2820a97c09a4cd7d2de5d05626ad))
+
+## [5.41.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.41.3...@constructive-io/graphql-server@5.41.4) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/graphql-server
+
 ## [5.41.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-server@5.41.2...@constructive-io/graphql-server@5.41.3) (2026-12-19)
 
 ### Bug Fixes

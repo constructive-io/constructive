@@ -7,7 +7,7 @@ React Query mutation hook for acceptDatabaseTransfer
 ## Usage
 
 ```typescript
-const { mutate } = useAcceptDatabaseTransferMutation(); mutate({ input: { transferId: '<UUID>' } });
+const { mutate } = useAcceptDatabaseTransferMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { transferId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAcceptDatabaseTransferMutation(); mutate({ input: { transf
 ### Use useAcceptDatabaseTransferMutation
 
 ```typescript
-const { mutate, isLoading } = useAcceptDatabaseTransferMutation();
+const { mutate, isPending } = useAcceptDatabaseTransferMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { transferId: '<UUID>' } });
 ```

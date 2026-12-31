@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.21.0](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.20.5...@constructive-io/query-builder@3.21.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.20.5](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.20.4...@constructive-io/query-builder@3.20.5) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.20.4](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.20.3...@constructive-io/query-builder@3.20.4) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.20.3](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.20.2...@constructive-io/query-builder@3.20.3) (2026-12-28)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.20.2](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.20.1...@constructive-io/query-builder@3.20.2) (2026-12-26)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.20.1](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.20.0...@constructive-io/query-builder@3.20.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+# [3.20.0](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.18...@constructive-io/query-builder@3.20.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.19.18](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.17...@constructive-io/query-builder@3.19.18) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.19.17](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.16...@constructive-io/query-builder@3.19.17) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.19.16](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.15...@constructive-io/query-builder@3.19.16) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.19.15](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.14...@constructive-io/query-builder@3.19.15) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.19.14](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.13...@constructive-io/query-builder@3.19.14) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
+## [3.19.13](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.12...@constructive-io/query-builder@3.19.13) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/query-builder
+
 ## [3.19.12](https://github.com/constructive-io/constructive/compare/@constructive-io/query-builder@3.19.11...@constructive-io/query-builder@3.19.12) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/query-builder

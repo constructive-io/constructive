@@ -8,9 +8,9 @@
 
 ## Overview
 
-- **Tables:** 28
-- **Custom queries:** 2
-- **Custom mutations:** 9
+- **Tables:** 32
+- **Custom queries:** 12
+- **Custom mutations:** 11
 
 **Generators:** ORM
 

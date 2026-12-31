@@ -6,6 +6,7 @@ export * from './content-presets';
 export * from './data';
 export * from './event';
 export * from './guard';
+export * from './integration-providers';
 export * from './job';
 export * from './limit';
 export * from './module-presets';

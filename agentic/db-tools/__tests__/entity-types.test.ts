@@ -5,6 +5,7 @@ jest.mock('../src/context', () => ({
 }));
 
 import { resolveProjectContext } from '../src/context';
+import { toolSchema } from '../src/tool-schema';
 import { createEntityTypeTool, defaultPrefix, deleteEntityTypeTool, listEntityTypesTool } from '../src/tools/entity-types';
 
 const mockResolve = resolveProjectContext as jest.MockedFunction<typeof resolveProjectContext>;
@@ -24,7 +25,7 @@ function builder(result: unknown) {
   return { unwrap: async () => result };
 }
 
-function makeModules() {
+function makeModules(memberPrefixes = ['app', 'org']) {
   return {
     entityTypeProvision: {
       findMany: jest.fn().mockReturnValue(
@@ -39,7 +40,7 @@ function makeModules() {
     },
     // Every database has members of its own users and organizations, with these prefixes.
     membershipsModule: {
-      findMany: jest.fn().mockReturnValue(builder({ membershipsModules: { nodes: [{ prefix: 'app' }, { prefix: 'org' }] } })),
+      findMany: jest.fn().mockReturnValue(builder({ membershipsModules: { nodes: memberPrefixes.map((prefix) => ({ prefix })) } })),
     },
   };
 }
@@ -121,9 +122,63 @@ describe('the entity type tools', () => {
     const data = modules.entityTypeProvision.create.mock.calls[0][0].data;
     expect(data).not.toHaveProperty('description');
     expect(data).not.toHaveProperty('storage');
+    expect(data).not.toHaveProperty('parentEntity');
     expect(result.details.success).toBe(true);
     expect(result.details.message).toMatch(/Generate the typed SDK again/);
     expect(result.calls).toEqual([expect.objectContaining({ tool: 'run_codegen', input: {} })]);
+  });
+
+  it('advertises a parent scope, not its table name', () => {
+    expect(toolSchema(createEntityTypeTool.parameters)).toMatchObject({
+      properties: {
+        parent_entity: { description: expect.stringMatching(/scope \(prefix\).*not its table name/i) },
+      },
+    });
+  });
+
+  it('creates a nested entity type with the existing parent scope', async () => {
+    const modules = makeModules(['app', 'org', 'school']);
+    modules.entityTypeProvision.create.mockReturnValue(builder({
+      createEntityTypeProvision: {
+        entityTypeProvision: { ...ROW, name: 'Classroom', prefix: 'classroom', parentEntity: 'school', outEntityTableName: 'classrooms' },
+      },
+    }));
+    useContext(modules);
+
+    const result = await create({ name: 'Classroom', parent_entity: 'school' });
+
+    expect(modules.entityTypeProvision.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ name: 'Classroom', parentEntity: 'school' }),
+    }));
+    expect(result.details.success).toBe(true);
+    expect(result.details.entityTypes).toEqual([expect.objectContaining({ parentEntity: 'school', entityTableName: 'classrooms' })]);
+  });
+
+  it.each(['schools', 'unknown_scope'])('refuses the unknown parent scope "%s" before making changes', async (parent) => {
+    const modules = makeModules(['app', 'org', 'school']);
+    useContext(modules);
+
+    const result = await create({ name: 'Classroom', parent_entity: parent });
+
+    expect(modules.entityTypeProvision.create).not.toHaveBeenCalled();
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: expect.stringContaining(`"${parent}" is not a parent entity scope`),
+      hint: expect.stringContaining('Available scopes: "app", "org" and "school".'),
+    });
+  });
+
+  it('explains when no parent scopes are available', async () => {
+    const modules = makeModules([]);
+    useContext(modules);
+
+    const result = await create({ name: 'Classroom', parent_entity: 'school' });
+
+    expect(modules.entityTypeProvision.create).not.toHaveBeenCalled();
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      hint: 'No parent entity scopes are available in this database.',
+    });
   });
 
   it('deletes by id and says the entity table remains', async () => {

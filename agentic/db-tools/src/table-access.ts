@@ -66,6 +66,21 @@ export const madeBy = (source: TableSource): string => (source.node ? `the ${sou
 /** Where the rules of a table a node made come from. */
 export const copiedRules = (table: string): string => `the backend copies the rules of ${table} to it and keeps the copies in step`;
 
+/** One column write guard installed by `AuthzColumnSecurity` on a table, as read from its trigger metadata. */
+export type ColumnGuardRecord = {
+  columns: string[];
+  rule: string;
+  authz?: Record<string, unknown>;
+  values?: string[];
+  allowed?: string[];
+  conditions?: Record<string, unknown> | Array<Record<string, unknown>>;
+  allow_system?: boolean;
+  error_code?: string;
+  error_message?: string;
+  events: string[];
+  triggers: string[];
+};
+
 export type TableRecord = {
   id: string;
   name: string;
@@ -78,8 +93,20 @@ export type TableRecord = {
   policyRules: SchemaPolicy[];
   /** The names of its policy rows: PostgreSQL keeps a policy name unique per table. */
   policyNames: string[];
+  /** Column write guards installed by AuthzColumnSecurity triggers on this table. */
+  columnGuards?: ColumnGuardRecord[];
   grants: TableGrants;
   rlsEnabled: boolean;
+};
+
+type TriggerRow = {
+  tableId: string;
+  name?: string | null;
+  event?: string | null;
+  functionName?: string | null;
+  category?: string | null;
+  tags?: string[] | null;
+  smartTags?: Record<string, unknown> | null;
 };
 
 type PolicyRow = {
@@ -162,6 +189,66 @@ const groupBy = <T extends { tableId: string }>(rows: T[]): Map<string, T[]> => 
   return groups;
 };
 
+function columnGuardsOf(rows: TriggerRow[]): ColumnGuardRecord[] {
+  const byKey = new Map<string, ColumnGuardRecord>();
+  for (const row of rows) {
+    const def = row.smartTags && typeof row.smartTags === 'object' ? (row.smartTags as Record<string, unknown>).authzColumnSecurity : undefined;
+    if (!def || typeof def !== 'object' || Array.isArray(def)) continue;
+    const raw = def as Record<string, unknown>;
+    const columns = Array.isArray(raw.columns) ? raw.columns.filter((c): c is string => typeof c === 'string') : [];
+    const rule = typeof raw.rule === 'string' ? raw.rule : '';
+    if (columns.length === 0 || !rule) continue;
+    const key = canonical([columns, rule, raw.authz ?? null, raw.values ?? null, raw.allowed ?? null, raw.conditions ?? null, raw.allow_system ?? false]);
+    const existing = byKey.get(key);
+    const event = typeof row.event === 'string' && row.event ? row.event.toUpperCase() : undefined;
+    const trigger = typeof row.name === 'string' && row.name ? row.name : undefined;
+    if (existing) {
+      if (event && !existing.events.includes(event)) existing.events.push(event);
+      if (trigger && !existing.triggers.includes(trigger)) existing.triggers.push(trigger);
+    } else {
+      byKey.set(key, {
+        columns,
+        rule,
+        ...(raw.authz && typeof raw.authz === 'object' && !Array.isArray(raw.authz) ? { authz: raw.authz as Record<string, unknown> } : {}),
+        ...(Array.isArray(raw.values) ? { values: raw.values.filter((v): v is string => typeof v === 'string') } : {}),
+        ...(Array.isArray(raw.allowed) ? { allowed: raw.allowed.filter((v): v is string => typeof v === 'string') } : {}),
+        ...(raw.conditions && typeof raw.conditions === 'object' ? { conditions: raw.conditions as ColumnGuardRecord['conditions'] } : {}),
+        ...(raw.allow_system === true ? { allow_system: true } : {}),
+        ...(typeof raw.error_code === 'string' ? { error_code: raw.error_code } : {}),
+        ...(typeof raw.error_message === 'string' ? { error_message: raw.error_message } : {}),
+        events: event ? [event] : [],
+        triggers: trigger ? [trigger] : [],
+      });
+    }
+  }
+  return [...byKey.values()];
+}
+
+/** One plain sentence describing an AuthzColumnSecurity guard on a table. */
+export function columnGuardWords(guard: Pick<ColumnGuardRecord, 'columns' | 'rule' | 'authz' | 'values' | 'allowed' | 'allow_system'>, related?: TableAccessInput['related']): string {
+  const cols = guard.columns.join(', ');
+  const who = guard.authz ? ruleWords('AuthzComposite', guard.authz, related) : undefined;
+  const sys = guard.allow_system ? ' (system role bypasses)' : '';
+  switch (guard.rule) {
+  case 'immutable':
+    return `columns (${cols}) are immutable once set.`;
+  case 'writable_when':
+    return `writing (${cols}) on insert (non-default) or changing/clearing on update requires: ${who ?? 'authorization'}${sys}`;
+  case 'set_true':
+    return `setting (${cols}) to true requires: ${who ?? 'authorization'}${sys}`;
+  case 'set_false':
+    return `setting (${cols}) to false requires: ${who ?? 'authorization'}${sys}`;
+  case 'set_values':
+    return `setting (${cols}) to ${guard.values?.map((v) => JSON.stringify(v)).join(', ') ?? 'protected values'} requires: ${who ?? 'authorization'}${sys}`;
+  case 'not_values':
+    return `setting (${cols}) outside [${guard.values?.map((v) => JSON.stringify(v)).join(', ') ?? ''}] requires: ${who ?? 'authorization'}${sys}`;
+  case 'transition':
+    return `transitions [${guard.allowed?.join(', ') ?? ''}] on (${cols}) require: ${who ?? 'authorization'}${sys}`;
+  default:
+    return `guard (${guard.rule}) on (${cols})${who ? ` requires: ${who}` : ''}${sys}`;
+  }
+}
+
 /**
  * The application tables of the bound database (every one, or those named), with all their access parts: the app
  * tables, and in the app's own schema also the tables a node made for another table and the entity tables of entity
@@ -187,7 +274,7 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     if (tableIds.length === 0) return { kind: 'ok', value: [] };
 
     const where = { tableId: { in: tableIds } };
-    const [fieldsResult, policiesResult, grantsResult, derivesResult] = await Promise.all([
+    const [fieldsResult, policiesResult, grantsResult, derivesResult, triggersResult] = await Promise.all([
       api.field
         .findMany({
           select: {
@@ -214,11 +301,17 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
         .execute(),
       api.tableGrant.findMany({ select: { tableId: true, privilege: true, granteeName: true, fieldIds: true, isGrant: true }, where }).execute(),
       api.derive.findMany({ select: { tableId: true, kind: true, sourceTable: { select: { name: true } } }, where }).execute(),
+      api.trigger
+        ? api.trigger
+          .findMany({ select: { tableId: true, name: true, event: true, functionName: true, category: true, tags: true, smartTags: true }, where })
+          .execute()
+        : Promise.resolve({ ok: true as const, data: { triggers: { nodes: [] as TriggerRow[] } } }),
     ]);
     if (!fieldsResult.ok) return { kind: 'failed', failure: failureFromErrors(fieldsResult.errors, 'Failed to read fields') };
     if (!policiesResult.ok) return { kind: 'failed', failure: failureFromErrors(policiesResult.errors, 'Failed to read policies') };
     if (!grantsResult.ok) return { kind: 'failed', failure: failureFromErrors(grantsResult.errors, 'Failed to read grants') };
     if (!derivesResult.ok) return { kind: 'failed', failure: failureFromErrors(derivesResult.errors, 'Failed to read the tables nodes made') };
+    const triggerRows: TriggerRow[] = triggersResult.ok ? ((triggersResult.data.triggers?.nodes ?? []) as TriggerRow[]) : [];
     const sources = new Map(
       derivesResult.data.derives.nodes.flatMap((row): Array<[string, TableSource]> =>
         row.sourceTable ? [[row.tableId, { table: row.sourceTable.name, kind: row.kind, ...(NODE_OF_KIND[row.kind] ? { node: NODE_OF_KIND[row.kind] } : {}) }]] : [],
@@ -239,29 +332,34 @@ export async function readTables(context: ProjectContext, names?: string[]): Pro
     const fields = groupBy(fieldRows);
     const policies = groupBy(policiesResult.data.policies.nodes as PolicyRow[]);
     const grants = groupBy(grantsResult.data.tableGrants.nodes as GrantRow[]);
+    const triggers = groupBy(triggerRows);
     return {
       kind: 'ok',
-      value: tableNodes.filter((table) => !unexplained.includes(table) || entityTypes.has(table.id)).map((table) => ({
-        id: table.id,
-        name: table.name,
-        schemaId: table.schemaId,
-        ...(sources.has(table.id) ? { derivedFrom: sources.get(table.id) } : {}),
-        ...(entityTypes.has(table.id) ? { entityType: entityTypes.get(table.id) } : {}),
-        fields: (fields.get(table.id) ?? []).map((field) => ({
-          name: field.name,
-          type: fieldTypeToTypeName(field.type),
-          isRequired: Boolean(field.isRequired),
-          defaultValue: toDefaultValueString(field.defaultValue),
-          ...(field.generationExpression == null ? {} : { generation: generationOf(field.generationType, field.generationExpression) }),
-          ...(field.min == null ? {} : { min: field.min }),
-          ...(field.max == null ? {} : { max: field.max }),
-          ...(field.regexp == null ? {} : { regexp: field.regexp }),
-        })),
-        policyRules: policyRules(policies.get(table.id) ?? []),
-        policyNames: (policies.get(table.id) ?? []).flatMap((row) => (row.name ? [row.name] : [])),
-        grants: tableGrants(grants.get(table.id) ?? [], fieldNames),
-        rlsEnabled: table.useRls === true,
-      })),
+      value: tableNodes.filter((table) => !unexplained.includes(table) || entityTypes.has(table.id)).map((table) => {
+        const guards = columnGuardsOf(triggers.get(table.id) ?? []);
+        return {
+          id: table.id,
+          name: table.name,
+          schemaId: table.schemaId,
+          ...(sources.has(table.id) ? { derivedFrom: sources.get(table.id) } : {}),
+          ...(entityTypes.has(table.id) ? { entityType: entityTypes.get(table.id) } : {}),
+          fields: (fields.get(table.id) ?? []).map((field) => ({
+            name: field.name,
+            type: fieldTypeToTypeName(field.type),
+            isRequired: Boolean(field.isRequired),
+            defaultValue: toDefaultValueString(field.defaultValue),
+            ...(field.generationExpression == null ? {} : { generation: generationOf(field.generationType, field.generationExpression) }),
+            ...(field.min == null ? {} : { min: field.min }),
+            ...(field.max == null ? {} : { max: field.max }),
+            ...(field.regexp == null ? {} : { regexp: field.regexp }),
+          })),
+          policyRules: policyRules(policies.get(table.id) ?? []),
+          policyNames: (policies.get(table.id) ?? []).flatMap((row) => (row.name ? [row.name] : [])),
+          ...(guards.length ? { columnGuards: guards } : {}),
+          grants: tableGrants(grants.get(table.id) ?? [], fieldNames),
+          rlsEnabled: table.useRls === true,
+        };
+      }),
     };
   } catch (err) {
     return { kind: 'failed', failure: failureFromError(err, 'Failed to read schema') };

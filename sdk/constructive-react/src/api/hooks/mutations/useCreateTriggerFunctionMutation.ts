@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { triggerFunctionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateTriggerFunctionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<TriggerFunctionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateTriggerFunctionMutation(
   return useMutation({
     mutationKey: triggerFunctionMutationKeys.create(),
     mutationFn: (data: CreateTriggerFunctionInput['triggerFunction']) =>
-      getClient()
-        .triggerFunction.create({
+      client.triggerFunction
+        .create({
           data,
           select: args.select,
         })

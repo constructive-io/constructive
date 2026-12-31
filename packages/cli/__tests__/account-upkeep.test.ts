@@ -344,6 +344,10 @@ describe('password change', () => {
 });
 
 describe('password reset', () => {
+  beforeEach(async () => {
+    const flags = ['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, endpoint]);
+    expect((await run(['context', 'add', endpoint, '--name', 'dev', '--use', ...flags])).code).toBe(0);
+  });
   const resetLink = (token: string) => `http://app.localhost/reset-password?role_id=${OWNER}&amp;reset_token=${token}`;
 
   it('asks the backend for the reset email, signed out, and names the --confirm step', async () => {

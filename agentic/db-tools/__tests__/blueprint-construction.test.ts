@@ -112,6 +112,21 @@ describe('waiting for a blueprint build', () => {
       { code: 'PROVISION_CHECK_CONSTRAINT', class: 'internal', context: { arg1: 'quantity', arg2: 'stock', reason: 'field "%" not found on table "%"' } },
       'The blueprint build failed with the code PROVISION_CHECK_CONSTRAINT: field "quantity" not found on table "stock". Construction id: con-1.',
     ],
+    // What the backend's field check stores for a default its column type cannot read: a detail, and the field.
+    [
+      'a coded error with a detail, by its detail and the field it names',
+      {
+        code: 'BAD_FIELD_INPUT_INVALID_DEFAULT',
+        class: 'public',
+        context: {
+          detail: 'The default value must be a valid uuid, given as the plain value without quotes or a SQL type cast such as ::uuid.',
+          problem: 'sql_cast_suffix',
+          expected: 'uuid',
+          field: 'customer_id',
+        },
+      },
+      'The blueprint build failed with the code BAD_FIELD_INPUT_INVALID_DEFAULT on field "customer_id": The default value must be a valid uuid, given as the plain value without quotes or a SQL type cast such as ::uuid. Construction id: con-1.',
+    ],
     [
       'a database error, by its text and code',
       { code: '57014', message: 'canceling statement due to statement timeout' },
@@ -158,7 +173,10 @@ describe('waiting for a blueprint build', () => {
 });
 
 describe('provision_blueprint', () => {
-  async function provision(client: ReturnType<typeof backend>['client']) {
+  async function provision(
+    client: ReturnType<typeof backend>['client'],
+    fields: { name: string; type: string; default: string }[] = [],
+  ) {
     // The project has no table yet, so the blueprint's tables are free to make.
     const noTables = { table: { findMany: () => ({ execute: async () => ({ ok: true, data: { tables: { nodes: [] as { name: string }[] } } }) }) } };
     mockResolve.mockResolvedValue({
@@ -169,12 +187,28 @@ describe('provision_blueprint', () => {
     const result = await provisionBlueprintTool.execute(
       {
         name: 'library',
-        definition: { tables: [{ table_name: 'books', fields: [], policies: [] }] },
+        definition: { tables: [{ table_name: 'books', fields, policies: [] }] },
       } as never,
       ctx,
     );
     return result;
   }
+
+  it.each([
+    ['text', "CASE WHEN true THEN 'pending' ELSE 'approved' END", 'a CASE expression'],
+    ['date', 'today', '"today" is read once'],
+  ])('rejects an unsupported %s default before creating the blueprint', async (type, value, message) => {
+    const { client, documents } = backend({ statuses: [{ status: 'succeeded', tableMap: {} }] });
+
+    const result = await provision(client, [{ name: 'status', type, default: value }]);
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: expect.stringMatching(/definition\.tables\.0\.fields\.0\.default/),
+    });
+    expect(result.failure?.message).toContain(message);
+    expect(documents).toEqual([]);
+  });
 
   it('reports a failed build instead of the tables it asked for', async () => {
     const { client } = backend({

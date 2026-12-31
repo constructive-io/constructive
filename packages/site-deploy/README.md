@@ -25,14 +25,21 @@ write itself: walk, hash, upload only what is missing, and commit one manifest.
 
 ## Usage
 
-Use the site API endpoint that exposes both the site upload and release
-mutations. A storage-only GraphQL endpoint does not expose those site mutations.
+Use the published tenant API for releases and previews, and the published
+storage API for upload tickets and confirmation. Pass a generated client for each explicitly; every request
+the deploy makes is a generated `@constructive-io/sdk` operation.
 
 ```typescript
+import { api as constructiveApi, storage } from '@constructive-io/sdk';
 import { deploySite } from '@constructive-io/site-deploy';
 
+// Both endpoints come from the backend; never build them from a hostname pattern.
+const api = constructiveApi.createClient({ endpoint: apiEndpoint, headers });
+const uploadApi = storage.createClient({ endpoint: storageEndpoint, headers });
+
 const result = await deploySite({
-  api,                     // GraphQL executor for the tenant API
+  api,                     // generated client for the tenant API
+  uploadApi,               // generated client for the storage API
   siteId,
   databaseId,              // required on a site's first deploy
   source: './dist',        // a directory, or the files themselves
@@ -47,6 +54,7 @@ Deploy a branch preview instead of going live:
 ```typescript
 const { previewUrl } = await deploySite({
   api,
+  uploadApi,
   siteId,
   source: './dist',
   preview: 'pr-42',              // → preview/pr-42
@@ -57,12 +65,12 @@ const { previewUrl } = await deploySite({
 Roll back — the same pointer move, to an older commit:
 
 ```typescript
-import { deployNames, publishCommit } from '@constructive-io/site-deploy';
+import { publishCommit } from '@constructive-io/site-deploy';
 
-await publishCommit(api, deployNames(), siteId, previousCommitId);
+await publishCommit(api, siteId, previousCommitId);
 ```
 
-Pass `{ onlyIfLatest: true }` as the fifth argument to skip activation if the
+Pass `{ onlyIfLatest: true }` as the fourth argument to skip activation if the
 release head has moved to another commit. Automatic publishing in `deploySite`
 uses this guard and returns `published: false` if it skips activation. Manifest
 writes and activations for the same site are serialized within the process, not

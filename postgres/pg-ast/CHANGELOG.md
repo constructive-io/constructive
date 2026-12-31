@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.17.0](https://github.com/constructive-io/constructive/compare/pg-ast@3.16.4...pg-ast@3.17.0) (2026-12-29)
+
+**Note:** Version bump only for package pg-ast
+
+## [3.16.4](https://github.com/constructive-io/constructive/compare/pg-ast@3.16.3...pg-ast@3.16.4) (2026-12-29)
+
+**Note:** Version bump only for package pg-ast
+
+## [3.16.3](https://github.com/constructive-io/constructive/compare/pg-ast@3.16.2...pg-ast@3.16.3) (2026-12-29)
+
+**Note:** Version bump only for package pg-ast
+
+## [3.16.2](https://github.com/constructive-io/constructive/compare/pg-ast@3.16.1...pg-ast@3.16.2) (2026-12-28)
+
+**Note:** Version bump only for package pg-ast
+
+## [3.16.1](https://github.com/constructive-io/constructive/compare/pg-ast@3.16.0...pg-ast@3.16.1) (2026-12-25)
+
+**Note:** Version bump only for package pg-ast
+
+# [3.16.0](https://github.com/constructive-io/constructive/compare/pg-ast@3.15.14...pg-ast@3.16.0) (2026-12-25)
+
+**Note:** Version bump only for package pg-ast
+
 ## [3.15.14](https://github.com/constructive-io/constructive/compare/pg-ast@3.15.13...pg-ast@3.15.14) (2026-12-11)
 
 **Note:** Version bump only for package pg-ast

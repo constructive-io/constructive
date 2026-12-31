@@ -1,7 +1,6 @@
-import { deployStaticApp, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
+import { deployStaticApp, type LiveMetaTable, readBuildRecord, runSubcommand, writeBuildRecord } from '@agentic-kit/fast-app';
 import {
   addBackend,
-  appEndpoint,
   backendFromEndpoints,
   openStore,
   OVERRIDE_ENV_VARS,
@@ -17,7 +16,9 @@ import * as path from 'path';
 import { PassThrough, Writable } from 'stream';
 import { gzipSync } from 'zlib';
 
+import { publishedApiRows, tenantMetaAnswer } from '../../../agentic/db-tools/__tests__/fake-backend';
 import { createConstructiveCli } from '../src/cli';
+import { fastAppMcpTools } from '../src/commands/fast-app';
 import { signInFailed } from '../src/session';
 import { jsonArgv } from '../test-utils/argv';
 import { writeBinding } from '../test-utils/binding';
@@ -30,11 +31,6 @@ jest.mock('@agentic-kit/fast-app', () => {
     deployStaticApp: jest.fn(actual.deployStaticApp),
     runSubcommand: jest.fn(actual.runSubcommand)
   };
-});
-
-jest.mock('@agentic-kit/session', () => {
-  const actual = jest.requireActual<typeof import('@agentic-kit/session')>('@agentic-kit/session');
-  return { ...actual, appEndpoint: jest.fn(actual.appEndpoint) };
 });
 
 function makeTarEntry(name: string, content: Buffer): Buffer {
@@ -69,6 +65,7 @@ describe('headless fast-app CLI commands', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     fs.rmSync(stash, { recursive: true, force: true });
     fs.rmSync(project, { recursive: true, force: true });
   });
@@ -195,14 +192,14 @@ describe('headless fast-app CLI commands', () => {
     expect(buildJson.outDir).toBe('dist');
   });
 
-  async function startFakeControlPlane(handler: (query: string) => unknown) {
+  async function startFakeControlPlane(handler: (query: string, variables?: Record<string, unknown>, requestPath?: string) => unknown) {
     const server = http.createServer((req, res) => {
       let body = '';
       req.on('data', (chunk) => (body += chunk));
       req.on('end', () => {
-        const { query = '' } = JSON.parse(body || '{}');
+        const { query = '', variables = {} } = JSON.parse(body || '{}');
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify(handler(query)));
+        res.end(JSON.stringify(handler(query, variables, req.url)));
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -222,8 +219,13 @@ describe('headless fast-app CLI commands', () => {
     };
   }
 
-  function bindDatabase(id: string, name: string) {
-    writeBinding(project, { database: { id, name } }, 'fake.test', stash);
+  function bindDatabase(id: string, name: string, endpoint = 'https://records.example.test/query', storageEndpoint?: string) {
+    const endpoints = publishedApiRows(endpoint).map(({ name, serviceUrl }) => ({
+      name: name === 'api' ? 'app' : name,
+      kind: 'graphql',
+      url: name === 'storage' && storageEndpoint ? storageEndpoint : serviceUrl
+    }));
+    writeBinding(project, { database: { id, name }, endpoints }, 'fake.test', stash);
   }
 
   function saveAppOwnerSession(store: ReturnType<typeof openStore>, id: string, name: string, expiresAt?: string) {
@@ -242,17 +244,19 @@ describe('headless fast-app CLI commands', () => {
     );
   }
 
-  async function deployReceipt(args: string[], publish: boolean, activation = { published: publish, unchanged: false }) {
+  async function deployReceipt(
+    args: string[],
+    publish: boolean,
+    activation = { published: publish, unchanged: false },
+    verification: Partial<Awaited<ReturnType<typeof deployStaticApp>>> = {}
+  ) {
     const fake = await startFakeControlPlane((query) => {
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
     });
-    const endpoint = jest.mocked(appEndpoint);
-    const originalEndpoint = endpoint.getMockImplementation();
-    endpoint.mockReturnValue(fake.ep as ReturnType<typeof appEndpoint>);
     try {
       const dbId = 'd0000000-0000-4000-8000-000000000010';
-      bindDatabase(dbId, 'demoapp');
+      bindDatabase(dbId, 'demoapp', fake.ep);
       saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
       const generated = writeBuildRecord(project, { steps: { generate: 'done' } });
       const previousReceipt = writeBuildRecord(project, {
@@ -276,16 +280,21 @@ describe('headless fast-app CLI commands', () => {
           previewUrl: null,
           unchanged: activation.unchanged,
           manifest: { files: {}, file_count: 1, total_bytes: 1 }
-        }
+        },
+        ...verification
       });
 
       const res = await run(['app', 'deploy', '--yes', ...args]);
-      expect(res.json).toMatchObject({ data: { commitId: 'release-commit' } });
-      expect(res.code).toBe(0);
-      expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({ publish }));
-      return { receipt: readBuildRecord(project), previousReceipt, warnings: res.json.meta.warnings };
+      if (!verification.corsChecks?.some(({ ok }) => !ok)) {
+        expect(res.json).toMatchObject({ data: { commitId: 'release-commit' } });
+        expect(res.code).toBe(0);
+      }
+      expect(deploy).toHaveBeenLastCalledWith(expect.objectContaining({
+        publish,
+        authEndpoint: publishedApiRows(fake.ep).find(({ name }) => name === 'auth')?.serviceUrl
+      }));
+      return { receipt: readBuildRecord(project), previousReceipt, warnings: res.json.meta?.warnings, res };
     } finally {
-      endpoint.mockImplementation(originalEndpoint);
       await fake.close();
     }
   }
@@ -318,6 +327,158 @@ describe('headless fast-app CLI commands', () => {
     const { receipt, warnings } = await deployReceipt([], true, { published: false, unchanged: true });
     expect(receipt).toMatchObject({ revision: 1, deployRevision: 1, steps: { deploy: 'done' } });
     expect(warnings).toBeUndefined();
+  });
+
+  it('records a failed deploy and reports each failing CORS preflight', async () => {
+    const origin = 'https://demo.example.test';
+    const { receipt, res } = await deployReceipt(['--skip-build'], true, undefined, {
+      corsChecks: [
+        { name: 'auth', endpoint: 'https://auth.example.test/query', origin, ok: false, status: 405, allowOrigin: null },
+        { name: 'storage', endpoint: 'https://storage.example.test/query', origin, ok: false, status: 200, allowOrigin: 'https://other.example.test' }
+      ]
+    });
+    expect(receipt).toMatchObject({ lastCommitId: 'release-commit', steps: { deploy: 'failed' } });
+    expect(res.code).toBe(1);
+    expect(res.json.error.code).toBe('backend-error');
+    expect(res.json.error.message).toContain('OPTIONS auth endpoint https://auth.example.test/query from https://demo.example.test: HTTP 405, missing Access-Control-Allow-Origin');
+    expect(res.json.error.message).toContain('OPTIONS storage endpoint https://storage.example.test/query from https://demo.example.test: HTTP 200, Access-Control-Allow-Origin: "https://other.example.test"');
+  });
+
+  it('warns when the backend-reported origin redirected and the final origin was added', async () => {
+    const reported = 'http://internal.example.test';
+    const finalOrigin = 'https://demo.example.test';
+    const { res, warnings } = await deployReceipt(['--skip-build'], true, undefined, {
+      originMismatch: { reported, final: finalOrigin },
+      liveCheck: { url: finalOrigin, finalOrigin, ok: true, status: 200 },
+      origins: [{ surface: 'app data', status: 'added', added: [finalOrigin], origins: [finalOrigin] }]
+    });
+    expect(res.json.data.originMismatch).toEqual({ reported, final: finalOrigin });
+    expect(warnings).toContain(`The backend reported ${reported}, but the site redirected to ${finalOrigin}. The final origin was added to the allowed origins.`);
+  });
+
+  function mockSmokeRequests(fail = false) {
+    return jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (init?.method === 'OPTIONS') {
+        return fail
+          ? new Response(null, { status: 405 })
+          : new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, authorization' } });
+      }
+      return String(url).endsWith('/.well-known/constructive/config.json')
+        ? Response.json({ targets: { app: { endpoint: 'https://data.example.test/query' } } })
+        : new Response('<h1>Demo</h1>');
+    });
+  }
+
+  it.each([false, true])('app smoke checks the deployed URL and its discovered API (failed = %s)', async (fail) => {
+    mockSmokeRequests(fail);
+    const res = await run(['app', 'smoke', '--site', 'https://demo.example.test', '--skip-signup']);
+    if (fail) {
+      expect(res.code).toBe(1);
+      expect(res.json.error).toMatchObject({ code: 'backend-error', message: expect.stringContaining('OPTIONS data endpoint https://data.example.test/query') });
+    } else {
+      expect(res.code).toBe(0);
+      expect(res.json.data).toMatchObject({ ok: true, finalOrigin: 'https://demo.example.test', corsChecks: [{ name: 'data', ok: true }] });
+    }
+  });
+
+  it.each([undefined, 'https://demo.example.test/path'])('uses the bound APIs for the recorded site (%s)', async (site) => {
+    const fake = await startFakeControlPlane(() => ({ data: {} }));
+    try {
+      const fetch = mockSmokeRequests();
+      const dbId = 'd0000000-0000-4000-8000-000000000010';
+      bindDatabase(dbId, 'demoapp', fake.ep);
+      writeBuildRecord(project, { siteUrl: 'https://demo.example.test' });
+      const res = await run(['app', 'smoke', '--skip-signup', ...(site ? ['--site', site] : [])]);
+      expect(res.code).toBe(0);
+      expect(res.json.data).toMatchObject({ requestedUrl: site ?? 'https://demo.example.test', corsChecks: [{ name: 'data', endpoint: fake.ep }, { name: 'auth' }, { name: 'storage' }] });
+      expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/.well-known/constructive/config.json'))).toBe(false);
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('discovers the explicit site’s APIs instead of using the bound database for another origin', async () => {
+    const fake = await startFakeControlPlane(() => ({ data: {} }));
+    try {
+      const fetch = mockSmokeRequests();
+      bindDatabase('d0000000-0000-4000-8000-000000000010', 'demoapp', fake.ep);
+      writeBuildRecord(project, { siteUrl: 'https://demo.example.test' });
+      const res = await run(['app', 'smoke', '--site', 'https://other.example.test', '--skip-signup']);
+      expect(res.code).toBe(0);
+      expect(res.json.data.corsChecks).toEqual([expect.objectContaining({ endpoint: 'https://data.example.test/query', ok: true })]);
+      expect(fetch).toHaveBeenCalledWith('https://other.example.test/.well-known/constructive/config.json', expect.anything());
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('requires a site when there is no recorded deploy', async () => {
+    const res = await run(['app', 'smoke', '--skip-signup']);
+    expect(res.code).toBe(2);
+    expect(res.json.error).toMatchObject({ code: 'missing-input' });
+  });
+
+  it('exposes the smoke_app write tool and checks the deployed site', async () => {
+    mockSmokeRequests();
+    const tool = fastAppMcpTools.find(({ name }) => name === 'smoke_app');
+    expect(tool?.effect).toBe('write');
+    const result = await tool?.execute({ site: 'https://demo.example.test', skip_signup: true }, { cwd: project });
+    expect(result).toMatchObject({ details: { ok: true, finalOrigin: 'https://demo.example.test' } });
+  });
+
+  it.each([
+    ['provisions an app site when the database only has its locked account site', false, 'provisioned-1'],
+    ['reuses the app site beside the locked account site', true, 'app-1']
+  ])('app deploy %s', async (_label, hasAppSite, deployedSiteId) => {
+    const accountSite = { id: 'account-1', name: 'demoapp', isLocked: true, bucketId: null as string | null };
+    const appSite = { id: 'app-1', name: 'demoapp-ab12', isLocked: false, bucketId: 'bucket-1' };
+    const provisioned: unknown[] = [];
+    const uploadedTo: unknown[] = [];
+    const sitePaths: Array<string | undefined> = [];
+    const fake = await startFakeControlPlane((query, variables, requestPath) => {
+      const input = variables?.input as { siteId?: string; files?: unknown[] } | undefined;
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('siteSurfaceModules')) return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1' }] } } };
+      if (query.includes('siteReleases')) return { errors: [{ message: 'Cannot query field "commitId" on type "SiteRelease".' }] };
+      if (query.includes('uploadSiteFiles')) {
+        uploadedTo.push({ siteId: input?.siteId, requestPath });
+        return { data: { uploadSiteFiles: { files: input?.files?.map(() => ({ uploadUrl: null as string | null, deduplicated: true, pending: false })) } } };
+      }
+      if (query.includes('sitesProvisionStaticSite')) {
+        provisioned.push(input);
+        return {
+          data: {
+            sitesProvisionStaticSite: {
+              result: { id: 'route-1', targetSiteId: 'provisioned-1', domain: { hostname: 'app.example.test' } }
+            }
+          }
+        };
+      }
+      if (query.includes('sitesSiteOrigin')) return { data: { sitesSiteOrigin: 'https://app.example.test' } };
+      if (/\bsites\b/.test(query)) {
+        sitePaths.push(requestPath);
+        return { data: { sites: { nodes: hasAppSite ? [accountSite, appSite] : [accountSite] } } };
+      }
+      return { data: {} };
+    });
+    try {
+      const dbId = 'd0000000-0000-4000-8000-000000000010';
+      bindDatabase(dbId, 'demoapp', fake.ep, new URL('/storage/tickets', fake.ep).href);
+      saveAppOwnerSession(fake.store, dbId, 'demoapp', new Date(Date.now() + 3_600_000).toISOString());
+      const outDir = path.join(project, 'site');
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, 'index.html'), '<h1>demo</h1>');
+
+      const res = await run(['app', 'deploy', '--yes', '--skip-build', '--skip-live-check', '--out-dir', outDir]);
+      expect(res.json).toMatchObject({ data: { site: { siteId: deployedSiteId, extraSites: [] } } });
+      expect(res.code).toBe(0);
+      expect(uploadedTo).toEqual([{ siteId: deployedSiteId, requestPath: '/storage/tickets' }]);
+      expect(new Set(sitePaths)).toEqual(new Set(['/graphql']));
+      expect(provisioned).toHaveLength(hasAppSite ? 0 : 1);
+      expect(readBuildRecord(project)).toMatchObject({ siteId: deployedSiteId });
+    } finally {
+      await fake.close();
+    }
   });
 
   it('fails fast in app deploy --dry-run with app-signed-out (exit 4) when missing or expired app owner login', async () => {
@@ -409,7 +570,7 @@ describe('headless fast-app CLI commands', () => {
   });
 
   it('supports context add --use to add and activate a context in one step', async () => {
-    const res = await run(['context', 'add', 'https://api.example.test/graphql', '--use']);
+    const res = await run(['context', 'add', 'https://api.example.test/graphql', '--name', 'example.test', '--use', '--auth-endpoint', 'https://id.example.test/sign-in', '--modules-endpoint', 'https://services.example.test/modules', '--agent-endpoint', 'https://services.example.test/agent', '--compute-endpoint', 'https://services.example.test/compute']);
     expect(res.code).toBe(0);
     expect(res.json.data).toMatchObject({ name: 'example.test', current: true });
     expect(res.json.meta.next[0].argv.slice(0, 2)).toEqual(['constructive', 'login']);
@@ -420,32 +581,23 @@ describe('headless fast-app CLI commands', () => {
     fs.writeFileSync(
       envFile,
       JSON.stringify({
-        environments: [{ name: 'preview', label: 'Preview', scheme: 'https', hostSuffix: 'preview.example.test' }]
+        environments: [{ name: 'preview', label: 'Preview', endpoints: { api: 'https://api.preview.example.test/graphql', auth: 'https://id.example.test/sign-in', modules: 'https://services.example.test/modules', agent: 'https://services.example.test/agent', compute: 'https://services.example.test/compute' } }]
       })
     );
 
     const before = await run(['env'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(before.code).toBe(0);
     expect(before.json.data.active).toMatchObject({ source: 'none', name: null, apiEndpoint: null });
-    expect(before.json.data.environments.map((e: { name: string }) => e.name)).toEqual(['preview', 'localnet']);
+    expect(before.json.data.environments.map((e: { name: string }) => e.name)).toEqual(['preview']);
 
     const setDomain = await run(['env', 'set', 'example.test']);
-    expect(setDomain.code).toBe(0);
-    expect(setDomain.json.data).toMatchObject({
-      name: 'example.test',
-      current: true,
-      apiEndpoint: 'https://api.example.test/graphql'
-    });
-    expect(setDomain.json.meta.next[0].argv).not.toContain('--api-endpoint');
-    expect(setDomain.json.meta.next[1].argv).toEqual(['constructive', 'login', '--browser']);
+    expect(setDomain.code).toBe(1);
+    expect(setDomain.json.error.code).toBe('not-found');
 
-    const setAlias = await run(['env', 'set', 'https://app.staging.example.test/signup', '--name', 'staging']);
+    const setAlias = await run(['env', 'set', 'preview', '--name', 'staging'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(setAlias.code).toBe(0);
-    expect(setAlias.json.data).toMatchObject({
-      name: 'staging',
-      current: true,
-      apiEndpoint: 'https://api.staging.example.test/graphql'
-    });
+    expect(setAlias.json.data).toMatchObject({ name: 'staging', current: true, apiEndpoint: 'https://api.preview.example.test/graphql' });
+    expect(setAlias.json.meta.next[0].argv).not.toContain('--api-endpoint');
 
     const setProfile = await run(['env', 'set', 'preview'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(setProfile.code).toBe(0);
@@ -464,7 +616,8 @@ describe('headless fast-app CLI commands', () => {
       signedIn: false
     });
 
-    const overridden = await run(['env'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
+    const overrideUrl = 'https://api.override.test/graphql';
+    const overridden = await run(['env'], { CONSTRUCTIVE_API_ENDPOINT: overrideUrl, CONSTRUCTIVE_AUTH_ENDPOINT: overrideUrl, CONSTRUCTIVE_MODULES_ENDPOINT: overrideUrl, CONSTRUCTIVE_AGENT_ENDPOINT: overrideUrl, CONSTRUCTIVE_COMPUTE_ENDPOINT: overrideUrl });
     expect(overridden.code).toBe(0);
     expect(overridden.json.data.active).toMatchObject({
       source: 'environment',
@@ -472,21 +625,17 @@ describe('headless fast-app CLI commands', () => {
     });
 
     const setLocal = await run(['env', 'set', 'localnet']);
-    expect(setLocal.code).toBe(0);
-    expect(setLocal.json.data).toMatchObject({ name: 'localnet', current: true });
+    expect(setLocal.code).toBe(1);
+    expect(setLocal.json.error.code).toBe('not-found');
 
     const typo = await run(['set', 'env', 'example.test']);
     expect(typo.code).toBe(2);
     expect(typo.json.error.code).toBe('unknown-command');
     expect(typo.json.error.hint).toContain('env set');
 
-    const smartUse = await run(['context', 'use', 'other.example.test']);
+    const smartUse = await run(['context', 'use', 'PREVIEW'], { CONSTRUCTIVE_ENVIRONMENTS: envFile });
     expect(smartUse.code).toBe(0);
-    expect(smartUse.json.data).toMatchObject({
-      name: 'other.example.test',
-      current: true,
-      apiEndpoint: 'https://api.other.example.test/graphql'
-    });
+    expect(smartUse.json.data).toMatchObject({ name: 'preview', current: true, apiEndpoint: 'https://api.preview.example.test/graphql' });
 
     const missing = await run(['context', 'use', 'nonexistent']);
     expect(missing.code).toBe(1);
@@ -520,8 +669,8 @@ describe('headless fast-app CLI commands', () => {
     expect(freshBrowser.json.error.userActionRequired).toBe(true);
 
     const badPort = await run(['env', 'set', 'example.test:99999']);
-    expect(badPort.code).toBe(2);
-    expect(badPort.json.error.code).toBe('invalid-input');
+    expect(badPort.code).toBe(1);
+    expect(badPort.json.error.code).toBe('not-found');
 
     const userinfoEnv = await run(['env'], {
       CONSTRUCTIVE_API_ENDPOINT: 'https://user:supersecret@api.override.test/graphql'
@@ -531,6 +680,7 @@ describe('headless fast-app CLI commands', () => {
     expect(userinfoEnv.json.error.details?.variable).toBe('CONSTRUCTIVE_API_ENDPOINT');
     expect(userinfoEnv.out).not.toContain('supersecret');
 
+    addBackend(openStore(stash), backendFromEndpoints({ api: 'https://records.example.test/api', auth: 'https://id.example.test/sign-in', modules: 'https://services.example.test/modules', agent: 'https://services.example.test/agent', compute: 'https://services.example.test/compute' }), 'second.example.test');
     const envSetUnderOverride = await run(['env', 'set', 'second.example.test'], {
       CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql'
     });
@@ -542,11 +692,15 @@ describe('headless fast-app CLI commands', () => {
 
     // When CONSTRUCTIVE_API_ENDPOINT matches a signed-in stored backend, env aligns with status (source: 'context', signedIn: true).
     const store = openStore(stash);
-    const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql' });
+    const matchingBackend = backendFromEndpoints({ api: 'https://api.match.test/graphql', auth: 'https://auth.match.test/graphql', modules: 'https://modules.match.test/graphql', agent: 'https://agent.match.test/graphql', compute: 'https://compute.match.test/graphql' });
     selectBackend(store, addBackend(store, matchingBackend, 'match.test').name);
     storeSignedIn(store, 'match.test');
     const matchedEnv = await run(['env'], {
-      CONSTRUCTIVE_API_ENDPOINT: 'https://api.match.test/graphql'
+      CONSTRUCTIVE_API_ENDPOINT: matchingBackend.apiEndpoint,
+      CONSTRUCTIVE_AUTH_ENDPOINT: matchingBackend.authEndpoint,
+      CONSTRUCTIVE_MODULES_ENDPOINT: matchingBackend.modulesEndpoint,
+      CONSTRUCTIVE_AGENT_ENDPOINT: matchingBackend.agentEndpoint,
+      CONSTRUCTIVE_COMPUTE_ENDPOINT: matchingBackend.computeEndpoint
     });
     expect(matchedEnv.code).toBe(0);
     expect(matchedEnv.json.data.active).toMatchObject({
@@ -590,10 +744,11 @@ describe('headless fast-app CLI commands', () => {
     expect(appEmptyProvider.code).toBe(2);
     expect(appEmptyProvider.json.error.code).toBe('invalid-input');
 
-    // 2. context use accepts full URLs and mixed-case targets and warns on env overrides.
+    // 2. context use rejects URLs, accepts mixed-case stored names and warns on env overrides.
     const urlUse = await run(['context', 'use', 'https://api.urluse.example.test/graphql']);
-    expect(urlUse.code).toBe(0);
-    expect(urlUse.json.data).toMatchObject({ name: 'urluse.example.test', apiEndpoint: 'https://api.urluse.example.test/graphql' });
+    expect(urlUse.code).toBe(1);
+    expect(urlUse.json.error.code).toBe('not-found');
+    addBackend(openStore(stash), backendFromEndpoints({ api: 'http://localhost:3000/api', auth: 'http://localhost:3000/auth', modules: 'http://localhost:3000/modules', agent: 'http://localhost:3000/agent', compute: 'http://localhost:3000/compute' }), 'localnet');
 
     const caseUse = await run(['context', 'use', 'LocalNet'], { CONSTRUCTIVE_API_ENDPOINT: 'https://api.override.test/graphql' });
     expect(caseUse.code).toBe(0);
@@ -816,5 +971,258 @@ describe('headless fast-app CLI commands', () => {
     const withoutOwner = signInFailed(err, undefined, undefined, { browser: true });
     expect(withoutOwner.hint).toContain('same account that owns this database');
     expect(withoutOwner.hint).toContain('constructive app login --email <email>');
+  });
+
+  describe('spec.seed execution in app apply and app seed', () => {
+    const SEED_DB_ID = 'd0000000-0000-4000-8000-000000000099';
+    const SEED_DB_NAME = 'seeded-tracker';
+
+    const SEED_SPEC = JSON.stringify({
+      version: 1,
+      name: 'Seeded Tracker',
+      backend: {
+        kind: 'custom',
+        entities: [
+          { name: 'projects', fields: [{ name: 'title', type: 'text', required: true }] },
+          {
+            name: 'tasks',
+            fields: [{ name: 'name', type: 'text', required: true }],
+            belongsTo: [{ field: 'project_id', to: 'projects' }]
+          }
+        ]
+      },
+      seed: {
+        projects: [{ title: 'Alpha' }],
+        tasks: [{ project_id: '@projects[0]', name: 'First task' }]
+      }
+    });
+
+    const seedTables: LiveMetaTable[] = [
+      {
+        name: 'projects',
+        fields: [
+          { name: 'id' },
+          { name: 'ownerId', isNotNull: true, hasDefault: false },
+          { name: 'title' }
+        ],
+        constraints: { primaryKey: { name: 'projects_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
+        inflection: { tableType: 'Project', createInputType: 'CreateProjectInput' },
+        query: { all: 'projects', create: 'createProject' }
+      },
+      {
+        name: 'tasks',
+        fields: [
+          { name: 'id' },
+          { name: 'projectId' },
+          { name: 'ownerId', isNotNull: true, hasDefault: false },
+          { name: 'name' }
+        ],
+        constraints: { primaryKey: { name: 'tasks_pkey', fields: [{ name: 'id' }] }, unique: [], foreignKey: [] },
+        inflection: { tableType: 'Task', createInputType: 'CreateTaskInput' },
+        query: { all: 'tasks', create: 'createTask' }
+      }
+    ];
+
+    async function startFakeSeedEnvironment() {
+      const queries: Array<{ query: string; variables: Record<string, unknown> }> = [];
+      let idSeq = 0;
+      const insertedRows: Array<Record<string, unknown>> = [];
+
+      const fake = await startFakeControlPlane((query, variables = {}) => {
+        queries.push({ query, variables });
+        if (query.includes('currentUser')) {
+          return { data: { currentUser: { id: 'u1' } } };
+        }
+        if (query.includes('siteSurfaceModules')) {
+          return { data: { siteSurfaceModules: { nodes: [{ id: 'sm-1', databaseId: SEED_DB_ID }] } } };
+        }
+        if (query.includes('serviceUrl')) {
+          return { data: { apis: { nodes: publishedApiRows(fake.ep) } } };
+        }
+        const meta = tenantMetaAnswer(query, seedTables);
+        if (meta) return meta;
+        if (query.includes('tables(') || query.includes('tables {')) {
+          return { data: { tables: { nodes: [] } } };
+        }
+        if (query.includes('schemas(') || query.includes('schemas {')) {
+          return {
+            data: {
+              schemas: {
+                nodes: [{ id: 'sch-1', name: 'app_public', schemaName: 'app_public', isPublicSchema: true }]
+              }
+            }
+          };
+        }
+        if (query.includes('database(') || query.includes('databases(')) {
+          return {
+            data: {
+              database: { id: SEED_DB_ID, name: SEED_DB_NAME, ownerId: 'u1' },
+              databases: { nodes: [{ id: SEED_DB_ID, name: SEED_DB_NAME, ownerId: 'u1' }] }
+            }
+          };
+        }
+        if (query.includes('createBlueprint(')) {
+          return {
+            data: {
+              createBlueprint: { blueprint: { id: 'bp-1', name: 'seeded_tracker' } }
+            }
+          };
+        }
+        if (query.includes('constructBlueprint(')) {
+          return {
+            data: {
+              constructBlueprint: { result: 'bpc-1' }
+            }
+          };
+        }
+        if (query.includes('blueprintConstruction')) {
+          const node = {
+            id: 'bpc-1',
+            status: 'constructed',
+            tableMap: { projects: 't-1', tasks: 't-2' }
+          };
+          return {
+            data: {
+              blueprintConstruction: node,
+              blueprintConstructions: { nodes: [node] }
+            }
+          };
+        }
+        if (query.includes('query SeedCounts')) {
+          return { data: { c0: { totalCount: 0 }, c1: { totalCount: 0 } } };
+        }
+        if (query.includes('mutation Seed')) {
+          const data: Record<string, unknown> = {};
+          for (const [alias, input] of Object.entries(variables)) {
+            const entry = input as Record<string, Record<string, unknown>>;
+            const model = Object.keys(entry)[0];
+            const id = `${model}-${++idSeq}`;
+            insertedRows.push({ model, id, ...entry[model] });
+            data[alias] = { [model]: { id } };
+          }
+          return { data };
+        }
+        return { data: {} };
+      });
+
+      bindDatabase(SEED_DB_ID, SEED_DB_NAME, fake.ep);
+
+      return {
+        ...fake,
+        queries,
+        insertedRows
+      };
+    }
+
+    it('returns seed: pending with app login then app seed in next when no app sign-in exists', async () => {
+      const fake = await startFakeSeedEnvironment();
+      try {
+        // Pre-populate stale seed receipts from a different database to verify rebinding clears them.
+        writeBuildRecord(project, {
+          databaseId: 'd0000000-0000-4000-8000-000000000088',
+          databaseName: 'old-db',
+          seeded: { projects: ['old-p-1'], tasks: ['old-t-1'] },
+          steps: { seed: 'done' }
+        });
+
+        const res = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
+        expect(res.json.error).toBeUndefined();
+        expect(res.code).toBe(0);
+        expect(res.json.data.seed).toBe('pending');
+        expect(fake.insertedRows).toHaveLength(0);
+
+        const nextCommands = (res.json.meta.next as Array<{ command: string }>).map((step) => step.command);
+        const loginIdx = nextCommands.findIndex((cmd) => cmd.includes('app login'));
+        const seedIdx = nextCommands.findIndex((cmd) => cmd.includes('app seed'));
+        expect(loginIdx).toBeGreaterThanOrEqual(0);
+        expect(seedIdx).toBeGreaterThan(loginIdx);
+
+        const build = readBuildRecord(project);
+        expect(build?.steps.seed).toBe('pending');
+
+        // Follow the recommended next steps (sign in, then run `app seed` without --spec).
+        saveAppOwnerSession(fake.store, SEED_DB_ID, SEED_DB_NAME, '2099-01-01T00:00:00Z');
+        const followUp = await run(['app', 'seed', '--yes']);
+        expect(followUp.json.error).toBeUndefined();
+        expect(followUp.code).toBe(0);
+        expect(followUp.json.data.inserted).toBe(2);
+      } finally {
+        await fake.close();
+      }
+    });
+
+    it('runs spec.seed with a stored app session, records landed IDs, and does not duplicate rows on re-run', async () => {
+      const fake = await startFakeSeedEnvironment();
+      try {
+        saveAppOwnerSession(fake.store, SEED_DB_ID, SEED_DB_NAME, '2099-01-01T00:00:00Z');
+
+        const first = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
+        expect(first.code).toBe(0);
+        expect(first.json.data.seed).toEqual({
+          status: 'done',
+          inserted: 2,
+          tables: ['projects', 'tasks'],
+          skipped: []
+        });
+        expect(fake.insertedRows).toEqual([
+          { model: 'project', id: 'project-1', title: 'Alpha', ownerId: expect.any(String) },
+          { model: 'task', id: 'task-2', projectId: 'project-1', name: 'First task', ownerId: expect.any(String) }
+        ]);
+
+        const build = readBuildRecord(project);
+        expect(build?.steps.seed).toBe('done');
+        expect(build?.seeded).toEqual({
+          projects: ['project-1'],
+          tasks: ['task-2']
+        });
+
+        // Re-running app apply must not double-insert any rows.
+        const second = await run(['app', 'apply', '--spec', SEED_SPEC, '--skip-init', '--skip-generate', '--yes']);
+        expect(second.code).toBe(0);
+        expect(second.json.data.seed).toEqual({
+          status: 'done',
+          inserted: 0,
+          tables: [],
+          skipped: []
+        });
+        expect(fake.insertedRows).toHaveLength(2);
+      } finally {
+        await fake.close();
+      }
+    });
+
+    it('runs only the seed step via app seed and refuses cleanly without an app sign-in', async () => {
+      const fake = await startFakeSeedEnvironment();
+      try {
+        const specPath = path.join(project, 'app-spec.json');
+        fs.writeFileSync(specPath, SEED_SPEC);
+
+        // Without app sign-in: exits with signInRequired and lists app login then app seed.
+        const signedOut = await run(['app', 'seed', '--spec', '@app-spec.json', '--yes']);
+        expect(signedOut.code).toBe(4);
+        expect(signedOut.json.error.code).toBe('app-signed-out');
+        const outNext = (signedOut.json.meta.next as Array<{ command: string }>).map((step) => step.command);
+        expect(outNext.some((cmd) => cmd.includes('app login'))).toBe(true);
+        expect(outNext.some((cmd) => cmd.includes('app seed'))).toBe(true);
+
+        // With app sign-in: runs only seed (no blueprint creation).
+        saveAppOwnerSession(fake.store, SEED_DB_ID, SEED_DB_NAME, '2099-01-01T00:00:00Z');
+
+        const seeded = await run(['app', 'seed', '--spec', '@app-spec.json', '--yes']);
+        expect(seeded.json.error).toBeUndefined();
+        expect(seeded.code).toBe(0);
+        expect(seeded.json.data.inserted).toBe(2);
+        expect(seeded.json.data.tables).toEqual(['projects', 'tasks']);
+        expect(fake.queries.some((q) => q.query.includes('constructBlueprint'))).toBe(false);
+
+        // Re-running app seed is idempotent.
+        const again = await run(['app', 'seed', '--spec', '@app-spec.json', '--yes']);
+        expect(again.code).toBe(0);
+        expect(again.json.data.inserted).toBe(0);
+        expect(fake.insertedRows).toHaveLength(2);
+      } finally {
+        await fake.close();
+      }
+    });
   });
 });

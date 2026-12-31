@@ -26,7 +26,7 @@ function nnList<T extends GraphQLOutputType>(
   return nn(new GraphQLList(nn(type)));
 }
 
-function createMetaSchemaType(): GraphQLObjectType {
+export function createMetaSchemaConfig() {
   const MetaScalarEncodingType = new GraphQLObjectType({
     name: 'MetaScalarEncoding',
     description:
@@ -481,20 +481,19 @@ function createMetaSchemaType(): GraphQLObjectType {
     })
   });
 
-  return new GraphQLObjectType({
-    name: 'MetaSchema',
+  return {
     description: 'Root meta schema type',
     fields: () => ({
       tables: { type: nnList(MetaTableType) }
     })
-  });
+  };
 }
 
 export function extendQueryWithMetaField(
   fields: FieldMap,
+  metaSchemaType: GraphQLObjectType,
   getTablesMeta: (schema: GraphQLSchema) => TableMeta[]
 ): FieldMap {
-  const metaSchemaType = createMetaSchemaType();
   const metaField: GraphQLFieldConfig<unknown, unknown> = {
     type: metaSchemaType,
     description:

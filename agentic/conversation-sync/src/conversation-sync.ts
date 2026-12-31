@@ -4,7 +4,6 @@ import {
   type GoneThreadOutcome,
   heldOn,
   isThreadGone,
-  nextSyncStep,
   type PushStart,
   type SyncOrder,
 } from './conversation-link';
@@ -19,7 +18,6 @@ import {
 } from './sync-status';
 import { SyncWork } from './sync-work';
 import {
-  machineTags,
   projectTags,
   type ThreadMachine,
   type ThreadProject,
@@ -81,7 +79,7 @@ export interface PushProjectStorePort {
 }
 
 export interface ConversationSyncDeps {
-  order?: SyncOrder;
+  order: SyncOrder;
   conversations: ConversationStorePort;
   projects: PushProjectStorePort;
   deletions: Pick<ThreadDeletions, 'covers' | 'record' | 'requestDrain' | 'retire'>;
@@ -196,9 +194,9 @@ export class ConversationSyncService {
     return machineId ? { machineId, agentMode: 'embedded' } : undefined;
   }
 
-  private tagsFor(chat: ConversationRecord, machine?: ThreadMachine): string[] {
+  private tagsFor(chat: ConversationRecord): string[] {
     const project = this.projectFor(chat);
-    return [...(project ? projectTags(project) : []), ...machineTags(machine)];
+    return project ? projectTags(project) : [];
   }
 
   /**
@@ -250,7 +248,7 @@ export class ConversationSyncService {
       sentMachine = selfMachine;
       const baseInput = {
         title: current.title,
-        tags: this.tagsFor(current, selfMachine),
+        tags: this.tagsFor(current),
         machine: selfMachine,
         ...(databaseId ? { databaseId } : {}),
       };
@@ -336,14 +334,9 @@ export class ConversationSyncService {
         const sendTitle = conversationLink(current).titlePending;
         const start: PushStart = { threadId: thread.id };
         const isCloud = current.placement === PLACEMENT_CLOUD;
-        const selfMachine = this.selfMachineFor(current);
-        const claimed =
-          selfMachine && this.isClaimed(auth.endpointKey, thread.id, selfMachine.machineId)
-            ? selfMachine
-            : undefined;
         const updated = await auth.client.updateThread(thread.id, {
           ...(sendTitle ? { title: current.title } : {}),
-          tags: this.tagsFor(current, claimed),
+          tags: this.tagsFor(current),
           ...(isCloud ? { machine: null } : {}),
         });
         if (updated) {
@@ -390,7 +383,7 @@ export class ConversationSyncService {
       if ('fail' in auth) return;
       if (this.isClaimed(auth.endpointKey, link.threadId, selfMachine.machineId)) return;
       const updated = await auth.client.updateThread(link.threadId, {
-        tags: this.tagsFor(chat, selfMachine),
+        tags: this.tagsFor(chat),
         machine: selfMachine,
       });
       if (updated) {
@@ -477,7 +470,7 @@ export class ConversationSyncService {
   private async lookUpThread(chat: ConversationRecord, threadId: string): Promise<ThreadLookup> {
     const auth = this.credentials(chat);
     if ('fail' in auth) return { kind: 'failed', fail: auth.fail, emit: auth.emit };
-    const at = this.deps.order?.next() ?? nextSyncStep();
+    const at = this.deps.order.next();
     try {
       const found = await auth.client.getThread(threadId);
       return found ? { kind: 'found', at, scope: auth.scope } : { kind: 'not-found', scope: auth.scope };

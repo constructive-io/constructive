@@ -331,4 +331,13 @@ describe('getEnvOptions', () => {
       getEnvOptions({ graphile: { graphiql: false } }, tempDir, { GRAPHILE_GRAPHIQL: 'true' }).graphile?.graphiql
     ).toBe(false);
   });
+
+  it('ignores API_FLUSH_TOKEN now that the /flush endpoint has been removed', () => {
+    const envVars = getGraphQLEnvVars({
+      API_FLUSH_TOKEN: 'secret-flush-token'
+    });
+
+    expect(envVars.api).toEqual({});
+    expect('flushToken' in (envVars.api ?? {})).toBe(false);
+  });
 });

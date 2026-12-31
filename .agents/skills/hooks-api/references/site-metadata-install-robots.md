@@ -7,7 +7,7 @@ React Query mutation hook for siteMetadataInstallRobots
 ## Usage
 
 ```typescript
-const { mutate } = useSiteMetadataInstallRobotsMutation(); mutate({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } });
+const { mutate } = useSiteMetadataInstallRobotsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSiteMetadataInstallRobotsMutation(); mutate({ input: { ent
 ### Use useSiteMetadataInstallRobotsMutation
 
 ```typescript
-const { mutate, isLoading } = useSiteMetadataInstallRobotsMutation();
+const { mutate, isPending } = useSiteMetadataInstallRobotsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { entityId: '<UUID>', robotsPreset: '<String>', siteId: '<UUID>' } });
 ```

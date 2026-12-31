@@ -154,11 +154,8 @@ function isPostGISField(f: Field): boolean {
 
 function isEmbeddingField(f: Field): boolean {
   // VectorCodecPlugin maps pgvector `vector` columns to the `Vector` GQL scalar.
-  // This is the primary detection path — no _meta or pgType enrichment needed.
-  if (f.type.gqlType === 'Vector') return true;
-  // Legacy fallback: name-based heuristic for schemas without VectorCodecPlugin
-  if (/embedding$/i.test(f.name) && f.type.isArray && f.type.gqlType === 'Float') return true;
-  return false;
+  // No _meta or pgType enrichment needed.
+  return f.type.gqlType === 'Vector';
 }
 
 function isTsvectorField(f: Field): boolean {
@@ -699,6 +696,8 @@ export function buildSkillFile(
   lines.push(`# ${skill.name}`);
   lines.push('');
   lines.push('<!-- @constructive-io/graphql-codegen - DO NOT EDIT -->');
+  lines.push('');
+  lines.push('Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).');
   lines.push('');
   lines.push(skill.description);
   lines.push('');

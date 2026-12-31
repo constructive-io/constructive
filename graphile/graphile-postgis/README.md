@@ -209,7 +209,7 @@ column's `where:` entry, both for `geometry` and `geography` codecs:
 - Topological: `intersects`, `contains`, `containsProperly`, `within`,
   `covers`, `coveredBy`, `touches`, `crosses`, `disjoint`, `overlaps`,
   `equals`, `orderingEquals`.
-- Distance: `dwithin` (parametric).
+- Distance: `withinDistance: { point, distance }` for a cutoff, or `near` for ordering without a cutoff.
 - 2D / ND bounding-box: `bboxIntersects2D`, `bboxIntersectsND`,
   `bboxContains`, `bboxEquals`.
 - Directional bounding-box: `bboxLeftOf`, `bboxRightOf`, `bboxAbove`,
@@ -238,6 +238,24 @@ const westOfCentral = await orm.citiesGeom
   })
   .execute();
 ```
+
+### Distance ordering
+
+Each spatial column supports ascending and descending distance order, such
+as `LOC_DISTANCE_ASC` and `LOC_DISTANCE_DESC`. Supply a reference GeoJSON
+geometry with `near` or `withinDistance.point` on that same column:
+
+```ts
+const nearest = await orm.citiesGeom.findMany({
+  select: { id: true, name: true },
+  where: { loc: { near: { type: 'Point', coordinates: [-122.42, 37.77] } } },
+  orderBy: ['LOC_DISTANCE_ASC'],
+}).execute();
+```
+
+Geometry distance uses the column's coordinate units. Geography distance
+ordering uses spherical meters. Bare GeoJSON uses the geometry column's
+declared SRID when known and nonzero; otherwise PostGIS defaults to 4326.
 
 ## PostGIS aggregate fields
 
@@ -306,7 +324,7 @@ Tag grammar:
   owner's `where` input. Must match `/^[A-Za-z_][A-Za-z0-9_]*$/`.
 - `<targetRef>` — `table.column` (defaults to the owning column's
   schema) or `schema.table.column`.
-- `<operator>` — one of the eight PG-native snake_case tokens listed
+- `<operator>` — one of the snake_case tokens listed
   below.
 - `<paramName>` — required if the operator is parametric. Today that
   is only `st_dwithin` (use `distance`).
@@ -335,7 +353,13 @@ COMMENT ON COLUMN telemedicine_clinics.location IS
 | `st_intersects`      | `ST_Intersects(A, B)` | no             | yes                   | any overlap at all                              |
 | `st_equals`          | `ST_Equals(A, B)`     | no             | yes                   | exact geometry match                            |
 | `st_bbox_intersects` | `A && B` (infix)      | no             | yes                   | fast bounding-box prefilter                     |
+| `bbox_intersects_3d` | `A &&& B` (infix)     | no             | yes                   | N-dimensional bounding-box intersection          |
 | `st_dwithin`         | `ST_DWithin(A, B, d)` | **yes** (`d`)  | yes                   | radius / proximity search                       |
+
+`bbox_intersects_2d` is an alias of `st_bbox_intersects`. These two names,
+`st_intersects`, `st_dwithin`, `st_covers`, and `st_coveredby` support
+geography. The other operators, including `st_touches`, `st_crosses`,
+`st_overlaps`, `st_disjoint`, and `st_orderingequals`, require geometry.
 
 The tag reads left-to-right as **"owner op target"**, and the emitted
 SQL is exactly `ST_<op>(owner_col, target_col[, distance])`. For

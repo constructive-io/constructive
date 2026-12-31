@@ -4,9 +4,10 @@ jest.mock('../src/graphql-http', () => ({
   postGraphQL: jest.fn(),
 }));
 
-import { probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
-import { type HttpGraphQLResponse, postGraphQL } from '../src/graphql-http';
+import { awaitDataPlane, probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
+import { type HttpGraphQLResponse, NoAnswerError, postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
+import { READINESS_QUERY } from '../src/readiness';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
 
@@ -104,6 +105,47 @@ describe('probeDatabase', () => {
     expect(mockPost).toHaveBeenCalledTimes(2);
     expect(mockPost.mock.calls[1][0].query).not.toMatch(/hash|suspended/);
   });
+
+  it('asks the generated database model, as the account, with the id as a variable', async () => {
+    mockPost.mockResolvedValue(answer([]));
+
+    await probe();
+
+    const [sent] = mockPost.mock.calls[0];
+    expect(sent.endpoint).toBe('http://api.localhost:3000/graphql');
+    expect(sent.headers).toEqual({ Authorization: 'Bearer account-token' });
+    expect(sent.query).toContain('query DatabaseQuery($where: DatabaseFilter, $first: Int)');
+    expect(sent.query).toMatch(/hash\s+suspendedAt\s+suspendedReason/);
+    expect(sent.query).not.toContain('db-1');
+    expect(sent.variables).toEqual({ where: { id: { equalTo: 'db-1' } }, first: 1 });
+  });
+
+  it.each(['suspendedAt', 'suspendedReason', 'suspended_at'])('selects only the older fields when the backend lacks %s', async (field) => {
+    mockPost
+      .mockResolvedValueOnce(failed(`Cannot query field "${field}" on type "Database".`))
+      .mockResolvedValueOnce(answer([]));
+
+    await expect(probe()).resolves.toEqual({ status: 'missing', databaseId: 'db-1' });
+
+    const [retry] = mockPost.mock.calls[1];
+    expect(retry.query).toMatch(/nodes\s*\{\s*id\s+name\s+ownerId\s*\}/);
+    expect(retry.variables).toEqual(mockPost.mock.calls[0][0].variables);
+  });
+
+  it('reports the refusal of the older selection, without a third request', async () => {
+    mockPost
+      .mockResolvedValueOnce(failed('Cannot query field "hash" on type "Database".'))
+      .mockResolvedValueOnce(failed('HTTP 502: Bad Gateway', { httpStatus: 502 }, 502));
+
+    await expect(probe()).resolves.toMatchObject({ status: 'unreachable', cause: 'server' });
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read an answer without a databases list as missing', async () => {
+    mockPost.mockResolvedValue({ httpStatus: 200, data: { databases: null }, errors: [] });
+
+    await expect(probe()).resolves.toMatchObject({ status: 'unreachable', cause: 'error' });
+  });
 });
 
 describe('probeDatabaseDataPlane', () => {
@@ -145,13 +187,99 @@ describe('probeDatabaseDataPlane', () => {
   });
 });
 
+describe('awaitDataPlane', () => {
+  const live = (): HttpGraphQLResponse<unknown> => ({ httpStatus: 200, data: { __typename: 'Query' }, errors: [] });
+  const notFound = (): HttpGraphQLResponse<unknown> =>
+    failed('HTTP 404: Not Found', { code: 'HTTP_ERROR', httpStatus: 404 }, 404);
+
+  it('polls through transient 404s (404, 404, 200) and returns present', async () => {
+    const post = jest
+      .fn()
+      .mockResolvedValueOnce(notFound())
+      .mockResolvedValueOnce(notFound())
+      .mockResolvedValueOnce(live()) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 500, pollMs: 5, post }),
+    ).resolves.toEqual({ status: 'present' });
+    expect(post).toHaveBeenCalledTimes(3);
+  });
+
+  it('returns unrouted when 404 persists past the deadline', async () => {
+    const post = jest.fn().mockResolvedValue(notFound()) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 30, pollMs: 5, post }),
+    ).resolves.toEqual({ status: 'unrouted' });
+    expect((post as unknown as jest.Mock).mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('stops polling immediately on a non-404 unknown response', async () => {
+    const post = jest
+      .fn()
+      .mockResolvedValue(failed('HTTP 502: Bad Gateway', { code: 'HTTP_ERROR', httpStatus: 502 }, 502)) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 500, pollMs: 5, post }),
+    ).resolves.toMatchObject({ status: 'unknown' });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws NoAnswerError(stopped) when aborted during the wait', async () => {
+    const controller = new AbortController();
+    const post = jest.fn(async () => {
+      controller.abort();
+      return notFound();
+    }) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 5_000, pollMs: 1_000, signal: controller.signal, post }),
+    ).rejects.toThrow(NoAnswerError);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses remaining grace time for a bounded final probe and never overruns the deadline', async () => {
+    const seenTimeouts: Array<number | undefined> = [];
+    const post = jest
+      .fn()
+      .mockImplementationOnce(async (args: { timeoutMs?: number }) => {
+        seenTimeouts.push(args.timeoutMs);
+        return notFound();
+      })
+      .mockImplementationOnce(async (args: { timeoutMs?: number }) => {
+        seenTimeouts.push(args.timeoutMs);
+        return live();
+      }) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 40, pollMs: 100, post }),
+    ).resolves.toEqual({ status: 'present' });
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(seenTimeouts[0]).toBeLessThanOrEqual(40);
+    expect(seenTimeouts[1]).toBeLessThanOrEqual(25);
+  });
+
+  it('returns unknown rather than unrouted when a follow-up probe times out after a 404', async () => {
+    const post = jest
+      .fn()
+      .mockResolvedValueOnce(notFound())
+      .mockResolvedValueOnce(failed('nothing came within 0.02 s', { code: 'NETWORK' }, null)) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitDataPlane('http://api-myapp.localhost/graphql', { deadlineMs: 40, pollMs: 100, post }),
+    ).resolves.toMatchObject({ status: 'unknown' });
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('probeDatabaseSchemas', () => {
   it('asks the app endpoint first, so a physical schema drop is a phantom even though the platform rows remain', async () => {
     mockPost.mockResolvedValue({ httpStatus: 404, data: null, errors: [{ message: 'HTTP 404: Not Found', extensions: { code: 'HTTP_ERROR', httpStatus: 404 } }] });
 
     await expect(probeDatabaseSchemas('db-1', { dataEndpoint: 'http://api-myapp.localhost/graphql' })).resolves.toEqual({ status: 'phantom' });
     expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockPost.mock.calls[0][0]).toMatchObject({ endpoint: 'http://api-myapp.localhost/graphql', query: '{ __typename }' });
+    expect(mockPost.mock.calls[0][0]).toMatchObject({ endpoint: 'http://api-myapp.localhost/graphql', query: READINESS_QUERY });
   });
 
   it('does not classify an HTTP 200 masked internal error on the app endpoint as phantom', async () => {

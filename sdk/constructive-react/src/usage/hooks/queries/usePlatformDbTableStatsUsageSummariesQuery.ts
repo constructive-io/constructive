@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformDbTableStatsUsageSummaryKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function usePlatformDbTableStatsUsageSummariesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformDbTableStatsUsageSummarySelect,
     PlatformDbTableStatsUsageSummaryFilter,
@@ -96,7 +97,7 @@ export function usePlatformDbTableStatsUsageSummariesQuery(
   void _selection;
   return useQuery({
     queryKey: platformDbTableStatsUsageSummaryKeys.list(args),
-    queryFn: () => getClient().platformDbTableStatsUsageSummary.findMany(args).unwrap(),
+    queryFn: () => client.platformDbTableStatsUsageSummary.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

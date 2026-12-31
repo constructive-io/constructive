@@ -7,7 +7,7 @@ React Query mutation hook for confirmTotpSetup
 ## Usage
 
 ```typescript
-const { mutate } = useConfirmTotpSetupMutation(); mutate({ input: { totpValue: '<String>' } });
+const { mutate } = useConfirmTotpSetupMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { totpValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useConfirmTotpSetupMutation(); mutate({ input: { totpValue: '
 ### Use useConfirmTotpSetupMutation
 
 ```typescript
-const { mutate, isLoading } = useConfirmTotpSetupMutation();
+const { mutate, isPending } = useConfirmTotpSetupMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { totpValue: '<String>' } });
 ```

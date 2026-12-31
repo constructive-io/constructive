@@ -152,6 +152,12 @@ csdk auth set-token <your-token>
 | `webhook-endpoint` | webhookEndpoint CRUD operations |
 | `webhook-event` | webhookEvent CRUD operations |
 | `database-read-function-graph` | databaseReadFunctionGraph |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `read-function-graph` | readFunctionGraph |
 | `add-edge` | addEdge |
 | `add-edge-and-save` | addEdgeAndSave |
@@ -1654,6 +1660,7 @@ CRUD operations for IntegrationProvider records.
 | Field | Type |
 |-------|------|
 | `brand` | JSON |
+| `cardShape` | String |
 | `category` | String |
 | `createdAt` | Datetime |
 | `description` | String |
@@ -1666,10 +1673,11 @@ CRUD operations for IntegrationProvider records.
 | `requiredConfigs` | ResourceRequirement |
 | `requiredSecrets` | ResourceRequirement |
 | `slug` | String |
+| `uiSchema` | JSON |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `name`, `slug`
-**Optional create fields (backend defaults):** `brand`, `category`, `description`, `icon`, `logo`, `requiredConfigs`, `requiredSecrets`
+**Optional create fields (backend defaults):** `brand`, `cardShape`, `category`, `description`, `icon`, `logo`, `requiredConfigs`, `requiredSecrets`, `uiSchema`
 
 ### `namespace`
 
@@ -1703,8 +1711,8 @@ CRUD operations for Namespace records.
 | `status` | String |
 | `updatedAt` | Datetime |
 
-**Required create fields:** `databaseId`, `name`, `namespaceName`
-**Optional create fields (backend defaults):** `annotations`, `clusterId`, `description`, `isActive`, `isManaged`, `labels`, `lastError`, `status`
+**Required create fields:** `databaseId`, `name`
+**Optional create fields (backend defaults):** `annotations`, `description`, `isActive`, `labels`
 
 ### `namespace-event`
 
@@ -1715,7 +1723,6 @@ CRUD operations for NamespaceEvent records.
 | `list` | List all namespaceEvent records |
 | `find-first` | Find first matching namespaceEvent record |
 | `get` | Get a namespaceEvent by id |
-| `create` | Create a new namespaceEvent |
 | `update` | Update an existing namespaceEvent |
 | `delete` | Delete a namespaceEvent |
 
@@ -1732,8 +1739,7 @@ CRUD operations for NamespaceEvent records.
 | `metadata` | JSON |
 | `namespaceId` | UUID |
 
-**Required create fields:** `databaseId`, `eventType`, `namespaceId`
-**Optional create fields (backend defaults):** `actorId`, `message`, `metadata`
+**Required create fields:** `actorId`, `databaseId`, `eventType`, `message`, `metadata`, `namespaceId`
 
 ### `platform-build`
 
@@ -2454,8 +2460,8 @@ CRUD operations for PlatformNamespace records.
 | `status` | String |
 | `updatedAt` | Datetime |
 
-**Required create fields:** `name`, `namespaceName`
-**Optional create fields (backend defaults):** `annotations`, `clusterId`, `description`, `isActive`, `isManaged`, `labels`, `lastError`, `status`
+**Required create fields:** `name`
+**Optional create fields (backend defaults):** `annotations`, `description`, `isActive`, `isManaged`, `labels`
 
 ### `platform-namespace-event`
 
@@ -2466,7 +2472,6 @@ CRUD operations for PlatformNamespaceEvent records.
 | `list` | List all platformNamespaceEvent records |
 | `find-first` | Find first matching platformNamespaceEvent record |
 | `get` | Get a platformNamespaceEvent by id |
-| `create` | Create a new platformNamespaceEvent |
 | `update` | Update an existing platformNamespaceEvent |
 | `delete` | Delete a platformNamespaceEvent |
 
@@ -2482,8 +2487,7 @@ CRUD operations for PlatformNamespaceEvent records.
 | `metadata` | JSON |
 | `namespaceId` | UUID |
 
-**Required create fields:** `eventType`, `namespaceId`
-**Optional create fields (backend defaults):** `actorId`, `message`, `metadata`
+**Required create fields:** `actorId`, `eventType`, `message`, `metadata`, `namespaceId`
 
 ### `platform-proposal-comment`
 
@@ -2920,13 +2924,14 @@ CRUD operations for PlatformProposalsChunk records.
 | `embedding` | Vector |
 | `embeddingVectorDistance` | Float |
 | `id` | UUID |
+| `langCode` | String |
 | `metadata` | JSON |
 | `platformProposalsId` | UUID |
 | `searchScore` | Float |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `body`, `platformProposalsId`
-**Optional create fields (backend defaults):** `actorId`, `chunkIndex`, `embedding`, `metadata`
+**Optional create fields (backend defaults):** `actorId`, `chunkIndex`, `embedding`, `langCode`, `metadata`
 > **pgvector embedding fields:** `embedding`
 > High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
@@ -4326,13 +4331,14 @@ CRUD operations for ProposalsChunk records.
 | `embedding` | Vector |
 | `embeddingVectorDistance` | Float |
 | `id` | UUID |
+| `langCode` | String |
 | `metadata` | JSON |
 | `proposalsId` | UUID |
 | `searchScore` | Float |
 | `updatedAt` | Datetime |
 
 **Required create fields:** `body`, `proposalsId`
-**Optional create fields (backend defaults):** `actorId`, `chunkIndex`, `databaseId`, `embedding`, `metadata`
+**Optional create fields (backend defaults):** `actorId`, `chunkIndex`, `databaseId`, `embedding`, `langCode`, `metadata`
 > **pgvector embedding fields:** `embedding`
 > High-dimensional vector columns for semantic similarity search. Query via the Unified Search API pgvector adapter using cosine, L2, or inner-product distance. Supports chunk-aware search: set `includeChunks: true` in VectorNearbyInput to transparently query across parent and chunk embeddings, returning the minimum distance.
 
@@ -5321,6 +5327,35 @@ databaseReadFunctionGraph
   | Argument | Type |
   |----------|------|
   | `--graphId` | UUID |
+
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `read-function-graph`
 

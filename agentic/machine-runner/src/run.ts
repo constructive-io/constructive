@@ -2,8 +2,10 @@
 
 import { createLogger } from '@pgpmjs/logger';
 
+import { createWebhookAlertSink } from './alert';
 import { CliIo, defaultConfigPath, RUNNER_USAGE, runRunnerCli } from './cli';
 import { loadRunnerConfig } from './config';
+import { heartbeatPath } from './heartbeat';
 import { MachineRunner } from './runner';
 import { ensureSpawnHelperExecutable, nodePtyRoot } from './spawn-helper';
 
@@ -23,6 +25,9 @@ export function bootMachineRunner(argv: string[]): MachineRunner {
     );
   }
   const config = loadRunnerConfig(configPath);
+  const webhookUrl = process.env.MACHINE_RUNNER_ALERT_WEBHOOK_URL;
+  const alertConfig = config.alert ?? (webhookUrl ? { webhookUrl } : undefined);
+  const webhook = alertConfig ? createWebhookAlertSink(alertConfig, { logger }) : undefined;
   // Before the first session, not on its failure: an unusable spawn-helper
   // surfaces as EACCES from deep inside forkpty, and the fix is a mode bit npm
   // dropped rather than anything the tenant asked for.
@@ -32,7 +37,15 @@ export function bootMachineRunner(argv: string[]): MachineRunner {
   const runner = new MachineRunner({
     enrollments: config.enrollments,
     policy: config.policy,
-    logger
+    logger,
+    heartbeatFile: heartbeatPath(configPath),
+    onAlert: alert => {
+      logger.error(
+        `machine-runner ALERT: '${alert.machineId}' ${alert.state} since ` +
+          `${new Date(alert.since).toISOString()}: ${alert.detail}`
+      );
+      void webhook?.(alert);
+    }
   });
   runner.start();
   return runner;

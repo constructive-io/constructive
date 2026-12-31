@@ -23,6 +23,7 @@ import type {
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   agents: 'json',
+  capabilities: 'json',
   databaseId: 'uuid',
   description: 'string',
   functions: 'json',
@@ -110,6 +111,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
   try {
     const defaultSelect = {
       agents: true,
+      capabilities: true,
       databaseId: true,
       description: true,
       functions: true,
@@ -169,6 +171,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
   try {
     const defaultSelect = {
       agents: true,
+      capabilities: true,
       databaseId: true,
       description: true,
       functions: true,
@@ -243,6 +246,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         id: answers.id as string,
         select: {
           agents: true,
+          capabilities: true,
           databaseId: true,
           description: true,
           functions: true,
@@ -297,6 +301,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'json',
         name: 'agents',
         message: 'agents',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'json',
+        name: 'capabilities',
+        message: 'capabilities',
         required: false,
         skipPrompt: true,
       },
@@ -539,6 +550,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       .create({
         data: {
           agents: cleanedData.agents,
+          capabilities: cleanedData.capabilities,
           databaseId: cleanedData.databaseId,
           description: cleanedData.description,
           functions: cleanedData.functions,
@@ -575,6 +587,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         select: {
           agents: true,
+          capabilities: true,
           databaseId: true,
           description: true,
           functions: true,
@@ -635,6 +648,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'json',
         name: 'agents',
         message: 'agents',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'json',
+        name: 'capabilities',
+        message: 'capabilities',
         required: false,
         skipPrompt: true,
       },
@@ -877,6 +897,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         data: {
           agents: cleanedData.agents,
+          capabilities: cleanedData.capabilities,
           databaseId: cleanedData.databaseId,
           description: cleanedData.description,
           functions: cleanedData.functions,
@@ -913,6 +934,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         select: {
           agents: true,
+          capabilities: true,
           databaseId: true,
           description: true,
           functions: true,

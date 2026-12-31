@@ -12,6 +12,7 @@ import { describePolicyTypeTool, explainAccessTool, setAccessPlan, setAccessRead
 import { addPoliciesPlan, addPoliciesReady, addPoliciesTool } from './add-policies';
 import { addRecordsReady, addRecordsTool } from './add-records';
 import { addRelationReady, addRelationTool } from './add-relation';
+import { setColumnGuardNotes, setColumnGuardReady, setColumnGuardTool } from './column-guard';
 import { createApiKeyReady, createApiKeyTool } from './create-api-key';
 import { deleteRecordsPlan, deleteRecordsTool } from './delete-records';
 import { describeSchemaTool } from './describe-schema';
@@ -83,6 +84,7 @@ export const servedTools = gated({
   runCodegenTool,
   explainAccessTool,
   setAccessTool,
+  setColumnGuardTool,
   describePolicyTypeTool,
   describeNodeTypeTool,
 });
@@ -185,4 +187,5 @@ export const toolPreconditions: ReadonlyMap<string, Precondition> = new Map<stri
   ],
   [explainAccessTool.name, onDatabase(project)],
   [setAccessTool.name, targeting(setAccessReady, onTable, setAccessPlan)],
+  [setColumnGuardTool.name, targeting(setColumnGuardReady, onTable, undefined, setColumnGuardNotes)],
 ]);
