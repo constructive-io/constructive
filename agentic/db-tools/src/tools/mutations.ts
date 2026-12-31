@@ -215,7 +215,7 @@ const CreateFieldZod = strictObject('the input', {
     .describe(
       'Makes the field a computed column: the database computes its value from other fields of the same row and keeps it up to date, ' +
         'so no one writes it. The expression as JSON: {"column": "amount"} reads a field; {"value": 50000}, or a plain number, text or ' +
-        'boolean, is a constant; {"operator": ">", "left": …, "right": …} applies an operator (=, <>, <, >, <=, >=, +, -, *, /, ||, AND, OR); ' +
+        'boolean, is a constant; {"operator": ">", "left": …, "right": …} applies an operator (such as =, <>, <, >, <=, >=, +, -, *, /, || or IS DISTINCT FROM); ' +
         '{"function": "round", "args": […]} calls a function that always gives the same result (not now(), random() or concat()); ' +
         '{"case": [{"when": …, "then": …}], "else": …} picks a value; any of them takes "cast": {"name": "numeric"}. It reads only ' +
         'fields of this table that are not computed themselves, and its result must fit type: a comparison needs boolean. ' +

@@ -120,10 +120,13 @@ describe('readGeneration', () => {
     expect(read).toEqual({ kind: 'ok', columns: ['amount', 'refund'] });
     expect(readGeneration(OVER_50K)).toEqual({ kind: 'ok', columns: ['amount'], gives: { result: 'boolean', operator: '>' } });
     expect(readGeneration({ operator: '*', left: { column: 'qty' }, right: { column: 'price' } })).toMatchObject({ gives: { result: 'arithmetic', operator: '*' } });
-    expect(readGeneration({ operator: 'and', left: OVER_50K, right: { operator: 'ILIKE', left: { column: 'note' }, right: '%rush%' } })).toEqual({
+  });
+
+  it.each(['IS', 'IS NOT', 'IS DISTINCT FROM', 'IS NOT DISTINCT FROM'])('recognizes %s as a boolean operator', (operator) => {
+    expect(readGeneration({ operator, left: OVER_50K, right: { column: 'is_paid' } })).toEqual({
       kind: 'ok',
-      columns: ['amount', 'note'],
-      gives: { result: 'boolean', operator: 'and' },
+      columns: ['amount', 'is_paid'],
+      gives: { result: 'boolean', operator },
     });
   });
 
@@ -252,7 +255,7 @@ describe('create_field with generation_expression', () => {
     ],
     ['a null operand', { ...FLAG, generation_expression: { operator: '>', left: { column: 'amount' }, right: null } }, 'invalid-input', 'generation_expression.right: null is not an expression'],
     ['a word that is not an operator', { ...FLAG, generation_expression: { operator: 'NOT', right: OVER_50K } }, 'invalid-input', '"NOT" is not an operator'],
-    ['AND with one operand', { ...FLAG, generation_expression: { operator: 'and', right: OVER_50K } }, 'invalid-input', 'AND needs both "left" and "right"'],
+    ['IS with one operand', { ...FLAG, generation_expression: { operator: 'IS', right: OVER_50K } }, 'invalid-input', 'IS needs both "left" and "right"'],
     ['a comparison into a number', { ...FLAG, type: 'integer' }, 'invalid-input', 'gives true or false, so the field takes type boolean, not "integer"'],
     ['arithmetic into a boolean', { ...FLAG, generation_expression: { operator: '*', left: { column: 'qty' }, right: { column: 'price' } } }, 'invalid-input', 'so the field cannot be boolean'],
     ['a virtual unique column', { ...FLAG, generation_type: 'virtual', is_unique: true }, 'invalid-input', 'cannot be unique'],
@@ -275,6 +278,19 @@ describe('create_field with generation_expression', () => {
     expect(created()).toHaveLength(0);
     expectTextNamesNoTool(result.failure);
   });
+
+  it.each(['AND', 'and', 'OR', 'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE', 'is distinct from', '--', '/*', '*+'])(
+    'refuses operator %s before sending a createField mutation',
+    async (operator) => {
+      const result = await run({ ...FLAG, generation_expression: { operator, left: { column: 'amount' }, right: 50000 } });
+
+      expect(result.failure).toMatchObject({
+        code: 'invalid-input',
+        message: expect.stringContaining(`generation_expression.operator: "${operator}" is not an operator`),
+      });
+      expect(created()).toHaveLength(0);
+    },
+  );
 
   it("names the stored name of a field the expression gives as it was written, as the backend's inflection keeps it", async () => {
     const result = await run({ ...FLAG, generation_expression: { operator: '>', left: { column: 'Amount' }, right: 1 } });

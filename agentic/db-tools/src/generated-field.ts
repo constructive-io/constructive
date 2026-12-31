@@ -101,17 +101,17 @@ function functionProblem(name: string): string | undefined {
 const COMPARISONS = new Set(['=', '<>', '!=', '<', '>', '<=', '>=', '~~', '!~~', '~~*', '!~~*', '~', '~*', '!~', '!~*', '@>', '<@', '&&', '?', '?|', '?&']);
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '^']);
 
-// Operators written as words, each between two operands; all give true or false.
-const WORD_OPERATORS = new Set(['AND', 'OR', 'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE', 'IS DISTINCT FROM', 'IS NOT DISTINCT FROM']);
-const wordOperator = (operator: string): string | undefined => {
-  const word = operator.trim().replace(/\s+/g, ' ').toUpperCase();
-  return WORD_OPERATORS.has(word) ? word : undefined;
-};
+const PREDICATE_OPERATORS = new Set(['IS', 'IS NOT', 'IS DISTINCT FROM', 'IS NOT DISTINCT FROM']);
 
 const MAX_DEPTH = 32;
 const NAME = /^[A-Za-z_][A-Za-z0-9_$]*$/;
 // The characters of a Postgres operator.
 const OPERATOR = /^[+\-*/<>=~!@#%^&|`?]{1,63}$/;
+const symbolicOperator = (operator: string): boolean =>
+  OPERATOR.test(operator) &&
+  !operator.includes('--') &&
+  !operator.includes('/*') &&
+  (operator.length === 1 || !/[-+]$/.test(operator) || /[~!@#%^&|`?]/.test(operator));
 
 type Path = Array<string | number>;
 
@@ -198,12 +198,12 @@ function shape(node: unknown, at: Path, depth: number, columns: string[]): void 
   }
   if (kind === 'operator') {
     const operator = node.operator;
-    const word = typeof operator === 'string' ? wordOperator(operator) : undefined;
-    if (typeof operator !== 'string' || !(OPERATOR.test(operator) || word)) {
-      throw new ShapeProblem([...at, 'operator'], `${JSON.stringify(operator)} is not an operator: give one such as =, <>, <, >, +, -, *, /, ||, AND or OR`);
+    const predicate = typeof operator === 'string' && PREDICATE_OPERATORS.has(operator);
+    if (typeof operator !== 'string' || !(symbolicOperator(operator) || predicate)) {
+      throw new ShapeProblem([...at, 'operator'], `${JSON.stringify(operator)} is not an operator: give one such as =, <>, <, >, +, -, *, /, || or IS DISTINCT FROM`);
     }
     if (!Object.hasOwn(node, 'right')) throw new ShapeProblem(at, 'an operator needs "right", and "left" unless it comes first (as in -x)');
-    if (word && !Object.hasOwn(node, 'left')) throw new ShapeProblem(at, `${word} needs both "left" and "right"`);
+    if (predicate && !Object.hasOwn(node, 'left')) throw new ShapeProblem(at, `${operator} needs both "left" and "right"`);
     if (Object.hasOwn(node, 'left')) shape(node.left, [...at, 'left'], depth + 1, columns);
     shape(node.right, [...at, 'right'], depth + 1, columns);
     return;
@@ -256,7 +256,7 @@ export function readGeneration(expression: unknown): GenerationRead {
     throw err;
   }
   const top = isObject(expression) && expression.cast === undefined && typeof expression.operator === 'string' && Object.hasOwn(expression, 'left') ? expression.operator : undefined;
-  const result = top === undefined ? undefined : COMPARISONS.has(top) || wordOperator(top) ? 'boolean' : ARITHMETIC.has(top) ? 'arithmetic' : undefined;
+  const result = top === undefined ? undefined : COMPARISONS.has(top) || PREDICATE_OPERATORS.has(top) ? 'boolean' : ARITHMETIC.has(top) ? 'arithmetic' : undefined;
   return { kind: 'ok', columns, ...(top !== undefined && result ? { gives: { result, operator: top } } : {}) };
 }
 
