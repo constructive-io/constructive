@@ -10,21 +10,29 @@ import { fetchExecutor, type GqlExecutor, runOrm, timedFetch } from './executor'
 //
 // A graph input with no value stalls the graph, and a stored graph keeps the
 // ports it was imported with. So each set of inputs runs on its own graph: a
-// resume also feeds `run_id`. Every run works in a repo and loads the harness
+// resume also feeds `run_id`, and a prompt to one agent of the chat `agent_id`. Every run works in a repo and loads the harness
 // bundle that `harness_bundle` names.
 //
 // A stored graph keeps the JSON it was imported with, so a change to a node
 // needs a new graph name: `ensureGraph` reuses a graph by name, and an
 // existing database would keep the old node under the old name.
 
-export type CloudRunGraph = 'start' | 'resume';
+export type CloudRunGraph = 'start' | 'resume' | 'start-agent' | 'resume-agent';
 
 const START_INPUTS = ['prompt', 'thread_id', 'park', 'repo', 'base_branch', 'harness_bundle'];
 
 export const CLOUD_RUN_GRAPHS: Record<CloudRunGraph, { name: string; inputs: string[] }> = {
   start: { name: 'chat-code-task-bundle-v2', inputs: START_INPUTS },
   resume: { name: 'chat-code-task-resume-bundle-v2', inputs: [...START_INPUTS, 'run_id'] },
+  'start-agent': { name: 'chat-code-task-agent-v1', inputs: [...START_INPUTS, 'agent_id'] },
+  'resume-agent': {
+    name: 'chat-code-task-resume-agent-v1',
+    inputs: [...START_INPUTS, 'run_id', 'agent_id'],
+  },
 };
+
+/** The `agentId` that addresses the chat's own assistant in a chat with several agents. */
+export const CHAT_ASSISTANT = 'assistant';
 
 function graphJson(inputs: string[]) {
   return {
@@ -80,6 +88,8 @@ export type StartCloudRunArgs = {
   repo: { repo: string; baseBranch: string };
   /** The slug of the harness_bundle row that the run loads. */
   harnessBundle: string;
+  /** The agent of the chat that the prompt is for, or `CHAT_ASSISTANT`, on an agent graph. */
+  agentId?: string;
 };
 
 /** The graph execution a run row points at, as the compute endpoint reports it. */
@@ -159,6 +169,7 @@ export class CloudRunGql {
       repo: args.repo.repo,
       base_branch: args.repo.baseBranch,
       harness_bundle: args.harnessBundle,
+      ...(args.agentId ? { agent_id: args.agentId } : {}),
     };
     const data = await runOrm(
       this.startDb.mutation.databaseStartExecution(

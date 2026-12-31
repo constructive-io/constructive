@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformAgentPersonaKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformAgentPersonasQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformAgentPersonaSelect,
     PlatformAgentPersonaFilter,
@@ -92,7 +93,7 @@ export function usePlatformAgentPersonasQuery(
   void _selection;
   return useQuery({
     queryKey: platformAgentPersonaKeys.list(args),
-    queryFn: () => getClient().platformAgentPersona.findMany(args).unwrap(),
+    queryFn: () => client.platformAgentPersona.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

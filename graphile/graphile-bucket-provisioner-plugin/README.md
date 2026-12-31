@@ -3,10 +3,8 @@
 PostGraphile v5 plugin that exposes a `provisionBucket` mutation for manually
 queueing storage reconciliation.
 
-The constructive-db `storage:provision_bucket` job is the only component that
-mints physical S3 bucket names, provisions S3, and records `physical_name`.
-This plugin resolves the logical bucket under RLS and requests that job; it
-does not call S3 or derive a physical name.
+The mutation enforces the caller's access to the logical bucket and requests
+reconciliation. It does not create the S3 bucket or choose its physical name.
 
 ## Installation
 

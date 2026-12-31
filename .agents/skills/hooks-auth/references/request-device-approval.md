@@ -7,7 +7,7 @@ React Query mutation hook for requestDeviceApproval
 ## Usage
 
 ```typescript
-const { mutate } = useRequestDeviceApprovalMutation(); mutate({ input: { deviceToken: '<String>', next: '<String>', userId: '<UUID>' } });
+const { mutate } = useRequestDeviceApprovalMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { deviceToken: '<String>', next: '<String>', userId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useRequestDeviceApprovalMutation(); mutate({ input: { deviceT
 ### Use useRequestDeviceApprovalMutation
 
 ```typescript
-const { mutate, isLoading } = useRequestDeviceApprovalMutation();
+const { mutate, isPending } = useRequestDeviceApprovalMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { deviceToken: '<String>', next: '<String>', userId: '<UUID>' } });
 ```

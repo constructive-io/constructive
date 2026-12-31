@@ -3,6 +3,76 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.32.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.6...graphile-llm@1.32.0) (2026-12-29)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.6](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.5...graphile-llm@1.31.6) (2026-12-29)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.5](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.4...graphile-llm@1.31.5) (2026-12-29)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.4](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.3...graphile-llm@1.31.4) (2026-12-28)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.3](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.2...graphile-llm@1.31.3) (2026-12-27)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.2](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.1...graphile-llm@1.31.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.1](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.0...graphile-llm@1.31.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-llm
+
+# [1.31.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.30.1...graphile-llm@1.31.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.30.1](https://github.com/constructive-io/constructive/compare/graphile-llm@1.30.0...graphile-llm@1.30.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-llm
+
+# [1.30.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.29.0...graphile-llm@1.30.0) (2026-12-25)
+
+### Features
+
+- **express-context:** read a database's models through its model_settings reader ([#2260](https://github.com/constructive-io/constructive/issues/2260)) ([1afc5dc](https://github.com/constructive-io/constructive/commit/1afc5dced02d7d25feaa16ebbd429fe0f4f1375c))
+
+# [1.29.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.28.0...graphile-llm@1.29.0) (2026-12-24)
+
+### Features
+
+- **graphile:** file.artifact(kind) field and artifactId on ragQuery sources ([#2245](https://github.com/constructive-io/constructive/issues/2245)) ([9e91f16](https://github.com/constructive-io/constructive/commit/9e91f16c42a72261368882d5aad2f3862624c408))
+
+# [1.28.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.27.6...graphile-llm@1.28.0) (2026-12-23)
+
+### Features
+
+- **llm:** enable RAG in ConstructivePreset and route agentic router via AGENTIC_SERVER_URL ([#2242](https://github.com/constructive-io/constructive/issues/2242)) ([5303def](https://github.com/constructive-io/constructive/commit/5303deff06b8d3824b4b1d9131718fbff54ae7db))
+
+## [1.27.6](https://github.com/constructive-io/constructive/compare/graphile-llm@1.27.5...graphile-llm@1.27.6) (2026-12-22)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.27.5](https://github.com/constructive-io/constructive/compare/graphile-llm@1.27.4...graphile-llm@1.27.5) (2026-12-21)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.27.4](https://github.com/constructive-io/constructive/compare/graphile-llm@1.27.3...graphile-llm@1.27.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.27.3](https://github.com/constructive-io/constructive/compare/graphile-llm@1.27.2...graphile-llm@1.27.3) (2026-12-19)
+
+**Note:** Version bump only for package graphile-llm
+
 ## [1.27.2](https://github.com/constructive-io/constructive/compare/graphile-llm@1.27.1...graphile-llm@1.27.2) (2026-12-19)
 
 **Note:** Version bump only for package graphile-llm

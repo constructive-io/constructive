@@ -3,16 +3,22 @@ import 'graphile-build';
 
 import { withPgClientFromPgService } from 'graphile-build-pg';
 import type { GraphileConfig } from 'graphile-config';
-import type { GraphQLSchema } from 'graphql';
+import type { GraphQLObjectType, GraphQLSchema } from 'graphql';
 
 import { allowedValuesForAttribute } from './check-constraint-values';
 import { isComputedColumn, isGeneratedColumn } from './column-defaults';
-import { extendQueryWithMetaField } from './graphql-meta-field';
+import { createMetaSchemaConfig, extendQueryWithMetaField } from './graphql-meta-field';
 import { collectTablesMeta } from './table-meta-builder';
 import { readTypeModifier } from './type-modifiers';
 import type { MetaBuild, TableMeta } from './types';
 
 declare global {
+  namespace GraphileBuild {
+    interface ScopeObject {
+      isConstructiveMetaSchema?: boolean;
+    }
+  }
+
   namespace DataplanPg {
     interface PgCodecAttributeExtensions {
       /** Values permitted by the column's simple CHECK constraints. */
@@ -149,11 +155,21 @@ export const MetaSchemaPlugin: GraphileConfig.Plugin = {
   },
   schema: {
     hooks: {
+      init(input, build) {
+        build.registerObjectType(
+          'MetaSchema',
+          { isConstructiveMetaSchema: true },
+          createMetaSchemaConfig,
+          'MetaSchemaPlugin'
+        );
+        return input;
+      },
       GraphQLObjectType_fields(rawFields, rawBuild, rawContext) {
         if (!rawContext.scope.isRootQuery) return rawFields;
         const build = rawBuild as unknown as MetaBuild;
         return extendQueryWithMetaField(
           rawFields as unknown as Record<string, unknown>,
+          rawBuild.getTypeByName('MetaSchema') as GraphQLObjectType,
           (schema) => getRuntimeTablesMeta(build, schema),
         ) as typeof rawFields;
       },

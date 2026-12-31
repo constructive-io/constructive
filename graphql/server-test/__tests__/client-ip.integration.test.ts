@@ -120,3 +120,45 @@ describe('jwt.claims.ip_address without SERVER_TRUST_PROXY', () => {
     expect(await attributedIp(request)).toBe(SOCKET_PEER);
   });
 });
+
+// A request's claims are set for its own transaction. A setting made at session
+// level stays on the pooled connection after that transaction, so the server
+// resets each connection it releases; otherwise the next request on it would
+// read a claim it never carried.
+describe('claims a request does not carry', () => {
+  let request: supertest.Agent;
+  let teardown: () => Promise<void>;
+
+  beforeAll(async () => {
+    ({ request, teardown } = await connect(false));
+  });
+
+  afterAll(async () => {
+    await teardown();
+  });
+
+  const graphql = async (query: string) => {
+    const res = await request
+      .post('/graphql')
+      .set('Host', 'app.test.constructive.io')
+      .send({ query });
+    expect(res.status).toBe(200);
+    expect(res.body.errors).toBeUndefined();
+    return res.body.data;
+  };
+
+  it('are not left over from an earlier request on the same connection', async () => {
+    const left = await graphql('mutation { leaveSessionClaim(input: {}) { result } }');
+    expect(left.leaveSessionClaim.result).toBe('bbbbbbbb-0000-4000-8000-00000000aaaa');
+
+    for (let i = 0; i < 5; i++) {
+      expect((await graphql('{ requestUserId }')).requestUserId).toBeNull();
+    }
+  });
+
+  it('keep JIT optimisation off on connections the reset has returned', async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await graphql('{ requestJitOptimizeAboveCost }')).requestJitOptimizeAboveCost).toBe('-1');
+    }
+  });
+});

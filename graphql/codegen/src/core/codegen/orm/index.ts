@@ -17,6 +17,7 @@ import {
   generateQueryBuilderFile,
   generateRealtimeFile,
   generateSelectTypesFile,
+  generateSyncFile,
 } from './client-generator';
 import {
   generateCustomMutationOpsFile,
@@ -92,6 +93,12 @@ export function generateOrm(options: GenerateOrmOptions): GenerateOrmResult {
   files.push({
     path: selectTypesFile.fileName,
     content: selectTypesFile.content,
+  });
+
+  const syncFile = generateSyncFile();
+  files.push({
+    path: syncFile.fileName,
+    content: syncFile.content,
   });
 
   // 2. Generate model files
@@ -198,6 +205,7 @@ export {
   generateQueryBuilderFile,
   generateRealtimeFile,
   generateSelectTypesFile,
+  generateSyncFile,
 } from './client-generator';
 export {
   generateCustomMutationOpsFile,

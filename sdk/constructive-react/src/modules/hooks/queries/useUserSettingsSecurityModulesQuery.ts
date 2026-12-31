@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { userSettingsSecurityModuleKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useUserSettingsSecurityModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     UserSettingsSecurityModuleSelect,
     UserSettingsSecurityModuleFilter,
@@ -92,7 +93,7 @@ export function useUserSettingsSecurityModulesQuery(
   void _selection;
   return useQuery({
     queryKey: userSettingsSecurityModuleKeys.list(args),
-    queryFn: () => getClient().userSettingsSecurityModule.findMany(args).unwrap(),
+    queryFn: () => client.userSettingsSecurityModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

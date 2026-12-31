@@ -2,11 +2,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { parseFrontmatter } from '../src/skills/frontmatter';
+import { createActiveSkillsTracker } from '../src/skills/context';
+import { parseFrontmatter, parsePromptFrontmatter, parseSkillFrontmatterLenient } from '../src/skills/frontmatter';
+import { deleteLocalOverlaySkill, saveLocalOverlaySkill } from '../src/skills/local-overlay';
 import { layerAllowsSkill, validateManifest } from '../src/skills/manifest';
-import { materializeSkills } from '../src/skills/materialize';
-import { resolveSkills } from '../src/skills/overlay';
-import { DirectorySkillSource } from '../src/skills/source';
+import { materializeSkills, materializeSkillsAtomically } from '../src/skills/materialize';
+import { resolveEffectiveSkills, resolveSkills } from '../src/skills/overlay';
+import { DirectorySkillSource, scanSkillsDirectory } from '../src/skills/source';
+import { activateSkill, createSkillTools, formatSkillsForExternalHarness, MAX_SKILL_RESOURCE_BYTES, readSkillResource } from '../src/skills/tools';
 
 function makeSkillDir(
   root: string,
@@ -30,6 +33,25 @@ function makeSkillDir(
 }
 
 describe('frontmatter', () => {
+  it('parses actual YAML and recovers unquoted colons without dropping metadata', () => {
+    const raw = [
+      '\uFEFF---', 'description: Do this: safely', 'compatibility: >-', '  Node with',
+      '  filesystem access', 'metadata:', '  revision: 4', 'requires: [support]',
+      'disable-model-invocation: true', '---', 'first line'
+    ].join('\r\n');
+    expect(parseSkillFrontmatterLenient(raw, { parentDirName: 'fallback' })).toEqual({
+      ok: true,
+      warnings: [expect.stringContaining('repaired')],
+      data: {
+        name: 'fallback', description: 'Do this: safely', requires: ['support'],
+        compatibility: 'Node with filesystem access', metadata: { revision: '4' },
+        disableModelInvocation: true, body: 'first line'
+      }
+    });
+    expect(parsePromptFrontmatter('---\ndescription: prompt only\n---\nPrompt body'))
+      .toMatchObject({ description: 'prompt only', body: 'Prompt body' });
+  });
+
   it('parses name/description including quoted scalars', () => {
     const parsed = parseFrontmatter('---\nname: a-skill\ndescription: "does: things"\n---\nbody');
     expect(parsed.name).toBe('a-skill');
@@ -78,6 +100,98 @@ describe('overlay resolution + materialization', () => {
 
   afterEach(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('resolves harness > project > user, reporting collisions, malformed skills and escapes', () => {
+    const harness = path.join(tmp, 'harness');
+    const project = path.join(tmp, 'project');
+    const agents = path.join(project, '.agents', 'skills');
+    const claude = path.join(project, '.claude', 'skills');
+    const user = path.join(tmp, 'user');
+    makeSkillDir(harness, 'alpha', 'harness');
+    makeSkillDir(agents, 'alpha', 'project');
+    makeSkillDir(agents, 'beta', 'agents');
+    makeSkillDir(claude, 'beta', 'claude');
+    makeSkillDir(user, 'beta', 'user');
+    makeSkillDir(user, 'gamma', 'user');
+    fs.symlinkSync(path.join(user, 'gamma'), path.join(agents, 'escape'), 'dir');
+    fs.writeFileSync(path.join(agents, 'beta', 'SKILL.md'), '# malformed');
+    const { skills, diagnostics } = resolveEffectiveSkills({
+      harnessSkills: scanSkillsDirectory({ dir: harness, sourceName: 'harness' }).skills,
+      projectCwd: project,
+      userSources: [{ dir: user, sourceName: 'user' }]
+    });
+    expect(skills.map(({ name, sourceName }) => [name, sourceName])).toEqual([
+      ['alpha', 'harness'], ['beta', '.claude/skills'], ['gamma', 'user']
+    ]);
+    expect(diagnostics.map(({ kind }) => kind).sort()).toEqual([
+      'collision', 'collision', 'parse-error', 'validation'
+    ]);
+  });
+
+  it('safely edits, renames and removes local skills while retaining binary assets', async () => {
+    const overlay = path.join(tmp, 'overlay');
+    const first = { name: 'initial', description: 'has: a colon', body: 'instructions' };
+    const marker = saveLocalOverlaySkill(overlay, first);
+    const binary = Buffer.from([0xfe, 0, 0xff]);
+    fs.writeFileSync(path.join(path.dirname(marker), 'asset.bin'), binary);
+    saveLocalOverlaySkill(overlay, { ...first, name: 'renamed', previousName: 'initial' });
+    const { skills } = scanSkillsDirectory({ dir: overlay, sourceName: 'local' });
+    expect(skills.map((skill) => skill.name)).toEqual(['renamed']);
+    const target = path.join(tmp, 'materialized');
+    await materializeSkillsAtomically(target, skills);
+    await expect(materializeSkillsAtomically(target, [{
+      ...skills[0], files: [{ relPath: '../outside.txt', contents: 'blocked' }]
+    }])).rejects.toThrow(/Invalid skill path/);
+    expect(fs.readFileSync(path.join(target, 'renamed', 'asset.bin'))).toEqual(binary);
+    deleteLocalOverlaySkill(overlay, 'renamed');
+    expect(fs.readdirSync(overlay)).toEqual([]);
+  });
+
+  it('syncs bundled assets but skips installed dependencies', async () => {
+    const files = {
+      '.config': 'hidden',
+      'build/runtime.js': 'build',
+      'dist/index.js': 'dist',
+      'a/b/c/d/e/reference.md': 'deep'
+    };
+    const source = path.join(tmp, 'source');
+    makeSkillDir(source, 'example', 'instructions', {
+      ...files,
+      'node_modules/.pnpm/package/node_modules/package/index.js': 'installed dependency',
+      'build/node_modules/example/data.txt': 'nested dependency'
+    });
+    const target = path.join(tmp, 'synced');
+    await materializeSkillsAtomically(target, await new DirectorySkillSource('source', source).load());
+    for (const [relative, contents] of Object.entries(files)) {
+      expect(fs.readFileSync(path.join(target, 'example', relative), 'utf8')).toBe(contents);
+    }
+    expect(fs.existsSync(path.join(target, 'example', 'node_modules'))).toBe(false);
+    expect(fs.existsSync(path.join(target, 'example', 'build', 'node_modules'))).toBe(false);
+    const [skill] = scanSkillsDirectory({ dir: source, sourceName: 'local' }).skills;
+    expect(activateSkill(skill).resourceCount).toBe(0);
+  });
+
+  it('lists visible skills and serves bounded text resources, never escaped files', async () => {
+    makeSkillDir(tmp, 'public', 'instructions', { 'reference.md': 'read me' });
+    makeSkillDir(tmp, 'hidden', 'hidden');
+    const [hidden, skill] = scanSkillsDirectory({ dir: tmp, sourceName: 'test' }).skills;
+    hidden.disableModelInvocation = true;
+    expect(formatSkillsForExternalHarness([hidden, skill])).not.toContain('hidden');
+    expect(activateSkill(skill)).toMatchObject({ text: expect.stringContaining('reference.md'), resourceCount: 1 });
+    expect(readSkillResource(skill, 'reference.md')).toEqual({ binary: false, text: 'read me', bytes: 7 });
+    fs.symlinkSync(hidden.filePath, path.join(skill.baseDir, 'escape.md'));
+    expect(() => readSkillResource(skill, 'escape.md')).toThrow(/inside the skill directory/);
+    fs.writeFileSync(path.join(skill.baseDir, 'big'), Buffer.alloc(MAX_SKILL_RESOURCE_BYTES + 1));
+    expect(() => readSkillResource(skill, 'big')).toThrow(/read limit/);
+    const tools = createSkillTools(() => [skill], ['public']);
+    expect(tools.activate.effect).toBe('read');
+    await expect(tools.activate.execute({ name: 'public' }, { cwd: tmp })).resolves.toMatchObject({
+      details: { found: true, skillName: 'public' }
+    });
+    await expect(tools.read.execute({ name: 'public', path: 'escape.md' }, { cwd: tmp })).resolves.toMatchObject({
+      details: { found: false }, failure: { message: expect.stringContaining('inside the skill directory') }
+    });
   });
 
   it('merges layers last-write-wins and materializes with template vars', async () => {
@@ -161,6 +275,18 @@ describe('overlay resolution + materialization', () => {
     ]);
   });
 
+  it('resolves unquoted numeric skill names and requires without losing leading zeros', async () => {
+    makeSkillDir(tmp, 'workflow', 'workflow body', undefined, ['2026', '007']);
+    makeSkillDir(tmp, '2026', 'year');
+    makeSkillDir(tmp, '007', 'agent');
+
+    const skills = await resolveSkills(
+      { sources: [{ name: 'source', include: ['workflow'] }] },
+      [new DirectorySkillSource('source', tmp)]
+    );
+    expect(skills.map((skill) => skill.name)).toEqual(['workflow', '2026', '007']);
+  });
+
   it('errors on unknown manifest source and missing directory', async () => {
     await expect(
       resolveSkills({ sources: [{ name: 'missing' }] }, [])
@@ -169,4 +295,19 @@ describe('overlay resolution + materialization', () => {
       /not found/
     );
   });
+});
+
+it('tracks prompt and tool activations and replays a safe summary once after compacting', () => {
+  const tracker = createActiveSkillsTracker((name) => ({ description: `<${name}>` }));
+  tracker.notePrompt('<skill name="first" location="/a&b/SKILL.md">\nbody\n</skill>\n\nPrompt');
+  tracker.noteToolResult('read', { path: 'other/SKILL.md' });
+  tracker.noteToolResult('mcp__activate_skill', { name: 'first' });
+  tracker.noteToolResult('activate_skill', { name: 'failed' }, false);
+  expect([...tracker.getActiveNames()]).toEqual(['first', 'other']);
+  tracker.compact();
+  expect(tracker.getActiveNames().size).toBe(0);
+  const summary = tracker.takeCompactionContext();
+  expect(summary).toContain('location="/a&amp;b/SKILL.md"');
+  expect(summary).toContain('&lt;other&gt;');
+  expect(tracker.takeCompactionContext()).toBe('');
 });

@@ -116,7 +116,8 @@ export interface SoftwareAuthenticator {
   readonly transports: ['internal'];
   registration(
     options: RegistrationOptions,
-    origin: string
+    origin: string,
+    userVerified?: boolean
   ): Promise<RegistrationResponseJSON>;
   assertion(
     options: AssertionOptions,
@@ -165,7 +166,7 @@ export async function createSoftwareAuthenticator(): Promise<SoftwareAuthenticat
     credentialId,
     publicKey,
     transports,
-    async registration(options, origin) {
+    async registration(options, origin, userVerified = false) {
       const clientDataJSON = await clientData(
         'webauthn.create',
         options.challenge,
@@ -176,7 +177,7 @@ export async function createSoftwareAuthenticator(): Promise<SoftwareAuthenticat
       );
       const authenticatorData = concat(
         rpIdHash,
-        new Uint8Array([0x41]),
+        new Uint8Array([userVerified ? 0x45 : 0x41]),
         uint32(0),
         new Uint8Array(16),
         uint16(credentialIdBytes.length),

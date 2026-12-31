@@ -37,11 +37,39 @@ export interface Email {
   ownerId: string | null;
   updatedAt: string | null;
 }
+export interface GetUserAuthDiagnosticsRecord {
+  backupCodesCount: number | null;
+  connectedProviders: string[] | null;
+  emailMfaEnabled: boolean | null;
+  mfaEnrolledAt: string | null;
+  mfaLastUsedAt: string | null;
+  mfaResetAvailableAt: string | null;
+  mfaResetExpiresAt: string | null;
+  mfaResetPending: boolean | null;
+  mfaResetRequestId: string | null;
+  mfaResetRequestedAt: string | null;
+  mfaResetRequestedBy: string | null;
+  passkeyCount: number | null;
+  signInLockedUntil: string | null;
+  smsMfaEnabled: boolean | null;
+  totpEnabled: boolean | null;
+  userId: string | null;
+  verifiedEmailCount: number | null;
+  verifiedPhoneCount: number | null;
+}
 export interface IdentityProvider {
   displayName: string | null;
   enabled: boolean | null;
   kind: string | null;
   slug: string | null;
+}
+export interface ListTrustedDevicesRecord {
+  id: string | null;
+  label: string | null;
+  lastSeenAt: string | null;
+  trustExpiresAt: string | null;
+  trustedAt: string | null;
+  userAgent: string | null;
 }
 export interface OrgApiKeyList {
   accessLevel: string | null;
@@ -78,6 +106,7 @@ export interface Principal {
   id: string | null;
   isReadOnly: boolean | null;
   name: string | null;
+  orgId: string | null;
   ownerId: string | null;
   parentPrincipalId: string | null;
   updatedAt: string | null;
@@ -107,6 +136,13 @@ export interface RoleType {
   id: number | null;
   name: string | null;
 }
+export interface StepUpOptionsRecord {
+  acceptsShortcuts: boolean | null;
+  attribute: string | null;
+  channel: string | null;
+  method: string | null;
+  serverVerified: boolean | null;
+}
 export interface UserConnectedAccount {
   createdAt: string | null;
   details: unknown | null;
@@ -133,9 +169,18 @@ export interface User {
   username: string | null;
 }
 export interface UserSetting {
+  chatCount: string | null;
+  chatSort: string | null;
+  compactionEnabled: boolean | null;
   createdAt: string | null;
+  defaultPermissionMode: string | null;
+  defaultThinkingLevel: string | null;
+  hideThinkingBlock: boolean | null;
   id: string | null;
   ownerId: string | null;
+  showSuggestedPrompts: boolean | null;
+  sidebarSections: unknown | null;
+  theme: string | null;
   updatedAt: string | null;
 }
 export interface UserSettingsSecurity {
@@ -164,6 +209,7 @@ export interface WebauthnCredential {
   signCount: string | null;
   transports: string[] | null;
   updatedAt: string | null;
+  userVerified: boolean | null;
   webauthnUserId: string | null;
 }
 export interface StringFilter {

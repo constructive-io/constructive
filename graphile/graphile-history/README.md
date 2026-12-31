@@ -2,9 +2,8 @@
 
 PostGraphile v5 plugin for per-row **version history**, **point-in-time reads**, and **restore mutations**.
 
-It discovers tables tagged with the `@history` smart tag — the companion
-`<table>_history` tables produced by the constructive-db `DataHistory` module —
-and augments the GraphQL schema with:
+For tables configured with the `@history` smart tag, the plugin augments the
+GraphQL schema with:
 
 - a `history` field on each source row type: the row's full version stream,
   newest first (`recorded_at DESC`);

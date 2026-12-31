@@ -5,9 +5,20 @@
 // library takes the smallest possible client — one `request` — so a suite hands
 // it a fake and the code task hands it a fetch-backed one.
 
+import type { agent } from '@constructive-io/sdk';
+
 /** The one call this library needs from a GraphQL client. */
 export interface GraphQLClient {
   request<T>(query: string, variables?: Record<string, unknown>): Promise<T>;
+}
+
+export function createGraphQLRequestAdapter(client: GraphQLClient): agent.GraphQLAdapter {
+  return {
+    async execute<T>(document: string, variables?: Record<string, unknown>) {
+      const data = await client.request<T>(document, variables);
+      return { ok: true, data, errors: undefined };
+    },
+  };
 }
 
 /** `fetch` as this module uses it — injectable so a suite can serve a fake API. */

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformFunctionInvocationAttemptKeys } from '../query-keys';
@@ -87,6 +87,7 @@ export function useDeletePlatformFunctionInvocationAttemptMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformFunctionInvocationAttemptSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -94,8 +95,8 @@ export function useDeletePlatformFunctionInvocationAttemptMutation(
   return useMutation({
     mutationKey: platformFunctionInvocationAttemptMutationKeys.all,
     mutationFn: ({ id, createdAt }: { id: string; createdAt: string }) =>
-      getClient()
-        .platformFunctionInvocationAttempt.delete({
+      client.platformFunctionInvocationAttempt
+        .delete({
           where: {
             id,
             createdAt,

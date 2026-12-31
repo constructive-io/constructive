@@ -7,7 +7,7 @@ React Query mutation hook for setPassword
 ## Usage
 
 ```typescript
-const { mutate } = useSetPasswordMutation(); mutate({ input: { currentPassword: '<String>', newPassword: '<String>', signOutOtherSessions: '<Boolean>' } });
+const { mutate } = useSetPasswordMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { currentPassword: '<String>', newPassword: '<String>', signOutOtherSessions: '<Boolean>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSetPasswordMutation(); mutate({ input: { currentPassword: 
 ### Use useSetPasswordMutation
 
 ```typescript
-const { mutate, isLoading } = useSetPasswordMutation();
+const { mutate, isPending } = useSetPasswordMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { currentPassword: '<String>', newPassword: '<String>', signOutOtherSessions: '<Boolean>' } });
 ```

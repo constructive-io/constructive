@@ -18,6 +18,7 @@ import {
   getTablesMetaForSchema,
   MetaSchemaPlugin
 } from '../src';
+import { createMetaSchemaConfig } from '../src/graphql-meta-field';
 import { collectTablesMeta } from '../src/table-meta-builder';
 
 // ---------------------------------------------------------------------------
@@ -140,7 +141,10 @@ function callGraphQLObjectTypeFieldsHook(
     build: any,
     context: { scope: { isRootQuery: boolean } },
   ) => Record<string, any>;
-  return fieldsHook(fields, build, {
+  return fieldsHook(fields, {
+    ...build,
+    getTypeByName: () => new GraphQLObjectType({ name: 'MetaSchema', ...createMetaSchemaConfig() })
+  }, {
     scope: { isRootQuery: selfName === 'Query' }
   });
 }

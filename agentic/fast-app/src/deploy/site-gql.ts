@@ -1,5 +1,19 @@
 import { createApiClient, runOrm } from '../graphql';
 
+export async function fetchSiteOrigin({
+  endpoint,
+  bearer,
+  siteId
+}: {
+  endpoint: string;
+  bearer: string;
+  siteId: string;
+}): Promise<string | null> {
+  const client = createApiClient(endpoint, bearer);
+  const data = await runOrm(client.query.sitesSiteOrigin({ targetSiteId: siteId }));
+  return data.sitesSiteOrigin ?? null;
+}
+
 export async function provisionStaticSite({
   endpoint,
   bearer,
@@ -10,7 +24,7 @@ export async function provisionStaticSite({
   bearer: string;
   name: string;
   label: string;
-}): Promise<{ siteId: string; hostname: string }> {
+}): Promise<{ siteId: string; hostname: string; origin: string }> {
   const client = createApiClient(endpoint, bearer);
   const data = await runOrm(
     client.mutation.sitesProvisionStaticSite(
@@ -36,7 +50,11 @@ export async function provisionStaticSite({
   const hostname = route.domain?.hostname;
   if (!hostname) throw new Error('The backend assigned no hostname to the site.');
   if (!route.targetSiteId) throw new Error('provision_static_site returned no route to the site.');
-  return { siteId: route.targetSiteId, hostname };
+  const origin = await fetchSiteOrigin({ endpoint, bearer, siteId: route.targetSiteId });
+  if (!origin) {
+    throw new Error(`The backend returned no origin for provisioned site ${name}.`);
+  }
+  return { siteId: route.targetSiteId, hostname, origin };
 }
 
 export async function fetchSiteId({

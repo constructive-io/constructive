@@ -26,11 +26,10 @@ cd <workspace-name>/packages/<module-name>
 pnpm install
 ```
 
-Create `.env.local`:
-
-```bash
-NEXT_PUBLIC_SCHEMA_BUILDER_GRAPHQL_ENDPOINT=http://api.localhost:3000/graphql
-```
+Use the dev plugin to serve `/.well-known/constructive/config.json` from the CLI
+context. The app reads it with generated `loadEndpoints()`, just as it does on
+the static gateway. Do not write API URLs to `.env.local` or source files. See
+the [endpoint discovery rules](../../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
 ### 3. Generate SDK and Start
 

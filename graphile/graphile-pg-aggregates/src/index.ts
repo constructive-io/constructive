@@ -5,7 +5,6 @@ import { PgAggregatesAddGroupByAggregateEnumsPlugin } from './AddGroupByAggregat
 import { PgAggregatesAddGroupByAggregateEnumValuesForAttributesPlugin } from './AddGroupByAggregateEnumValuesForAttributesPlugin';
 import { PgAggregatesAddHavingAggregateTypesPlugin } from './AddHavingAggregateTypesPlugin';
 import { PgAggregatesSpecsPlugin } from './AggregateSpecsPlugin';
-import { PgAggregatesSmartTagsPlugin } from './AggregatesSmartTagsPlugin';
 import { PgAggregatesFilterRelationalAggregatesPlugin } from './FilterRelationalAggregatesPlugin';
 import { PgAggregatesInflectorsPlugin } from './InflectionPlugin';
 import { PgAggregatesOrderByAggregatesPlugin } from './OrderByAggregatesPlugin';
@@ -13,7 +12,6 @@ import { PgAggregatesOrderByAggregatesPlugin } from './OrderByAggregatesPlugin';
 export const PgAggregatesPreset: GraphileConfig.Preset = {
   plugins: [
     PgAggregatesInflectorsPlugin,
-    PgAggregatesSmartTagsPlugin,
     PgAggregatesSpecsPlugin,
     PgAggregatesAddGroupByAggregateEnumsPlugin,
     PgAggregatesAddGroupByAggregateEnumValuesForAttributesPlugin,
@@ -39,7 +37,6 @@ export { PgAggregatesAddGroupByAggregateEnumsPlugin };
 export { PgAggregatesAddGroupByAggregateEnumValuesForAttributesPlugin };
 export { PgAggregatesAddHavingAggregateTypesPlugin };
 export { PgAggregatesSpecsPlugin };
-export { PgAggregatesSmartTagsPlugin };
 export { PgAggregatesFilterRelationalAggregatesPlugin };
 export { PgAggregatesInflectorsPlugin };
 export { PgAggregatesOrderByAggregatesPlugin };

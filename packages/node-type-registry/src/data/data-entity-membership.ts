@@ -22,13 +22,17 @@ export const DataEntityMembership: NodeTypeDefinition = {
       },
       include_user_fk: {
         type: 'boolean',
-        description: 'If true, adds a foreign key constraint from entity_id to the users table',
+        description: "If true, adds a foreign key constraint from entity_id to the entity type's table: the users table, or the table of the type named by entity_type. A column that already has a foreign key keeps it.",
         default: true
       },
       create_index: {
         type: 'boolean',
         description: 'If true, creates a B-tree index on the entity column',
         default: true
+      },
+      entity_type: {
+        type: 'string',
+        description: "Membership scope of a provisioned entity type (e.g. 'data_room') whose own table the entity column references. Omit for scopes whose entities are users (e.g. 'org')."
       }
     }
   },

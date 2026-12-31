@@ -7,7 +7,7 @@ React Query mutation hook for ensureAuthCsrf
 ## Usage
 
 ```typescript
-const { mutate } = useEnsureAuthCsrfMutation(); mutate({ input: { existingToken: '<String>' } });
+const { mutate } = useEnsureAuthCsrfMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { existingToken: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useEnsureAuthCsrfMutation(); mutate({ input: { existingToken:
 ### Use useEnsureAuthCsrfMutation
 
 ```typescript
-const { mutate, isLoading } = useEnsureAuthCsrfMutation();
+const { mutate, isPending } = useEnsureAuthCsrfMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { existingToken: '<String>' } });
 ```

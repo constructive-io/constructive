@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseFunctionGraphExecutionCancelRequestKeys } from '../query-keys';
@@ -80,6 +80,7 @@ export function useCreateDatabaseFunctionGraphExecutionCancelRequestMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseFunctionGraphExecutionCancelRequestSelect>(
     params.selection
   );
@@ -91,8 +92,8 @@ export function useCreateDatabaseFunctionGraphExecutionCancelRequestMutation(
     mutationFn: (
       data: CreateDatabaseFunctionGraphExecutionCancelRequestInput['databaseFunctionGraphExecutionCancelRequest']
     ) =>
-      getClient()
-        .databaseFunctionGraphExecutionCancelRequest.create({
+      client.databaseFunctionGraphExecutionCancelRequest
+        .create({
           data,
           select: args.select,
         })

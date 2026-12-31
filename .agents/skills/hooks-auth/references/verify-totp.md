@@ -7,7 +7,7 @@ React Query mutation hook for verifyTotp
 ## Usage
 
 ```typescript
-const { mutate } = useVerifyTotpMutation(); mutate({ input: { totpValue: '<String>' } });
+const { mutate } = useVerifyTotpMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { totpValue: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useVerifyTotpMutation(); mutate({ input: { totpValue: '<Strin
 ### Use useVerifyTotpMutation
 
 ```typescript
-const { mutate, isLoading } = useVerifyTotpMutation();
+const { mutate, isPending } = useVerifyTotpMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { totpValue: '<String>' } });
 ```

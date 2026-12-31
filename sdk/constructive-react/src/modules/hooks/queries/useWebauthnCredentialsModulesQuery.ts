@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { webauthnCredentialsModuleKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useWebauthnCredentialsModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     WebauthnCredentialsModuleSelect,
     WebauthnCredentialsModuleFilter,
@@ -92,7 +93,7 @@ export function useWebauthnCredentialsModulesQuery(
   void _selection;
   return useQuery({
     queryKey: webauthnCredentialsModuleKeys.list(args),
-    queryFn: () => getClient().webauthnCredentialsModule.findMany(args).unwrap(),
+    queryFn: () => client.webauthnCredentialsModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

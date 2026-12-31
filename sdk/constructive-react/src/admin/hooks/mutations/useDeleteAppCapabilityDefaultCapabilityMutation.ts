@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appCapabilityDefaultCapabilityKeys } from '../query-keys';
@@ -84,6 +84,7 @@ export function useDeleteAppCapabilityDefaultCapabilityMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppCapabilityDefaultCapabilitySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -91,8 +92,8 @@ export function useDeleteAppCapabilityDefaultCapabilityMutation(
   return useMutation({
     mutationKey: appCapabilityDefaultCapabilityMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .appCapabilityDefaultCapability.delete({
+      client.appCapabilityDefaultCapability
+        .delete({
           where: {
             id,
           },

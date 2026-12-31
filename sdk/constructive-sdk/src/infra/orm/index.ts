@@ -16,12 +16,15 @@ import { PlatformInfraRefModel } from './models/platformInfraRef';
 import { PlatformInfraStoreModel } from './models/platformInfraStore';
 import { PlatformNamespaceModel } from './models/platformNamespace';
 import { PlatformNamespaceEventModel } from './models/platformNamespaceEvent';
+import { createQueryOperations } from './query';
 import { createMutationOperations } from './mutation';
 export type { OrmClientConfig, QueryResult, GraphQLError, GraphQLAdapter } from './client';
 export { GraphQLRequestError, FetchAdapter } from './client';
 export { QueryBuilder } from './query-builder';
 export * from './select-types';
+export * from './sync';
 export * from './models';
+export { createQueryOperations } from './query';
 export { createMutationOperations } from './mutation';
 /**
  * Create an ORM client instance
@@ -60,6 +63,7 @@ export function createClient(config: OrmClientConfig) {
     platformInfraStore: new PlatformInfraStoreModel(client),
     platformNamespace: new PlatformNamespaceModel(client),
     platformNamespaceEvent: new PlatformNamespaceEventModel(client),
+    query: createQueryOperations(client),
     mutation: createMutationOperations(client),
   };
 }

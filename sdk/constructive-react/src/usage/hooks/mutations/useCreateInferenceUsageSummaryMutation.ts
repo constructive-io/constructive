@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { inferenceUsageSummaryKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateInferenceUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InferenceUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateInferenceUsageSummaryMutation(
   return useMutation({
     mutationKey: inferenceUsageSummaryMutationKeys.create(),
     mutationFn: (data: CreateInferenceUsageSummaryInput['inferenceUsageSummary']) =>
-      getClient()
-        .inferenceUsageSummary.create({
+      client.inferenceUsageSummary
+        .create({
           data,
           select: args.select,
         })

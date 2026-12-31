@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { appOwnerGrantKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useAppOwnerGrantsQuery(
     selection: ListSelectionConfig<AppOwnerGrantSelect, AppOwnerGrantFilter, AppOwnerGrantOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     AppOwnerGrantSelect,
     AppOwnerGrantFilter,
@@ -81,7 +82,7 @@ export function useAppOwnerGrantsQuery(
   void _selection;
   return useQuery({
     queryKey: appOwnerGrantKeys.list(args),
-    queryFn: () => getClient().appOwnerGrant.findMany(args).unwrap(),
+    queryFn: () => client.appOwnerGrant.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

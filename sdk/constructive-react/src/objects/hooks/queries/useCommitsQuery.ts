@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { commitKeys } from '../query-keys';
@@ -72,12 +72,13 @@ export function useCommitsQuery(
     selection: ListSelectionConfig<CommitSelect, CommitFilter, CommitOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<CommitSelect, CommitFilter, CommitOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: commitKeys.list(args),
-    queryFn: () => getClient().commit.findMany(args).unwrap(),
+    queryFn: () => client.commit.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

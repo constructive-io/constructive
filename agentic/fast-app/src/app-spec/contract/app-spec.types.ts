@@ -28,7 +28,13 @@ export type SpecField = {
 	label?: string;
 };
 
-export type SpecBelongsTo = { field: string; to: string; onDelete?: 'cascade' | 'set_null' | 'restrict'; label?: string };
+export type SpecBelongsTo = {
+	field: string;
+	to: string;
+	onDelete?: 'cascade' | 'set_null' | 'restrict';
+	required?: boolean;
+	label?: string;
+};
 
 /**
  * Who sees an entity's rows: every app member, only the user who made each

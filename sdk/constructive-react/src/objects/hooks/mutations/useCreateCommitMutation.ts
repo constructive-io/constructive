@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { commitKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateCommitMutation(
     selection: SelectionConfig<CommitSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateCommitInput['commit']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<CommitSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateCommitMutation(
   return useMutation({
     mutationKey: commitMutationKeys.create(),
     mutationFn: (data: CreateCommitInput['commit']) =>
-      getClient()
-        .commit.create({
+      client.commit
+        .create({
           data,
           select: args.select,
         })

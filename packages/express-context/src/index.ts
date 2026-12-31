@@ -78,8 +78,6 @@ export {
   withoutReadOnly
 } from './pg-settings';
 
-// withPgClient helper
-export { withPgClient } from './pg-client';
 
 // Request protection (platform bounds + resolver)
 export type {

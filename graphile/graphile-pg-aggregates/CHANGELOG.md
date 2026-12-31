@@ -3,6 +3,62 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.23.0](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.6...graphile-pg-aggregates@2.23.0) (2026-12-29)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.22.6](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.5...graphile-pg-aggregates@2.22.6) (2026-12-29)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.22.5](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.4...graphile-pg-aggregates@2.22.5) (2026-12-29)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.22.4](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.3...graphile-pg-aggregates@2.22.4) (2026-12-28)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.22.3](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.2...graphile-pg-aggregates@2.22.3) (2026-12-27)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.22.2](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.1...graphile-pg-aggregates@2.22.2) (2026-12-26)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.22.1](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.0...graphile-pg-aggregates@2.22.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+# [2.22.0](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.8...graphile-pg-aggregates@2.22.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.21.8](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.7...graphile-pg-aggregates@2.21.8) (2026-12-25)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.21.7](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.6...graphile-pg-aggregates@2.21.7) (2026-12-25)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.21.6](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.5...graphile-pg-aggregates@2.21.6) (2026-12-22)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.21.5](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.4...graphile-pg-aggregates@2.21.5) (2026-12-21)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.21.4](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.3...graphile-pg-aggregates@2.21.4) (2026-12-21)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
+## [2.21.3](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.2...graphile-pg-aggregates@2.21.3) (2026-12-19)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
 ## [2.21.2](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.21.1...graphile-pg-aggregates@2.21.2) (2026-12-19)
 
 **Note:** Version bump only for package graphile-pg-aggregates

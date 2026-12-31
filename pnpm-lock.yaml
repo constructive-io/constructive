@@ -80,8 +80,8 @@ importers:
         specifier: ^8.2.3
         version: 8.2.4(@types/node@22.19.11)(encoding@0.1.13)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pnpm-policy:
         specifier: ^0.4.0
         version: 0.4.0
@@ -120,6 +120,10 @@ importers:
     publishDirectory: dist
 
   agentic/agent-conversation:
+    dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
     publishDirectory: dist
 
   agentic/agentic-kit:
@@ -151,8 +155,8 @@ importers:
         specifier: ^5.2.1
         version: 5.2.1
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   agentic/anthropic:
@@ -205,6 +209,7 @@ importers:
       '@constructive-db/machine-protocol':
         specifier: workspace:^
         version: link:../machine-protocol/dist
+    devDependencies:
       '@earendil-works/pi-coding-agent':
         specifier: 1.7.0
         version: 1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)
@@ -248,6 +253,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/errors':
         specifier: workspace:^
         version: link:../../packages/errors/dist
@@ -302,6 +310,9 @@ importers:
       '@agentic-kit/harness':
         specifier: workspace:^
         version: link:../harness/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/sdk':
         specifier: workspace:^
         version: link:../../sdk/constructive-sdk/dist
@@ -311,6 +322,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       zod:
         specifier: 4.4.3
         version: 4.4.3
@@ -330,6 +344,9 @@ importers:
       tar:
         specifier: ^7.4.3
         version: 7.5.22
+      yaml:
+        specifier: ^2.9.0
+        version: 2.9.0
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -337,6 +354,41 @@ importers:
       '@types/semver':
         specifier: ^7.8.0
         version: 7.8.0
+    publishDirectory: dist
+
+  agentic/host-daemon:
+    dependencies:
+      '@agentic-kit/conversation-sync':
+        specifier: workspace:^
+        version: link:../conversation-sync/dist
+      '@agentic-kit/permissions':
+        specifier: workspace:^
+        version: link:../permissions/dist
+      '@agentic-kit/run-log':
+        specifier: workspace:^
+        version: link:../run-log/dist
+      '@agentic-kit/run-log-client':
+        specifier: workspace:^
+        version: link:../run-log-client/dist
+      '@constructive-db/machine-client':
+        specifier: workspace:^
+        version: link:../machine-client/dist
+      '@constructive-db/machine-protocol':
+        specifier: workspace:^
+        version: link:../machine-protocol/dist
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
+      '@earendil-works/pi-coding-agent':
+        specifier: 1.10.0
+        version: 1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)
+      ws:
+        specifier: ^8.21.3
+        version: 8.23.1
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.5.13
+        version: 8.18.1
     publishDirectory: dist
 
   agentic/machine-client:
@@ -452,6 +504,9 @@ importers:
       '@constructive-io/coerce':
         specifier: workspace:^
         version: link:../../packages/coerce/dist
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
     publishDirectory: dist
 
   agentic/protocol:
@@ -497,6 +552,9 @@ importers:
       '@agentic-kit/run-log':
         specifier: workspace:^
         version: link:../run-log/dist
+      '@constructive-io/graphql-query':
+        specifier: workspace:^
+        version: link:../../graphql/query/dist
     publishDirectory: dist
 
   agentic/run-log-gate:
@@ -597,6 +655,9 @@ importers:
 
   examples/site-deploy-ssg:
     dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
       '@constructive-io/site-deploy':
         specifier: workspace:^
         version: link:../../packages/site-deploy/dist
@@ -617,8 +678,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       grafast:
         specifier: 1.3.0
         version: 1.3.0(graphql@16.13.0)
@@ -648,8 +709,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.15
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-bulk-mutations:
@@ -686,8 +747,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -724,8 +785,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -771,8 +832,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -824,8 +885,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -852,8 +913,8 @@ importers:
         specifier: 16.13.0
         version: 16.13.0
       plpgsql-parser:
-        specifier: ^18.6.17
-        version: 18.6.17
+        specifier: ^18.6.21
+        version: 18.6.21
       postgraphile:
         specifier: 5.3.0
         version: 5.3.0(800c180765bd3461dcdb2a601d796a39)
@@ -865,8 +926,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-history:
@@ -906,8 +967,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -962,8 +1023,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -1024,8 +1085,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1068,8 +1129,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1100,8 +1161,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-pg-aggregates:
@@ -1144,8 +1205,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1179,8 +1240,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-postgis:
@@ -1223,8 +1284,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1244,12 +1305,15 @@ importers:
       '@constructive-io/s3-utils':
         specifier: workspace:^
         version: link:../../uploads/s3-utils/dist
+      '@dataplan/pg':
+        specifier: 1.3.0
+        version: 1.3.0(@dataplan/json@1.0.2(grafast@1.3.0(graphql@16.13.0)))(grafast@1.3.0(graphql@16.13.0))(graphile-config@1.1.3)(graphql@16.13.0)(pg-sql2@5.0.2)(pg@8.21.0)
       '@pgpmjs/logger':
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       grafast:
         specifier: 1.3.0
         version: 1.3.0(graphql@16.13.0)
@@ -1287,9 +1351,15 @@ importers:
       '@types/node':
         specifier: ^22.19.11
         version: 22.19.15
+      graphile-test:
+        specifier: workspace:^
+        version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
+      pgsql-test:
+        specifier: workspace:^
+        version: link:../../postgres/pgsql-test/dist
     publishDirectory: dist
 
   graphile/graphile-query:
@@ -1323,8 +1393,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1336,8 +1406,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       grafast:
         specifier: 1.3.0
         version: 1.3.0(graphql@16.13.0)
@@ -1364,8 +1434,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.15
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-realtime-test:
@@ -1417,8 +1487,8 @@ importers:
         specifier: 1.0.4
         version: 1.0.4(@types/node@25.9.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(grafast@1.3.0(graphql@16.13.0))(graphile-config@1.1.3)(graphql@16.13.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(use-sync-external-store@1.6.0(react@19.2.8))(ws@8.20.1)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1458,8 +1528,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1508,8 +1578,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -1551,8 +1621,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/types/dist
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       cors:
         specifier: ^2.8.6
         version: 2.8.6
@@ -1657,8 +1727,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -1685,18 +1755,18 @@ importers:
         specifier: 16.13.0
         version: 16.13.0
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.14
+        version: 18.4.14
     devDependencies:
       '@types/node':
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-storage-registry:
@@ -1705,8 +1775,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-test:
@@ -1755,8 +1825,8 @@ importers:
         specifier: 2.12.6
         version: 2.12.6(graphql@16.13.0)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/codegen:
@@ -1852,6 +1922,9 @@ importers:
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.4
+        version: 19.2.4(@types/react@19.2.18)
       jest:
         specifier: ^30.4.2
         version: 30.4.2(@types/node@22.19.11)(ts-node@10.9.2(@types/node@22.19.11)(typescript@6.0.3))
@@ -1861,6 +1934,9 @@ importers:
       react:
         specifier: ^19.2.8
         version: 19.2.8
+      react-dom:
+        specifier: ^19.2.8
+        version: 19.2.8(react@19.2.8)
       ts-jest:
         specifier: ^29.4.12
         version: 29.4.12(@babel/core@7.29.0)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.0))(jest-util@30.4.1)(jest@30.4.2(@types/node@22.19.11)(ts-node@10.9.2(@types/node@22.19.11)(typescript@6.0.3)))(typescript@6.0.3)
@@ -1939,8 +2015,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/env:
@@ -1959,8 +2035,8 @@ importers:
         version: 4.3.1
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/explorer:
@@ -2009,8 +2085,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -2026,8 +2102,8 @@ importers:
         version: 16.13.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/orm-test:
@@ -2118,8 +2194,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/query:
@@ -2171,8 +2247,8 @@ importers:
         version: 5.3.0(6bad84607600f2d5c36960be8e366f1c)
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/realtime-test:
@@ -2224,8 +2300,8 @@ importers:
         specifier: ^8.18.1
         version: 8.18.1
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -2233,6 +2309,9 @@ importers:
 
   graphql/server:
     dependencies:
+      '@agentic-kit/metering':
+        specifier: workspace:^
+        version: link:../../agentic/metering/dist
       '@agentic-kit/ollama':
         specifier: workspace:*
         version: link:../../agentic/ollama/dist
@@ -2282,8 +2361,8 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/types/dist
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       '@simplewebauthn/server':
         specifier: 13.3.2
         version: 13.3.2
@@ -2394,8 +2473,8 @@ importers:
         specifier: workspace:*
         version: link:../../graphile/graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -2516,8 +2595,8 @@ importers:
         specifier: ^4.9.8
         version: 4.9.8
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nested-obj:
         specifier: ^0.2.3
         version: 0.2.3
@@ -2590,8 +2669,8 @@ importers:
         specifier: 2.12.6
         version: 2.12.6(graphql@16.13.0)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/test-app:
@@ -2662,8 +2741,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/12factor-env:
@@ -2679,8 +2758,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -2696,8 +2775,8 @@ importers:
         version: link:../../uploads/s3-utils/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/captcha:
@@ -2706,8 +2785,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.19)(typescript@6.0.3)
@@ -2733,6 +2812,9 @@ importers:
       '@agentic-kit/session':
         specifier: workspace:^
         version: link:../../agentic/session/dist
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/graphql-codegen':
         specifier: workspace:^
         version: link:../../graphql/codegen/dist
@@ -2813,8 +2895,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -2842,15 +2924,15 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/coerce:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/compute-client:
@@ -2866,8 +2948,8 @@ importers:
         version: 3.69.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/csrf:
@@ -2876,8 +2958,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -2889,8 +2971,8 @@ importers:
         specifier: ^18.0.0
         version: 18.0.0
       '@pgsql/utils':
-        specifier: ^18.3.17
-        version: 18.3.17
+        specifier: ^18.3.21
+        version: 18.3.21
       csv-parser:
         specifier: ^3.2.1
         version: 3.2.1
@@ -2901,18 +2983,18 @@ importers:
         specifier: ^4.1.0
         version: 4.1.1
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
     devDependencies:
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.14
+        version: 18.4.14
     publishDirectory: dist
 
   packages/errors:
@@ -2921,8 +3003,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -2968,15 +3050,15 @@ importers:
         specifier: ^5.2.1
         version: 5.2.1
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/llm-env:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/node-type-registry:
@@ -2994,8 +3076,8 @@ importers:
         specifier: ^0.5.4
         version: 0.5.5
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       schema-typescript:
         specifier: ^0.14.4
         version: 0.14.4
@@ -3011,8 +3093,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -3028,8 +3110,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/perf-harness:
@@ -3072,8 +3154,8 @@ importers:
         specifier: workspace:^
         version: link:../../graphile/graphile-cache/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg-cache:
         specifier: workspace:^
         version: link:../../postgres/pg-cache/dist
@@ -3094,15 +3176,15 @@ importers:
         version: 10.4.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/query-spec:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/safegres:
@@ -3114,11 +3196,11 @@ importers:
         specifier: workspace:^
         version: link:../../pgpm/logger/dist
       '@pgsql/lint':
-        specifier: ^18.3.19
-        version: 18.3.19
+        specifier: ^18.3.23
+        version: 18.3.23
       '@pgsql/traverse':
-        specifier: ^18.8.17
-        version: 18.8.17
+        specifier: ^18.8.21
+        version: 18.8.21
       '@pgsql/types':
         specifier: ^18.0.0
         version: 18.0.0
@@ -3138,11 +3220,11 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.14
+        version: 18.4.14
       yanse:
         specifier: ^0.2.2
         version: 0.2.2
@@ -3154,8 +3236,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -3186,8 +3268,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@25.9.1)(typescript@6.0.3)
@@ -3195,6 +3277,9 @@ importers:
 
   packages/site-deploy:
     dependencies:
+      '@constructive-io/sdk':
+        specifier: workspace:^
+        version: link:../../sdk/constructive-sdk/dist
       '@constructive-io/upload-client':
         specifier: workspace:^
         version: link:../upload-client/dist
@@ -3203,8 +3288,8 @@ importers:
         version: 0.4.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/smtppostmaster:
@@ -3226,14 +3311,21 @@ importers:
         specifier: ^3.5.13
         version: 3.5.13
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       smtp-server:
         specifier: ^3.18.4
         version: 3.18.4
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@25.9.1)(typescript@6.0.3)
+    publishDirectory: dist
+
+  packages/tabular-import:
+    devDependencies:
+      makage:
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/upload-client:
@@ -3246,8 +3338,8 @@ importers:
         version: 0.4.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/url-domains:
@@ -3260,8 +3352,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/ast:
@@ -3274,8 +3366,8 @@ importers:
         version: link:../types/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/bundle:
@@ -3288,8 +3380,8 @@ importers:
         version: link:../traverse/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/cli:
@@ -3325,8 +3417,8 @@ importers:
         specifier: workspace:^
         version: link:../types/dist
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       appstash:
         specifier: ^0.11.0
         version: 0.11.0
@@ -3352,8 +3444,8 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -3389,8 +3481,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -3456,11 +3548,11 @@ importers:
         specifier: workspace:^
         version: link:../../postgres/pg-env/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
       pgsql-parser:
-        specifier: ^18.4.10
-        version: 18.4.10
+        specifier: ^18.4.14
+        version: 18.4.14
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -3490,8 +3582,8 @@ importers:
         specifier: ^4.9.8
         version: 4.9.8
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/diff:
@@ -3507,8 +3599,8 @@ importers:
         version: link:../transform/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/env:
@@ -3524,12 +3616,15 @@ importers:
         version: 4.3.1
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/export:
     dependencies:
+      '@constructive-io/data':
+        specifier: ^0.11.1
+        version: 0.11.1
       '@constructive-io/query-builder':
         specifier: workspace:^
         version: link:../../postgres/query-builder/dist
@@ -3554,6 +3649,9 @@ importers:
       glob:
         specifier: ^13.0.6
         version: 13.0.6
+      graphql:
+        specifier: 16.13.0
+        version: 16.13.0
       inflekt:
         specifier: ^0.8.1
         version: 0.8.1
@@ -3577,8 +3675,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -3597,8 +3695,8 @@ importers:
         version: link:../transform/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/logger:
@@ -3608,15 +3706,15 @@ importers:
         version: 0.2.2
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/naming-spec:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/portability:
@@ -3635,8 +3733,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -3654,12 +3752,12 @@ importers:
         specifier: ^10.2.6
         version: 10.2.6
       plpgsql-parser:
-        specifier: ^18.6.17
-        version: 18.6.17
+        specifier: ^18.6.21
+        version: 18.6.21
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/transform:
@@ -3671,24 +3769,24 @@ importers:
         specifier: workspace:^
         version: link:../naming-spec/dist
       '@pgsql/scripts':
-        specifier: ^18.5.17
-        version: 18.5.17
+        specifier: ^18.5.21
+        version: 18.5.21
       '@pgsql/semantics':
-        specifier: ^18.2.17
-        version: 18.2.17
+        specifier: ^18.2.21
+        version: 18.2.21
       '@pgsql/transform':
-        specifier: ^18.18.17
-        version: 18.18.17
+        specifier: ^18.18.21
+        version: 18.18.21
       plpgsql-parser:
-        specifier: ^18.6.17
-        version: 18.6.17
+        specifier: ^18.6.21
+        version: 18.6.21
     devDependencies:
       '@pgpmjs/bundle':
         specifier: workspace:^
         version: link:../bundle/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/traverse:
@@ -3698,8 +3796,8 @@ importers:
         version: link:../ast/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/types:
@@ -3712,8 +3810,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/constructive-test:
@@ -3723,8 +3821,8 @@ importers:
         version: link:../pgsql-test/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/drizzle-orm-test:
@@ -3743,8 +3841,8 @@ importers:
         specifier: ^0.45.2
         version: 0.45.2(@electric-sql/pglite@0.5.4)(@opentelemetry/api@1.9.0)(@types/pg@8.20.4)(pg@8.21.0)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/insforge-test:
@@ -3763,8 +3861,8 @@ importers:
         version: link:../pgsql-test/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/introspectron:
@@ -3789,8 +3887,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
@@ -3806,14 +3904,14 @@ importers:
         version: 0.2.3
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg-proto-parser:
         specifier: ^1.32.10
         version: 1.32.10
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
     publishDirectory: dist
 
   postgres/pg-cache:
@@ -3841,8 +3939,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pg-codegen:
@@ -3879,8 +3977,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
@@ -3893,8 +3991,8 @@ importers:
         version: link:../../packages/12factor-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pg-query-context:
@@ -3907,8 +4005,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pg-seed:
@@ -3930,8 +4028,8 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pglite-adapter:
@@ -3953,8 +4051,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgpm:
         specifier: workspace:^
         version: link:../../pgpm/cli/dist
@@ -3991,8 +4089,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pgsql-client:
@@ -4017,8 +4115,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pgsql-seed:
@@ -4043,8 +4141,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pgsql-test:
@@ -4087,28 +4185,28 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/query-builder:
     dependencies:
       '@pgsql/quotes':
-        specifier: ^18.2.7
-        version: 18.2.7
+        specifier: ^18.2.9
+        version: 18.2.9
       pg-ast:
         specifier: workspace:^
         version: link:../pg-ast/dist
       pgsql-deparser:
-        specifier: ^18.5.10
-        version: 18.5.10
+        specifier: ^18.5.14
+        version: 18.5.14
       query-spec:
         specifier: workspace:^
         version: link:../../packages/query-spec/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
@@ -4130,8 +4228,8 @@ importers:
         version: link:../pgsql-test/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   sdk/constructive-cli:
@@ -4174,8 +4272,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       tsx:
         specifier: ^4.19.0
         version: 4.21.0
@@ -4215,8 +4313,8 @@ importers:
         specifier: ^19.2.18
         version: 19.2.18
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -4253,8 +4351,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       tsx:
         specifier: ^4.19.0
         version: 4.21.0
@@ -4285,8 +4383,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.15
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4305,15 +4403,15 @@ importers:
         version: link:../uuid-hash/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/etag-hash:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/etag-stream:
@@ -4326,8 +4424,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/mime-bytes:
@@ -4336,8 +4434,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/s3-streamer:
@@ -4362,8 +4460,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/s3-utils:
@@ -4382,8 +4480,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/stream-to-etag:
@@ -4396,8 +4494,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/upload-names:
@@ -4406,15 +4504,15 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/uuid-hash:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/uuid-stream:
@@ -4424,8 +4522,8 @@ importers:
         version: link:../uuid-hash/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
 packages:
@@ -4865,6 +4963,13 @@ packages:
   '@bcoe/v8-coverage@0.2.3':
     resolution: {integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==}
 
+  '@constructive-io/data@0.11.1':
+    resolution: {integrity: sha512-uhjkD0wKml2W2R1IqjnsOfso5r7HVNdAse99BFzs2pfnW5R0M8eTR4YUV3k/pL47K+6Wc8drEmInmeqz4su+qw==}
+    engines: {node: '>=24.0.0'}
+
+  '@constructive-io/errors@0.3.0':
+    resolution: {integrity: sha512-pgSKu03a5zbSSVg0dfik25m+1wJd1CmKGKhjgZYGCHfz5VpKrXDaMS/3Kt4b7tEXAIDvNaHEPvzG0mIxHrK5qQ==}
+
   '@constructive-io/eslint-config@0.2.0':
     resolution: {integrity: sha512-BaIBn/3Oi+DcyzNqMyUQmelSD7z7MMnFQtlKr4vVrgAv8PXVkYXaY2IlfZH4MeqYactf3mDunS11+7ndOf9oVw==}
     peerDependencies:
@@ -4938,34 +5043,68 @@ packages:
   '@decryption/hashes@0.4.0':
     resolution: {integrity: sha512-KMXtEGg39JuIa5E02yaAUAYr9FYtU3MFRVYOvIrrZSsy781ofUD6jbjIO0AlprDQNbjVd5FDtaWt+BwdWiEP1A==}
 
+  '@earendil-works/pi-agent-core@1.10.0':
+    resolution: {integrity: sha512-dxsOeeJIWmTJyWPFvQkfCZcQCLlmqcmRRNnxjzJ6RbgedqqPqs1XfxyXgKd1zllgk7oXAk54Iw6tFb+1F6GC5g==}
+    engines: {node: '>=22.19.0'}
+
   '@earendil-works/pi-agent-core@1.7.0':
     resolution: {integrity: sha512-pLs/wTAcrUnKDILPHjnd7RiDZSotAhJ965LwVc8x37TeWF+k+vKPMmAW6Z1T8XMQuICbIYusjkT7K0lmjgQwrg==}
     engines: {node: '>=22.19.0'}
+
+  '@earendil-works/pi-ai@1.10.0':
+    resolution: {integrity: sha512-hLqgzg3X5kNHgNAHo38LX/er0U3nDpsoO/bWRpGu79LcHzXv95oN1kuGx3xJBBIOu4TdEWhbZ0os2Bz7DEon8g==}
+    engines: {node: '>=22.19.0'}
+    hasBin: true
 
   '@earendil-works/pi-ai@1.7.0':
     resolution: {integrity: sha512-iKryMlUYniwWbU7YU0uS7W0+cGd9c6oJ6PzRLOn8j4+1njG4c+BQq1cNawctx/npDqGeOx8ME7Gkgl6K6arPuw==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
+  '@earendil-works/pi-codemode@1.10.0':
+    resolution: {integrity: sha512-IRnv8LrzH/6W7Eb84MZpOMZiMazBX6BrOvOeOGOoFVF09Aan7nAvv4RuFJ68PB33Jpt+GeZsdWKLqdA0ymXXBA==}
+    engines: {node: '>=22.19.0'}
+
   '@earendil-works/pi-codemode@1.7.0':
     resolution: {integrity: sha512-fhCoh8TLxhdRTOWSEplwp39Uv+JTsu9pCqtgu9gorO8zcaw92vsbVI/G89yFs92csTo2+yB7EsJq/+725Vj+eA==}
     engines: {node: '>=22.19.0'}
+
+  '@earendil-works/pi-coding-agent@1.10.0':
+    resolution: {integrity: sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg==}
+    engines: {node: '>=22.19.0'}
+    hasBin: true
 
   '@earendil-works/pi-coding-agent@1.7.0':
     resolution: {integrity: sha512-opRelA1oqV/o+cByICMYU87oiHuICeCkghHMqsZsDwDz9F6qo8HFhoH4J/wZkr6tBeFor7ryOSwEmpZsusYrbA==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
+  '@earendil-works/pi-mcp@1.10.0':
+    resolution: {integrity: sha512-GI0f3pUrA1i2wk3kVlMslHeRwc+euBygW2EiZTWrUxRdRxgVZUSy4Z8sq87YwDpzYnUd0y22Atmm9ZGvzQJyVA==}
+    engines: {node: '>=22.19.0'}
+
   '@earendil-works/pi-mcp@1.7.0':
     resolution: {integrity: sha512-ScsDjuFXjT9eKioD5oyZqofDXtaWCMhCBa+1aDSh7WmRACLsohfGQJtAX1rv5OmEbaerrRPgyD5jgwJFBjTFNw==}
+    engines: {node: '>=22.19.0'}
+
+  '@earendil-works/pi-schema@1.10.0':
+    resolution: {integrity: sha512-G3moKAoiX9rrv6OXdT4JFyOuzJB7rqbqWE2iYFS+gu0brg+vttdL3iitEoTqztcmPBVMHwtmCSt0fDE1f7WCBQ==}
     engines: {node: '>=22.19.0'}
 
   '@earendil-works/pi-schema@1.7.0':
     resolution: {integrity: sha512-skji4McLg9jum3NFWzFa/4QRGEZhMGnSi3QL8b9VljJkc/QopH2/BFuGKI+VcEwYzKGwsd0I8RzvXGnZGfGltQ==}
     engines: {node: '>=22.19.0'}
 
+  '@earendil-works/pi-telemetry@1.10.0':
+    resolution: {integrity: sha512-70R8gy/oSRns1e58w1JJQiQjOtWcUdd7+uw5JJmtwRXkPZRsQGsJsmrZVs2qzlzadUKv8eNS9H7E4odUTXIqHw==}
+    engines: {node: '>=22.19.0'}
+
   '@earendil-works/pi-telemetry@1.7.0':
     resolution: {integrity: sha512-QZkngqktohuFZ2TZuJSXDuUntld4sCMW1tkUPaD4moMEX/z1lwcjycXnd9ChO9HNxm/Jfo+UTiC+N2hkAF9b0w==}
+    engines: {node: '>=22.19.0'}
+
+  '@earendil-works/pi-tui@1.10.0':
+    resolution: {integrity: sha512-EGXnXCExtIJ8Zl0VjSyeFz64rJ7Zu4Myheknr53R2AsfcPOrnoKbC1NlrNFK5H92B8S9SInXbOQVCMOWcsPIdg==}
     engines: {node: '>=22.19.0'}
 
   '@earendil-works/pi-tui@1.7.0':
@@ -6103,30 +6242,30 @@ packages:
     resolution: {integrity: sha512-C2Xj8FZ0uHWeCXXqX5B4/gVFQmtSkiuOolzAgutjTfseNOHT3pUjljDZsTSxXFGgio54bCzVFqmEOUrIVk8RDA==}
     engines: {node: '>=20.0.0'}
 
-  '@pgsql/lint@18.3.19':
-    resolution: {integrity: sha512-2hmIyhcrxX8Y6mgw9L4YDyuY7DySzkcTYr165P5cCoV73SQ1SK/YQ7aylZLHIuQAz+4EZGQaZIWDgRrhcA3EcQ==}
+  '@pgsql/lint@18.3.23':
+    resolution: {integrity: sha512-U4mdeDjtJMHNgdwVC1YeGwJNw9qxr918Dt1LGEh3XBuLxKdgkRj7VAJC3gm3M9teGmurvpMr0wYd8epUTYS5ng==}
     hasBin: true
 
-  '@pgsql/quotes@18.2.7':
-    resolution: {integrity: sha512-XChWDlMX4VxrlfDcO78loHJre5fHDN+u14gUK9scvUX3ZqX7ZuCEqdulnBr/6MNBRkb764zBkXxKDtdkGur0wQ==}
+  '@pgsql/quotes@18.2.9':
+    resolution: {integrity: sha512-lncfVSK2/qCIPlsQZi975eX6d3MOR1IL34ZwSrUQLh+FM6flCFTmR7dEPI/KtwgGlxdBrmkPxpADJVow0x8lrg==}
 
-  '@pgsql/scripts@18.5.17':
-    resolution: {integrity: sha512-jdVpMFfx3+fsqH8Yipo5ToaZzFwTTHJQRfavbtXz88musqt/K90Z8dN4znBTyakXzro6BKe6j33j7oF/Bn5mXQ==}
+  '@pgsql/scripts@18.5.21':
+    resolution: {integrity: sha512-8OyXBF6YLP95CgXpKF4rzhKTpGVceSzRSyx35Ki1X1Nr5Jv2JOaHEwl4TdEV19UqwlfYzgdiRfO5vvm91c6Jvg==}
 
-  '@pgsql/semantics@18.2.17':
-    resolution: {integrity: sha512-encTpATR8wgDByIvgGVRcJVJN4e522+5MmxE9aRRocM8KVAt9HqdzvA+VO9KVMI9uINlISVgmTFk3iYpYmB5sA==}
+  '@pgsql/semantics@18.2.21':
+    resolution: {integrity: sha512-SBf/UELFwGA5AHTceg8yoT8725y4kX2VTlrS0tV8NfjnPL3gThDXcHg1PxIYGFbzH5oZ12c5sRF0tdp6jDP6TQ==}
 
-  '@pgsql/transform@18.18.17':
-    resolution: {integrity: sha512-2OdYm1R1RFv12fAMSgN51Is2lhDenu0cRYcdqTX11IS4Ve20YVeNv1pregyLbEpZTeivqPZrUGeM0KZnRjcjuA==}
+  '@pgsql/transform@18.18.21':
+    resolution: {integrity: sha512-WEPDdLaG3OTlErNhgni0bPfgEZNVmx86YfN/Aw3kU1s/EPSrJPTvbIh85b35aEdy1zXbwx/6z3wQdBCqcekeOA==}
 
-  '@pgsql/traverse@18.8.17':
-    resolution: {integrity: sha512-RKPEm2stzEPiKhj+1+TLFrejEOQLsdwZ5z/VejR0BL2qklPMdgXCkGkRSZpLLbZFvN3H1hMX3roNQKONtyJnvg==}
+  '@pgsql/traverse@18.8.21':
+    resolution: {integrity: sha512-E7Lkpa0SP47B13BT85qWh7bpz5serphW3HygNspiI7H9TPni5wNyEGk0i7gfLi/YEL1fVQuU7I8LRHg7OdjcUQ==}
 
   '@pgsql/types@18.0.0':
     resolution: {integrity: sha512-jtAY4JU7jdVYZ/Vv3zlZqVP+FRWZokyCLKPPCnAApiaJAElpyyiMC3HRiquBu29kSrVs+rkqZD50SUIb/zyEGw==}
 
-  '@pgsql/utils@18.3.17':
-    resolution: {integrity: sha512-3xqrHk050ICIHJCeKkMPSvlvbt6kdb7Wg1nnAegQSzZZr6iSOXywxA7j7VWRmFgWfl5gCDJppi6E5cTFZnrdEA==}
+  '@pgsql/utils@18.3.21':
+    resolution: {integrity: sha512-ohjgJkUmOCaCmMnK3Dzs5iiF9f2kZIYza7e44mGPmXjDofvex/gPnIP77RAM43FoQ50JaNPEzhV6QmpfpGMwPQ==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -7116,6 +7255,42 @@ packages:
     resolution: {integrity: sha512-dkKR8q+lKciskj1Y3vthHktl+3cMLWGyVUP23bRiPZ5O9BRT++4EqDDV+TVeIKBL1VXVEqrJlz8MYbcnvJcAlg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+
   '@ungap/structured-clone@1.3.1':
     resolution: {integrity: sha512-mUFwbeTqrVgDQxFveS+df2yfap6iuP20NAKAsBt5jDEoOTDew+zwLAOilHCeQJOVSvmgCX4ogqIrA0mnyr08yQ==}
 
@@ -7487,10 +7662,6 @@ packages:
     resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
     engines: {node: 20 || >=22}
 
-  brace-expansion@5.0.6:
-    resolution: {integrity: sha512-kLpxurY4Z4r9sgMsyG0Z9uzsBlgiU/EFKhj/h91/8yHu0edo7XuixOIH3VcJ8kkxs6/jPzoI6U9Vj3WqbMQ94g==}
-    engines: {node: 18 || 20 || >=22}
-
   brace-expansion@5.0.9:
     resolution: {integrity: sha512-ScQ4IuvIEF1TMlP7Zt+vjJ//9zlPb2SDcxWxM3bk8s6t6GGdJ7KO1dCcTidOPJKePW30LE/2cT7wCyPho9/Wxg==}
     engines: {node: 20 || >=22}
@@ -7802,6 +7973,10 @@ packages:
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+    engines: {node: '>= 8'}
+
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   cssesc@3.0.0:
@@ -8888,6 +9063,9 @@ packages:
     resolution: {integrity: sha512-+Bg3+kg+J6JUWn8J6bzFmOWkTQ6L/NHfDRSYU+EVvuKHDxUDHAXgqixHfVlzuBQaPOTac8hn43aPhMNk6rMe3g==}
     engines: {node: '>=18.0.0'}
 
+  inflekt@0.5.1:
+    resolution: {integrity: sha512-dEKA3BN8FcXAIhr6LZUe+9CoyaumShaFnDXbMTGB7Lo3srsTdixHR7E+onY0EIfan3wwhf2jQEyHdCnjm4sHAw==}
+
   inflekt@0.8.1:
     resolution: {integrity: sha512-HC0tqBX/gyiudcpmhxFirVIITGcqqPJDLGQIr9XktqS77EC+EK0JVabZpI8swtxC5ZjV1/PVdAXdhZG+CnrM4A==}
 
@@ -9497,8 +9675,8 @@ packages:
     resolution: {integrity: sha512-YrdaZEAJwwjXGBTfZTNQ1LM7tmkdUaz2NpZEu7+zULcG4Wrlhd7cWSNZW0bxT3bP48k5N0mZWz8C2f9gc2+Geg==}
     engines: {node: '>=18.0.0'}
 
-  makage@0.8.0:
-    resolution: {integrity: sha512-GY2cNOoz1/KCJ12WFgCBjGmSka6oLgaBpPvl2ApWLO3DxpAd+caf36UKhYNfE2Kk8LlEu4w7aRxzIYCPMtRIVA==}
+  makage@0.8.3:
+    resolution: {integrity: sha512-ou0YVrD2j1HmDVKLHlT4VEzF43wRYV3GheSwnhYRqJF4M9rxFXqlM6vrC+NdqPEyoV89lbOV9DfelVXvLyr+YA==}
     hasBin: true
 
   make-dir@2.1.0:
@@ -9700,6 +9878,10 @@ packages:
   minimatch@11.0.3:
     resolution: {integrity: sha512-iny/40PEGkNJQ5/Pv6z3nm6FbRAby32GeZRjCUJk2WnNDbgPSTcdI+DDvLqsgBdD4cD5sMtMheqPPnehCCa8Nw==}
     engines: {node: 18 || 20 || >=22}
+
+  minimatch@11.0.9:
+    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+    engines: {node: 20 || >=22}
 
   minimatch@3.0.5:
     resolution: {integrity: sha512-tUpxzX0VAzJHjLu0xUfFv1gwVp9ba3IOuRAVH2EGuRW8a5emA2FlACLqiT/lDVtS1W+TGNwqz3sWaNyLgDJWuw==}
@@ -10271,11 +10453,11 @@ packages:
   pgpass@1.0.5:
     resolution: {integrity: sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==}
 
-  pgsql-deparser@18.5.10:
-    resolution: {integrity: sha512-hHkpP7n22TMLy8r6DjGcuih4CEF6OQyhR20GrjtGYxfutf0CAoIPuHkGHnMpwlV1CqkAv6SbmzyxLbVSj5tHGw==}
+  pgsql-deparser@18.5.14:
+    resolution: {integrity: sha512-YX6mHmG0NjYHwgi4ZDjxu9siHOh8/vMfHXM1WLEVckILCvszk/3TPcQYZLrywPKmlCactJ/hMtqZcAKwUHAQjQ==}
 
-  pgsql-parser@18.4.10:
-    resolution: {integrity: sha512-LilZh0ExCS6A1mq/XcDjsEpkvn+WaIcUS7KUI2DVP2j2Wj53WhFjryumOk4au5wHt4QA5Xf7hDhGfibkttFuSg==}
+  pgsql-parser@18.4.14:
+    resolution: {integrity: sha512-/JvdSfl+db+OmH6mjdxeun3r3FhZuTGDn+ErptsRUt4pqK3IW5fSdYFD46uwJQOSpiUJu8K06gTCUnsutdSAFw==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -10334,11 +10516,11 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  plpgsql-deparser@18.3.16:
-    resolution: {integrity: sha512-kfinULr7R+39T8q+xMh1S/rl9ACLRENAQ+AOzv7Y98Ic/PPL4IJhWf52br6EYtMwM1qg2fJ8yHjFIzAvpElSsg==}
+  plpgsql-deparser@18.3.20:
+    resolution: {integrity: sha512-KPsPlPvPGVRNjfnvty1uPpIy9VegIeSbl6kWs35y4s5BoxenIsqylOhFg+6A24bWEEuAxY5lueGBu/uKinaURw==}
 
-  plpgsql-parser@18.6.17:
-    resolution: {integrity: sha512-HJAVFN3b0Hd8AZjsdSSbN36QH7MDXufzz7aYTSn8c+euYRNw/1d3+KQBTKaYzpPkSR4ZcxK84l8SOtLBVPuY1Q==}
+  plpgsql-parser@18.6.21:
+    resolution: {integrity: sha512-R4CLF8APtjfkLX864Ms/ayWdE0YjjRy3oKHhLKORxwMuqYxPwpsqZEi9JPSlyENrSXywSrjOYgxpg8Mp0EPj+A==}
 
   pluralize@7.0.0:
     resolution: {integrity: sha512-ARhBOdzS3e41FbkW/XWrTEtukqqLoK5+Z/4UeDaLuSW+39JPeFgs4gCGqsrJHVZX0fUrx//4OF0K1CUGwlIFow==}
@@ -11820,15 +12002,15 @@ snapshots:
 
   '@aws-sdk/crc64-nvme@3.972.9':
     dependencies:
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-env@3.972.39':
     dependencies:
       '@aws-sdk/core': 3.974.13
       '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-env@3.972.77':
@@ -11843,10 +12025,10 @@ snapshots:
     dependencies:
       '@aws-sdk/core': 3.974.13
       '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
+      '@smithy/core': 3.37.0
       '@smithy/fetch-http-handler': 5.4.4
       '@smithy/node-http-handler': 4.4.16
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-http@3.972.79':
@@ -11870,9 +12052,9 @@ snapshots:
       '@aws-sdk/credential-provider-web-identity': 3.972.43
       '@aws-sdk/nested-clients': 3.997.11
       '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
+      '@smithy/core': 3.37.0
       '@smithy/credential-provider-imds': 4.3.4
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-ini@3.973.22':
@@ -11893,11 +12075,11 @@ snapshots:
 
   '@aws-sdk/credential-provider-login@3.972.43':
     dependencies:
-      '@aws-sdk/core': 3.974.13
-      '@aws-sdk/nested-clients': 3.997.11
-      '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@aws-sdk/core': 3.978.6
+      '@aws-sdk/nested-clients': 3.997.51
+      '@aws-sdk/types': 3.975.0
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-login@3.972.84':
@@ -11955,8 +12137,8 @@ snapshots:
     dependencies:
       '@aws-sdk/core': 3.974.13
       '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-process@3.972.77':
@@ -11973,8 +12155,8 @@ snapshots:
       '@aws-sdk/nested-clients': 3.997.11
       '@aws-sdk/token-providers': 3.1052.0
       '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-sso@3.973.21':
@@ -11992,8 +12174,8 @@ snapshots:
       '@aws-sdk/core': 3.974.13
       '@aws-sdk/nested-clients': 3.997.11
       '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-web-identity@3.972.83':
@@ -12092,13 +12274,13 @@ snapshots:
     dependencies:
       '@aws-crypto/sha256-browser': 5.2.0
       '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.974.13
+      '@aws-sdk/core': 3.978.6
       '@aws-sdk/signature-v4-multi-region': 3.996.28
-      '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/fetch-http-handler': 5.4.4
+      '@aws-sdk/types': 3.975.0
+      '@smithy/core': 3.37.0
+      '@smithy/fetch-http-handler': 5.8.0
       '@smithy/node-http-handler': 4.4.16
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/nested-clients@3.997.51':
@@ -12138,11 +12320,11 @@ snapshots:
 
   '@aws-sdk/token-providers@3.1052.0':
     dependencies:
-      '@aws-sdk/core': 3.974.13
-      '@aws-sdk/nested-clients': 3.997.11
-      '@aws-sdk/types': 3.973.9
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@aws-sdk/core': 3.978.6
+      '@aws-sdk/nested-clients': 3.997.51
+      '@aws-sdk/types': 3.975.0
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@aws-sdk/token-providers@3.1127.0':
@@ -12180,7 +12362,7 @@ snapshots:
   '@aws-sdk/xml-builder@3.972.25':
     dependencies:
       '@nodable/entities': 2.1.0
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       fast-xml-parser: 5.7.3
       tslib: 2.8.1
 
@@ -12449,6 +12631,15 @@ snapshots:
 
   '@bcoe/v8-coverage@0.2.3': {}
 
+  '@constructive-io/data@0.11.1':
+    dependencies:
+      '@constructive-io/errors': 0.3.0
+      ajv: 8.20.0
+      graphql: 16.13.0
+      inflekt: 0.5.1
+
+  '@constructive-io/errors@0.3.0': {}
+
   '@constructive-io/eslint-config@0.2.0(eslint@9.39.2(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@eslint/js': 9.39.2
@@ -12555,10 +12746,53 @@ snapshots:
 
   '@decryption/hashes@0.4.0': {}
 
+  '@earendil-works/pi-agent-core@1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)':
+    dependencies:
+      '@earendil-works/pi-ai': 1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)
+      '@earendil-works/pi-schema': 1.10.0
+    transitivePeerDependencies:
+      - '@modelcontextprotocol/sdk'
+      - '@smithy/hash-node'
+      - '@smithy/signature-v4'
+      - bufferutil
+      - google-auth-library
+      - kerberos
+      - supports-color
+      - undici
+      - utf-8-validate
+      - ws
+      - zod
+
   '@earendil-works/pi-agent-core@1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)':
     dependencies:
       '@earendil-works/pi-ai': 1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)
       '@earendil-works/pi-schema': 1.7.0
+    transitivePeerDependencies:
+      - '@modelcontextprotocol/sdk'
+      - '@smithy/hash-node'
+      - '@smithy/signature-v4'
+      - bufferutil
+      - google-auth-library
+      - kerberos
+      - supports-color
+      - undici
+      - utf-8-validate
+      - ws
+      - zod
+
+  '@earendil-works/pi-ai@1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)':
+    dependencies:
+      '@anthropic-ai/sdk': 0.129.0(zod@4.4.3)
+      '@aws-sdk/client-bedrock-runtime': 3.1127.0
+      '@aws-sdk/credential-provider-node': 3.972.82
+      '@earendil-works/pi-schema': 1.10.0
+      '@earendil-works/pi-telemetry': 1.10.0
+      '@google/genai': 3.6.1
+      '@smithy/node-http-handler': 4.4.16
+      http-proxy-agent: 9.1.0
+      https-proxy-agent: 9.1.0
+      openai: 7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)
+      partial-json: 0.1.7
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
       - '@smithy/hash-node'
@@ -12598,9 +12832,50 @@ snapshots:
       - ws
       - zod
 
+  '@earendil-works/pi-codemode@1.10.0':
+    dependencies:
+      quickjs-wasi: 3.6.2
+
   '@earendil-works/pi-codemode@1.7.0':
     dependencies:
       quickjs-wasi: 3.6.2
+
+  '@earendil-works/pi-coding-agent@1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)':
+    dependencies:
+      '@earendil-works/pi-agent-core': 1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)
+      '@earendil-works/pi-ai': 1.10.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.1)(zod@4.4.3)
+      '@earendil-works/pi-codemode': 1.10.0
+      '@earendil-works/pi-mcp': 1.10.0
+      '@earendil-works/pi-schema': 1.10.0
+      '@earendil-works/pi-tui': 1.10.0
+      '@silvia-odwyer/photon-node': 0.3.4
+      brace-expansion: 5.0.12
+      chalk: 6.0.0
+      cross-spawn: 7.1.2
+      diff: 8.0.4
+      highlight.js: 10.7.3
+      hosted-git-info: 9.0.3
+      ignore: 7.0.8
+      jiti: 2.7.0
+      lovely-mermaid: 0.3.3
+      minimatch: 11.0.9
+      proper-lockfile: 4.1.2
+      quickjs-wasi: 3.6.2
+      semver: 7.8.5
+      typebox: 1.3.27
+      undici: 8.12.4
+      yaml: 2.9.0
+    transitivePeerDependencies:
+      - '@modelcontextprotocol/sdk'
+      - '@smithy/hash-node'
+      - '@smithy/signature-v4'
+      - bufferutil
+      - google-auth-library
+      - kerberos
+      - supports-color
+      - utf-8-validate
+      - ws
+      - zod
 
   '@earendil-works/pi-coding-agent@1.7.0(@smithy/signature-v4@5.7.4)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.4.3)':
     dependencies:
@@ -12638,13 +12913,28 @@ snapshots:
       - ws
       - zod
 
+  '@earendil-works/pi-mcp@1.10.0':
+    dependencies:
+      '@earendil-works/pi-schema': 1.10.0
+      cross-spawn: 7.1.2
+
   '@earendil-works/pi-mcp@1.7.0':
     dependencies:
       cross-spawn: 7.0.6
 
+  '@earendil-works/pi-schema@1.10.0': {}
+
   '@earendil-works/pi-schema@1.7.0': {}
 
+  '@earendil-works/pi-telemetry@1.10.0': {}
+
   '@earendil-works/pi-telemetry@1.7.0': {}
+
+  '@earendil-works/pi-tui@1.10.0':
+    dependencies:
+      get-east-asian-width: 1.6.0
+      marked: 18.0.11
+      marked-cjk-friendly: 0.1.2(marked@18.0.11)
 
   '@earendil-works/pi-tui@1.7.0':
     dependencies:
@@ -12965,7 +13255,7 @@ snapshots:
       google-auth-library: 10.9.1
       p-retry: 4.6.2
       protobufjs: 7.6.5
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -14260,43 +14550,43 @@ snapshots:
       tslib: 2.8.1
       tsyringe: 4.10.0
 
-  '@pgsql/lint@18.3.19':
+  '@pgsql/lint@18.3.23':
     dependencies:
-      '@pgsql/traverse': 18.8.17
+      '@pgsql/traverse': 18.8.21
       chalk: 4.1.2
       git-changed: 0.3.0
       libpg-query: 18.3.0
       minimist: 1.2.8
-      pgsql-parser: 18.4.10
+      pgsql-parser: 18.4.14
 
-  '@pgsql/quotes@18.2.7': {}
+  '@pgsql/quotes@18.2.9': {}
 
-  '@pgsql/scripts@18.5.17':
+  '@pgsql/scripts@18.5.21':
     dependencies:
-      '@pgsql/quotes': 18.2.7
-      '@pgsql/transform': 18.18.17
-      plpgsql-parser: 18.6.17
+      '@pgsql/quotes': 18.2.9
+      '@pgsql/transform': 18.18.21
+      plpgsql-parser: 18.6.21
 
-  '@pgsql/semantics@18.2.17':
+  '@pgsql/semantics@18.2.21':
     dependencies:
-      '@pgsql/traverse': 18.8.17
-      plpgsql-parser: 18.6.17
+      '@pgsql/traverse': 18.8.21
+      plpgsql-parser: 18.6.21
 
-  '@pgsql/transform@18.18.17':
+  '@pgsql/transform@18.18.21':
     dependencies:
-      '@pgsql/quotes': 18.2.7
-      '@pgsql/semantics': 18.2.17
-      '@pgsql/traverse': 18.8.17
-      plpgsql-parser: 18.6.17
+      '@pgsql/quotes': 18.2.9
+      '@pgsql/semantics': 18.2.21
+      '@pgsql/traverse': 18.8.21
+      plpgsql-parser: 18.6.21
 
-  '@pgsql/traverse@18.8.17':
+  '@pgsql/traverse@18.8.21':
     dependencies:
       '@pgsql/types': 18.0.0
-      plpgsql-deparser: 18.3.16
+      plpgsql-deparser: 18.3.20
 
   '@pgsql/types@18.0.0': {}
 
-  '@pgsql/utils@18.3.17':
+  '@pgsql/utils@18.3.21':
     dependencies:
       '@pgsql/types': 18.0.0
       nested-obj: 0.2.3
@@ -14833,7 +15123,7 @@ snapshots:
 
   '@smithy/abort-controller@4.2.15':
     dependencies:
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@smithy/core@3.24.4':
@@ -14849,8 +15139,8 @@ snapshots:
 
   '@smithy/credential-provider-imds@4.3.4':
     dependencies:
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@smithy/credential-provider-imds@4.5.2':
@@ -14880,23 +15170,23 @@ snapshots:
       '@smithy/abort-controller': 4.2.15
       '@smithy/protocol-http': 5.4.4
       '@smithy/querystring-builder': 4.3.4
-      '@smithy/types': 4.14.2
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@smithy/protocol-http@5.4.4':
     dependencies:
-      '@smithy/core': 3.24.4
+      '@smithy/core': 3.37.0
       tslib: 2.8.1
 
   '@smithy/querystring-builder@4.3.4':
     dependencies:
-      '@smithy/core': 3.24.4
+      '@smithy/core': 3.37.0
       tslib: 2.8.1
 
   '@smithy/signature-v4@5.4.4':
     dependencies:
-      '@smithy/core': 3.24.4
-      '@smithy/types': 4.14.2
+      '@smithy/core': 3.37.0
+      '@smithy/types': 4.19.0
       tslib: 2.8.1
 
   '@smithy/signature-v4@5.7.4':
@@ -15299,6 +15589,24 @@ snapshots:
       '@typescript-eslint/types': 8.66.0
       eslint-visitor-keys: 5.0.1
 
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    optional: true
+
   '@ungap/structured-clone@1.3.1': {}
 
   '@unrs/resolver-binding-android-arm-eabi@1.12.2':
@@ -15639,10 +15947,6 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  brace-expansion@5.0.6:
-    dependencies:
-      balanced-match: 4.0.4
-
   brace-expansion@5.0.9:
     dependencies:
       balanced-match: 4.0.4
@@ -15956,6 +16260,12 @@ snapshots:
   cronstrue@3.69.0: {}
 
   cross-spawn@7.0.6:
+    dependencies:
+      path-key: 3.1.1
+      shebang-command: 2.0.0
+      which: 2.0.2
+
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -16312,7 +16622,7 @@ snapshots:
 
   execa@5.0.0:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -16324,7 +16634,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -16508,7 +16818,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data@4.0.6:
@@ -17300,6 +17610,10 @@ snapshots:
 
   inflection@3.0.2: {}
 
+  inflekt@0.5.1:
+    dependencies:
+      inflection: 3.0.2
+
   inflekt@0.8.1:
     dependencies:
       inflection: 3.0.2
@@ -17950,7 +18264,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.21.3
+      ws: 8.23.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -18250,10 +18564,17 @@ snapshots:
     transitivePeerDependencies:
       - debug
 
-  makage@0.8.0:
+  makage@0.8.3:
     dependencies:
       glob: 11.1.0
       yaml: 2.9.0
+    optionalDependencies:
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   make-dir@2.1.0:
     dependencies:
@@ -18541,13 +18862,18 @@ snapshots:
 
   minimatch@10.2.4:
     dependencies:
-      brace-expansion: 5.0.6
+      brace-expansion: 5.0.12
 
   minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.0.9
 
   minimatch@11.0.3:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.0.12
+
+  minimatch@11.0.9:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -19192,16 +19518,16 @@ snapshots:
     dependencies:
       split2: 4.2.0
 
-  pgsql-deparser@18.5.10:
+  pgsql-deparser@18.5.14:
     dependencies:
-      '@pgsql/quotes': 18.2.7
+      '@pgsql/quotes': 18.2.9
       '@pgsql/types': 18.0.0
 
-  pgsql-parser@18.4.10:
+  pgsql-parser@18.4.14:
     dependencies:
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
-      pgsql-deparser: 18.5.10
+      pgsql-deparser: 18.5.14
 
   picocolors@1.1.1: {}
 
@@ -19237,19 +19563,19 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.2
 
-  plpgsql-deparser@18.3.16:
+  plpgsql-deparser@18.3.20:
     dependencies:
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
-      pgsql-deparser: 18.5.10
+      pgsql-deparser: 18.5.14
 
-  plpgsql-parser@18.6.17:
+  plpgsql-parser@18.6.21:
     dependencies:
-      '@pgsql/traverse': 18.8.17
+      '@pgsql/traverse': 18.8.21
       '@pgsql/types': 18.0.0
       libpg-query: 18.3.0
-      pgsql-deparser: 18.5.10
-      plpgsql-deparser: 18.3.16
+      pgsql-deparser: 18.5.14
+      plpgsql-deparser: 18.3.20
 
   pluralize@7.0.0: {}
 

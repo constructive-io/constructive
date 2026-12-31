@@ -6,9 +6,41 @@
 import { OrmClient } from '../client';
 import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
+import type {
+  EmbedTextResponse,
+  RagResponse,
+  EmbedTextResponseSelect,
+  RagResponseSelect,
+} from '../input-types';
 import { connectionFieldsMap } from '../input-types';
 export interface DatabaseReadFunctionGraphVariables {
   graphId?: string;
+}
+/**
+ * Variables for embedText
+ * Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+ */
+export interface EmbedTextVariables {
+  /** The text to embed. */
+  text: string;
+}
+/**
+ * Variables for ragQuery
+ * RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+ */
+export interface RagQueryVariables {
+  /** Maximum number of context chunks to include (default: 5). */
+  contextLimit?: number;
+  /** Minimum similarity threshold (0..1). Chunks below this are excluded. */
+  minSimilarity?: number;
+  /** The natural language question or prompt. */
+  prompt: string;
+  /** Custom system prompt. Overrides the default RAG system prompt. */
+  systemPrompt?: string;
 }
 export interface ReadFunctionGraphVariables {
   graphId?: string;
@@ -42,6 +74,76 @@ export function createQueryOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           undefined
+        ),
+      }),
+    embedText: <S extends EmbedTextResponseSelect>(
+      args: EmbedTextVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, EmbedTextResponseSelect>
+    ) =>
+      new QueryBuilder<{
+        embedText: InferSelectResult<EmbedTextResponse, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'EmbedText',
+        fieldName: 'embedText',
+        ...buildCustomDocument(
+          'query',
+          'EmbedText',
+          'embedText',
+          options.select,
+          args,
+          [
+            {
+              name: 'text',
+              type: 'String!',
+            },
+          ],
+          connectionFieldsMap,
+          'EmbedTextResponse'
+        ),
+      }),
+    ragQuery: <S extends RagResponseSelect>(
+      args: RagQueryVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, RagResponseSelect>
+    ) =>
+      new QueryBuilder<{
+        ragQuery: InferSelectResult<RagResponse, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'RagQuery',
+        fieldName: 'ragQuery',
+        ...buildCustomDocument(
+          'query',
+          'RagQuery',
+          'ragQuery',
+          options.select,
+          args,
+          [
+            {
+              name: 'contextLimit',
+              type: 'Int',
+            },
+            {
+              name: 'minSimilarity',
+              type: 'Float',
+            },
+            {
+              name: 'prompt',
+              type: 'String!',
+            },
+            {
+              name: 'systemPrompt',
+              type: 'String',
+            },
+          ],
+          connectionFieldsMap,
+          'RagResponse'
         ),
       }),
     readFunctionGraph: (

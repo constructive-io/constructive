@@ -72,28 +72,37 @@ export interface CheckOneOfParams {
   /* Array of allowed values for the column */
   values: string[];
 }
-/** Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row, proven through a link table that carries the owner (owner_scope, owner_key) — typically a catalog projection that must never be referenced structurally. Creates one BEFORE INSERT OR UPDATE trigger enforcing the declared arity over the pointers and requiring every pointer that is set to resolve to a same-owner row, so it covers belongs-to / has-one / has-many (key on the row being written) and has-and-belongs-to-many (both keys on the junction row, arity all). Visibility/publication flags are never an authorization input. */
+/** Declares that typed pointer columns may only reference rows owned by the same scope owner as the referencing row (and optionally satisfying target-row conditions). Supports two proof modes: "catalog" (default), proving ownership through a link table carrying (owner_scope, owner_key), and "direct", proving ownership and target conditions directly against the target table (e.g. metaschema_public.* catalog pointers or cross-tier tables) via BEFORE INSERT and BEFORE UPDATE (WHEN DISTINCT) triggers. */
 export interface CheckOwnedRelationParams {
-  /* Schema holding the link tables the ownership is proven through */
-  link_schema_name: string;
-  /* Scope that owns the referencing rows; matched against the link row's owner_scope (e.g. database, platform) */
-  owner_scope: string;
-  /* Column on the referencing table carrying its scope key, matched against the link row's owner_key. NULL for a global scope, whose owner key is NULL by construction */
+  /* How pointer admissibility is proven: "catalog" (default) resolves through a registered link table; "direct" queries the target table directly with optional scope-key equality and target_conditions */
+  proof_mode?: 'catalog' | 'direct';
+  /* Schema holding the link tables the ownership is proven through (required in catalog mode) */
+  link_schema_name?: string;
+  /* Scope that owns the referencing rows; matched against the link row's owner_scope in catalog mode (e.g. database, platform) */
+  owner_scope?: string;
+  /* Column on the referencing table carrying its scope key, matched against the link row's owner_key (catalog mode) or target_scope_field_name (direct mode). NULL for a global scope */
   owner_key_field_name?: string;
-  /* Typed pointer columns to guard, each resolved through its own link table */
+  /* Direct mode only: when true, jwt_public.current_role_type() = 'system' bypasses the guard (e.g. internal provisioning linking private schemas) */
+  allow_system?: boolean;
+  /* Typed pointer columns to guard, each resolved through its link table (catalog mode) or target table (direct mode) */
   pointers: {
     /* Pointer column on the referencing table */field_name: string;
-    /* Link table in link_schema_name whose ids this column points at */link_table_name: string;
-    /* Optional link column additionally restricted regardless of ownership (e.g. a bucket type) */target_type_field_name?: string;
-    /* Value target_type_field_name must equal */target_type_value?: string;
-    /* Admit the same database's global-scope rows (app/platform, ownerless by construction) for this column, for pointers whose legal target set is a scope hierarchy within one database */allow_owner_tier?: boolean;
-    /* Admit rows owned by any frame on the referencing row's own scope-frame chain (its own scopes, then the platform database's chain) for this column, for pointers naming a definition published UP the hierarchy — the shared platform function image a tenant route targets. Ancestry only: a peer or another keyed owner is on no chain. Requires owner_key_field_name */allow_frame_chain?: boolean;
+    /* Catalog mode: link table in link_schema_name whose ids this column points at */link_table_name?: string;
+    /* Catalog mode: optional link column additionally restricted regardless of ownership (e.g. a bucket type) */target_type_field_name?: string;
+    /* Catalog mode: value target_type_field_name must equal */target_type_value?: string;
+    /* Catalog mode: admit the same database's global-scope rows (app/platform, ownerless by construction) for this column */allow_owner_tier?: boolean;
+    /* Catalog mode: admit rows owned by any frame on the referencing row's own scope-frame chain. Requires owner_key_field_name */allow_frame_chain?: boolean;
+    /* Direct mode: schema of the target table (e.g. metaschema_public or a registered schema) */target_schema_name?: string;
+    /* Direct mode: name of the target table (e.g. schema, table, function, field, or a registered table) */target_table_name?: string;
+    /* Direct mode: key column on the target table matched against NEW.<field_name> (default: id) */target_key_field_name?: string;
+    /* Direct mode: optional scope column on the target table matched against NEW.<owner_key_field_name> (requires owner_key_field_name) */target_scope_field_name?: string;
+    /* Direct mode: optional condition tree over the target row (alias t), compiled via build_condition_expr (e.g. [{"field":"is_public","op":"=","value":true},{"field":"api_exposure","op":"=","value":"exposable"}]) */target_conditions?: any;
   }[];
   /* How many pointers a row must set: exactly_one for a polymorphic target (route → api OR site OR bucket), all for a junction/join row of a has-and-belongs-to-many relation (and for a mandatory belongs-to), any for optional pointers that are only checked when set */
   arity?: 'exactly_one' | 'all' | 'any';
   /* Error code raised when the arity rule over the pointers is violated */
   required_error?: string;
-  /* Error code raised when the target is not owned by the referencing row owner */
+  /* Error code raised when the target is not owned by the referencing row owner or fails target_conditions */
   denied_error?: string;
   /* Schema the guard trigger function is created in; defaults to the table schema */
   trigger_function_schema?: string;
@@ -101,6 +110,13 @@ export interface CheckOwnedRelationParams {
   trigger_function_name?: string;
   /* Guard trigger name; defaults to <table>_owned_relation_guard */
   trigger_name?: string;
+}
+/** Adds a CHECK constraint on how many of a set of nullable columns are set: at_least_one, exactly_one, at_most_one, or all_or_none. Use it for a row that must point at one of several parents (client OR job OR workflow) through real foreign keys. Compiled to num_nonnulls(...) via AST helpers. */
+export interface CheckPresenceParams {
+  /* Nullable columns the rule counts */
+  columns: string[];
+  /* How many of the columns a row must set */
+  arity: 'at_least_one' | 'exactly_one' | 'at_most_one' | 'all_or_none';
 }
 /**
  * ===========================================================================
@@ -199,10 +215,12 @@ export interface DataEntityMembershipParams {
   entity_field_name?: string;
   /* If true, also adds a UUID primary key column with auto-generation */
   include_id?: boolean;
-  /* If true, adds a foreign key constraint from entity_id to the users table */
+  /* If true, adds a foreign key constraint from entity_id to the entity type's table: the users table, or the table of the type named by entity_type. A column that already has a foreign key keeps it. */
   include_user_fk?: boolean;
   /* If true, creates a B-tree index on the entity column */
   create_index?: boolean;
+  /* Membership scope of a provisioned entity type (e.g. 'data_room') whose own table the entity column references. Omit for scopes whose entities are users (e.g. 'org'). */
+  entity_type?: string;
 }
 /** Registers an existing upload, image or attachment column as a managed reference to a files row: it records which storage module the file lives in and which bucket an upload resolves to, and the backend generates the sync trigger and the GC index from that. The column must be declared in fields[] first; the node creates no column. */
 export interface DataFileRefParams {
@@ -305,6 +323,8 @@ export interface DataI18nParams {
 export interface DataIdParams {
   /* Column name for the primary key */
   field_name?: string;
+  /* Whether the key can change after a row is created. Left out, it is "api": the key cannot be changed through the API. "none" allows it to be changed. */
+  immutable?: 'api' | 'none';
 }
 /** Creates a native PostgreSQL identity column (GENERATED ALWAYS / BY DEFAULT AS IDENTITY) backed by an implicit sequence. The database assigns values automatically; ALWAYS identity columns are not writable by clients. */
 export interface DataIdentityParams {
@@ -589,6 +609,12 @@ export interface EventTrackerParams {
 export interface GuardStepUpParams {
   /* The attribute a recent proof must carry, such as mfa or fresh_auth, named as a lowercase identifier. Each attribute is a row of step_up_attributes in the target database, and require_step_up refuses a name that has no row when the guard runs. */
   step_up_type?: string;
+  /* The proof methods this guard takes, such as totp or webauthn_uv. A proof counts only when its method carries the attribute in step_up_methods and is named here, so the list narrows what the attribute admits and never adds to it. */
+  methods?: string[];
+  /* Set false to make this guard refuse the two shortcuts the attribute would take: an API key minted with MFA and a principal with bypass_step_up. True adds nothing to an attribute whose row refuses them. */
+  accepts_shortcuts?: boolean;
+  /* Interval string such as 5 minutes. The proof must be newer than this. The window used is the shorter of it and the step_up_window setting. */
+  max_age?: string;
   /* Which DML events require step-up verification */
   events?: ('INSERT' | 'UPDATE' | 'DELETE')[];
   /* Column name for conditional WHEN clause (fires only when field equals condition_value) */
@@ -812,7 +838,11 @@ export interface SearchSpatialAggregateParams {
   /* Name of the aggregate geometry column on the parent table */
   field_name?: string;
   /* UUID of the source (child) table containing individual geometries */
-  source_table_id: string;
+  source_table_id?: string;
+  /* Logical name of the source (child) table; use this instead of source_table_id for portable Blueprints */
+  source_table?: string;
+  /* Logical schema of source_table (defaults to the parent table schema) */
+  source_schema?: string;
   /* Name of the geometry column on the source table */
   source_geom_field?: string;
   /* Name of the foreign key column on the source table pointing to the parent */
@@ -990,6 +1020,37 @@ export interface JobTriggerParams {
  * ===========================================================================
  */
 ;
+/** Produces one kind of machine-made artifact (card, description, OCR text, transcript, document text, table schema, summary, or a custom kind) for the files of a storage files table. Creates the derived <files>_artifacts table on first use (one row per file, kind, name and lang_code; policies and grants follow the files table), enqueues the registered task when a file reaches status = 'uploaded' (or when its card artifact turns ready with a matching family), and generates the lane-guarded writers the task calls back. */
+export interface ProcessArtifactParams {
+  /* Kind of artifact this lane produces. Platform kinds are card (what the file is; written for every file), description, ocr, transcript, text, table_schema and summary; any other lowercase identifier is a tenant-defined kind. */
+  kind: string;
+  /* Task identifier of the function that produces the artifact (namespace:name). Must resolve through the function registry for this database at provisioning time. */
+  task_identifier: string;
+  /* Model identifier the task should use. When omitted the task falls back to the tenant's config, then the platform's; with none the job fails. */
+  model?: string;
+  /* Model provider name. When omitted the task falls back to runtime config. */
+  provider?: string;
+  /* Optional MIME type LIKE patterns to match. Multiple patterns are OR'd together. When omitted every uploaded file is processed. */
+  mime_patterns?: string[];
+  /* Content families this lane processes, as the file's card artifact reports them (data.family). When given, the lane fires when the card turns ready with one of these families instead of when the file is uploaded, so it needs a card lane on the same files table. Not combined with mime_patterns. */
+  families?: ('text' | 'code' | 'document' | 'office' | 'image' | 'audio' | 'video' | 'tabular' | 'archive' | 'unknown')[];
+  /* Additional compound conditions beyond auto-generated filtering. Merged with the auto-generated conditions via AND. */
+  trigger_conditions?: TriggerCondition | TriggerCondition[];
+  /* Column on the files table that holds (or references) the entity_id for billing scope. Forwarded to the composed JobTrigger. */
+  entity_field?: string;
+  /* FK lookup configuration for resolving entity_id through a related table. Forwarded to the composed JobTrigger. */
+  entity_lookup?: {
+    /* Name of the related table to look up entity_id from */obj_table: string;
+    /* Schema of the related table (user-facing name, optional) */obj_schema?: string;
+    /* Column on the related table that holds the entity_id */obj_field: string;
+  };
+  /* Job queue name for the task */
+  queue_name?: string;
+  /* Maximum number of retry attempts */
+  max_attempts?: number;
+  /* Job priority (lower = higher priority) */
+  priority?: number;
+}
 /** Creates a chunked-embedding child table for any parent table. Provisions the chunks table with content, chunk_index, embedding vector, metadata, HNSW index, inherited RLS, and optional job trigger for automatic text splitting. Composed internally by ProcessFileEmbedding (enabled by default in extract mode) but can also be used standalone. */
 export interface ProcessChunksParams {
   /* Name of the text content column in the chunks table */
@@ -1390,18 +1451,10 @@ export interface AuthzEntityMembershipParams {
   is_admin?: boolean;
   /* If true, require is_owner flag */
   is_owner?: boolean;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
   bitlen?: number;
-  /* A function that checks the membership instead of the member list; it is called with the row's team column. */
-  check_function_name?: string;
-  /* The schema of that function. */
-  check_function_schema?: string;
 }
 /** Path-scoped file sharing via ltree containment. Grants access when a path_shares row matches the current user, bucket, and an ancestor path with the required permission. */
 export interface AuthzFilePathParams {
@@ -1451,10 +1504,6 @@ export interface AuthzMemberOwnerParams {
   is_owner?: boolean;
   /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
@@ -1470,10 +1519,6 @@ export interface AuthzNotReadOnlyParams {
   membership_type?: number;
   /* Entity type prefix (e.g. 'org', 'channel', 'department'), resolved to its membership_type; use it instead of membership_type for readability. */
   entity_type?: string;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
 }
 /** Organizational hierarchy visibility using closure table. Managers can see subordinate data or subordinates can see manager data. */
 export interface AuthzOrgHierarchyParams {
@@ -1504,10 +1549,6 @@ export interface AuthzPeerOwnershipParams {
   is_owner?: boolean;
   /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
@@ -1556,10 +1597,6 @@ export interface AuthzRelatedEntityMembershipParams {
   sel_obj?: boolean;
   /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
@@ -1616,10 +1653,6 @@ export interface AuthzRelatedMemberOwnerParams {
   sel_obj?: boolean;
   /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
@@ -1655,10 +1688,6 @@ export interface AuthzRelatedPeerOwnershipParams {
   is_owner?: boolean;
   /* Per-row required permissions (DataCapabilities): a bit(n) column on this table that lists the permissions the user must have. A zero mask requires nothing. */
   mask_column?: string;
-  /* The schema of the member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_schema?: string;
-  /* The member list the policy reads. With a team kind the backend resolves it and replaces this value. */
-  sprt_table?: string;
   /* Capability bits a member must hold, as a bit string. Capabilities or levels, when given, replace it. */
   mask?: string;
   /* The width the mask is padded to; by default the length of the mask. */
@@ -1690,9 +1719,9 @@ export interface AuthzValueAllowedParams {
 export interface AuthzValueExistsParams {
   /* UUID of the referenced table (alternative to ref_schema/ref_table) */
   ref_table_id?: string;
-  /* Schema of the referenced table (or use ref_table_id) */
+  /* Schema of the referenced table. Omit it for a table in the same blueprint. */
   ref_schema?: string;
-  /* Name of the referenced table (or use ref_table_id) */
+  /* Name of the referenced table: with ref_schema, or alone for a table in the same blueprint (or use ref_table_id) */
   ref_table?: string;
   /* Reference to a table an installed module generated, resolved during blueprint construction (alternative to ref_table_id / ref_schema + ref_table) */
   ref_module?: {
@@ -1981,6 +2010,8 @@ export interface BlueprintField {
   index?: 'btree' | 'gin' | 'gist' | 'brin' | 'hash';
   /** Comment/description for this field. */
   description?: string;
+  /** Whether the column can change after a row is created. "api": it cannot be changed through the API. "none": it can. Left out, a primary-key column is "api" and any other column is "none". */
+  immutable?: 'api' | 'none';
   /** Upload and image fields only. The processing lanes that run on the field's files. Omitted, an image field newly added by the blueprint renders the default versions and nothing else runs; false runs nothing. */
   processing?: false | BlueprintFieldProcessing;
 }
@@ -2045,35 +2076,59 @@ export interface BlueprintIndex {
   schema_name?: string;
   /** Single column name for the index. */
   column?: string;
-  /** Array of column names for a multi-column index. */
+  /** Ordered column names for a multi-column index. */
   columns?: string[];
   /** Index access method (e.g., "BTREE", "GIN", "GIST", "HNSW", "BM25"). */
   access_method: string;
   /** Whether this is a unique index. */
   is_unique?: boolean;
-  /** Optional custom name for the index. */
+  /** Informational name; the physical index name is derived. */
   name?: string;
-  /** Operator classes for the index columns. */
-  op_classes?: string[];
+  /** Operator classes in column order; null selects the default for that column. */
+  op_classes?: (string | null)[];
   /** Additional index-specific options. */
   options?: Record<string, unknown>;
+  /** Predicate for a partial index. */
+  where_clause?: Record<string, unknown>;
+  /** Ordered expression keys appended after any column keys. May be used without column keys. */
+  index_params?: {
+    expr: Record<string, unknown>;
+  }[];
+  /** Ordered names of included (non-key) columns. */
+  include?: string[];
+  /** Field IDs for included columns, when include is omitted. */
+  include_field_ids?: string[];
+  /** Treat null key values as equal in a unique index. */
+  nulls_not_distinct?: boolean;
 }
 /** An index definition nested inside a table definition (table_name not required). */
 export interface BlueprintTableIndex {
   /** Single column name for the index. */
   column?: string;
-  /** Array of column names for a multi-column index. */
+  /** Ordered column names for a multi-column index. */
   columns?: string[];
   /** Index access method (e.g., "BTREE", "GIN", "GIST", "HNSW", "BM25"). */
   access_method: string;
   /** Whether this is a unique index. */
   is_unique?: boolean;
-  /** Optional custom name for the index. */
+  /** Informational name; the physical index name is derived. */
   name?: string;
-  /** Operator classes for the index columns. */
-  op_classes?: string[];
+  /** Operator classes in column order; null selects the default for that column. */
+  op_classes?: (string | null)[];
   /** Additional index-specific options. */
   options?: Record<string, unknown>;
+  /** Predicate for a partial index. */
+  where_clause?: Record<string, unknown>;
+  /** Ordered expression keys appended after any column keys. May be used without column keys. */
+  index_params?: {
+    expr: Record<string, unknown>;
+  }[];
+  /** Ordered names of included (non-key) columns. */
+  include?: string[];
+  /** Field IDs for included columns, when include is omitted. */
+  include_field_ids?: string[];
+  /** Treat null key values as equal in a unique index. */
+  nulls_not_distinct?: boolean;
   /** Optional schema name override. */
   schema_name?: string;
 }
@@ -2114,10 +2169,24 @@ export type BlueprintTableCheckConstraint = {
   /** Name of the CHECK constraint. */name: string;
   /** The check node's parameters. */data: CheckNotEqualParams;
   /** Optional schema name override. */schema_name?: string;
+} | {
+  $type: 'CheckPresence';
+  /** Name of the CHECK constraint. */name: string;
+  /** The check node's parameters. */data: CheckPresenceParams;
+  /** Optional schema name override. */schema_name?: string;
 };
 /** A CHECK constraint definition within a blueprint (top-level, requires table_name). */
 export type BlueprintCheckConstraint = BlueprintTableCheckConstraint & {
   /** Table name this CHECK constraint belongs to. */table_name: string;
+};
+/** A read-only view over a blueprint table, e.g. totals per group (ViewAggregated). */
+export type BlueprintView = {
+  $type: 'ViewAggregated';
+  /** Name of the view. */name: string;
+  /** Table the view reads, by name. Resolved to the node's source_table_id. */table_name: string;
+  /** Schema of the source table, when the name alone is ambiguous. The view is created in the source table's schema. */schema_name?: string;
+  /** The view node's parameters, without source_table_id. */data: Omit<ViewAggregatedParams, 'source_table_id'>;
+  /** Roles granted SELECT on the view. The view runs with the caller's rights (security_invoker), so each caller only totals the rows the source table's policies let them read. Defaults to none. */grant_roles?: string[];
 };
 /** A reference from a blueprint table entry to a table generated by an installed module. Resolved through the module row's recorded table ids; a reference that matches no module instance or no provisioned table fails construction rather than creating a table. */
 export interface BlueprintModuleTableRef {
@@ -2268,8 +2337,24 @@ export interface BlueprintAgentConfig {
   has_agents?: boolean;
   /** Whether to attach resources to the repositories they apply to, through an agent_resource_repository junction (resource_id, repository_id, priority). Requires resources and a repository module at this same scope — with no repository catalog to point at, the junction is not created. Defaults to false. */
   has_repository_resources?: boolean;
+  /** Whether to provision agent_resource_file for storage-backed bundled files (references, scripts, assets) attached to agent_resource via DataFileRef. Requires resources and a storage module at this same scope. Defaults to false. */
+  has_resource_files?: boolean;
   /** Whether to provision the agent execution surface: agent_run (one supervised run of a thread — placement, cursor, artifacts), agent_event (that run's append-only transcript, agent session entries stored verbatim, append-only by grant with UNIQUE (run_id, seq)) and agent_run_workspace (the repositories a run works in — zero rows for a chat with no clone, one per repository otherwise, UNIQUE (run_id, repo)). Defaults to false. */
   has_runs?: boolean;
+  /** Whether to add machine placement to agent_thread: a nullable machine_id (the enrolled machine the thread runs on, a plain pointer with no foreign key) and a nullable agent_mode (embedded or cli, allowed only on a thread that has a machine_id). Defaults to false. */
+  has_machine_placement?: boolean;
+  /** Whether to provision agent_thread_participant, the agents that take part in a thread besides its own assistant: one row per thread and agent, added and removed by the thread's owner. Requires has_agents. Defaults to false. */
+  has_participants?: boolean;
+  /** How many times the agents in a new thread may hand a turn to each other before one must answer the user. The owner can change it per thread; 0 turns handoffs off. Read only with has_participants. Defaults to 4. */
+  max_handoffs?: number;
+  /** Whether to provision thread status and status details, with rollup from runs when enabled. Defaults to false. */
+  has_thread_status?: boolean;
+  /** Optional thread status features. Requires has_thread_status. read_state adds private per-actor read state and defaults to false. */
+  thread_status?: {
+    read_state?: boolean;
+  };
+  /** Whether agents may work across threads: provisions agent_thread_link, two threads of one owner that may message each other, and source_thread_id on agent_message, the thread a message was sent from. A lead agent delegates by writing into a linked thread and reads the result as a message written back into its own. Requires has_agents. Defaults to false. */
+  has_delegation?: boolean;
   /** Resource configuration array. First element configures the agent_resource table: vector dimensions (default 768), chunk_size (default 1000), chunk_strategy (default "paragraph"), chunk_overlap (default 200), embedding_model, embedding_provider, search_indexes (default ["bm25"]). */
   resources?: {
     dimensions?: number;
@@ -2282,7 +2367,7 @@ export interface BlueprintAgentConfig {
   }[];
   /** RLS policy overrides for the agent tables. NULL = apply defaults from apply_agent_security(). */
   policies?: BlueprintPolicy[];
-  /** Per-table overrides for agent tables. Each key targets a specific table (thread, message, task, prompt, plan, resource, agent, persona, run, event, workspace) and uses the same shape as table_provision: { nodes, fields, grants, use_rls, policies }. Fanned out to secure_table_provision. Overriding `event` replaces the append-only default, so a grant list there can make the transcript mutable; overriding `workspace` replaces its no-delete default. */
+  /** Per-table overrides for agent tables. Each key targets a specific table and uses the same shape as table_provision: { nodes, fields, grants, use_rls, policies }. Fanned out to secure_table_provision. The thread_read role is reserved; its security cannot be overridden. Overriding `event` replaces the append-only default, so a grant list there can make the transcript mutable; overriding `workspace` replaces its no-delete default. */
   provisions?: {
     thread?: BlueprintEntityTableProvision;
     message?: BlueprintEntityTableProvision;
@@ -2295,6 +2380,7 @@ export interface BlueprintAgentConfig {
     run?: BlueprintEntityTableProvision;
     event?: BlueprintEntityTableProvision;
     workspace?: BlueprintEntityTableProvision;
+    thread_read?: BlueprintEntityTableProvision;
   };
 }
 /** Graph module configuration. Presence triggers capability registration (manage_graphs, execute_graphs). The graph module requires a merkle_store_module_id dependency, so entity_type_provision only registers capabilities here — the graph module itself must be provisioned separately. */
@@ -2356,6 +2442,11 @@ export interface BlueprintEntityType {
   functions?: BlueprintFunctionConfig[];
   /** Agent module configuration array. Presence triggers provisioning. Each entry provisions thread, message, task, prompt tables (and optionally knowledge with vector embeddings). "[{}]" = provision one default agent module. */
   agents?: BlueprintAgentConfig[];
+  /** Custom capabilities to register on this entity type, beside the built-in and module ones. Each gets the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it and a membership or profile can grant it. */
+  capabilities?: {
+    /** Capability name, unique within the entity type (e.g. "see_pricing", "approve_invoices"). */name: string;
+    /** What holding the capability allows. */description?: string;
+  }[];
   /** Graph module configuration array. Presence triggers capability registration (manage_graphs, execute_graphs). Graph module requires a merkle_store_module_id dependency, so entity_type_provision only registers capabilities here. "[{}]" = register default graph capabilities. */
   graphs?: BlueprintGraphConfig[];
 }
@@ -2464,6 +2555,9 @@ export type BlueprintNodeObject = {
 } | {
   $type: 'CheckOwnedRelation';
   data: CheckOwnedRelationParams;
+} | {
+  $type: 'CheckPresence';
+  data: CheckPresenceParams;
 } | {
   $type: 'DataArchivable';
   data: DataArchivableParams;
@@ -2624,6 +2718,9 @@ export type BlueprintNodeObject = {
   $type: 'LimitWarningRate';
   data: LimitWarningRateParams;
 } | {
+  $type: 'ProcessArtifact';
+  data: ProcessArtifactParams;
+} | {
   $type: 'ProcessChunks';
   data: ProcessChunksParams;
 } | {
@@ -2746,6 +2843,8 @@ export interface BlueprintDefinition {
   unique_constraints?: BlueprintUniqueConstraint[];
   /** CHECK constraints on table columns. */
   check_constraints?: BlueprintCheckConstraint[];
+  /** Read-only views over the blueprint's tables, created after every table, relation and constraint. */
+  views?: BlueprintView[];
   /** Entity types to provision in Phase 0 (before tables). Each entry creates an entity table with membership modules and security. */
   entity_types?: BlueprintEntityType[];
   /** Top-level storage configuration array. Each entry has an optional scope ("app" or "org"). App-scoped (default) creates storage_module with membership_type = NULL. Org-scoped creates per-org/user storage with owner_id and AFTER INSERT bucket seeding. When infra is installed, a private "functions" bucket is auto-injected into org-scoped entries. For child entity type storage, use entity_types[].storage instead. */

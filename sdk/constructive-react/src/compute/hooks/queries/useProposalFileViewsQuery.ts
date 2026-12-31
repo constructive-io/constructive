@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { proposalFileViewKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useProposalFileViewsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ProposalFileViewSelect,
     ProposalFileViewFilter,
@@ -85,7 +86,7 @@ export function useProposalFileViewsQuery(
   void _selection;
   return useQuery({
     queryKey: proposalFileViewKeys.list(args),
-    queryFn: () => getClient().proposalFileView.findMany(args).unwrap(),
+    queryFn: () => client.proposalFileView.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

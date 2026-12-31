@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { orgOwnerGrantKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateOrgOwnerGrantMutation(
     selection: SelectionConfig<OrgOwnerGrantSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateOrgOwnerGrantInput['orgOwnerGrant']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<OrgOwnerGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateOrgOwnerGrantMutation(
   return useMutation({
     mutationKey: orgOwnerGrantMutationKeys.create(),
     mutationFn: (data: CreateOrgOwnerGrantInput['orgOwnerGrant']) =>
-      getClient()
-        .orgOwnerGrant.create({
+      client.orgOwnerGrant
+        .create({
           data,
           select: args.select,
         })

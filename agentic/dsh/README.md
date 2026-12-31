@@ -35,12 +35,9 @@ npm install @agentic-kit/dsh
 ## Usage
 
 ```ts
-import { configureHost } from '@agentic-kit/db-tools';
 import { createConstructivePlugin } from '@agentic-kit/dsh';
 
-configureHost(host);
-
-export default createConstructivePlugin({ cwd: () => projectDir });
+export default createConstructivePlugin({ host, cwd: () => projectDir });
 ```
 
 Reading a dsh run back:

@@ -7,7 +7,7 @@ React Query mutation hook for databaseGraphSetManyAndCommit
 ## Usage
 
 ```typescript
-const { mutate } = useDatabaseGraphSetManyAndCommitMutation(); mutate({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } });
+const { mutate } = useDatabaseGraphSetManyAndCommitMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useDatabaseGraphSetManyAndCommitMutation(); mutate({ input: {
 ### Use useDatabaseGraphSetManyAndCommitMutation
 
 ```typescript
-const { mutate, isLoading } = useDatabaseGraphSetManyAndCommitMutation();
+const { mutate, isPending } = useDatabaseGraphSetManyAndCommitMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { entries: '<JSON>', message: '<String>', refname: '<String>', sId: '<UUID>', storeId: '<UUID>' } });
 ```

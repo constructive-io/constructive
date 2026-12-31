@@ -8,6 +8,8 @@ metadata:
 
 # Constructive CLI (Generated)
 
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
+
 The Constructive codegen pipeline generates interactive command-line interfaces from GraphQL schemas using inquirerer. The generated CLI provides CRUD commands for each table and custom operations, plus built-in infrastructure commands for authentication and context management.
 
 ## When to Apply
@@ -76,7 +78,7 @@ npx tsc && node dist/generated/cli/index.js
 ### context — Manage API endpoints
 
 ```bash
-myapp context create production --endpoint https://api.example.com/graphql
+myapp context create production --endpoint "$PUBLISHED_API_URL"
 myapp context list
 myapp context use production
 myapp context current

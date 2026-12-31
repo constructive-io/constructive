@@ -1,6 +1,5 @@
 import { getMissingInstallableModules, parseAuthor,PgpmPackage } from '@pgpmjs/core';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { sync as glob } from 'glob';
 import { toSnakeCase } from 'inflekt';
 import { Inquirerer } from 'inquirerer';
 import path from 'path';
@@ -260,7 +259,7 @@ export const META_TABLE_ORDER: string[] = (metaExportTables as { tables: MetaExp
  *
  * Fields are discovered dynamically at runtime via introspection:
  * - SQL flow: uses information_schema.columns + mapPgTypeToFieldType()
- * - GraphQL flow: uses __type introspection + mapGraphQLTypeToFieldType()
+ * - GraphQL flow: uses the table model of `_meta` + mapGraphQLTypeToFieldType()
  *
  * Only `typeOverrides` are hardcoded for special types (image, upload, url)
  * that cannot be inferred from database/GraphQL types alone.
@@ -480,8 +479,7 @@ export const preparePackage = async ({
   process.chdir(pgpmDir);
 
   try {
-    const plan = glob(path.join(pgpmDir, 'pgpm.plan')).sort((a, b) => a.localeCompare(b));
-    if (!plan.length) {
+    if (!existsSync(path.join(pgpmDir, 'pgpm.plan'))) {
       const { fullName, email } = parseAuthor(author);
 
       // Always run non-interactively — all answers are pre-filled

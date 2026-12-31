@@ -9,8 +9,8 @@ Per-user settings and preferences. Extended by other modules (i18n, notification
 ```typescript
 db.userSetting.findMany({ select: { id: true } }).execute()
 db.userSetting.findOne({ id: '<UUID>', select: { id: true } }).execute()
-db.userSetting.create({ data: { ownerId: '<UUID>' }, select: { id: true } }).execute()
-db.userSetting.update({ where: { id: '<UUID>' }, data: { ownerId: '<UUID>' }, select: { id: true } }).execute()
+db.userSetting.create({ data: { chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' }, select: { id: true } }).execute()
+db.userSetting.update({ where: { id: '<UUID>' }, data: { chatCount: '<String>' }, select: { id: true } }).execute()
 db.userSetting.delete({ where: { id: '<UUID>' } }).execute()
 ```
 
@@ -20,7 +20,7 @@ db.userSetting.delete({ where: { id: '<UUID>' } }).execute()
 
 ```typescript
 const items = await db.userSetting.findMany({
-  select: { id: true, ownerId: true }
+  select: { id: true, chatCount: true }
 }).execute();
 ```
 
@@ -28,7 +28,7 @@ const items = await db.userSetting.findMany({
 
 ```typescript
 const item = await db.userSetting.create({
-  data: { ownerId: '<UUID>' },
+  data: { chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' },
   select: { id: true }
 }).execute();
 ```

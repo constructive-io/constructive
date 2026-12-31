@@ -3,6 +3,42 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.24.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.23.4...@pgpmjs/slice@0.24.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.23.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.23.3...@pgpmjs/slice@0.23.4) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.23.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.23.2...@pgpmjs/slice@0.23.3) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.23.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.23.1...@pgpmjs/slice@0.23.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.23.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.23.0...@pgpmjs/slice@0.23.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+# [0.23.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.14...@pgpmjs/slice@0.23.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.22.14](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.13...@pgpmjs/slice@0.22.14) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.22.13](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.12...@pgpmjs/slice@0.22.13) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
+## [0.22.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.11...@pgpmjs/slice@0.22.12) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/slice
+
 ## [0.22.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/slice@0.22.10...@pgpmjs/slice@0.22.11) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/slice

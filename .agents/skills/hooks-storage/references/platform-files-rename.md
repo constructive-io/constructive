@@ -7,7 +7,7 @@ React Query mutation hook for platformFilesRename
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformFilesRenameMutation(); mutate({ input: { fileId: '<UUID>', newFilename: '<String>' } });
+const { mutate } = usePlatformFilesRenameMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { fileId: '<UUID>', newFilename: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformFilesRenameMutation(); mutate({ input: { fileId: '
 ### Use usePlatformFilesRenameMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformFilesRenameMutation();
+const { mutate, isPending } = usePlatformFilesRenameMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { fileId: '<UUID>', newFilename: '<String>' } });
 ```

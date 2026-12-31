@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformApiSchemaKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreatePlatformApiSchemaMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformApiSchemaSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreatePlatformApiSchemaMutation(
   return useMutation({
     mutationKey: platformApiSchemaMutationKeys.create(),
     mutationFn: (data: CreatePlatformApiSchemaInput['platformApiSchema']) =>
-      getClient()
-        .platformApiSchema.create({
+      client.platformApiSchema
+        .create({
           data,
           select: args.select,
         })

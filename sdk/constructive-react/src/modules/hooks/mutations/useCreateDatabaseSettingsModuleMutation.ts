@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { databaseSettingsModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateDatabaseSettingsModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<DatabaseSettingsModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateDatabaseSettingsModuleMutation(
   return useMutation({
     mutationKey: databaseSettingsModuleMutationKeys.create(),
     mutationFn: (data: CreateDatabaseSettingsModuleInput['databaseSettingsModule']) =>
-      getClient()
-        .databaseSettingsModule.create({
+      client.databaseSettingsModule
+        .create({
           data,
           select: args.select,
         })

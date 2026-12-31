@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { contentPresetModuleKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useContentPresetModulesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ContentPresetModuleSelect,
     ContentPresetModuleFilter,
@@ -90,7 +91,7 @@ export function useContentPresetModulesQuery(
   void _selection;
   return useQuery({
     queryKey: contentPresetModuleKeys.list(args),
-    queryFn: () => getClient().contentPresetModule.findMany(args).unwrap(),
+    queryFn: () => client.contentPresetModule.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

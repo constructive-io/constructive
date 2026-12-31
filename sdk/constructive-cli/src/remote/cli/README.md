@@ -28,8 +28,15 @@ csdk auth set-token <your-token>
 | `config` | Manage config key-value store (per-context) |
 | `machine` | machine CRUD operations |
 | `machine-message` | machineMessage CRUD operations |
+| `machine-project-location` | machineProjectLocation CRUD operations |
 | `machine-session` | machineSession CRUD operations |
 | `current-database-id` | currentDatabaseId |
+| `embed-text` | Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector. |
+| `rag-query` | RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured. |
 | `machines-enroll` | machinesEnroll |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
 Records the request on the bucket row via RLS; the bucket's job
@@ -149,6 +156,38 @@ CRUD operations for MachineMessage records.
 **Required create fields:** `actorId`, `entityId`, `kind`, `ownerId`, `seq`, `sessionId`
 **Optional create fields (backend defaults):** `content`, `createdByPrincipal`, `recordedAt`
 
+### `machine-project-location`
+
+CRUD operations for MachineProjectLocation records.
+
+| Subcommand | Description |
+|------------|-------------|
+| `list` | List all machineProjectLocation records |
+| `find-first` | Find first matching machineProjectLocation record |
+| `get` | Get a machineProjectLocation by id |
+| `create` | Create a new machineProjectLocation |
+| `update` | Update an existing machineProjectLocation |
+| `delete` | Delete a machineProjectLocation |
+
+**Fields:**
+
+| Field | Type |
+|-------|------|
+| `createdAt` | Datetime |
+| `createdBy` | UUID |
+| `createdByPrincipal` | UUID |
+| `cwd` | String |
+| `entityId` | UUID |
+| `id` | UUID |
+| `machineId` | UUID |
+| `projectKey` | String |
+| `updatedAt` | Datetime |
+| `updatedBy` | UUID |
+| `updatedByPrincipal` | UUID |
+
+**Required create fields:** `cwd`, `entityId`, `machineId`, `projectKey`
+**Optional create fields (backend defaults):** `createdBy`, `createdByPrincipal`, `updatedBy`, `updatedByPrincipal`
+
 ### `machine-session`
 
 CRUD operations for MachineSession records.
@@ -206,6 +245,35 @@ currentDatabaseId
 
 - **Type:** query
 - **Arguments:** none
+
+### `embed-text`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--text` | String (required) |
+
+### `rag-query`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--contextLimit` | Int |
+  | `--minSimilarity` | Float |
+  | `--prompt` | String (required) |
+  | `--systemPrompt` | String |
 
 ### `machines-enroll`
 

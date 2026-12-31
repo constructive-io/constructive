@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { meterDefaultKeys } from '../query-keys';
@@ -54,14 +54,15 @@ export function useMeterDefaultQuery(
     selection: SelectionConfig<MeterDefaultSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<MeterDefaultSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: meterDefaultKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .meterDefault.findOne({
+      client.meterDefault
+        .findOne({
           id: params.id,
           select: args.select,
         })

@@ -141,6 +141,7 @@ describe('the mcp command', () => {
     try {
       const { tools } = await client.listTools();
       expect(tools.map((tool) => tool.name).sort()).toEqual(reads);
+      expect(tools.map((tool) => tool.name)).not.toContain('smoke_app');
     } finally {
       await close();
     }
@@ -161,6 +162,29 @@ describe('the mcp command', () => {
       expect(full.client.getInstructions()).not.toContain('field add');
     } finally {
       await full.close();
+    }
+  });
+
+  it('serves smoke_app in write mode with a plan for the requested site', async () => {
+    const { client, close } = await connect();
+    const site = 'https://smoke.example.test';
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).endsWith('/config.json')
+        ? Response.json({ targets: { app: { endpoint: `${site}/api` } } })
+        : new Response('<h1>Smoke test</h1>')
+    );
+    try {
+      const missing = await client.callTool({ name: 'smoke_app', arguments: { skip_signup: true } });
+      expect(missing.isError).toBe(true);
+      expect(fetch).not.toHaveBeenCalled();
+      const result = await client.callTool({ name: 'smoke_app', arguments: { site, skip_signup: true } });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        ok: true, plan: { title: 'Check a deployed app', message: expect.stringContaining(site) }
+      });
+    } finally {
+      fetch.mockRestore();
+      await close();
     }
   });
 

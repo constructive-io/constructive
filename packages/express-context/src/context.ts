@@ -23,13 +23,15 @@ import type { BillingClient } from './billing-client';
 import { createBillingClient } from './billing-client';
 import type { LoaderRegistry } from './loaders/registry';
 import type { LoaderContext } from './loaders/types';
-import { withPgClient as withPgClientFn } from './pg-client';
+import { withPgClient as withPgClientFn } from 'pg-query-context';
 import { buildPgSettings, withoutReadOnly } from './pg-settings';
 import type { BillingConfig, BuiltinModuleMap, ConstructiveContext, InferenceLogConfig, LlmConfig } from './types';
 
 export interface ContextMiddlewareOptions {
   /** Base PG options for pool creation (host, port, user, password) */
   pg?: PgpmOptions['pg'];
+  /** Supply the server's routing pool instead of creating one from pg. */
+  getRoutingPool?: () => Pool;
   /** Module loader registry for per-database cached lookups */
   loaders?: LoaderRegistry;
 }
@@ -83,7 +85,7 @@ export function buildContext(
   // Build loader context (if registry provided and databaseId known)
   let loaderCtx: LoaderContext | null = null;
   if (opts.loaders && api.databaseId) {
-    const routingPool: Pool = getPgPool(opts.pg);
+    const routingPool = opts.getRoutingPool?.() ?? getPgPool(opts.pg);
     loaderCtx = {
       routingPool,
       tenantPool,
@@ -100,8 +102,8 @@ export function buildContext(
     withPgClientFn(tenantPool, withoutReadOnly(pgSettings), fn);
   const useModule = createUseModule(opts.loaders, loaderCtx);
 
-  // Lazy-initialized billing client (cached per request)
-  let billingClient: BillingClient | null | undefined;
+  // Lazy-initialized billing clients (cached per entityId for this request)
+  const billingClients = new Map<string, BillingClient | null>();
   // Lazy-initialized LLM config (cached per request)
   let llmConfig: LlmConfig | null | undefined;
 
@@ -115,13 +117,14 @@ export function buildContext(
     pool: tenantPool,
     withPgClient,
     useModule,
-    async useBilling() {
-      if (billingClient !== undefined) return billingClient;
-
-      const entityId = token?.entity_id as string | undefined;
+    async useBilling(entityIdOverride?: string) {
+      const entityId = entityIdOverride ?? (token?.entity_id as string | undefined);
       if (!entityId) {
-        billingClient = null;
         return null;
+      }
+
+      if (billingClients.has(entityId)) {
+        return billingClients.get(entityId) ?? null;
       }
 
       const [billing, inferenceLog] = await Promise.all([
@@ -130,17 +133,18 @@ export function buildContext(
       ]);
 
       if (!billing) {
-        billingClient = null;
+        billingClients.set(entityId, null);
         return null;
       }
 
-      billingClient = createBillingClient(
+      const client = createBillingClient(
         withBookkeepingClient,
         entityId,
         billing,
         inferenceLog ?? null
       );
-      return billingClient;
+      billingClients.set(entityId, client);
+      return client;
     },
     async useLlm() {
       if (llmConfig !== undefined) return llmConfig;

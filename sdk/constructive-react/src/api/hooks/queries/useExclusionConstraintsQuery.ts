@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { exclusionConstraintKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useExclusionConstraintsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     ExclusionConstraintSelect,
     ExclusionConstraintFilter,
@@ -90,7 +91,7 @@ export function useExclusionConstraintsQuery(
   void _selection;
   return useQuery({
     queryKey: exclusionConstraintKeys.list(args),
-    queryFn: () => getClient().exclusionConstraint.findMany(args).unwrap(),
+    queryFn: () => client.exclusionConstraint.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

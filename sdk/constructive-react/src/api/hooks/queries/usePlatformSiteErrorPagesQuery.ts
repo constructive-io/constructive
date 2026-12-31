@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformSiteErrorPageKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function usePlatformSiteErrorPagesQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     PlatformSiteErrorPageSelect,
     PlatformSiteErrorPageFilter,
@@ -92,7 +93,7 @@ export function usePlatformSiteErrorPagesQuery(
   void _selection;
   return useQuery({
     queryKey: platformSiteErrorPageKeys.list(args),
-    queryFn: () => getClient().platformSiteErrorPage.findMany(args).unwrap(),
+    queryFn: () => client.platformSiteErrorPage.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

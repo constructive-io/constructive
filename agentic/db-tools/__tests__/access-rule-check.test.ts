@@ -28,7 +28,7 @@ describe('a rule a caller writes, against its node\'s closed parameter_schema', 
     ['membership_type below 1', 'AuthzEntityMembership', { ...TEAM, membership_type: -1 }, [['membership_type', 'range']]],
     ['membership_type not a whole number', 'AuthzEntityMembership', { ...TEAM, membership_type: 2.5 }, [['membership_type', 'type']]],
     ['no team kind', 'AuthzEntityMembership', { entity_field: 'entity_id' }, [['', 'one-of']]],
-    ['half a member list', 'AuthzEntityMembership', { entity_field: 'entity_id', sprt_table: 'members' }, [['', 'one-of']]],
+    ['a member list by name, which the backend resolves itself', 'AuthzEntityMembership', { entity_field: 'entity_id', sprt_schema: 'example', sprt_table: 'members' }, [['', 'one-of'], ['sprt_schema', 'stored-only-key'], ['sprt_table', 'stored-only-key']]],
     ['AuthzNotReadOnly with no team kind', 'AuthzNotReadOnly', { entity_field: 'entity_id' }, [['', 'one-of']]],
     ['an empty column name', 'AuthzEntityMembership', { ...TEAM, entity_field: '' }, [['entity_field', 'not-empty']]],
     ['an empty column name in a list', 'AuthzDirectOwnerAny', { entity_fields: ['sender_id', ''] }, [['entity_fields.1', 'not-empty']]],
@@ -47,7 +47,6 @@ describe('a rule a caller writes, against its node\'s closed parameter_schema', 
     ['NOT of a node', 'AuthzComposite', { NOT: { AuthzDenyAll: {} } }],
     ['AuthzNotReadOnly with entity_type', 'AuthzNotReadOnly', { entity_field: 'entity_id', entity_type: 'org' }],
     ['both team kinds, where the entity type wins', 'AuthzEntityMembership', { ...TEAM, entity_type: 'org' }],
-    ['a member list by name', 'AuthzEntityMembership', { entity_field: 'entity_id', sprt_schema: 's', sprt_table: 'members' }],
     ['the member checks the builder reads', 'AuthzMemberOwner', { ...TEAM, is_admin: true, is_owner: true, mask_column: 'required_caps', mask: '0101', bitlen: 64 }],
     ['AuthzTemporal with one column', 'AuthzTemporal', { valid_from_field: 'starts_at' }],
     ['AuthzValueExists with a table and a join', 'AuthzValueExists', { ref_schema: 's', ref_table: 't', join: [{ local_column: 'a', ref_column: 'b' }] }],
@@ -74,7 +73,7 @@ describe('a rule a caller writes, against its node\'s closed parameter_schema', 
     expect(text.message).toBe('AuthzEntityMembership\'s "membership_type" must be an integer.');
     const [none] = checkRule('AuthzEntityMembership', { entity_field: 'entity_id' });
     expect(none.message).toBe(
-      'AuthzEntityMembership needs "membership_type", "entity_type" or "sprt_schema" and "sprt_table", and the backend refuses the rule without one of them. Add one.'
+      'AuthzEntityMembership needs "membership_type" or "entity_type", and the backend refuses the rule without one of them. Add one.'
     );
     const [lower] = checkRule('AuthzComposite', { or: [] });
     expect(lower.message).toContain('Use "OR"');
@@ -143,7 +142,7 @@ describe('keys', () => {
 
   test('a key the backend always derives is refused, inside a composite too', () => {
     expect(codes('AuthzEntityMembership', { ...TEAM, mask_column: 'caps', mask_table: 'notes' })).toEqual([['mask_table', 'stored-only-key']]);
-    expect(codes('AuthzAppMembership', { sprt_table: 'app_sprt' })).toEqual([['sprt_table', 'stored-only-key']]);
+    expect(codes('AuthzAppMembership', { sprt_table: 'workspace_members' })).toEqual([['sprt_table', 'stored-only-key']]);
     expect(codes('AuthzComposite', { NOT: { AuthzAppMembership: { membership_type: 1 } } })).toEqual([['NOT.AuthzAppMembership.membership_type', 'stored-only-key']]);
   });
 

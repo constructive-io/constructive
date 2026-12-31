@@ -3,6 +3,76 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.27.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.27.0...@constructive-io/graphql-dev-server@3.27.1) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+# [3.27.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.6...@constructive-io/graphql-dev-server@3.27.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.26.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.5...@constructive-io/graphql-dev-server@3.26.6) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.26.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.4...@constructive-io/graphql-dev-server@3.26.5) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.26.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.3...@constructive-io/graphql-dev-server@3.26.4) (2026-12-28)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.26.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.2...@constructive-io/graphql-dev-server@3.26.3) (2026-12-27)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.26.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.1...@constructive-io/graphql-dev-server@3.26.2) (2026-12-26)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.26.1](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.26.0...@constructive-io/graphql-dev-server@3.26.1) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+# [3.26.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.10...@constructive-io/graphql-dev-server@3.26.0) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.10](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.9...@constructive-io/graphql-dev-server@3.25.10) (2026-12-25)
+
+### Bug Fixes
+
+- harden pg-cache and runners against network, DNS, and Postgres outages ([#2271](https://github.com/constructive-io/constructive/issues/2271)) ([82b22fe](https://github.com/constructive-io/constructive/commit/82b22fe796855e86a8676ba59969e92e40645d67))
+
+## [3.25.9](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.8...@constructive-io/graphql-dev-server@3.25.9) (2026-12-25)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.8](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.7...@constructive-io/graphql-dev-server@3.25.8) (2026-12-24)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.7](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.6...@constructive-io/graphql-dev-server@3.25.7) (2026-12-23)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.6](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.5...@constructive-io/graphql-dev-server@3.25.6) (2026-12-22)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.5](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.4...@constructive-io/graphql-dev-server@3.25.5) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.4](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.3...@constructive-io/graphql-dev-server@3.25.4) (2026-12-21)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
+## [3.25.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.2...@constructive-io/graphql-dev-server@3.25.3) (2026-12-19)
+
+**Note:** Version bump only for package @constructive-io/graphql-dev-server
+
 ## [3.25.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-dev-server@3.25.1...@constructive-io/graphql-dev-server@3.25.2) (2026-12-19)
 
 **Note:** Version bump only for package @constructive-io/graphql-dev-server

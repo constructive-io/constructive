@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { indexKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteIndexMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<IndexSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteIndexMutation(
   return useMutation({
     mutationKey: indexMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .index.delete({
+      client.index
+        .delete({
           where: {
             id,
           },

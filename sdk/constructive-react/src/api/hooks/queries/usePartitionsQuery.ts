@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { partitionKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePartitionsQuery(
     selection: ListSelectionConfig<PartitionSelect, PartitionFilter, PartitionOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<PartitionSelect, PartitionFilter, PartitionOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function usePartitionsQuery(
   void _selection;
   return useQuery({
     queryKey: partitionKeys.list(args),
-    queryFn: () => getClient().partition.findMany(args).unwrap(),
+    queryFn: () => client.partition.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

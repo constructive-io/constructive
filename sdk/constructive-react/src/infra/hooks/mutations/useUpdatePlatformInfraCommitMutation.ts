@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInfraCommitKeys } from '../query-keys';
@@ -84,6 +84,7 @@ export function useUpdatePlatformInfraCommitMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInfraCommitSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -99,8 +100,8 @@ export function useUpdatePlatformInfraCommitMutation(
       scopeId: string;
       platformInfraCommitPatch: PlatformInfraCommitPatch;
     }) =>
-      getClient()
-        .platformInfraCommit.update({
+      client.platformInfraCommit
+        .update({
           where: {
             id,
             scopeId,

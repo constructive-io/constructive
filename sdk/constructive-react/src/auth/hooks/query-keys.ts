@@ -46,6 +46,16 @@ export const emailKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...emailKeys.details(), id] as const,
 } as const;
+export const getUserAuthDiagnosticsRecordKeys = {
+  /** All getUserAuthDiagnosticsRecord queries */ all: ['getuserauthdiagnosticsrecord'] as const,
+  /** List query keys */ lists: () => [...getUserAuthDiagnosticsRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...getUserAuthDiagnosticsRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () =>
+    [...getUserAuthDiagnosticsRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...getUserAuthDiagnosticsRecordKeys.details(), id] as const,
+} as const;
 export const identityProviderKeys = {
   /** All identityProvider queries */ all: ['identityprovider'] as const,
   /** List query keys */ lists: () => [...identityProviderKeys.all, 'list'] as const,
@@ -54,6 +64,15 @@ export const identityProviderKeys = {
   /** Detail query keys */ details: () => [...identityProviderKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...identityProviderKeys.details(), id] as const,
+} as const;
+export const listTrustedDevicesRecordKeys = {
+  /** All listTrustedDevicesRecord queries */ all: ['listtrusteddevicesrecord'] as const,
+  /** List query keys */ lists: () => [...listTrustedDevicesRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...listTrustedDevicesRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...listTrustedDevicesRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...listTrustedDevicesRecordKeys.details(), id] as const,
 } as const;
 export const orgApiKeyListKeys = {
   /** All orgApiKeyList queries */ all: ['orgapikeylist'] as const,
@@ -109,6 +128,15 @@ export const roleTypeKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...roleTypeKeys.details(), id] as const,
 } as const;
+export const stepUpOptionsRecordKeys = {
+  /** All stepUpOptionsRecord queries */ all: ['stepupoptionsrecord'] as const,
+  /** List query keys */ lists: () => [...stepUpOptionsRecordKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...stepUpOptionsRecordKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...stepUpOptionsRecordKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...stepUpOptionsRecordKeys.details(), id] as const,
+} as const;
 export const userConnectedAccountKeys = {
   /** All userConnectedAccount queries */ all: ['userconnectedaccount'] as const,
   /** List query keys */ lists: () => [...userConnectedAccountKeys.all, 'list'] as const,
@@ -160,11 +188,18 @@ export const webauthnCredentialKeys = {
 // ============================================================================
 
 export const customQueryKeys = {
+  /** Query key for authContext */ authContext: () => ['authContext'] as const,
   /** Query key for currentIpAddress */ currentIpAddress: () => ['currentIpAddress'] as const,
   /** Query key for currentUser */ currentUser: () => ['currentUser'] as const,
   /** Query key for currentUserAgent */ currentUserAgent: () => ['currentUserAgent'] as const,
   /** Query key for currentUserId */ currentUserId: () => ['currentUserId'] as const,
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
   /** Query key for getMfaStatus */ getMfaStatus: () => ['getMfaStatus'] as const,
+  /** Query key for listMfaRecoveryRequests */ listMfaRecoveryRequests: () =>
+    ['listMfaRecoveryRequests'] as const,
+  /** Query key for mySignInMethods */ mySignInMethods: () => ['mySignInMethods'] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
   /** Query key for requireStepUp */ requireStepUp: (variables?: object) =>
     ['requireStepUp', variables] as const,
   /** Query key for signInOptions */ signInOptions: () => ['signInOptions'] as const,
@@ -198,13 +233,16 @@ export const queryKeys = {
   auditLogAuth: auditLogAuthKeys,
   cryptoAddress: cryptoAddressKeys,
   email: emailKeys,
+  getUserAuthDiagnosticsRecord: getUserAuthDiagnosticsRecordKeys,
   identityProvider: identityProviderKeys,
+  listTrustedDevicesRecord: listTrustedDevicesRecordKeys,
   orgApiKeyList: orgApiKeyListKeys,
   phoneNumber: phoneNumberKeys,
   principal: principalKeys,
   principalEntity: principalEntityKeys,
   principalScopeOverride: principalScopeOverrideKeys,
   roleType: roleTypeKeys,
+  stepUpOptionsRecord: stepUpOptionsRecordKeys,
   userConnectedAccount: userConnectedAccountKeys,
   user: userKeys,
   userSetting: userSettingKeys,

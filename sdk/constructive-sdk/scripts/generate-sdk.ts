@@ -3,6 +3,7 @@ import {
   expandSchemaDirToMultiTarget,
   generateMulti,
 } from '@constructive-io/graphql-codegen';
+import { applySchemaOverlays } from './schema-overlays';
 
 const SCHEMA_DIR = '../constructive-sdk/schemas';
 
@@ -32,6 +33,8 @@ async function main() {
     process.exit(1);
   }
 
+  const cleanupSchemaOverlays = applySchemaOverlays(expanded);
+
   for (const target of EXCLUDE_TARGETS) {
     if (target in expanded) {
       delete expanded[target];
@@ -44,7 +47,7 @@ async function main() {
   const { results, hasError } = await generateMulti({
     configs: expanded,
     cleanStaleTargets: true,
-  });
+  }).finally(cleanupSchemaOverlays);
 
   let realError = false;
 

@@ -52,6 +52,15 @@ export const agentPersonaMutationKeys = {
   /** Delete agentPersona mutation key */ delete: (id: string | number) =>
     ['mutation', 'agentpersona', 'delete', id] as const,
 } as const;
+export const agentPersonaResourceMutationKeys = {
+  /** All agentPersonaResource mutation keys */ all: ['mutation', 'agentpersonaresource'] as const,
+  /** Create agentPersonaResource mutation key */ create: () =>
+    ['mutation', 'agentpersonaresource', 'create'] as const,
+  /** Update agentPersonaResource mutation key */ update: (id: string | number) =>
+    ['mutation', 'agentpersonaresource', 'update', id] as const,
+  /** Delete agentPersonaResource mutation key */ delete: (id: string | number) =>
+    ['mutation', 'agentpersonaresource', 'delete', id] as const,
+} as const;
 export const agentPlanMutationKeys = {
   /** All agentPlan mutation keys */ all: ['mutation', 'agentplan'] as const,
   /** Create agentPlan mutation key */ create: () => ['mutation', 'agentplan', 'create'] as const,
@@ -87,6 +96,27 @@ export const agentResourceMutationKeys = {
   /** Delete agentResource mutation key */ delete: (id: string | number) =>
     ['mutation', 'agentresource', 'delete', id] as const,
 } as const;
+export const agentResourceFileMutationKeys = {
+  /** All agentResourceFile mutation keys */ all: ['mutation', 'agentresourcefile'] as const,
+  /** Create agentResourceFile mutation key */ create: () =>
+    ['mutation', 'agentresourcefile', 'create'] as const,
+  /** Update agentResourceFile mutation key */ update: (id: string | number) =>
+    ['mutation', 'agentresourcefile', 'update', id] as const,
+  /** Delete agentResourceFile mutation key */ delete: (id: string | number) =>
+    ['mutation', 'agentresourcefile', 'delete', id] as const,
+} as const;
+export const agentResourceRepositoryMutationKeys = {
+  /** All agentResourceRepository mutation keys */ all: [
+    'mutation',
+    'agentresourcerepository',
+  ] as const,
+  /** Create agentResourceRepository mutation key */ create: () =>
+    ['mutation', 'agentresourcerepository', 'create'] as const,
+  /** Update agentResourceRepository mutation key */ update: (id: string | number) =>
+    ['mutation', 'agentresourcerepository', 'update', id] as const,
+  /** Delete agentResourceRepository mutation key */ delete: (id: string | number) =>
+    ['mutation', 'agentresourcerepository', 'delete', id] as const,
+} as const;
 export const agentRunMutationKeys = {
   /** All agentRun mutation keys */ all: ['mutation', 'agentrun'] as const,
   /** Create agentRun mutation key */ create: () => ['mutation', 'agentrun', 'create'] as const,
@@ -120,6 +150,158 @@ export const agentThreadMutationKeys = {
     ['mutation', 'agentthread', 'update', id] as const,
   /** Delete agentThread mutation key */ delete: (id: string | number) =>
     ['mutation', 'agentthread', 'delete', id] as const,
+} as const;
+export const agentThreadParticipantMutationKeys = {
+  /** All agentThreadParticipant mutation keys */ all: [
+    'mutation',
+    'agentthreadparticipant',
+  ] as const,
+  /** Create agentThreadParticipant mutation key */ create: () =>
+    ['mutation', 'agentthreadparticipant', 'create'] as const,
+  /** Update agentThreadParticipant mutation key */ update: (id: string | number) =>
+    ['mutation', 'agentthreadparticipant', 'update', id] as const,
+  /** Delete agentThreadParticipant mutation key */ delete: (id: string | number) =>
+    ['mutation', 'agentthreadparticipant', 'delete', id] as const,
+} as const;
+export const agentThreadReadMutationKeys = {
+  /** All agentThreadRead mutation keys */ all: ['mutation', 'agentthreadread'] as const,
+  /** Create agentThreadRead mutation key */ create: () =>
+    ['mutation', 'agentthreadread', 'create'] as const,
+  /** Update agentThreadRead mutation key */ update: (id: string | number) =>
+    ['mutation', 'agentthreadread', 'update', id] as const,
+  /** Delete agentThreadRead mutation key */ delete: (id: string | number) =>
+    ['mutation', 'agentthreadread', 'delete', id] as const,
+} as const;
+export const orgAgentMutationKeys = {
+  /** All orgAgent mutation keys */ all: ['mutation', 'orgagent'] as const,
+  /** Create orgAgent mutation key */ create: () => ['mutation', 'orgagent', 'create'] as const,
+  /** Update orgAgent mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagent', 'update', id] as const,
+  /** Delete orgAgent mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagent', 'delete', id] as const,
+} as const;
+export const orgAgentEventMutationKeys = {
+  /** All orgAgentEvent mutation keys */ all: ['mutation', 'orgagentevent'] as const,
+  /** Create orgAgentEvent mutation key */ create: () =>
+    ['mutation', 'orgagentevent', 'create'] as const,
+  /** Update orgAgentEvent mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentevent', 'update', id] as const,
+  /** Delete orgAgentEvent mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentevent', 'delete', id] as const,
+} as const;
+export const orgAgentMessageMutationKeys = {
+  /** All orgAgentMessage mutation keys */ all: ['mutation', 'orgagentmessage'] as const,
+  /** Create orgAgentMessage mutation key */ create: () =>
+    ['mutation', 'orgagentmessage', 'create'] as const,
+  /** Update orgAgentMessage mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentmessage', 'update', id] as const,
+  /** Delete orgAgentMessage mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentmessage', 'delete', id] as const,
+} as const;
+export const orgAgentPersonaMutationKeys = {
+  /** All orgAgentPersona mutation keys */ all: ['mutation', 'orgagentpersona'] as const,
+  /** Create orgAgentPersona mutation key */ create: () =>
+    ['mutation', 'orgagentpersona', 'create'] as const,
+  /** Update orgAgentPersona mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentpersona', 'update', id] as const,
+  /** Delete orgAgentPersona mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentpersona', 'delete', id] as const,
+} as const;
+export const orgAgentPersonaResourceMutationKeys = {
+  /** All orgAgentPersonaResource mutation keys */ all: [
+    'mutation',
+    'orgagentpersonaresource',
+  ] as const,
+  /** Create orgAgentPersonaResource mutation key */ create: () =>
+    ['mutation', 'orgagentpersonaresource', 'create'] as const,
+  /** Update orgAgentPersonaResource mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentpersonaresource', 'update', id] as const,
+  /** Delete orgAgentPersonaResource mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentpersonaresource', 'delete', id] as const,
+} as const;
+export const orgAgentPlanMutationKeys = {
+  /** All orgAgentPlan mutation keys */ all: ['mutation', 'orgagentplan'] as const,
+  /** Create orgAgentPlan mutation key */ create: () =>
+    ['mutation', 'orgagentplan', 'create'] as const,
+  /** Update orgAgentPlan mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentplan', 'update', id] as const,
+  /** Delete orgAgentPlan mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentplan', 'delete', id] as const,
+} as const;
+export const orgAgentPromptMutationKeys = {
+  /** All orgAgentPrompt mutation keys */ all: ['mutation', 'orgagentprompt'] as const,
+  /** Create orgAgentPrompt mutation key */ create: () =>
+    ['mutation', 'orgagentprompt', 'create'] as const,
+  /** Update orgAgentPrompt mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentprompt', 'update', id] as const,
+  /** Delete orgAgentPrompt mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentprompt', 'delete', id] as const,
+} as const;
+export const orgAgentResourceChunkMutationKeys = {
+  /** All orgAgentResourceChunk mutation keys */ all: [
+    'mutation',
+    'orgagentresourcechunk',
+  ] as const,
+  /** Create orgAgentResourceChunk mutation key */ create: () =>
+    ['mutation', 'orgagentresourcechunk', 'create'] as const,
+  /** Update orgAgentResourceChunk mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentresourcechunk', 'update', id] as const,
+  /** Delete orgAgentResourceChunk mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentresourcechunk', 'delete', id] as const,
+} as const;
+export const orgAgentResourceMutationKeys = {
+  /** All orgAgentResource mutation keys */ all: ['mutation', 'orgagentresource'] as const,
+  /** Create orgAgentResource mutation key */ create: () =>
+    ['mutation', 'orgagentresource', 'create'] as const,
+  /** Update orgAgentResource mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentresource', 'update', id] as const,
+  /** Delete orgAgentResource mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentresource', 'delete', id] as const,
+} as const;
+export const orgAgentRunMutationKeys = {
+  /** All orgAgentRun mutation keys */ all: ['mutation', 'orgagentrun'] as const,
+  /** Create orgAgentRun mutation key */ create: () =>
+    ['mutation', 'orgagentrun', 'create'] as const,
+  /** Update orgAgentRun mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentrun', 'update', id] as const,
+  /** Delete orgAgentRun mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentrun', 'delete', id] as const,
+} as const;
+export const orgAgentRunWorkspaceMutationKeys = {
+  /** All orgAgentRunWorkspace mutation keys */ all: ['mutation', 'orgagentrunworkspace'] as const,
+  /** Create orgAgentRunWorkspace mutation key */ create: () =>
+    ['mutation', 'orgagentrunworkspace', 'create'] as const,
+  /** Update orgAgentRunWorkspace mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentrunworkspace', 'update', id] as const,
+  /** Delete orgAgentRunWorkspace mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentrunworkspace', 'delete', id] as const,
+} as const;
+export const orgAgentTaskMutationKeys = {
+  /** All orgAgentTask mutation keys */ all: ['mutation', 'orgagenttask'] as const,
+  /** Create orgAgentTask mutation key */ create: () =>
+    ['mutation', 'orgagenttask', 'create'] as const,
+  /** Update orgAgentTask mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagenttask', 'update', id] as const,
+  /** Delete orgAgentTask mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagenttask', 'delete', id] as const,
+} as const;
+export const orgAgentThreadMutationKeys = {
+  /** All orgAgentThread mutation keys */ all: ['mutation', 'orgagentthread'] as const,
+  /** Create orgAgentThread mutation key */ create: () =>
+    ['mutation', 'orgagentthread', 'create'] as const,
+  /** Update orgAgentThread mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentthread', 'update', id] as const,
+  /** Delete orgAgentThread mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentthread', 'delete', id] as const,
+} as const;
+export const orgAgentThreadReadMutationKeys = {
+  /** All orgAgentThreadRead mutation keys */ all: ['mutation', 'orgagentthreadread'] as const,
+  /** Create orgAgentThreadRead mutation key */ create: () =>
+    ['mutation', 'orgagentthreadread', 'create'] as const,
+  /** Update orgAgentThreadRead mutation key */ update: (id: string | number) =>
+    ['mutation', 'orgagentthreadread', 'update', id] as const,
+  /** Delete orgAgentThreadRead mutation key */ delete: (id: string | number) =>
+    ['mutation', 'orgagentthreadread', 'delete', id] as const,
 } as const;
 export const platformAgentMutationKeys = {
   /** All platformAgent mutation keys */ all: ['mutation', 'platformagent'] as const,
@@ -156,6 +338,18 @@ export const platformAgentPersonaMutationKeys = {
     ['mutation', 'platformagentpersona', 'update', id] as const,
   /** Delete platformAgentPersona mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformagentpersona', 'delete', id] as const,
+} as const;
+export const platformAgentPersonaResourceMutationKeys = {
+  /** All platformAgentPersonaResource mutation keys */ all: [
+    'mutation',
+    'platformagentpersonaresource',
+  ] as const,
+  /** Create platformAgentPersonaResource mutation key */ create: () =>
+    ['mutation', 'platformagentpersonaresource', 'create'] as const,
+  /** Update platformAgentPersonaResource mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformagentpersonaresource', 'update', id] as const,
+  /** Delete platformAgentPersonaResource mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformagentpersonaresource', 'delete', id] as const,
 } as const;
 export const platformAgentPlanMutationKeys = {
   /** All platformAgentPlan mutation keys */ all: ['mutation', 'platformagentplan'] as const,
@@ -199,6 +393,30 @@ export const platformAgentResourceMutationKeys = {
   /** Delete platformAgentResource mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformagentresource', 'delete', id] as const,
 } as const;
+export const platformAgentResourceFileMutationKeys = {
+  /** All platformAgentResourceFile mutation keys */ all: [
+    'mutation',
+    'platformagentresourcefile',
+  ] as const,
+  /** Create platformAgentResourceFile mutation key */ create: () =>
+    ['mutation', 'platformagentresourcefile', 'create'] as const,
+  /** Update platformAgentResourceFile mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformagentresourcefile', 'update', id] as const,
+  /** Delete platformAgentResourceFile mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformagentresourcefile', 'delete', id] as const,
+} as const;
+export const platformAgentResourceRepositoryMutationKeys = {
+  /** All platformAgentResourceRepository mutation keys */ all: [
+    'mutation',
+    'platformagentresourcerepository',
+  ] as const,
+  /** Create platformAgentResourceRepository mutation key */ create: () =>
+    ['mutation', 'platformagentresourcerepository', 'create'] as const,
+  /** Update platformAgentResourceRepository mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformagentresourcerepository', 'update', id] as const,
+  /** Delete platformAgentResourceRepository mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformagentresourcerepository', 'delete', id] as const,
+} as const;
 export const platformAgentRunMutationKeys = {
   /** All platformAgentRun mutation keys */ all: ['mutation', 'platformagentrun'] as const,
   /** Create platformAgentRun mutation key */ create: () =>
@@ -238,12 +456,52 @@ export const platformAgentThreadMutationKeys = {
   /** Delete platformAgentThread mutation key */ delete: (id: string | number) =>
     ['mutation', 'platformagentthread', 'delete', id] as const,
 } as const;
+export const platformAgentThreadReadMutationKeys = {
+  /** All platformAgentThreadRead mutation keys */ all: [
+    'mutation',
+    'platformagentthreadread',
+  ] as const,
+  /** Create platformAgentThreadRead mutation key */ create: () =>
+    ['mutation', 'platformagentthreadread', 'create'] as const,
+  /** Update platformAgentThreadRead mutation key */ update: (id: string | number) =>
+    ['mutation', 'platformagentthreadread', 'update', id] as const,
+  /** Delete platformAgentThreadRead mutation key */ delete: (id: string | number) =>
+    ['mutation', 'platformagentthreadread', 'delete', id] as const,
+} as const;
 
 // ============================================================================
 // Custom Mutation Keys
 // ============================================================================
 
 export const customMutationKeys = {
+  /** Mutation key for agentEventAppend */ agentEventAppend: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'agentEventAppend', identifier] as const)
+      : (['mutation', 'agentEventAppend'] as const),
+  /** Mutation key for agentThreadMarkRead */ agentThreadMarkRead: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'agentThreadMarkRead', identifier] as const)
+      : (['mutation', 'agentThreadMarkRead'] as const),
+  /** Mutation key for orgAgentEventAppend */ orgAgentEventAppend: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'orgAgentEventAppend', identifier] as const)
+      : (['mutation', 'orgAgentEventAppend'] as const),
+  /** Mutation key for orgAgentThreadMarkRead */ orgAgentThreadMarkRead: (identifier?: string) =>
+    identifier
+      ? (['mutation', 'orgAgentThreadMarkRead', identifier] as const)
+      : (['mutation', 'orgAgentThreadMarkRead'] as const),
+  /** Mutation key for platformAgentEventAppend */ platformAgentEventAppend: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'platformAgentEventAppend', identifier] as const)
+      : (['mutation', 'platformAgentEventAppend'] as const),
+  /** Mutation key for platformAgentThreadMarkRead */ platformAgentThreadMarkRead: (
+    identifier?: string
+  ) =>
+    identifier
+      ? (['mutation', 'platformAgentThreadMarkRead', identifier] as const)
+      : (['mutation', 'platformAgentThreadMarkRead'] as const),
   /** Mutation key for provisionBucket */ provisionBucket: (identifier?: string) =>
     identifier
       ? (['mutation', 'provisionBucket', identifier] as const)
@@ -276,25 +534,48 @@ export const mutationKeys = {
   agentEvent: agentEventMutationKeys,
   agentMessage: agentMessageMutationKeys,
   agentPersona: agentPersonaMutationKeys,
+  agentPersonaResource: agentPersonaResourceMutationKeys,
   agentPlan: agentPlanMutationKeys,
   agentPrompt: agentPromptMutationKeys,
   agentResourceChunk: agentResourceChunkMutationKeys,
   agentResource: agentResourceMutationKeys,
+  agentResourceFile: agentResourceFileMutationKeys,
+  agentResourceRepository: agentResourceRepositoryMutationKeys,
   agentRun: agentRunMutationKeys,
   agentRunWorkspace: agentRunWorkspaceMutationKeys,
   agentTask: agentTaskMutationKeys,
   agentThread: agentThreadMutationKeys,
+  agentThreadParticipant: agentThreadParticipantMutationKeys,
+  agentThreadRead: agentThreadReadMutationKeys,
+  orgAgent: orgAgentMutationKeys,
+  orgAgentEvent: orgAgentEventMutationKeys,
+  orgAgentMessage: orgAgentMessageMutationKeys,
+  orgAgentPersona: orgAgentPersonaMutationKeys,
+  orgAgentPersonaResource: orgAgentPersonaResourceMutationKeys,
+  orgAgentPlan: orgAgentPlanMutationKeys,
+  orgAgentPrompt: orgAgentPromptMutationKeys,
+  orgAgentResourceChunk: orgAgentResourceChunkMutationKeys,
+  orgAgentResource: orgAgentResourceMutationKeys,
+  orgAgentRun: orgAgentRunMutationKeys,
+  orgAgentRunWorkspace: orgAgentRunWorkspaceMutationKeys,
+  orgAgentTask: orgAgentTaskMutationKeys,
+  orgAgentThread: orgAgentThreadMutationKeys,
+  orgAgentThreadRead: orgAgentThreadReadMutationKeys,
   platformAgent: platformAgentMutationKeys,
   platformAgentEvent: platformAgentEventMutationKeys,
   platformAgentMessage: platformAgentMessageMutationKeys,
   platformAgentPersona: platformAgentPersonaMutationKeys,
+  platformAgentPersonaResource: platformAgentPersonaResourceMutationKeys,
   platformAgentPlan: platformAgentPlanMutationKeys,
   platformAgentPrompt: platformAgentPromptMutationKeys,
   platformAgentResourceChunk: platformAgentResourceChunkMutationKeys,
   platformAgentResource: platformAgentResourceMutationKeys,
+  platformAgentResourceFile: platformAgentResourceFileMutationKeys,
+  platformAgentResourceRepository: platformAgentResourceRepositoryMutationKeys,
   platformAgentRun: platformAgentRunMutationKeys,
   platformAgentRunWorkspace: platformAgentRunWorkspaceMutationKeys,
   platformAgentTask: platformAgentTaskMutationKeys,
   platformAgentThread: platformAgentThreadMutationKeys,
+  platformAgentThreadRead: platformAgentThreadReadMutationKeys,
   custom: customMutationKeys,
 } as const;

@@ -55,9 +55,9 @@ npx @constructive-io/graphql-codegen generate [options]
 ### From GraphQL Endpoint
 
 ```bash
-npx @constructive-io/graphql-codegen generate --react-query --endpoint https://api.example.com/graphql
-npx @constructive-io/graphql-codegen generate --orm --endpoint https://api.example.com/graphql
-npx @constructive-io/graphql-codegen generate --react-query --orm --endpoint https://api.example.com/graphql
+npx @constructive-io/graphql-codegen generate --react-query --endpoint "$PUBLISHED_API_URL"
+npx @constructive-io/graphql-codegen generate --orm --endpoint "$PUBLISHED_API_URL"
+npx @constructive-io/graphql-codegen generate --react-query --orm --endpoint "$PUBLISHED_API_URL"
 ```
 
 ### From Schema File

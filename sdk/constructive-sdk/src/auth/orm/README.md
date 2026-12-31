@@ -24,13 +24,16 @@ const db = createClient({
 | `auditLogAuth` | findMany, findOne, create, update, delete |
 | `cryptoAddress` | findMany, findOne, create, update, delete |
 | `email` | findMany, findOne, create, update, delete |
+| `getUserAuthDiagnosticsRecord` | findMany, findOne, update, delete |
 | `identityProvider` | findMany, findOne, update, delete |
+| `listTrustedDevicesRecord` | findMany, findOne, update, delete |
 | `orgApiKeyList` | findMany, findOne, update, delete |
 | `phoneNumber` | findMany, findOne, create, update, delete |
 | `principal` | findMany, findOne, update, delete |
 | `principalEntity` | findMany, findOne, update, delete |
 | `principalScopeOverride` | findMany, findOne, update, delete |
 | `roleType` | findMany, findOne, create, update, delete |
+| `stepUpOptionsRecord` | findMany, findOne, update, delete |
 | `userConnectedAccount` | findMany, findOne, update, delete |
 | `user` | findMany, findOne, create, update, delete |
 | `userSetting` | findMany, findOne, create, update, delete |
@@ -148,6 +151,49 @@ const updated = await db.email.update({ where: { id: '<UUID>' }, data: { email: 
 const deleted = await db.email.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
+### `db.getUserAuthDiagnosticsRecord`
+
+CRUD operations for GetUserAuthDiagnosticsRecord records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `backupCodesCount` | Int | Yes |
+| `connectedProviders` | String | Yes |
+| `emailMfaEnabled` | Boolean | Yes |
+| `mfaEnrolledAt` | Datetime | Yes |
+| `mfaLastUsedAt` | Datetime | Yes |
+| `mfaResetAvailableAt` | Datetime | Yes |
+| `mfaResetExpiresAt` | Datetime | Yes |
+| `mfaResetPending` | Boolean | Yes |
+| `mfaResetRequestId` | UUID | Yes |
+| `mfaResetRequestedAt` | Datetime | Yes |
+| `mfaResetRequestedBy` | UUID | Yes |
+| `passkeyCount` | Int | Yes |
+| `signInLockedUntil` | Datetime | Yes |
+| `smsMfaEnabled` | Boolean | Yes |
+| `totpEnabled` | Boolean | Yes |
+| `userId` | UUID | Yes |
+| `verifiedEmailCount` | Int | Yes |
+| `verifiedPhoneCount` | Int | Yes |
+
+**Operations:**
+
+```typescript
+// List all getUserAuthDiagnosticsRecord records
+const items = await db.getUserAuthDiagnosticsRecord.findMany({ select: { backupCodesCount: true, connectedProviders: true, emailMfaEnabled: true, mfaEnrolledAt: true, mfaLastUsedAt: true, mfaResetAvailableAt: true, mfaResetExpiresAt: true, mfaResetPending: true, mfaResetRequestId: true, mfaResetRequestedAt: true, mfaResetRequestedBy: true, passkeyCount: true, signInLockedUntil: true, smsMfaEnabled: true, totpEnabled: true, userId: true, verifiedEmailCount: true, verifiedPhoneCount: true } }).execute();
+
+// Get one by id
+const item = await db.getUserAuthDiagnosticsRecord.findOne({ id: '<UUID>', select: { backupCodesCount: true, connectedProviders: true, emailMfaEnabled: true, mfaEnrolledAt: true, mfaLastUsedAt: true, mfaResetAvailableAt: true, mfaResetExpiresAt: true, mfaResetPending: true, mfaResetRequestId: true, mfaResetRequestedAt: true, mfaResetRequestedBy: true, passkeyCount: true, signInLockedUntil: true, smsMfaEnabled: true, totpEnabled: true, userId: true, verifiedEmailCount: true, verifiedPhoneCount: true } }).execute();
+
+// Update
+const updated = await db.getUserAuthDiagnosticsRecord.update({ where: { id: '<UUID>' }, data: { backupCodesCount: '<Int>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.getUserAuthDiagnosticsRecord.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.identityProvider`
 
 CRUD operations for IdentityProvider records.
@@ -175,6 +221,37 @@ const updated = await db.identityProvider.update({ where: { id: '<UUID>' }, data
 
 // Delete
 const deleted = await db.identityProvider.delete({ where: { id: '<UUID>' } }).execute();
+```
+
+### `db.listTrustedDevicesRecord`
+
+CRUD operations for ListTrustedDevicesRecord records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `id` | UUID | No |
+| `label` | String | Yes |
+| `lastSeenAt` | Datetime | Yes |
+| `trustExpiresAt` | Datetime | Yes |
+| `trustedAt` | Datetime | Yes |
+| `userAgent` | String | Yes |
+
+**Operations:**
+
+```typescript
+// List all listTrustedDevicesRecord records
+const items = await db.listTrustedDevicesRecord.findMany({ select: { id: true, label: true, lastSeenAt: true, trustExpiresAt: true, trustedAt: true, userAgent: true } }).execute();
+
+// Get one by id
+const item = await db.listTrustedDevicesRecord.findOne({ id: '<UUID>', select: { id: true, label: true, lastSeenAt: true, trustExpiresAt: true, trustedAt: true, userAgent: true } }).execute();
+
+// Update
+const updated = await db.listTrustedDevicesRecord.update({ where: { id: '<UUID>' }, data: { label: '<String>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.listTrustedDevicesRecord.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
 ### `db.orgApiKeyList`
@@ -268,6 +345,7 @@ CRUD operations for Principal records.
 | `id` | UUID | Yes |
 | `isReadOnly` | Boolean | Yes |
 | `name` | String | Yes |
+| `orgId` | UUID | Yes |
 | `ownerId` | UUID | Yes |
 | `parentPrincipalId` | UUID | Yes |
 | `updatedAt` | Datetime | No |
@@ -278,10 +356,10 @@ CRUD operations for Principal records.
 
 ```typescript
 // List all principal records
-const items = await db.principal.findMany({ select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
+const items = await db.principal.findMany({ select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
 
 // Get one by principalId
-const item = await db.principal.findOne({ principalId: '<UUID>', select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
+const item = await db.principal.findOne({ principalId: '<UUID>', select: { apiKeyMaxDuration: true, bypassStepUp: true, createdAt: true, createdBySessionId: true, depth: true, expiresAt: true, id: true, isReadOnly: true, name: true, orgId: true, ownerId: true, parentPrincipalId: true, updatedAt: true, useAdminOwner: true, userId: true } }).execute();
 
 // Update
 const updated = await db.principal.update({ where: { principalId: '<UUID>' }, data: { apiKeyMaxDuration: '<Interval>' }, select: { principalId: true } }).execute();
@@ -385,6 +463,36 @@ const updated = await db.roleType.update({ where: { id: '<Int>' }, data: { name:
 const deleted = await db.roleType.delete({ where: { id: '<Int>' } }).execute();
 ```
 
+### `db.stepUpOptionsRecord`
+
+CRUD operations for StepUpOptionsRecord records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `acceptsShortcuts` | Boolean | Yes |
+| `attribute` | String | Yes |
+| `channel` | String | Yes |
+| `method` | String | Yes |
+| `serverVerified` | Boolean | Yes |
+
+**Operations:**
+
+```typescript
+// List all stepUpOptionsRecord records
+const items = await db.stepUpOptionsRecord.findMany({ select: { acceptsShortcuts: true, attribute: true, channel: true, method: true, serverVerified: true } }).execute();
+
+// Get one by id
+const item = await db.stepUpOptionsRecord.findOne({ id: '<UUID>', select: { acceptsShortcuts: true, attribute: true, channel: true, method: true, serverVerified: true } }).execute();
+
+// Update
+const updated = await db.stepUpOptionsRecord.update({ where: { id: '<UUID>' }, data: { acceptsShortcuts: '<Boolean>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.stepUpOptionsRecord.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.userConnectedAccount`
 
 CRUD operations for UserConnectedAccount records.
@@ -470,25 +578,34 @@ CRUD operations for UserSetting records.
 
 | Field | Type | Editable |
 |-------|------|----------|
+| `chatCount` | String | Yes |
+| `chatSort` | String | Yes |
+| `compactionEnabled` | Boolean | Yes |
 | `createdAt` | Datetime | No |
+| `defaultPermissionMode` | String | Yes |
+| `defaultThinkingLevel` | String | Yes |
+| `hideThinkingBlock` | Boolean | Yes |
 | `id` | UUID | No |
 | `ownerId` | UUID | Yes |
+| `showSuggestedPrompts` | Boolean | Yes |
+| `sidebarSections` | JSON | Yes |
+| `theme` | String | Yes |
 | `updatedAt` | Datetime | No |
 
 **Operations:**
 
 ```typescript
 // List all userSetting records
-const items = await db.userSetting.findMany({ select: { createdAt: true, id: true, ownerId: true, updatedAt: true } }).execute();
+const items = await db.userSetting.findMany({ select: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.userSetting.findOne({ id: '<UUID>', select: { createdAt: true, id: true, ownerId: true, updatedAt: true } }).execute();
+const item = await db.userSetting.findOne({ id: '<UUID>', select: { chatCount: true, chatSort: true, compactionEnabled: true, createdAt: true, defaultPermissionMode: true, defaultThinkingLevel: true, hideThinkingBlock: true, id: true, ownerId: true, showSuggestedPrompts: true, sidebarSections: true, theme: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.userSetting.create({ data: { ownerId: '<UUID>' }, select: { id: true } }).execute();
+const created = await db.userSetting.create({ data: { chatCount: '<String>', chatSort: '<String>', compactionEnabled: '<Boolean>', defaultPermissionMode: '<String>', defaultThinkingLevel: '<String>', hideThinkingBlock: '<Boolean>', ownerId: '<UUID>', showSuggestedPrompts: '<Boolean>', sidebarSections: '<JSON>', theme: '<String>' }, select: { id: true } }).execute();
 
 // Update
-const updated = await db.userSetting.update({ where: { id: '<UUID>' }, data: { ownerId: '<UUID>' }, select: { id: true } }).execute();
+const updated = await db.userSetting.update({ where: { id: '<UUID>' }, data: { chatCount: '<String>' }, select: { id: true } }).execute();
 
 // Delete
 const deleted = await db.userSetting.delete({ where: { id: '<UUID>' } }).execute();
@@ -553,19 +670,20 @@ CRUD operations for WebauthnCredential records.
 | `signCount` | BigInt | Yes |
 | `transports` | String | Yes |
 | `updatedAt` | Datetime | No |
+| `userVerified` | Boolean | Yes |
 | `webauthnUserId` | String | Yes |
 
 **Operations:**
 
 ```typescript
 // List all webauthnCredential records
-const items = await db.webauthnCredential.findMany({ select: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } }).execute();
+const items = await db.webauthnCredential.findMany({ select: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } }).execute();
 
 // Get one by id
-const item = await db.webauthnCredential.findOne({ id: '<UUID>', select: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, webauthnUserId: true } }).execute();
+const item = await db.webauthnCredential.findOne({ id: '<UUID>', select: { backupEligible: true, backupState: true, createdAt: true, credentialDeviceType: true, credentialId: true, id: true, lastUsedAt: true, name: true, ownerId: true, publicKey: true, signCount: true, transports: true, updatedAt: true, userVerified: true, webauthnUserId: true } }).execute();
 
 // Create
-const created = await db.webauthnCredential.create({ data: { backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDeviceType: '<String>', credentialId: '<String>', lastUsedAt: '<Datetime>', name: '<String>', ownerId: '<UUID>', publicKey: '<Base64EncodedBinary>', signCount: '<BigInt>', transports: '<String>', webauthnUserId: '<String>' }, select: { id: true } }).execute();
+const created = await db.webauthnCredential.create({ data: { backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDeviceType: '<String>', credentialId: '<String>', lastUsedAt: '<Datetime>', name: '<String>', ownerId: '<UUID>', publicKey: '<Base64EncodedBinary>', signCount: '<BigInt>', transports: '<String>', userVerified: '<Boolean>', webauthnUserId: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.webauthnCredential.update({ where: { id: '<UUID>' }, data: { backupEligible: '<Boolean>' }, select: { id: true } }).execute();
@@ -575,6 +693,17 @@ const deleted = await db.webauthnCredential.delete({ where: { id: '<UUID>' } }).
 ```
 
 ## Custom Operations
+
+### `db.query.authContext`
+
+authContext
+
+- **Type:** query
+- **Arguments:** none
+
+```typescript
+const result = await db.query.authContext().execute();
+```
 
 ### `db.query.currentIpAddress`
 
@@ -620,6 +749,22 @@ currentUserId
 const result = await db.query.currentUserId().execute();
 ```
 
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
 ### `db.query.getMfaStatus`
 
 getMfaStatus
@@ -631,6 +776,49 @@ getMfaStatus
 const result = await db.query.getMfaStatus().execute();
 ```
 
+### `db.query.listMfaRecoveryRequests`
+
+listMfaRecoveryRequests
+
+- **Type:** query
+- **Arguments:** none
+
+```typescript
+const result = await db.query.listMfaRecoveryRequests().execute();
+```
+
+### `db.query.mySignInMethods`
+
+mySignInMethods
+
+- **Type:** query
+- **Arguments:** none
+
+```typescript
+const result = await db.query.mySignInMethods().execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
+
 ### `db.query.requireStepUp`
 
 requireStepUp
@@ -640,10 +828,13 @@ requireStepUp
 
   | Argument | Type |
   |----------|------|
+  | `acceptsShortcuts` | Boolean |
+  | `maxAge` | IntervalInput |
+  | `methods` | [String] |
   | `stepUpType` | String |
 
 ```typescript
-const result = await db.query.requireStepUp({ stepUpType: '<String>' }).execute();
+const result = await db.query.requireStepUp({ acceptsShortcuts: '<Boolean>', maxAge: '<IntervalInput>', methods: '<String>', stepUpType: '<String>' }).execute();
 ```
 
 ### `db.query.signInOptions`
@@ -686,6 +877,36 @@ approveDevice
 
 ```typescript
 const result = await db.mutation.approveDevice({ input: { approvalToken: '<String>' } }).execute();
+```
+
+### `db.mutation.beginMfaResetSession`
+
+beginMfaResetSession
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | BeginMfaResetSessionInput (required) |
+
+```typescript
+const result = await db.mutation.beginMfaResetSession({ input: { mfaChallengeToken: '<String>' } }).execute();
+```
+
+### `db.mutation.cancelMfaReset`
+
+cancelMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | CancelMfaResetInput (required) |
+
+```typescript
+const result = await db.mutation.cancelMfaReset({ input: { targetUserId: '<UUID>' } }).execute();
 ```
 
 ### `db.mutation.cancelSignUpHandoff`
@@ -733,6 +954,21 @@ completeMfaChallenge
 const result = await db.mutation.completeMfaChallenge({ input: '<CompleteMfaChallengeInput>' }).execute();
 ```
 
+### `db.mutation.completeMfaResetTotp`
+
+completeMfaResetTotp
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | CompleteMfaResetTotpInput (required) |
+
+```typescript
+const result = await db.mutation.completeMfaResetTotp({ input: { resetSessionToken: '<String>', totpValue: '<String>' } }).execute();
+```
+
 ### `db.mutation.confirmDeleteAccount`
 
 confirmDeleteAccount
@@ -761,6 +997,21 @@ confirmTotpSetup
 
 ```typescript
 const result = await db.mutation.confirmTotpSetup({ input: { totpValue: '<String>' } }).execute();
+```
+
+### `db.mutation.confirmTotpSetupWithBackupCodes`
+
+confirmTotpSetupWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | ConfirmTotpSetupWithBackupCodesInput (required) |
+
+```typescript
+const result = await db.mutation.confirmTotpSetupWithBackupCodes({ input: { totpValue: '<String>' } }).execute();
 ```
 
 ### `db.mutation.createApiKey`
@@ -973,6 +1224,21 @@ enableEmailMfa
 const result = await db.mutation.enableEmailMfa({ input: '<EnableEmailMfaInput>' }).execute();
 ```
 
+### `db.mutation.enableEmailMfaWithBackupCodes`
+
+enableEmailMfaWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | EnableEmailMfaWithBackupCodesInput (required) |
+
+```typescript
+const result = await db.mutation.enableEmailMfaWithBackupCodes({ input: '<EnableEmailMfaWithBackupCodesInput>' }).execute();
+```
+
 ### `db.mutation.enableSmsMfa`
 
 enableSmsMfa
@@ -986,6 +1252,21 @@ enableSmsMfa
 
 ```typescript
 const result = await db.mutation.enableSmsMfa({ input: '<EnableSmsMfaInput>' }).execute();
+```
+
+### `db.mutation.enableSmsMfaWithBackupCodes`
+
+enableSmsMfaWithBackupCodes
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | EnableSmsMfaWithBackupCodesInput (required) |
+
+```typescript
+const result = await db.mutation.enableSmsMfaWithBackupCodes({ input: '<EnableSmsMfaWithBackupCodesInput>' }).execute();
 ```
 
 ### `db.mutation.enableTotp`
@@ -1048,6 +1329,21 @@ extendTokenExpires
 const result = await db.mutation.extendTokenExpires({ input: { amount: '<IntervalInput>' } }).execute();
 ```
 
+### `db.mutation.forgetTrustedDevice`
+
+forgetTrustedDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | ForgetTrustedDeviceInput (required) |
+
+```typescript
+const result = await db.mutation.forgetTrustedDevice({ input: { deviceId: '<UUID>' } }).execute();
+```
+
 ### `db.mutation.forgotPassword`
 
 forgotPassword
@@ -1106,6 +1402,22 @@ mintAccessToken
 
 ```typescript
 const result = await db.mutation.mintAccessToken({ input: { accessTtl: '<IntervalInput>', intent: '<String>', principalId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.mintTenantOwnerHandoff`
+
+Sign the owner of `databaseId` into that database's tenant without a
+password, using the platform sign-in this session already proved.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | MintTenantOwnerHandoffInput (required) |
+
+```typescript
+const result = await db.mutation.mintTenantOwnerHandoff({ input: { codeChallenge: '<String>', databaseId: '<UUID>', deviceToken: '<String>' } }).execute();
 ```
 
 ### `db.mutation.provisionBucket`
@@ -1188,6 +1500,36 @@ requestMagicLink
 const result = await db.mutation.requestMagicLink({ input: { codeChallenge: '<String>', email: '<String>', nativeRedirectUri: '<String>', next: '<String>' } }).execute();
 ```
 
+### `db.mutation.requestMfaReset`
+
+requestMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RequestMfaResetInput (required) |
+
+```typescript
+const result = await db.mutation.requestMfaReset({ input: { targetUserId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.requestSelfServiceMfaReset`
+
+requestSelfServiceMfaReset
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RequestSelfServiceMfaResetInput (required) |
+
+```typescript
+const result = await db.mutation.requestSelfServiceMfaReset({ input: { mfaChallengeToken: '<String>' } }).execute();
+```
+
 ### `db.mutation.resetPassword`
 
 resetPassword
@@ -1201,6 +1543,21 @@ resetPassword
 
 ```typescript
 const result = await db.mutation.resetPassword({ input: { newPassword: '<String>', resetToken: '<String>', roleId: '<UUID>' } }).execute();
+```
+
+### `db.mutation.reviewMfaRecoveryRequest`
+
+reviewMfaRecoveryRequest
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | ReviewMfaRecoveryRequestInput (required) |
+
+```typescript
+const result = await db.mutation.reviewMfaRecoveryRequest({ input: { action: '<String>', note: '<String>', recoveryRequestId: '<UUID>' } }).execute();
 ```
 
 ### `db.mutation.revokeApiKey`
@@ -1353,6 +1710,21 @@ setPassword
 const result = await db.mutation.setPassword({ input: { currentPassword: '<String>', newPassword: '<String>', signOutOtherSessions: '<Boolean>' } }).execute();
 ```
 
+### `db.mutation.setPrimaryAuthMethod`
+
+setPrimaryAuthMethod
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SetPrimaryAuthMethodInput (required) |
+
+```typescript
+const result = await db.mutation.setPrimaryAuthMethod({ input: { method: '<String>' } }).execute();
+```
+
 ### `db.mutation.setPrincipalEntities`
 
 setPrincipalEntities
@@ -1381,6 +1753,21 @@ setPrincipalScope
 
 ```typescript
 const result = await db.mutation.setPrincipalScope({ input: '<SetPrincipalScopeInput>' }).execute();
+```
+
+### `db.mutation.setSignInMethodLock`
+
+setSignInMethodLock
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SetSignInMethodLockInput (required) |
+
+```typescript
+const result = await db.mutation.setSignInMethodLock({ input: { locked: '<Boolean>' } }).execute();
 ```
 
 ### `db.mutation.signIn`
@@ -1503,6 +1890,51 @@ signUpSms
 const result = await db.mutation.signUpSms({ input: '<SignUpSmsInput>' }).execute();
 ```
 
+### `db.mutation.startMfaResetTotp`
+
+startMfaResetTotp
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | StartMfaResetTotpInput (required) |
+
+```typescript
+const result = await db.mutation.startMfaResetTotp({ input: { resetSessionToken: '<String>' } }).execute();
+```
+
+### `db.mutation.submitMfaRecoveryRequest`
+
+submitMfaRecoveryRequest
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | SubmitMfaRecoveryRequestInput (required) |
+
+```typescript
+const result = await db.mutation.submitMfaRecoveryRequest({ input: { mfaChallengeToken: '<String>' } }).execute();
+```
+
+### `db.mutation.trustDevice`
+
+trustDevice
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | TrustDeviceInput (required) |
+
+```typescript
+const result = await db.mutation.trustDevice({ input: { deviceToken: '<String>' } }).execute();
+```
+
 ### `db.mutation.updatePrincipal`
 
 updatePrincipal
@@ -1591,6 +2023,22 @@ verifyStepUpCode
 
 ```typescript
 const result = await db.mutation.verifyStepUpCode({ input: { code: '<String>' } }).execute();
+```
+
+### `db.mutation.verifyStepUpProof`
+
+Verify a step-up proof the server checks itself and record it on the
+caller's session. The action that asked for the proof can then be retried.
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | VerifyStepUpProofInput (required) |
+
+```typescript
+const result = await db.mutation.verifyStepUpProof({ input: { method: '<String>', token: '<String>' } }).execute();
 ```
 
 ### `db.mutation.verifyTotp`

@@ -9,7 +9,7 @@
 ## Overview
 
 - **Tables:** 5
-- **Custom queries:** 0
+- **Custom queries:** 2
 - **Custom mutations:** 7
 
 **Generators:** ORM

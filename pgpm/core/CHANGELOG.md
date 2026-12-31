@@ -3,6 +3,62 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [7.39.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.5...@pgpmjs/core@7.39.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.38.5](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.4...@pgpmjs/core@7.38.5) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.38.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.3...@pgpmjs/core@7.38.4) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.38.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.2...@pgpmjs/core@7.38.3) (2026-12-28)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.38.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.1...@pgpmjs/core@7.38.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.38.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.38.0...@pgpmjs/core@7.38.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+# [7.38.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.4...@pgpmjs/core@7.38.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.37.4](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.3...@pgpmjs/core@7.37.4) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.37.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.2...@pgpmjs/core@7.37.3) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.37.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.1...@pgpmjs/core@7.37.2) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/core
+
+## [7.37.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.37.0...@pgpmjs/core@7.37.1) (2026-12-21)
+
+### Bug Fixes
+
+- **pgpm:** harden Windows glob discovery and add regression tests ([#2228](https://github.com/constructive-io/constructive/issues/2228)) ([59ecf40](https://github.com/constructive-io/constructive/commit/59ecf40cf42000fff742e81d09c6ea5920cbdd46))
+
+# [7.37.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.36.12...@pgpmjs/core@7.37.0) (2026-12-21)
+
+### Features
+
+- **pgpm,safegres:** formally verify dependency resolution, grant lattice, and blueprint certificates ([#2219](https://github.com/constructive-io/constructive/issues/2219)) ([0d5d101](https://github.com/constructive-io/constructive/commit/0d5d10133d02001726f97f3a5d5e314a0a77a14c))
+
+## [7.36.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.36.11...@pgpmjs/core@7.36.12) (2026-12-19)
+
+**Note:** Version bump only for package @pgpmjs/core
+
 ## [7.36.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/core@7.36.10...@pgpmjs/core@7.36.11) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/core

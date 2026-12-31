@@ -199,8 +199,9 @@ Vectors of two models are not comparable. The adapter reads two smart tags
 | `@embeddingModel <model>` | the vector column | the model the column's definition names |
 | `@embeddingModelOf <vector column>` | a sibling text column | records, per row, the model that produced that row's vector |
 
-constructive-db's `SearchVector` generator emits both (`<field>_model` carries
-`@embeddingModelOf`; `@embeddingModel` only when the node names a model).
+A `SearchVector` blueprint can specify an embedding model. Model-aware
+search uses the model associated with each vector to avoid comparing
+embeddings from different models.
 
 - The vector filter input has a `model` field. On a column with a model
   column, when `model` is given only rows whose stamp equals it are compared;

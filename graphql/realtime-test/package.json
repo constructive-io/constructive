@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-realtime-test",
-  "version": "1.22.2",
+  "version": "1.24.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive Realtime GraphQL Testing with all plugins loaded",
   "main": "index.js",
@@ -48,7 +48,7 @@
   "devDependencies": {
     "@types/pg": "^8.20.4",
     "@types/ws": "^8.18.1",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   },
   "keywords": [

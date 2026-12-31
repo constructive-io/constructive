@@ -35,6 +35,7 @@ import {
   toDeleteMutationName,
   toFilterTypeName,
   toFindOneQueryName,
+  toOrderByEnumValue,
   toOrderByTypeName,
   toPatchFieldName,
   toTableFieldName,
@@ -378,18 +379,28 @@ function generateSelectQueryAST(
   // Add pagination variables if needed
   const limitValue = options.limit ?? options.first;
   if (limitValue !== undefined) {
-    variableDefinitions.push(
-      t.variableDefinition({
-        variable: t.variable({ name: 'first' }),
-        type: t.namedType({ type: 'Int' }),
-      }),
-    );
-    queryArgs.push(
-      t.argument({
-        name: 'first',
-        value: t.variable({ name: 'first' }),
-      }),
-    );
+    if (options.inlineFirst) {
+      queryArgs.push(
+        t.argument({
+          name: 'first',
+          value: t.intValue({ value: String(limitValue) }),
+        }),
+      );
+    } else {
+      const intType = t.namedType({ type: 'Int' });
+      variableDefinitions.push(
+        t.variableDefinition({
+          variable: t.variable({ name: 'first' }),
+          type: options.requiredFirst ? t.nonNullType({ type: intType }) : intType,
+        }),
+      );
+      queryArgs.push(
+        t.argument({
+          name: 'first',
+          value: t.variable({ name: 'first' }),
+        }),
+      );
+    }
   }
 
   if (options.offset !== undefined) {
@@ -440,10 +451,11 @@ function generateSelectQueryAST(
 
   // Add filter variables if needed
   if (options.where) {
+    const filterType = t.namedType({ type: toFilterTypeName(table.name, table) });
     variableDefinitions.push(
       t.variableDefinition({
         variable: t.variable({ name: 'where' }),
-        type: t.namedType({ type: toFilterTypeName(table.name, table) }),
+        type: options.requiredWhere ? t.nonNullType({ type: filterType }) : filterType,
       }),
     );
     queryArgs.push(
@@ -456,35 +468,52 @@ function generateSelectQueryAST(
 
   // Add orderBy variables if needed
   if (options.orderBy && options.orderBy.length > 0) {
-    variableDefinitions.push(
-      t.variableDefinition({
-        variable: t.variable({ name: 'orderBy' }),
-        // PostGraphile expects [ProductsOrderBy!] - list of non-null enum values
-        type: t.listType({
-          type: t.nonNullType({
-            type: t.namedType({ type: toOrderByTypeName(table.name, table) }),
+    if (options.inlineOrderBy) {
+      queryArgs.push(
+        t.argument({
+          name: 'orderBy',
+          value: t.listValue({
+            values: options.orderBy.map((item) => ({
+              kind: Kind.ENUM,
+              value: toOrderByEnumValue(item.field, item.direction),
+            })),
           }),
         }),
-      }),
-    );
-    queryArgs.push(
-      t.argument({
-        name: 'orderBy',
-        value: t.variable({ name: 'orderBy' }),
-      }),
-    );
+      );
+    } else {
+      variableDefinitions.push(
+        t.variableDefinition({
+          variable: t.variable({ name: 'orderBy' }),
+          // PostGraphile expects [ProductsOrderBy!] - list of non-null enum values
+          type: t.listType({
+            type: t.nonNullType({
+              type: t.namedType({ type: toOrderByTypeName(table.name, table) }),
+            }),
+          }),
+        }),
+      );
+      queryArgs.push(
+        t.argument({
+          name: 'orderBy',
+          value: t.variable({ name: 'orderBy' }),
+        }),
+      );
+    }
   }
 
-  // Build connection selections: totalCount, nodes, and optionally pageInfo
-  const connectionSelections: FieldNode[] = [
-    t.field({ name: 'totalCount' }),
+  // Build connection selections: optional totalCount, nodes, and optionally pageInfo
+  const connectionSelections: FieldNode[] = [];
+  if (options.includeTotalCount !== false) {
+    connectionSelections.push(t.field({ name: 'totalCount' }));
+  }
+  connectionSelections.push(
     t.field({
       name: 'nodes',
       selectionSet: t.selectionSet({
         selections: fieldSelections,
       }),
     }),
-  ];
+  );
 
   // Add pageInfo if requested (for cursor-based pagination / infinite scroll)
   if (
@@ -511,7 +540,7 @@ function generateSelectQueryAST(
     definitions: [
       t.operationDefinition({
         operation: OperationTypeNode.QUERY,
-        name: `${pluralName}Query`,
+        name: options.operationName ?? `${pluralName}Query`,
         variableDefinitions: [...variableDefinitions, ...fieldArgVarDefs],
         selectionSet: t.selectionSet({
           selections: [

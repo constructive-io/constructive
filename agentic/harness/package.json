@@ -1,6 +1,6 @@
 {
   "name": "@agentic-kit/harness",
-  "version": "0.25.0",
+  "version": "0.28.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Host-agnostic Constructive harness core — skill overlay resolution, materialization, and on-disk layout for harness hosts (desktop, CLI, MCP)",
   "main": "index.js",
@@ -33,6 +33,7 @@
     "appstash": "^0.11.0",
     "semver": "^7.8.5",
     "tar": "^7.4.3",
+    "yaml": "^2.9.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

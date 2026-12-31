@@ -29,6 +29,7 @@ const AGENT_CHAT_MODULE_SQL = `
     a.entity_field,
     a.public_schema AS schema_name,
     a.thread_table_name,
+    to_jsonb(a)->'has_thread_status' AS has_thread_status,
     a.message_table_name,
     a.task_table_name,
     m.public_schema AS memberships_schema_name,
@@ -48,6 +49,7 @@ interface AgentChatModuleRow {
   entity_field: string;
   schema_name: string;
   thread_table_name: string | null;
+  has_thread_status: boolean | null;
   message_table_name: string | null;
   task_table_name: string | null;
   memberships_schema_name: string;
@@ -84,6 +86,7 @@ export const agentChatLoader: ModuleLoader<AgentChatConfig> = createModuleLoader
         entityField: row.entity_field,
         schemaName: row.schema_name,
         threadTableName: row.thread_table_name,
+        hasThreadStatus: row.has_thread_status === true,
         messageTableName: row.message_table_name,
         taskTableName: row.task_table_name,
         membershipsSchemaName: row.memberships_schema_name,

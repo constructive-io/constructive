@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { objectKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateObjectMutation(
     selection: SelectionConfig<ObjectSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateObjectInput['object']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ObjectSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateObjectMutation(
   return useMutation({
     mutationKey: objectMutationKeys.create(),
     mutationFn: (data: CreateObjectInput['object']) =>
-      getClient()
-        .object.create({
+      client.object
+        .create({
           data,
           select: args.select,
         })

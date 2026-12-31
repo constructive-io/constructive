@@ -5,7 +5,6 @@ import type { GraphileConfig } from 'graphile-config';
 import type { GraphQLInputType, GraphQLOutputType } from 'graphql';
 
 import { selectReturningRecords } from '../utils/returning';
-
 import type { ColumnSpec } from '../utils/sql-builder';
 import { buildBulkInsertSQL } from '../utils/sql-builder';
 
@@ -69,10 +68,26 @@ export const BulkUpsertPlugin: GraphileConfig.Plugin = {
 
           const columnSpecs: ColumnSpec[] = [];
           const fieldToAttr: Record<string, string> = {};
+          const updatableAttrs = new Set<string>();
           for (const [attrName, attr] of Object.entries(
             resource.codec.attributes
           ) as [string, any][]) {
-            if (attr.extensions?.isInsertable === false) continue;
+            if (
+              build.behavior.pgCodecAttributeMatches(
+                [resource.codec, attrName],
+                'attribute:update'
+              )
+            ) {
+              updatableAttrs.add(attrName);
+            }
+            if (
+              !build.behavior.pgCodecAttributeMatches(
+                [resource.codec, attrName],
+                'attribute:insert'
+              )
+            ) {
+              continue;
+            }
             const gqlFieldName = inflection.attribute({
               attributeName: attrName,
               codec: resource.codec
@@ -150,44 +165,72 @@ export const BulkUpsertPlugin: GraphileConfig.Plugin = {
                         });
 
                         // Determine which columns to update
-                        let updateColumns: string[] | undefined;
+                        let runs: { rows: Record<string, unknown>[]; updateColumns: string[] }[];
                         if (
                           input.onConflict.updateColumns &&
                           input.onConflict.updateColumns.length > 0
                         ) {
-                          updateColumns = input.onConflict.updateColumns;
+                          runs = [{ rows, updateColumns: input.onConflict.updateColumns }];
                         } else {
-                          // Default: all non-key columns
-                          updateColumns = columnSpecs
+                          // Respect column-level UPDATE grants when choosing default SET columns
+                          const grantedUpdate = await pgClient.query(
+                            sql.compile(sql`
+                              SELECT attname FROM pg_catalog.pg_attribute
+                              WHERE attrelid = ${sql.value(compiledFrom)}::regclass
+                                AND attnum > 0 AND NOT attisdropped
+                                AND pg_catalog.has_column_privilege(attrelid, attnum, 'UPDATE')
+                            `)
+                          );
+                          const roleUpdatable = new Set<string>(
+                            grantedUpdate.rows.map((r: { attname: string }) => r.attname)
+                          );
+                          const defaultColumns = columnSpecs
                             .map((c) => c.name)
-                            .filter((n) => !uniqueAttrs.has(n));
+                            .filter(
+                              (n) =>
+                                updatableAttrs.has(n) &&
+                                roleUpdatable.has(n) &&
+                                !uniqueAttrs.has(n)
+                            );
+                          // A column a row omits reaches EXCLUDED as its default, so
+                          // consecutive rows share a statement only if they SET the same columns
+                          runs = [];
+                          for (const row of rows) {
+                            const updateColumns = defaultColumns.filter(
+                              (n) => row[n] !== undefined
+                            );
+                            const last = runs[runs.length - 1];
+                            if (last && last.updateColumns.join() === updateColumns.join()) {
+                              last.rows.push(row);
+                            } else {
+                              runs.push({ rows: [row], updateColumns });
+                            }
+                          }
                         }
 
-                        const batches = buildBulkInsertSQL(
-                          compiledFrom,
-                          columnSpecs,
-                          rows,
-                          pkColumns,
-                          {
+                        const batches = runs.flatMap((run) =>
+                          buildBulkInsertSQL(compiledFrom, columnSpecs, run.rows, pkColumns, {
                             conflictColumns: (input.onConflict.constraint as string).split(','),
                             action: 'UPDATE',
-                            updateColumns
-                          }
+                            updateColumns: run.updateColumns
+                          })
                         );
 
                         let totalAffected = 0;
                         const allPkRows: Record<string, unknown>[] = [];
 
-                        for (const batch of batches) {
-                          const result = await pgClient.query({
-                            text: batch.text,
-                            values: batch.values
-                          });
-                          totalAffected += result.rowCount ?? 0;
-                          if (result.rows) {
-                            allPkRows.push(...result.rows);
+                        await pgClient.withTransaction(async (tx: any) => {
+                          for (const batch of batches) {
+                            const result = await tx.query({
+                              text: batch.text,
+                              values: batch.values
+                            });
+                            totalAffected += result.rowCount ?? 0;
+                            if (result.rows) {
+                              allPkRows.push(...result.rows);
+                            }
                           }
-                        }
+                        });
 
                         // Follow-up SELECT using PKs to respect column-level grants
                         const returning = await selectReturningRecords(

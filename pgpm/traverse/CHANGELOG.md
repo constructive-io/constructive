@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.19.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.18.3...@pgpmjs/traverse@0.19.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
+## [0.18.3](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.18.2...@pgpmjs/traverse@0.18.3) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
+## [0.18.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.18.1...@pgpmjs/traverse@0.18.2) (2026-12-26)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
+## [0.18.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.18.0...@pgpmjs/traverse@0.18.1) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
+# [0.18.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.17.12...@pgpmjs/traverse@0.18.0) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
+## [0.17.12](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.17.11...@pgpmjs/traverse@0.17.12) (2026-12-25)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
+## [0.17.11](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.17.10...@pgpmjs/traverse@0.17.11) (2026-12-22)
+
+**Note:** Version bump only for package @pgpmjs/traverse
+
 ## [0.17.10](https://github.com/constructive-io/constructive/compare/@pgpmjs/traverse@0.17.9...@pgpmjs/traverse@0.17.10) (2026-12-19)
 
 **Note:** Version bump only for package @pgpmjs/traverse

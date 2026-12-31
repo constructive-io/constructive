@@ -295,6 +295,22 @@ describe('createAdmissionControlMiddleware', () => {
       expect(forged.res.captured.status).toBe(429);
     });
 
+    it('does not grant a new per-IP rate budget when a direct client adds X-Forwarded-For', async () => {
+      const middleware = createAdmissionControlMiddleware({ trustedProxyHops: 0 });
+      const bounds = protection({ rateLimitRpm: 1, rateLimitBurst: 0 });
+      const ip = '203.0.113.7';
+
+      const first = send(middleware, fakeReq({ protection: bounds, ip }));
+      await first.done;
+      expect(first.next).toHaveBeenCalledTimes(1);
+      first.res.emit('finish');
+
+      const forged = send(middleware, fakeReq({ protection: bounds, ip, forwardedFor: '198.51.100.9' }));
+      await forged.done;
+      expect(forged.next).not.toHaveBeenCalled();
+      expect(forged.res.captured.status).toBe(429);
+    });
+
     it('trusts one hop when Express is configured to trust a proxy', async () => {
       const middleware = createAdmissionControlMiddleware();
       const bounds = protection({ rateLimitRpm: 1, rateLimitBurst: 0 });

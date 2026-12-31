@@ -40,7 +40,7 @@ export function buildPayload(
 }
 
 /**
- * Build a legacy INVALIDATE payload for protocol rejection tests.
+ * Build an id-less INVALIDATE payload for protocol rejection tests.
  */
 export function buildInvalidatePayload(): string {
   return 'INVALIDATE';
@@ -66,7 +66,7 @@ export async function notifyChange(
 }
 
 /**
- * Fire a legacy INVALIDATE NOTIFY for protocol rejection tests.
+ * Fire an id-less INVALIDATE NOTIFY for protocol rejection tests.
  */
 export async function notifyInvalidate(
   client: Client,

@@ -1,6 +1,6 @@
 {
   "name": "agentic-server",
-  "version": "0.31.5",
+  "version": "0.34.0",
   "description": "Standalone OpenAI-compatible LLM gateway — multi-provider proxy with pluggable inference metering",
   "main": "index.js",
   "module": "esm/index.js",
@@ -35,7 +35,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^22.19.11",
     "express": "^5.2.1",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "peerDependencies": {
     "express": "^5.0.0"

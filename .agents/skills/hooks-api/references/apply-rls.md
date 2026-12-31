@@ -7,7 +7,7 @@ React Query mutation hook for applyRls
 ## Usage
 
 ```typescript
-const { mutate } = useApplyRlsMutation(); mutate({ input: '<ApplyRlsInput>' });
+const { mutate } = useApplyRlsMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<ApplyRlsInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useApplyRlsMutation(); mutate({ input: '<ApplyRlsInput>' });
 ### Use useApplyRlsMutation
 
 ```typescript
-const { mutate, isLoading } = useApplyRlsMutation();
+const { mutate, isPending } = useApplyRlsMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<ApplyRlsInput>' });
 ```

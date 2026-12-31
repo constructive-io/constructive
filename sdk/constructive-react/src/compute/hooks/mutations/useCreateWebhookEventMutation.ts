@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { webhookEventKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateWebhookEventMutation(
     selection: SelectionConfig<WebhookEventSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateWebhookEventInput['webhookEvent']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<WebhookEventSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateWebhookEventMutation(
   return useMutation({
     mutationKey: webhookEventMutationKeys.create(),
     mutationFn: (data: CreateWebhookEventInput['webhookEvent']) =>
-      getClient()
-        .webhookEvent.create({
+      client.webhookEvent
+        .create({
           data,
           select: args.select,
         })

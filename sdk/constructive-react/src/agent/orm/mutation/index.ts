@@ -7,11 +7,47 @@ import { OrmClient } from '../client';
 import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
+  AgentEventAppendInput,
+  AgentThreadMarkReadInput,
+  OrgAgentEventAppendInput,
+  OrgAgentThreadMarkReadInput,
+  PlatformAgentEventAppendInput,
+  PlatformAgentThreadMarkReadInput,
   ProvisionBucketInput,
+  AgentEventAppendPayload,
+  AgentThreadMarkReadPayload,
+  OrgAgentEventAppendPayload,
+  OrgAgentThreadMarkReadPayload,
+  PlatformAgentEventAppendPayload,
+  PlatformAgentThreadMarkReadPayload,
   ProvisionBucketPayload,
+  AgentEventAppendPayloadSelect,
+  AgentThreadMarkReadPayloadSelect,
+  OrgAgentEventAppendPayloadSelect,
+  OrgAgentThreadMarkReadPayloadSelect,
+  PlatformAgentEventAppendPayloadSelect,
+  PlatformAgentThreadMarkReadPayloadSelect,
   ProvisionBucketPayloadSelect,
 } from '../input-types';
 import { connectionFieldsMap } from '../input-types';
+export interface AgentEventAppendVariables {
+  input: AgentEventAppendInput;
+}
+export interface AgentThreadMarkReadVariables {
+  input: AgentThreadMarkReadInput;
+}
+export interface OrgAgentEventAppendVariables {
+  input: OrgAgentEventAppendInput;
+}
+export interface OrgAgentThreadMarkReadVariables {
+  input: OrgAgentThreadMarkReadInput;
+}
+export interface PlatformAgentEventAppendVariables {
+  input: PlatformAgentEventAppendInput;
+}
+export interface PlatformAgentThreadMarkReadVariables {
+  input: PlatformAgentThreadMarkReadInput;
+}
 /**
  * Variables for provisionBucket
  * Reconcile an S3 bucket for a logical bucket in the database.
@@ -26,6 +62,183 @@ export interface ProvisionBucketVariables {
 }
 export function createMutationOperations(client: OrmClient) {
   return {
+    agentEventAppend: <S extends AgentEventAppendPayloadSelect>(
+      args: AgentEventAppendVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, AgentEventAppendPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        agentEventAppend: InferSelectResult<AgentEventAppendPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'AgentEventAppend',
+        fieldName: 'agentEventAppend',
+        ...buildCustomDocument(
+          'mutation',
+          'AgentEventAppend',
+          'agentEventAppend',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'AgentEventAppendInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'AgentEventAppendPayload'
+        ),
+      }),
+    agentThreadMarkRead: <S extends AgentThreadMarkReadPayloadSelect>(
+      args: AgentThreadMarkReadVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, AgentThreadMarkReadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        agentThreadMarkRead: InferSelectResult<AgentThreadMarkReadPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'AgentThreadMarkRead',
+        fieldName: 'agentThreadMarkRead',
+        ...buildCustomDocument(
+          'mutation',
+          'AgentThreadMarkRead',
+          'agentThreadMarkRead',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'AgentThreadMarkReadInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'AgentThreadMarkReadPayload'
+        ),
+      }),
+    orgAgentEventAppend: <S extends OrgAgentEventAppendPayloadSelect>(
+      args: OrgAgentEventAppendVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, OrgAgentEventAppendPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        orgAgentEventAppend: InferSelectResult<OrgAgentEventAppendPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'OrgAgentEventAppend',
+        fieldName: 'orgAgentEventAppend',
+        ...buildCustomDocument(
+          'mutation',
+          'OrgAgentEventAppend',
+          'orgAgentEventAppend',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'OrgAgentEventAppendInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'OrgAgentEventAppendPayload'
+        ),
+      }),
+    orgAgentThreadMarkRead: <S extends OrgAgentThreadMarkReadPayloadSelect>(
+      args: OrgAgentThreadMarkReadVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, OrgAgentThreadMarkReadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        orgAgentThreadMarkRead: InferSelectResult<OrgAgentThreadMarkReadPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'OrgAgentThreadMarkRead',
+        fieldName: 'orgAgentThreadMarkRead',
+        ...buildCustomDocument(
+          'mutation',
+          'OrgAgentThreadMarkRead',
+          'orgAgentThreadMarkRead',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'OrgAgentThreadMarkReadInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'OrgAgentThreadMarkReadPayload'
+        ),
+      }),
+    platformAgentEventAppend: <S extends PlatformAgentEventAppendPayloadSelect>(
+      args: PlatformAgentEventAppendVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformAgentEventAppendPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        platformAgentEventAppend: InferSelectResult<PlatformAgentEventAppendPayload, S> | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'PlatformAgentEventAppend',
+        fieldName: 'platformAgentEventAppend',
+        ...buildCustomDocument(
+          'mutation',
+          'PlatformAgentEventAppend',
+          'platformAgentEventAppend',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'PlatformAgentEventAppendInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformAgentEventAppendPayload'
+        ),
+      }),
+    platformAgentThreadMarkRead: <S extends PlatformAgentThreadMarkReadPayloadSelect>(
+      args: PlatformAgentThreadMarkReadVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, PlatformAgentThreadMarkReadPayloadSelect>
+    ) =>
+      new QueryBuilder<{
+        platformAgentThreadMarkRead: InferSelectResult<
+          PlatformAgentThreadMarkReadPayload,
+          S
+        > | null;
+      }>({
+        client,
+        operation: 'mutation',
+        operationName: 'PlatformAgentThreadMarkRead',
+        fieldName: 'platformAgentThreadMarkRead',
+        ...buildCustomDocument(
+          'mutation',
+          'PlatformAgentThreadMarkRead',
+          'platformAgentThreadMarkRead',
+          options.select,
+          args,
+          [
+            {
+              name: 'input',
+              type: 'PlatformAgentThreadMarkReadInput!',
+            },
+          ],
+          connectionFieldsMap,
+          'PlatformAgentThreadMarkReadPayload'
+        ),
+      }),
     provisionBucket: <S extends ProvisionBucketPayloadSelect>(
       args: ProvisionBucketVariables,
       options: {

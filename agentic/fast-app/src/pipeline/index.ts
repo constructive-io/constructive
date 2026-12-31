@@ -13,7 +13,6 @@ export {
   type ResolvedAppPlan
 } from './plan-update';
 export {
-  APP_ENV_RELATIVE,
   APP_META_RELATIVE,
   APP_SPEC_RELATIVE,
   appDirOf,
@@ -28,10 +27,15 @@ export {
   readAppSpecFile,
   readBuildRecord,
   withProjectLock,
-  writeAppEnvLocal,
   writeAppSpecFile,
   writeBuildRecord
 } from './project';
+export {
+  type AppProvisionNameDecision,
+  type AppProvisionRequest,
+  provisionAppDatabase,
+  type ProvisionAppDatabaseOptions
+} from './provision';
 export {
   applyAppSchema,
   type AppSchemaOptions,

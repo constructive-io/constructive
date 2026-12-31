@@ -411,7 +411,8 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
   it('gives the steps that remove the agents first, then the session, when context add would move a context that holds both', async () => {
     await withPassword(['agent', 'add', 'helper']);
     const context = auth.context();
-    const moved = ['context', 'add', 'http://api.other.localhost/graphql', '--name', context];
+    const endpoint = 'http://api.other.localhost/graphql';
+    const moved = ['context', 'add', endpoint, '--name', context, ...['auth', 'modules', 'agent', 'compute'].flatMap((plane) => [`--${plane}-endpoint`, endpoint])];
     const first = await run(moved);
     expect(first.json.error).toMatchObject({ code: 'context-in-use', details: { context, agents: ['helper'] } });
     expect(steps(first.json)).toEqual([['agent', 'delete', 'helper', '--context', context], moved]);
@@ -423,13 +424,13 @@ describe('agent add, renew, list, grant, revoke and delete', () => {
     expect((await run(moved)).code).toBe(0);
   });
 
-  it('answers context-in-use, with the step that removes the agent, when a login would move a context that has agents', async () => {
+  it('does not move a context that has agents when login names an unconfigured URL', async () => {
     await withPassword(['agent', 'add', 'helper']);
     const context = auth.context();
     const { code, json } = await run(['login', '--api-endpoint', 'http://api.other.localhost/graphql', '--context', context, '--email', 'owner@example.com', '--password-stdin'], { stdin: `${auth.password}\n` });
-    expect(code).toBe(1);
-    expect(json.error).toMatchObject({ code: 'context-in-use', details: { context, agents: ['helper'] } });
-    expect(steps(json)[0]).toEqual(['agent', 'delete', 'helper', '--context', context]);
+    expect(code).toBe(2);
+    expect(json.error).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('No configured backend matches') });
+    expect(fs.existsSync(agentFile('helper'))).toBe(true);
   });
 
   it('removes an agent only after its plan is approved, and deletes its principal', async () => {
@@ -553,7 +554,8 @@ describe('--as', () => {
   });
 
   it('is the conflict of the session package with a CONSTRUCTIVE_* variable set', async () => {
-    const { code, json } = await run(['whoami', '--as', 'helper'], { extraEnv: { CONSTRUCTIVE_API_ENDPOINT: 'https://api.example.com/graphql' } });
+    const extraEnv = Object.fromEntries(['API', 'AUTH', 'MODULES', 'AGENT', 'COMPUTE'].map((plane) => [`CONSTRUCTIVE_${plane}_ENDPOINT`, 'https://api.example.com/graphql']));
+    const { code, json } = await run(['whoami', '--as', 'helper'], { extraEnv });
     expect(code).toBe(2);
     expect(json.error).toMatchObject({ code: 'agent-conflict', details: { flag: '--as', variable: 'CONSTRUCTIVE_API_ENDPOINT' } });
   });
@@ -809,7 +811,11 @@ const SHELL_LIMIT = 'not its own shell commands, which can use your sign-in';
 
 describe('a credential from the environment', () => {
   // The person signs in by variables to another backend, while an agent is stored under the active context.
-  const fromEnv = { CONSTRUCTIVE_USER_ID: 'env-user', CONSTRUCTIVE_ACCESS_TOKEN: 'env-token', CONSTRUCTIVE_API_ENDPOINT: 'https://api.other.example/graphql' };
+  const fromEnv = {
+    CONSTRUCTIVE_USER_ID: 'env-user',
+    CONSTRUCTIVE_ACCESS_TOKEN: 'env-token',
+    ...Object.fromEntries(['API', 'AUTH', 'MODULES', 'AGENT', 'COMPUTE'].map((plane) => [`CONSTRUCTIVE_${plane}_ENDPOINT`, 'https://api.other.example/graphql']))
+  };
 
   it.each([
     [['setup', 'agent', 'helper', '--host', 'claude', '--yes']],

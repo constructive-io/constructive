@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-import type { DeploySiteResult, GraphQLExecutor, ManifestEntry, ReleaseManifest } from '@constructive-io/site-deploy';
+import type {
+  DeploySiteResult,
+  ManifestEntry,
+  ReleaseManifest,
+  SiteDeployStorageClient
+} from '@constructive-io/site-deploy';
 
 export type StaticFile = {
   /** POSIX-style path relative to the output dir; the served route key. */
@@ -45,13 +50,19 @@ const PUT_TIMEOUT_MS = 30_000;
 const PUT_FLOOR_BYTES_PER_MS = 64;
 const PUT_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 6_000, 8_000];
 
-const UPLOAD_SITE_FILES = `
-  mutation UploadSiteFiles($input: UploadSiteFileBulkInput!) {
-    uploadSiteFiles(input: $input) {
-      files { uploadUrl uploadHeaders fileId key logicalKey deduplicated pending }
+const UPLOAD_TICKET_SELECT = {
+  files: {
+    select: {
+      uploadUrl: true,
+      uploadHeaders: true,
+      fileId: true,
+      key: true,
+      logicalKey: true,
+      deduplicated: true,
+      pending: true
     }
   }
-`;
+} as const;
 
 const CONTENT_TYPES: Record<string, string> = {
   html: 'text/html',
@@ -141,14 +152,20 @@ function toUploadInput(file: StaticFile): UploadFileInput {
 
 const KEY_REFUSED_CODES = new Set(['INVALID_KEY', 'INVALID_KEY_LENGTH']);
 
+/** The messages of a failed request: one per GraphQL error the generated client raised, else the error's own. */
+function errorMessages(err: unknown): string[] {
+  if (!(err instanceof Error)) return [];
+  const errors = (err as { errors?: unknown }).errors;
+  if (!Array.isArray(errors) || errors.length === 0) return [err.message];
+  return errors.map((one) => String((one as { message?: unknown })?.message ?? ''));
+}
+
 function isKeyRefusedError(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  return KEY_REFUSED_CODES.has(err.message.split(':')[0]);
+  return errorMessages(err).some((message) => KEY_REFUSED_CODES.has(message.split(':')[0]));
 }
 
 export function isBucketNotReconciledError(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  return err.message.includes('STORAGE_BUCKET_NOT_RECONCILED');
+  return errorMessages(err).some((message) => message.includes('STORAGE_BUCKET_NOT_RECONCILED'));
 }
 
 async function waitWhileBucketReconciles<T>(
@@ -171,7 +188,7 @@ async function waitWhileBucketReconciles<T>(
 }
 
 async function requestTicketBatch(
-  api: GraphQLExecutor,
+  api: SiteDeployStorageClient,
   siteId: string,
   files: StaticFile[],
   checkOnly?: boolean
@@ -179,10 +196,13 @@ async function requestTicketBatch(
   const tickets: UploadFileTicket[] = [];
   for (let i = 0; i < files.length; i += UPLOAD_BATCH_SIZE) {
     const batch = files.slice(i, i + UPLOAD_BATCH_SIZE).map(toUploadInput);
-    const data = (await api(UPLOAD_SITE_FILES, {
-      input: { siteId, files: batch, ...(checkOnly ? { checkOnly } : {}) }
-    })) as { uploadSiteFiles?: { files?: UploadFileTicket[] | null } | null };
-    const returned = data.uploadSiteFiles?.files;
+    const data = await api.mutation
+      .uploadSiteFiles(
+        { input: { siteId, files: batch, ...(checkOnly ? { checkOnly } : {}) } },
+        { select: UPLOAD_TICKET_SELECT }
+      )
+      .unwrap();
+    const returned = data.uploadSiteFiles?.files as UploadFileTicket[] | null | undefined;
     if (!returned || returned.length !== batch.length) {
       throw new Error('uploadSiteFiles returned an unexpected number of file tickets.');
     }
@@ -210,7 +230,7 @@ async function findRefusedFiles(
 }
 
 export async function requestRouteUploadTickets(
-  api: GraphQLExecutor,
+  api: SiteDeployStorageClient,
   siteId: string,
   files: StaticFile[],
   checkOnly?: boolean,
@@ -364,7 +384,7 @@ function buildManifest(files: StaticFile[]): { manifest: ReleaseManifest; digest
 }
 
 export type DeploySiteByRouteOptions = {
-  api: GraphQLExecutor;
+  api: SiteDeployStorageClient;
   siteId: string;
   outDir: string;
   dryRun?: boolean;

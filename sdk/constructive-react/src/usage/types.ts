@@ -87,17 +87,21 @@ export interface AppLimitWarning {
   warningType: string | null;
 }
 export interface BillingBalance {
+  allowOverflow: boolean | null;
   currentUsage: string | null;
   effectiveLimit: string | null;
   entityId: string | null;
   id: string | null;
   meterSlug: string | null;
+  monthlySpendLimit: string | null;
+  monthlySpendUsed: string | null;
   nextExpiresAt: string | null;
   periodCredits: string | null;
   periodStart: string | null;
   planLimit: string | null;
   purchasedCredits: string | null;
   rolloverCredits: string | null;
+  spendPeriodStart: string | null;
 }
 export interface BillingCustomer {
   createdAt: string | null;

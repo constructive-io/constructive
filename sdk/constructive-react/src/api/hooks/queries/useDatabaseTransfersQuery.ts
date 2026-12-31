@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { databaseTransferKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useDatabaseTransfersQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     DatabaseTransferSelect,
     DatabaseTransferFilter,
@@ -85,7 +86,7 @@ export function useDatabaseTransfersQuery(
   void _selection;
   return useQuery({
     queryKey: databaseTransferKeys.list(args),
-    queryFn: () => getClient().databaseTransfer.findMany(args).unwrap(),
+    queryFn: () => client.databaseTransfer.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

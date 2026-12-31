@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { orgLimitCreditKeys } from '../query-keys';
@@ -76,6 +76,7 @@ export function useOrgLimitCreditsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     OrgLimitCreditSelect,
     OrgLimitCreditFilter,
@@ -85,7 +86,7 @@ export function useOrgLimitCreditsQuery(
   void _selection;
   return useQuery({
     queryKey: orgLimitCreditKeys.list(args),
-    queryFn: () => getClient().orgLimitCredit.findMany(args).unwrap(),
+    queryFn: () => client.orgLimitCredit.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

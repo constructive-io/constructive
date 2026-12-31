@@ -89,18 +89,13 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
   try {
     const defaultSelect = {
       annotations: true,
-      clusterId: true,
       createdAt: true,
       databaseId: true,
       description: true,
       id: true,
       isActive: true,
-      isManaged: true,
       labels: true,
-      lastError: true,
       name: true,
-      namespaceName: true,
-      status: true,
       updatedAt: true,
     };
     const findManyArgs = parseFindManyArgs<
@@ -123,18 +118,13 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
   try {
     const defaultSelect = {
       annotations: true,
-      clusterId: true,
       createdAt: true,
       databaseId: true,
       description: true,
       id: true,
       isActive: true,
-      isManaged: true,
       labels: true,
-      lastError: true,
       name: true,
-      namespaceName: true,
-      status: true,
       updatedAt: true,
     };
     const findFirstArgs = parseFindFirstArgs<
@@ -169,18 +159,13 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         id: answers.id as string,
         select: {
           annotations: true,
-          clusterId: true,
           createdAt: true,
           databaseId: true,
           description: true,
           id: true,
           isActive: true,
-          isManaged: true,
           labels: true,
-          lastError: true,
           name: true,
-          namespaceName: true,
-          status: true,
           updatedAt: true,
         },
       })
@@ -207,13 +192,6 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
-        name: 'clusterId',
-        message: 'clusterId',
-        required: false,
-        skipPrompt: true,
-      },
-      {
-        type: 'text',
         name: 'databaseId',
         message: 'databaseId',
         required: true,
@@ -233,23 +211,9 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
-        type: 'boolean',
-        name: 'isManaged',
-        message: 'isManaged',
-        required: false,
-        skipPrompt: true,
-      },
-      {
         type: 'json',
         name: 'labels',
         message: 'labels',
-        required: false,
-        skipPrompt: true,
-      },
-      {
-        type: 'text',
-        name: 'lastError',
-        message: 'lastError',
         required: false,
         skipPrompt: true,
       },
@@ -259,19 +223,6 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         message: 'name',
         required: true,
       },
-      {
-        type: 'text',
-        name: 'namespaceName',
-        message: 'namespaceName',
-        required: true,
-      },
-      {
-        type: 'text',
-        name: 'status',
-        message: 'status',
-        required: false,
-        skipPrompt: true,
-      },
     ]);
     const answers = coerceAnswers(rawAnswers, fieldSchema);
     const cleanedData = stripUndefined(answers, fieldSchema) as CreateNamespaceInput['namespace'];
@@ -280,31 +231,21 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       .create({
         data: {
           annotations: cleanedData.annotations,
-          clusterId: cleanedData.clusterId,
           databaseId: cleanedData.databaseId,
           description: cleanedData.description,
           isActive: cleanedData.isActive,
-          isManaged: cleanedData.isManaged,
           labels: cleanedData.labels,
-          lastError: cleanedData.lastError,
           name: cleanedData.name,
-          namespaceName: cleanedData.namespaceName,
-          status: cleanedData.status,
         },
         select: {
           annotations: true,
-          clusterId: true,
           createdAt: true,
           databaseId: true,
           description: true,
           id: true,
           isActive: true,
-          isManaged: true,
           labels: true,
-          lastError: true,
           name: true,
-          namespaceName: true,
-          status: true,
           updatedAt: true,
         },
       })
@@ -337,19 +278,6 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
-        name: 'clusterId',
-        message: 'clusterId',
-        required: false,
-        skipPrompt: true,
-      },
-      {
-        type: 'text',
-        name: 'databaseId',
-        message: 'databaseId',
-        required: false,
-      },
-      {
-        type: 'text',
         name: 'description',
         message: 'description',
         required: false,
@@ -363,13 +291,6 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         skipPrompt: true,
       },
       {
-        type: 'boolean',
-        name: 'isManaged',
-        message: 'isManaged',
-        required: false,
-        skipPrompt: true,
-      },
-      {
         type: 'json',
         name: 'labels',
         message: 'labels',
@@ -378,29 +299,9 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
-        name: 'lastError',
-        message: 'lastError',
-        required: false,
-        skipPrompt: true,
-      },
-      {
-        type: 'text',
         name: 'name',
         message: 'name',
         required: false,
-      },
-      {
-        type: 'text',
-        name: 'namespaceName',
-        message: 'namespaceName',
-        required: false,
-      },
-      {
-        type: 'text',
-        name: 'status',
-        message: 'status',
-        required: false,
-        skipPrompt: true,
       },
     ]);
     const answers = coerceAnswers(rawAnswers, fieldSchema);
@@ -413,31 +314,20 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         data: {
           annotations: cleanedData.annotations,
-          clusterId: cleanedData.clusterId,
-          databaseId: cleanedData.databaseId,
           description: cleanedData.description,
           isActive: cleanedData.isActive,
-          isManaged: cleanedData.isManaged,
           labels: cleanedData.labels,
-          lastError: cleanedData.lastError,
           name: cleanedData.name,
-          namespaceName: cleanedData.namespaceName,
-          status: cleanedData.status,
         },
         select: {
           annotations: true,
-          clusterId: true,
           createdAt: true,
           databaseId: true,
           description: true,
           id: true,
           isActive: true,
-          isManaged: true,
           labels: true,
-          lastError: true,
           name: true,
-          namespaceName: true,
-          status: true,
           updatedAt: true,
         },
       })

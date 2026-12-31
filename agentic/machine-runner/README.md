@@ -42,6 +42,66 @@ mode 0600, or wherever `--config <path>` / `MACHINE_RUNNER_CONFIG` points. A
 bare `machine-runner --config <path>` still boots the daemon, which is how the
 deployed unit and the bundle invoke it.
 
+The relay connection is kept up without help: a handshake timeout and
+ping/pong catch a silent network, and redials back off from 1s to 60s with
+jitter until the relay sends `enrolled`. Only a twice-rejected enrollment token
+stops them. While it is down the log names the failing layer (interface, raw IP,
+DNS, TLS or endpoint), and an outage longer than five minutes is logged as an
+alert. `<config name>.heartbeat.json`, beside the config, is rewritten every 10s for a
+supervisor or watchdog to check.
+
+## Outage recovery
+
+Generate the service as the same user that enrolled the machine. The generator
+prints the config; it does not install or activate it.
+
+```sh
+# macOS: install and start a per-user LaunchAgent
+mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.machine-runner/logs"
+machine-runner supervise --platform launchd --log-dir "$HOME/.machine-runner/logs" \
+  > "$HOME/Library/LaunchAgents/io.constructive.machine-runner.plist"
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/io.constructive.machine-runner.plist"
+
+# Linux: install and start a per-user systemd service
+mkdir -p "$HOME/.config/systemd/user"
+machine-runner supervise --platform systemd > "$HOME/.config/systemd/user/machine-runner.service"
+systemctl --user daemon-reload
+systemctl --user enable --now machine-runner.service
+```
+
+Both services restart the runner when it exits. To catch a hung process, run
+`machine-runner watchdog --config /absolute/path/to/config.json` periodically
+as the same user (for example, from a launchd interval job or a systemd user
+timer). It prints JSON and exits non-zero for a missing, invalid, or stale
+heartbeat (60s by default, adjustable with `--max-age-ms`). The scheduler can
+alert on failure or restart the known service with
+`launchctl kickstart -k "gui/$(id -u)/io.constructive.machine-runner"` or
+`systemctl --user restart machine-runner.service`, respectively. Use the same
+config as the service and absolute paths in scheduled jobs. A fresh heartbeat
+from a runner that is still reconnecting is not a reason to restart it.
+
+When a WSS relay's system lookup fails, the runner tries a DNS cache flush at
+most once per minute. It reports when administrator privileges are needed and
+does not escalate privileges. If DNS remains unavailable, the runner can use a
+previously resolved IP for that hostname for up to 24 hours (in memory only).
+It still authenticates the original hostname over TLS. Plaintext WS connections
+do not use the cached IP path.
+
+Alerts are always logged. To also send them as JSON to an external endpoint,
+set the following in the runner config, or set
+`MACHINE_RUNNER_ALERT_WEBHOOK_URL` in the service environment. The config takes
+precedence and the default request timeout is 10 seconds. HTTPS is required
+except for loopback endpoints. Keep any header credentials in the protected config.
+
+```json
+"alert": {
+  "webhookUrl": "https://alerts.example.com/machine-runner",
+  "timeoutMs": 10000
+}
+```
+
+## Configuration
+
 The config carries a **list of enrollments** — one per relay/database this
 machine is enrolled in — plus the local policy:
 

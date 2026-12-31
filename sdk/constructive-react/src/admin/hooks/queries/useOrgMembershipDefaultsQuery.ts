@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { orgMembershipDefaultKeys } from '../query-keys';
@@ -83,6 +83,7 @@ export function useOrgMembershipDefaultsQuery(
     >;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<
     OrgMembershipDefaultSelect,
     OrgMembershipDefaultFilter,
@@ -92,7 +93,7 @@ export function useOrgMembershipDefaultsQuery(
   void _selection;
   return useQuery({
     queryKey: orgMembershipDefaultKeys.list(args),
-    queryFn: () => getClient().orgMembershipDefault.findMany(args).unwrap(),
+    queryFn: () => client.orgMembershipDefault.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

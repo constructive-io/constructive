@@ -100,6 +100,7 @@ const db = createClient({
 | `siteSurfaceModule` | findMany, findOne, create, update, delete |
 | `storageLogModule` | findMany, findOne, create, update, delete |
 | `storageModule` | findMany, findOne, create, update, delete |
+| `tableNodeProvision` | findMany, findOne, update, delete |
 | `transferLogModule` | findMany, findOne, create, update, delete |
 | `userAuthModule` | findMany, findOne, create, update, delete |
 | `userCredentialsModule` | findMany, findOne, create, update, delete |
@@ -133,14 +134,23 @@ CRUD operations for AgentModule records.
 | `eventTableName` | String | Yes |
 | `hasAgents` | Boolean | Yes |
 | `hasAttachments` | Boolean | Yes |
+| `hasDelegation` | Boolean | Yes |
 | `hasMachinePlacement` | Boolean | Yes |
+| `hasParticipants` | Boolean | Yes |
 | `hasPlans` | Boolean | Yes |
 | `hasRepositoryResources` | Boolean | Yes |
+| `hasResourceFiles` | Boolean | Yes |
 | `hasResources` | Boolean | Yes |
 | `hasRuns` | Boolean | Yes |
+| `hasThreadStatus` | Boolean | Yes |
 | `id` | UUID | No |
+| `maxHandoffs` | Int | Yes |
 | `messageTableId` | UUID | Yes |
 | `messageTableName` | String | Yes |
+| `participantTableId` | UUID | Yes |
+| `participantTableName` | String | Yes |
+| `personaResourceTableId` | UUID | Yes |
+| `personaResourceTableName` | String | Yes |
 | `personaTableId` | UUID | Yes |
 | `personaTableName` | String | Yes |
 | `planTableId` | UUID | Yes |
@@ -154,6 +164,8 @@ CRUD operations for AgentModule records.
 | `promptsTableName` | String | Yes |
 | `provisions` | JSON | Yes |
 | `publicSchemaName` | String | Yes |
+| `resourceFileTableId` | UUID | Yes |
+| `resourceFileTableName` | String | Yes |
 | `resourceRepositoryTableId` | UUID | Yes |
 | `resourceRepositoryTableName` | String | Yes |
 | `resourceTableId` | UUID | Yes |
@@ -166,6 +178,11 @@ CRUD operations for AgentModule records.
 | `settleRunCostFunctionName` | String | Yes |
 | `taskTableId` | UUID | Yes |
 | `taskTableName` | String | Yes |
+| `threadLinkTableId` | UUID | Yes |
+| `threadLinkTableName` | String | Yes |
+| `threadReadTableId` | UUID | Yes |
+| `threadReadTableName` | String | Yes |
+| `threadStatus` | JSON | Yes |
 | `threadTableId` | UUID | Yes |
 | `threadTableName` | String | Yes |
 | `workspaceTableId` | UUID | Yes |
@@ -175,13 +192,13 @@ CRUD operations for AgentModule records.
 
 ```typescript
 // List all agentModule records
-const items = await db.agentModule.findMany({ select: { agentTableId: true, agentTableName: true, apiName: true, databaseId: true, defaultCapabilities: true, defaultVisibility: true, entityField: true, entityTableId: true, eventTableId: true, eventTableName: true, hasAgents: true, hasAttachments: true, hasMachinePlacement: true, hasPlans: true, hasRepositoryResources: true, hasResources: true, hasRuns: true, id: true, messageTableId: true, messageTableName: true, personaTableId: true, personaTableName: true, planTableId: true, planTableName: true, policies: true, prefix: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, promptsTableId: true, promptsTableName: true, provisions: true, publicSchemaName: true, resourceRepositoryTableId: true, resourceRepositoryTableName: true, resourceTableId: true, resourceTableName: true, resources: true, runTableId: true, runTableName: true, schemaId: true, scope: true, settleRunCostFunctionName: true, taskTableId: true, taskTableName: true, threadTableId: true, threadTableName: true, workspaceTableId: true, workspaceTableName: true } }).execute();
+const items = await db.agentModule.findMany({ select: { agentTableId: true, agentTableName: true, apiName: true, databaseId: true, defaultCapabilities: true, defaultVisibility: true, entityField: true, entityTableId: true, eventTableId: true, eventTableName: true, hasAgents: true, hasAttachments: true, hasDelegation: true, hasMachinePlacement: true, hasParticipants: true, hasPlans: true, hasRepositoryResources: true, hasResourceFiles: true, hasResources: true, hasRuns: true, hasThreadStatus: true, id: true, maxHandoffs: true, messageTableId: true, messageTableName: true, participantTableId: true, participantTableName: true, personaResourceTableId: true, personaResourceTableName: true, personaTableId: true, personaTableName: true, planTableId: true, planTableName: true, policies: true, prefix: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, promptsTableId: true, promptsTableName: true, provisions: true, publicSchemaName: true, resourceFileTableId: true, resourceFileTableName: true, resourceRepositoryTableId: true, resourceRepositoryTableName: true, resourceTableId: true, resourceTableName: true, resources: true, runTableId: true, runTableName: true, schemaId: true, scope: true, settleRunCostFunctionName: true, taskTableId: true, taskTableName: true, threadLinkTableId: true, threadLinkTableName: true, threadReadTableId: true, threadReadTableName: true, threadStatus: true, threadTableId: true, threadTableName: true, workspaceTableId: true, workspaceTableName: true } }).execute();
 
 // Get one by id
-const item = await db.agentModule.findOne({ id: '<UUID>', select: { agentTableId: true, agentTableName: true, apiName: true, databaseId: true, defaultCapabilities: true, defaultVisibility: true, entityField: true, entityTableId: true, eventTableId: true, eventTableName: true, hasAgents: true, hasAttachments: true, hasMachinePlacement: true, hasPlans: true, hasRepositoryResources: true, hasResources: true, hasRuns: true, id: true, messageTableId: true, messageTableName: true, personaTableId: true, personaTableName: true, planTableId: true, planTableName: true, policies: true, prefix: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, promptsTableId: true, promptsTableName: true, provisions: true, publicSchemaName: true, resourceRepositoryTableId: true, resourceRepositoryTableName: true, resourceTableId: true, resourceTableName: true, resources: true, runTableId: true, runTableName: true, schemaId: true, scope: true, settleRunCostFunctionName: true, taskTableId: true, taskTableName: true, threadTableId: true, threadTableName: true, workspaceTableId: true, workspaceTableName: true } }).execute();
+const item = await db.agentModule.findOne({ id: '<UUID>', select: { agentTableId: true, agentTableName: true, apiName: true, databaseId: true, defaultCapabilities: true, defaultVisibility: true, entityField: true, entityTableId: true, eventTableId: true, eventTableName: true, hasAgents: true, hasAttachments: true, hasDelegation: true, hasMachinePlacement: true, hasParticipants: true, hasPlans: true, hasRepositoryResources: true, hasResourceFiles: true, hasResources: true, hasRuns: true, hasThreadStatus: true, id: true, maxHandoffs: true, messageTableId: true, messageTableName: true, participantTableId: true, participantTableName: true, personaResourceTableId: true, personaResourceTableName: true, personaTableId: true, personaTableName: true, planTableId: true, planTableName: true, policies: true, prefix: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, promptsTableId: true, promptsTableName: true, provisions: true, publicSchemaName: true, resourceFileTableId: true, resourceFileTableName: true, resourceRepositoryTableId: true, resourceRepositoryTableName: true, resourceTableId: true, resourceTableName: true, resources: true, runTableId: true, runTableName: true, schemaId: true, scope: true, settleRunCostFunctionName: true, taskTableId: true, taskTableName: true, threadLinkTableId: true, threadLinkTableName: true, threadReadTableId: true, threadReadTableName: true, threadStatus: true, threadTableId: true, threadTableName: true, workspaceTableId: true, workspaceTableName: true } }).execute();
 
 // Create
-const created = await db.agentModule.create({ data: { agentTableId: '<UUID>', agentTableName: '<String>', apiName: '<String>', databaseId: '<UUID>', defaultCapabilities: '<String>', defaultVisibility: '<String>', entityField: '<String>', entityTableId: '<UUID>', eventTableId: '<UUID>', eventTableName: '<String>', hasAgents: '<Boolean>', hasAttachments: '<Boolean>', hasMachinePlacement: '<Boolean>', hasPlans: '<Boolean>', hasRepositoryResources: '<Boolean>', hasResources: '<Boolean>', hasRuns: '<Boolean>', messageTableId: '<UUID>', messageTableName: '<String>', personaTableId: '<UUID>', personaTableName: '<String>', planTableId: '<UUID>', planTableName: '<String>', policies: '<JSON>', prefix: '<String>', privateApiName: '<String>', privateSchemaId: '<UUID>', privateSchemaName: '<String>', promptsTableId: '<UUID>', promptsTableName: '<String>', provisions: '<JSON>', publicSchemaName: '<String>', resourceRepositoryTableId: '<UUID>', resourceRepositoryTableName: '<String>', resourceTableId: '<UUID>', resourceTableName: '<String>', resources: '<JSON>', runTableId: '<UUID>', runTableName: '<String>', schemaId: '<UUID>', scope: '<String>', settleRunCostFunctionName: '<String>', taskTableId: '<UUID>', taskTableName: '<String>', threadTableId: '<UUID>', threadTableName: '<String>', workspaceTableId: '<UUID>', workspaceTableName: '<String>' }, select: { id: true } }).execute();
+const created = await db.agentModule.create({ data: { agentTableId: '<UUID>', agentTableName: '<String>', apiName: '<String>', databaseId: '<UUID>', defaultCapabilities: '<String>', defaultVisibility: '<String>', entityField: '<String>', entityTableId: '<UUID>', eventTableId: '<UUID>', eventTableName: '<String>', hasAgents: '<Boolean>', hasAttachments: '<Boolean>', hasDelegation: '<Boolean>', hasMachinePlacement: '<Boolean>', hasParticipants: '<Boolean>', hasPlans: '<Boolean>', hasRepositoryResources: '<Boolean>', hasResourceFiles: '<Boolean>', hasResources: '<Boolean>', hasRuns: '<Boolean>', hasThreadStatus: '<Boolean>', maxHandoffs: '<Int>', messageTableId: '<UUID>', messageTableName: '<String>', participantTableId: '<UUID>', participantTableName: '<String>', personaResourceTableId: '<UUID>', personaResourceTableName: '<String>', personaTableId: '<UUID>', personaTableName: '<String>', planTableId: '<UUID>', planTableName: '<String>', policies: '<JSON>', prefix: '<String>', privateApiName: '<String>', privateSchemaId: '<UUID>', privateSchemaName: '<String>', promptsTableId: '<UUID>', promptsTableName: '<String>', provisions: '<JSON>', publicSchemaName: '<String>', resourceFileTableId: '<UUID>', resourceFileTableName: '<String>', resourceRepositoryTableId: '<UUID>', resourceRepositoryTableName: '<String>', resourceTableId: '<UUID>', resourceTableName: '<String>', resources: '<JSON>', runTableId: '<UUID>', runTableName: '<String>', schemaId: '<UUID>', scope: '<String>', settleRunCostFunctionName: '<String>', taskTableId: '<UUID>', taskTableName: '<String>', threadLinkTableId: '<UUID>', threadLinkTableName: '<String>', threadReadTableId: '<UUID>', threadReadTableName: '<String>', threadStatus: '<JSON>', threadTableId: '<UUID>', threadTableName: '<String>', workspaceTableId: '<UUID>', workspaceTableName: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.agentModule.update({ where: { id: '<UUID>' }, data: { agentTableId: '<UUID>' }, select: { id: true } }).execute();
@@ -1151,6 +1168,8 @@ CRUD operations for DbPool records.
 |-------|------|----------|
 | `bootstrapError` | String | Yes |
 | `bootstrapStatus` | String | Yes |
+| `claimDomain` | String | Yes |
+| `claimSubdomain` | String | Yes |
 | `claimedAt` | Datetime | Yes |
 | `claimedBy` | UUID | Yes |
 | `createdAt` | Datetime | No |
@@ -1167,13 +1186,13 @@ CRUD operations for DbPool records.
 
 ```typescript
 // List all dbPool records
-const items = await db.dbPool.findMany({ select: { bootstrapError: true, bootstrapStatus: true, claimedAt: true, claimedBy: true, createdAt: true, databaseId: true, errorMessage: true, expiresAt: true, id: true, presetCommitId: true, presetSlug: true, status: true, updatedAt: true } }).execute();
+const items = await db.dbPool.findMany({ select: { bootstrapError: true, bootstrapStatus: true, claimDomain: true, claimSubdomain: true, claimedAt: true, claimedBy: true, createdAt: true, databaseId: true, errorMessage: true, expiresAt: true, id: true, presetCommitId: true, presetSlug: true, status: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.dbPool.findOne({ id: '<UUID>', select: { bootstrapError: true, bootstrapStatus: true, claimedAt: true, claimedBy: true, createdAt: true, databaseId: true, errorMessage: true, expiresAt: true, id: true, presetCommitId: true, presetSlug: true, status: true, updatedAt: true } }).execute();
+const item = await db.dbPool.findOne({ id: '<UUID>', select: { bootstrapError: true, bootstrapStatus: true, claimDomain: true, claimSubdomain: true, claimedAt: true, claimedBy: true, createdAt: true, databaseId: true, errorMessage: true, expiresAt: true, id: true, presetCommitId: true, presetSlug: true, status: true, updatedAt: true } }).execute();
 
 // Create
-const created = await db.dbPool.create({ data: { bootstrapError: '<String>', bootstrapStatus: '<String>', claimedAt: '<Datetime>', claimedBy: '<UUID>', databaseId: '<UUID>', errorMessage: '<String>', expiresAt: '<Datetime>', presetCommitId: '<UUID>', presetSlug: '<String>', status: '<String>' }, select: { id: true } }).execute();
+const created = await db.dbPool.create({ data: { bootstrapError: '<String>', bootstrapStatus: '<String>', claimDomain: '<String>', claimSubdomain: '<String>', claimedAt: '<Datetime>', claimedBy: '<UUID>', databaseId: '<UUID>', errorMessage: '<String>', expiresAt: '<Datetime>', presetCommitId: '<UUID>', presetSlug: '<String>', status: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.dbPool.update({ where: { id: '<UUID>' }, data: { bootstrapError: '<String>' }, select: { id: true } }).execute();
@@ -1539,6 +1558,7 @@ CRUD operations for EntityTypeProvision records.
 | Field | Type | Editable |
 |-------|------|----------|
 | `agents` | JSON | Yes |
+| `capabilities` | JSON | Yes |
 | `databaseId` | UUID | Yes |
 | `description` | String | Yes |
 | `functions` | JSON | Yes |
@@ -1578,13 +1598,13 @@ CRUD operations for EntityTypeProvision records.
 
 ```typescript
 // List all entityTypeProvision records
-const items = await db.entityTypeProvision.findMany({ select: { agents: true, databaseId: true, description: true, functions: true, graphs: true, hasInviteAchievements: true, hasInvites: true, hasLevels: true, hasLimits: true, hasProfiles: true, id: true, isVisible: true, name: true, namespaces: true, outAgentModuleId: true, outDefinitionsTableId: true, outEntityTableId: true, outEntityTableName: true, outExecutionLogsTableId: true, outFunctionModuleId: true, outGraphModuleId: true, outGraphsTableId: true, outInstalledModules: true, outInvitesModuleId: true, outInvocationsTableId: true, outMembershipType: true, outNamespaceEventsTableId: true, outNamespaceModuleId: true, outNamespacesTableId: true, parentEntity: true, prefix: true, skipEntityPolicies: true, storage: true, tableName: true, tableProvision: true } }).execute();
+const items = await db.entityTypeProvision.findMany({ select: { agents: true, capabilities: true, databaseId: true, description: true, functions: true, graphs: true, hasInviteAchievements: true, hasInvites: true, hasLevels: true, hasLimits: true, hasProfiles: true, id: true, isVisible: true, name: true, namespaces: true, outAgentModuleId: true, outDefinitionsTableId: true, outEntityTableId: true, outEntityTableName: true, outExecutionLogsTableId: true, outFunctionModuleId: true, outGraphModuleId: true, outGraphsTableId: true, outInstalledModules: true, outInvitesModuleId: true, outInvocationsTableId: true, outMembershipType: true, outNamespaceEventsTableId: true, outNamespaceModuleId: true, outNamespacesTableId: true, parentEntity: true, prefix: true, skipEntityPolicies: true, storage: true, tableName: true, tableProvision: true } }).execute();
 
 // Get one by id
-const item = await db.entityTypeProvision.findOne({ id: '<UUID>', select: { agents: true, databaseId: true, description: true, functions: true, graphs: true, hasInviteAchievements: true, hasInvites: true, hasLevels: true, hasLimits: true, hasProfiles: true, id: true, isVisible: true, name: true, namespaces: true, outAgentModuleId: true, outDefinitionsTableId: true, outEntityTableId: true, outEntityTableName: true, outExecutionLogsTableId: true, outFunctionModuleId: true, outGraphModuleId: true, outGraphsTableId: true, outInstalledModules: true, outInvitesModuleId: true, outInvocationsTableId: true, outMembershipType: true, outNamespaceEventsTableId: true, outNamespaceModuleId: true, outNamespacesTableId: true, parentEntity: true, prefix: true, skipEntityPolicies: true, storage: true, tableName: true, tableProvision: true } }).execute();
+const item = await db.entityTypeProvision.findOne({ id: '<UUID>', select: { agents: true, capabilities: true, databaseId: true, description: true, functions: true, graphs: true, hasInviteAchievements: true, hasInvites: true, hasLevels: true, hasLimits: true, hasProfiles: true, id: true, isVisible: true, name: true, namespaces: true, outAgentModuleId: true, outDefinitionsTableId: true, outEntityTableId: true, outEntityTableName: true, outExecutionLogsTableId: true, outFunctionModuleId: true, outGraphModuleId: true, outGraphsTableId: true, outInstalledModules: true, outInvitesModuleId: true, outInvocationsTableId: true, outMembershipType: true, outNamespaceEventsTableId: true, outNamespaceModuleId: true, outNamespacesTableId: true, parentEntity: true, prefix: true, skipEntityPolicies: true, storage: true, tableName: true, tableProvision: true } }).execute();
 
 // Create
-const created = await db.entityTypeProvision.create({ data: { agents: '<JSON>', databaseId: '<UUID>', description: '<String>', functions: '<JSON>', graphs: '<JSON>', hasInviteAchievements: '<Boolean>', hasInvites: '<Boolean>', hasLevels: '<Boolean>', hasLimits: '<Boolean>', hasProfiles: '<Boolean>', isVisible: '<Boolean>', name: '<String>', namespaces: '<JSON>', outAgentModuleId: '<UUID>', outDefinitionsTableId: '<UUID>', outEntityTableId: '<UUID>', outEntityTableName: '<String>', outExecutionLogsTableId: '<UUID>', outFunctionModuleId: '<UUID>', outGraphModuleId: '<UUID>', outGraphsTableId: '<UUID>', outInstalledModules: '<String>', outInvitesModuleId: '<UUID>', outInvocationsTableId: '<UUID>', outMembershipType: '<Int>', outNamespaceEventsTableId: '<UUID>', outNamespaceModuleId: '<UUID>', outNamespacesTableId: '<UUID>', parentEntity: '<String>', prefix: '<String>', skipEntityPolicies: '<Boolean>', storage: '<JSON>', tableName: '<String>', tableProvision: '<JSON>' }, select: { id: true } }).execute();
+const created = await db.entityTypeProvision.create({ data: { agents: '<JSON>', capabilities: '<JSON>', databaseId: '<UUID>', description: '<String>', functions: '<JSON>', graphs: '<JSON>', hasInviteAchievements: '<Boolean>', hasInvites: '<Boolean>', hasLevels: '<Boolean>', hasLimits: '<Boolean>', hasProfiles: '<Boolean>', isVisible: '<Boolean>', name: '<String>', namespaces: '<JSON>', outAgentModuleId: '<UUID>', outDefinitionsTableId: '<UUID>', outEntityTableId: '<UUID>', outEntityTableName: '<String>', outExecutionLogsTableId: '<UUID>', outFunctionModuleId: '<UUID>', outGraphModuleId: '<UUID>', outGraphsTableId: '<UUID>', outInstalledModules: '<String>', outInvitesModuleId: '<UUID>', outInvocationsTableId: '<UUID>', outMembershipType: '<Int>', outNamespaceEventsTableId: '<UUID>', outNamespaceModuleId: '<UUID>', outNamespacesTableId: '<UUID>', parentEntity: '<String>', prefix: '<String>', skipEntityPolicies: '<Boolean>', storage: '<JSON>', tableName: '<String>', tableProvision: '<JSON>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.entityTypeProvision.update({ where: { id: '<UUID>' }, data: { agents: '<JSON>' }, select: { id: true } }).execute();
@@ -2575,6 +2595,8 @@ CRUD operations for MachineModule records.
 | `id` | UUID | No |
 | `machineMessagesTableId` | UUID | Yes |
 | `machineMessagesTableName` | String | Yes |
+| `machineProjectLocationsTableId` | UUID | Yes |
+| `machineProjectLocationsTableName` | String | Yes |
 | `machineSessionsTableId` | UUID | Yes |
 | `machineSessionsTableName` | String | Yes |
 | `machinesTableId` | UUID | Yes |
@@ -2596,13 +2618,13 @@ CRUD operations for MachineModule records.
 
 ```typescript
 // List all machineModule records
-const items = await db.machineModule.findMany({ select: { apiName: true, databaseId: true, defaultCapabilities: true, entityField: true, entityTableId: true, id: true, machineMessagesTableId: true, machineMessagesTableName: true, machineSessionsTableId: true, machineSessionsTableName: true, machinesTableId: true, machinesTableName: true, partitionInterval: true, policies: true, prefix: true, premake: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, provisions: true, publicSchemaName: true, retention: true, schemaId: true, scope: true } }).execute();
+const items = await db.machineModule.findMany({ select: { apiName: true, databaseId: true, defaultCapabilities: true, entityField: true, entityTableId: true, id: true, machineMessagesTableId: true, machineMessagesTableName: true, machineProjectLocationsTableId: true, machineProjectLocationsTableName: true, machineSessionsTableId: true, machineSessionsTableName: true, machinesTableId: true, machinesTableName: true, partitionInterval: true, policies: true, prefix: true, premake: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, provisions: true, publicSchemaName: true, retention: true, schemaId: true, scope: true } }).execute();
 
 // Get one by id
-const item = await db.machineModule.findOne({ id: '<UUID>', select: { apiName: true, databaseId: true, defaultCapabilities: true, entityField: true, entityTableId: true, id: true, machineMessagesTableId: true, machineMessagesTableName: true, machineSessionsTableId: true, machineSessionsTableName: true, machinesTableId: true, machinesTableName: true, partitionInterval: true, policies: true, prefix: true, premake: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, provisions: true, publicSchemaName: true, retention: true, schemaId: true, scope: true } }).execute();
+const item = await db.machineModule.findOne({ id: '<UUID>', select: { apiName: true, databaseId: true, defaultCapabilities: true, entityField: true, entityTableId: true, id: true, machineMessagesTableId: true, machineMessagesTableName: true, machineProjectLocationsTableId: true, machineProjectLocationsTableName: true, machineSessionsTableId: true, machineSessionsTableName: true, machinesTableId: true, machinesTableName: true, partitionInterval: true, policies: true, prefix: true, premake: true, privateApiName: true, privateSchemaId: true, privateSchemaName: true, provisions: true, publicSchemaName: true, retention: true, schemaId: true, scope: true } }).execute();
 
 // Create
-const created = await db.machineModule.create({ data: { apiName: '<String>', databaseId: '<UUID>', defaultCapabilities: '<String>', entityField: '<String>', entityTableId: '<UUID>', machineMessagesTableId: '<UUID>', machineMessagesTableName: '<String>', machineSessionsTableId: '<UUID>', machineSessionsTableName: '<String>', machinesTableId: '<UUID>', machinesTableName: '<String>', partitionInterval: '<String>', policies: '<JSON>', prefix: '<String>', premake: '<Int>', privateApiName: '<String>', privateSchemaId: '<UUID>', privateSchemaName: '<String>', provisions: '<JSON>', publicSchemaName: '<String>', retention: '<String>', schemaId: '<UUID>', scope: '<String>' }, select: { id: true } }).execute();
+const created = await db.machineModule.create({ data: { apiName: '<String>', databaseId: '<UUID>', defaultCapabilities: '<String>', entityField: '<String>', entityTableId: '<UUID>', machineMessagesTableId: '<UUID>', machineMessagesTableName: '<String>', machineProjectLocationsTableId: '<UUID>', machineProjectLocationsTableName: '<String>', machineSessionsTableId: '<UUID>', machineSessionsTableName: '<String>', machinesTableId: '<UUID>', machinesTableName: '<String>', partitionInterval: '<String>', policies: '<JSON>', prefix: '<String>', premake: '<Int>', privateApiName: '<String>', privateSchemaId: '<UUID>', privateSchemaName: '<String>', provisions: '<JSON>', publicSchemaName: '<String>', retention: '<String>', schemaId: '<UUID>', scope: '<String>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.machineModule.update({ where: { id: '<UUID>' }, data: { apiName: '<String>' }, select: { id: true } }).execute();
@@ -3386,6 +3408,7 @@ CRUD operations for RelationProvision records.
 | `outTargetFieldId` | UUID | Yes |
 | `policies` | JSON | Yes |
 | `relationType` | String | Yes |
+| `scopeFields` | String | Yes |
 | `sourceFieldName` | String | Yes |
 | `sourceTableId` | UUID | Yes |
 | `targetFieldName` | String | Yes |
@@ -3396,13 +3419,13 @@ CRUD operations for RelationProvision records.
 
 ```typescript
 // List all relationProvision records
-const items = await db.relationProvision.findMany({ select: { apiRequired: true, createIndex: true, databaseId: true, deleteAction: true, exposeInApi: true, fieldName: true, grants: true, id: true, isRequired: true, junctionSchemaId: true, junctionTableId: true, junctionTableName: true, nodes: true, outFieldId: true, outJunctionTableId: true, outSourceFieldId: true, outTargetFieldId: true, policies: true, relationType: true, sourceFieldName: true, sourceTableId: true, targetFieldName: true, targetTableId: true, useCompositeKey: true } }).execute();
+const items = await db.relationProvision.findMany({ select: { apiRequired: true, createIndex: true, databaseId: true, deleteAction: true, exposeInApi: true, fieldName: true, grants: true, id: true, isRequired: true, junctionSchemaId: true, junctionTableId: true, junctionTableName: true, nodes: true, outFieldId: true, outJunctionTableId: true, outSourceFieldId: true, outTargetFieldId: true, policies: true, relationType: true, scopeFields: true, sourceFieldName: true, sourceTableId: true, targetFieldName: true, targetTableId: true, useCompositeKey: true } }).execute();
 
 // Get one by id
-const item = await db.relationProvision.findOne({ id: '<UUID>', select: { apiRequired: true, createIndex: true, databaseId: true, deleteAction: true, exposeInApi: true, fieldName: true, grants: true, id: true, isRequired: true, junctionSchemaId: true, junctionTableId: true, junctionTableName: true, nodes: true, outFieldId: true, outJunctionTableId: true, outSourceFieldId: true, outTargetFieldId: true, policies: true, relationType: true, sourceFieldName: true, sourceTableId: true, targetFieldName: true, targetTableId: true, useCompositeKey: true } }).execute();
+const item = await db.relationProvision.findOne({ id: '<UUID>', select: { apiRequired: true, createIndex: true, databaseId: true, deleteAction: true, exposeInApi: true, fieldName: true, grants: true, id: true, isRequired: true, junctionSchemaId: true, junctionTableId: true, junctionTableName: true, nodes: true, outFieldId: true, outJunctionTableId: true, outSourceFieldId: true, outTargetFieldId: true, policies: true, relationType: true, scopeFields: true, sourceFieldName: true, sourceTableId: true, targetFieldName: true, targetTableId: true, useCompositeKey: true } }).execute();
 
 // Create
-const created = await db.relationProvision.create({ data: { apiRequired: '<Boolean>', createIndex: '<Boolean>', databaseId: '<UUID>', deleteAction: '<String>', exposeInApi: '<Boolean>', fieldName: '<String>', grants: '<JSON>', isRequired: '<Boolean>', junctionSchemaId: '<UUID>', junctionTableId: '<UUID>', junctionTableName: '<String>', nodes: '<JSON>', outFieldId: '<UUID>', outJunctionTableId: '<UUID>', outSourceFieldId: '<UUID>', outTargetFieldId: '<UUID>', policies: '<JSON>', relationType: '<String>', sourceFieldName: '<String>', sourceTableId: '<UUID>', targetFieldName: '<String>', targetTableId: '<UUID>', useCompositeKey: '<Boolean>' }, select: { id: true } }).execute();
+const created = await db.relationProvision.create({ data: { apiRequired: '<Boolean>', createIndex: '<Boolean>', databaseId: '<UUID>', deleteAction: '<String>', exposeInApi: '<Boolean>', fieldName: '<String>', grants: '<JSON>', isRequired: '<Boolean>', junctionSchemaId: '<UUID>', junctionTableId: '<UUID>', junctionTableName: '<String>', nodes: '<JSON>', outFieldId: '<UUID>', outJunctionTableId: '<UUID>', outSourceFieldId: '<UUID>', outTargetFieldId: '<UUID>', policies: '<JSON>', relationType: '<String>', scopeFields: '<String>', sourceFieldName: '<String>', sourceTableId: '<UUID>', targetFieldName: '<String>', targetTableId: '<UUID>', useCompositeKey: '<Boolean>' }, select: { id: true } }).execute();
 
 // Update
 const updated = await db.relationProvision.update({ where: { id: '<UUID>' }, data: { apiRequired: '<Boolean>' }, select: { id: true } }).execute();
@@ -3974,6 +3997,39 @@ const updated = await db.storageModule.update({ where: { id: '<UUID>' }, data: {
 const deleted = await db.storageModule.delete({ where: { id: '<UUID>' } }).execute();
 ```
 
+### `db.tableNodeProvision`
+
+CRUD operations for TableNodeProvision records.
+
+**Fields:**
+
+| Field | Type | Editable |
+|-------|------|----------|
+| `createdAt` | Datetime | No |
+| `data` | JSON | Yes |
+| `databaseId` | UUID | Yes |
+| `id` | UUID | No |
+| `nodeType` | String | Yes |
+| `outFields` | UUID | Yes |
+| `position` | Int | Yes |
+| `tableId` | UUID | Yes |
+
+**Operations:**
+
+```typescript
+// List all tableNodeProvision records
+const items = await db.tableNodeProvision.findMany({ select: { createdAt: true, data: true, databaseId: true, id: true, nodeType: true, outFields: true, position: true, tableId: true } }).execute();
+
+// Get one by id
+const item = await db.tableNodeProvision.findOne({ id: '<UUID>', select: { createdAt: true, data: true, databaseId: true, id: true, nodeType: true, outFields: true, position: true, tableId: true } }).execute();
+
+// Update
+const updated = await db.tableNodeProvision.update({ where: { id: '<UUID>' }, data: { data: '<JSON>' }, select: { id: true } }).execute();
+
+// Delete
+const deleted = await db.tableNodeProvision.delete({ where: { id: '<UUID>' } }).execute();
+```
+
 ### `db.transferLogModule`
 
 CRUD operations for TransferLogModule records.
@@ -4390,6 +4446,59 @@ const deleted = await db.webhookModule.delete({ where: { id: '<UUID>' } }).execu
 ```
 
 ## Custom Operations
+
+### `db.query.embedText`
+
+Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `text` | String (required) |
+
+```typescript
+const result = await db.query.embedText({ text: '<String>' }).execute();
+```
+
+### `db.query.exportBlueprint`
+
+exportBlueprint
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `databaseId` | UUID |
+  | `includeModules` | Boolean |
+
+```typescript
+const result = await db.query.exportBlueprint({ databaseId: '<UUID>', includeModules: '<Boolean>' }).execute();
+```
+
+### `db.query.ragQuery`
+
+RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+
+- **Type:** query
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `contextLimit` | Int |
+  | `minSimilarity` | Float |
+  | `prompt` | String (required) |
+  | `systemPrompt` | String |
+
+```typescript
+const result = await db.query.ragQuery({ contextLimit: '<Int>', minSimilarity: '<Float>', prompt: '<String>', systemPrompt: '<String>' }).execute();
+```
 
 ### `db.mutation.constructBlueprint`
 

@@ -49,8 +49,7 @@ describe('json artifacts', () => {
     const names = entries.map((m) => (Array.isArray(m) ? m[0] : m));
     expect(names).toContain('internal_secrets_module');
     expect(names).not.toContain('config_secrets_module');
-    // scope-required modules must carry an explicit scope (bare form is rejected
-    // by metaschema_generators.provision_database_modules).
+    // Modules that require a scope must have one explicitly set.
     for (const name of ['internal_secrets_module', 'identity_providers_module', 'storage_module']) {
       const entry = entries.find((m) => Array.isArray(m) && m[0] === name);
       expect(Array.isArray(entry) && entry[1]?.scope).toBe('app');

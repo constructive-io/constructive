@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { resourceDefinitionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateResourceDefinitionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ResourceDefinitionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateResourceDefinitionMutation(
   return useMutation({
     mutationKey: resourceDefinitionMutationKeys.create(),
     mutationFn: (data: CreateResourceDefinitionInput['resourceDefinition']) =>
-      getClient()
-        .resourceDefinition.create({
+      client.resourceDefinition
+        .create({
           data,
           select: args.select,
         })

@@ -71,7 +71,7 @@ function createMockPgClient({
           entity_table_id: entityField === 'owner_id' ? 'entity-table-uuid' : null,
           buckets_schema: 'app_public',
           buckets_table: 'buckets',
-          private_schema: 'app_private',
+          private_schema: 'example_storage',
           allowed_origins: null,
           entity_schema: entityField === 'owner_id' ? 'app_public' : null,
           entity_table: entityField === 'owner_id' ? 'accounts' : null,
@@ -138,7 +138,7 @@ describe('createBucketProvisionerPlugin', () => {
     ['platform', null, null],
     ['database', 'database_id', DATABASE_ID],
     ['org', 'owner_id', OWNER_ID],
-  ])('requests a %s-scope bucket through the generated provision function', async (scope, entityField, scopeKey) => {
+  ])('requests a %s-scope bucket through the configured provision function', async (scope, entityField, scopeKey) => {
     createBucketProvisionerPlugin();
     const pgClient = createMockPgClient({ scope, entityField, scopeKey });
 
@@ -148,7 +148,7 @@ describe('createBucketProvisionerPlugin', () => {
     const provision = provisionCall(pgClient);
 
     expect(provision.text).toMatch(
-      /^SELECT id, key, physical_name, to_json\(provision_requested_at\) #>> '\{\}' AS provision_requested_at FROM "?app_private"?\."?buckets_provision"?\(\$1::uuid\)$/
+      /^SELECT id, key, physical_name, to_json\(provision_requested_at\) #>> '\{\}' AS provision_requested_at FROM "?example_storage"?\."?buckets_provision"?\(\$1::uuid\)$/
     );
     expect(provision.values).toEqual([BUCKET_ID]);
     expect(payload).toEqual({

@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformInternalSecretKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function usePlatformInternalSecretQuery(
     selection: SelectionConfig<PlatformInternalSecretSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformInternalSecretSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: platformInternalSecretKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .platformInternalSecret.findOne({
+      client.platformInternalSecret
+        .findOne({
           id: params.id,
           select: args.select,
         })

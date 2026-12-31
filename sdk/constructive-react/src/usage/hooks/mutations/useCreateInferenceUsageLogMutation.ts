@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { inferenceUsageLogKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateInferenceUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InferenceUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateInferenceUsageLogMutation(
   return useMutation({
     mutationKey: inferenceUsageLogMutationKeys.create(),
     mutationFn: (data: CreateInferenceUsageLogInput['inferenceUsageLog']) =>
-      getClient()
-        .inferenceUsageLog.create({
+      client.inferenceUsageLog
+        .create({
           data,
           select: args.select,
         })

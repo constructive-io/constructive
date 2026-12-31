@@ -118,7 +118,7 @@ query {
     minSimilarity: 0.3
   ) {
     answer
-    sources { content similarity tableName parentId }
+    sources { content similarity tableName parentId artifactId }
     tokensUsed
   }
 }

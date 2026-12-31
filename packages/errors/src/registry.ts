@@ -502,6 +502,18 @@ export const registry = {
     http: 403,
     message: 'Additional verification is required to continue.'
   }),
+  STEP_UP_METHOD_INVALID: defineError({
+    code: 'STEP_UP_METHOD_INVALID',
+    class: 'public',
+    http: 400,
+    message: 'This verification method is not available here.'
+  }),
+  STEP_UP_PROOF_FAILED: defineError({
+    code: 'STEP_UP_PROOF_FAILED',
+    class: 'public',
+    http: 403,
+    message: 'Verification failed. Please try again.'
+  }),
   // Passwordless owner hand-off (planning#2511). Expected refusals from the
   // platform mutation; the public entries are safe to surface, the two
   // deployment-state entries are internal on purpose.

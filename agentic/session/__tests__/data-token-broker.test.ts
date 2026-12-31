@@ -1,4 +1,4 @@
-import { configureHost, type ProjectContext, resolveDataToken } from '@agentic-kit/db-tools';
+import { createDbTools, type ProjectContext, type ToolsHost } from '@agentic-kit/db-tools';
 
 import { createDataTokenExpiryPolicy } from '../src';
 import {
@@ -18,6 +18,8 @@ function input(userId: string, token: string, expiresAt = FRESH) {
   return { userId, token, expiresAt, origin: 'sign-in' as const };
 }
 
+const bind = (host: ToolsHost) => createDbTools({ host }).resolveDataToken;
+
 function setup() {
   let builder: string | undefined = 'owner';
   const broker = createDataTokenBroker({ builderUserId: () => builder, now: () => NOW });
@@ -28,7 +30,7 @@ test('harvest uses the broker clock and expiry boundary, not the host fallback',
   const expiryPolicy = createDataTokenExpiryPolicy({ now: () => NOW, skewMs: DATA_TOKEN_SKEW_MS });
   const broker = createDataTokenBroker({ expiryPolicy, builderUserId: () => 'owner' });
   let expiresAt = NOW + DATA_TOKEN_SKEW_MS;
-  configureHost({
+  const resolveDataToken = bind({
     account: () => null,
     backendConfig: () => undefined,
     dataAuthBroker: toDbToolsDataAuthBroker(broker),
@@ -50,7 +52,7 @@ test('harvest uses the broker clock and expiry boundary, not the host fallback',
 
 test('harvest returns a usable token without a user id even when the broker cannot store it', async () => {
   const broker = createDataTokenBroker();
-  configureHost({
+  const resolveDataToken = bind({
     account: () => null,
     backendConfig: () => undefined,
     dataAuthBroker: toDbToolsDataAuthBroker(broker),
@@ -70,7 +72,7 @@ test('harvest is neither stored nor returned when the request origin callback sw
       return 'https://preview.example.test';
     }
   });
-  configureHost({
+  const resolveDataToken = bind({
     account: () => null,
     backendConfig: () => undefined,
     dataAuthBroker,
@@ -87,7 +89,7 @@ test.each(['switch', 'clear'])('does not adopt a pending harvest after a realm %
   const broker = createDataTokenBroker({ realm: () => realm });
   let finishPreview!: (token: { accessToken: string; userId: string }) => void;
   const preview = new Promise<{ accessToken: string; userId: string }>((resolve) => { finishPreview = resolve; });
-  configureHost({
+  const resolveDataToken = bind({
     account: () => null,
     backendConfig: () => undefined,
     dataAuthBroker: toDbToolsDataAuthBroker(broker),

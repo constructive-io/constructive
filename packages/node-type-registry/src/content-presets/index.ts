@@ -21,6 +21,7 @@ export type {
 
 import { agent } from './agent';
 import { approvals } from './approvals';
+import { auth, authStandalone } from './auth';
 import { humanity } from './humanity';
 import { layouts } from './layouts';
 import { legal } from './legal';
@@ -35,6 +36,8 @@ import type { ContentPreset } from './types';
 export {
   agent,
   approvals,
+  auth,
+  authStandalone,
   deployBot,
   humanity,
   layouts,
@@ -77,6 +80,8 @@ export const allContentPresets: ContentPreset[] = [
   agent,
   mantraStandalone,
   sso,
+  auth,
+  authStandalone,
 ];
 
 /** Look up a shipped content preset by kind and slug. */

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { planPricingKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreatePlanPricingMutation(
     selection: SelectionConfig<PlanPricingSelect>;
   } & Omit<UseMutationOptions<any, Error, CreatePlanPricingInput['planPricing']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlanPricingSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreatePlanPricingMutation(
   return useMutation({
     mutationKey: planPricingMutationKeys.create(),
     mutationFn: (data: CreatePlanPricingInput['planPricing']) =>
-      getClient()
-        .planPricing.create({
+      client.planPricing
+        .create({
           data,
           select: args.select,
         })

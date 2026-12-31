@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { appClaimedInviteKeys } from '../query-keys';
@@ -70,6 +70,7 @@ export function useDeleteAppClaimedInviteMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<AppClaimedInviteSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -77,8 +78,8 @@ export function useDeleteAppClaimedInviteMutation(
   return useMutation({
     mutationKey: appClaimedInviteMutationKeys.all,
     mutationFn: ({ id }: { id: string }) =>
-      getClient()
-        .appClaimedInvite.delete({
+      client.appClaimedInvite
+        .delete({
           where: {
             id,
           },

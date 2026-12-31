@@ -7,7 +7,7 @@ React Query mutation hook for seedOrgLimitCapsDefaults
 ## Usage
 
 ```typescript
-const { mutate } = useSeedOrgLimitCapsDefaultsMutation(); mutate({ input: { defaults: '<JSON>' } });
+const { mutate } = useSeedOrgLimitCapsDefaultsMutation({ selection: { fields: { clientMutationId: true, result: true } } }); mutate({ input: { defaults: '<JSON>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useSeedOrgLimitCapsDefaultsMutation(); mutate({ input: { defa
 ### Use useSeedOrgLimitCapsDefaultsMutation
 
 ```typescript
-const { mutate, isLoading } = useSeedOrgLimitCapsDefaultsMutation();
+const { mutate, isPending } = useSeedOrgLimitCapsDefaultsMutation({ selection: { fields: { clientMutationId: true, result: true } } });
 mutate({ input: { defaults: '<JSON>' } });
 ```

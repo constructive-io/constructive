@@ -14,7 +14,18 @@
 // ============================================================================
 
 import type { QueryClient } from '@tanstack/react-query';
-import { bucketKeys, fileKeys, platformBucketKeys, platformFileKeys } from './query-keys';
+import {
+  bucketKeys,
+  fileKeys,
+  filesArtifactKeys,
+  filesChunkKeys,
+  orgBucketKeys,
+  orgFileKeys,
+  platformBucketKeys,
+  platformFileKeys,
+  platformFilesArtifactKeys,
+  platformFilesChunkKeys,
+} from './query-keys';
 /**
 // ============================================================================
 // Invalidation Helpers
@@ -63,6 +74,71 @@ export const invalidate = {
         queryKey: fileKeys.detail(id),
       }),
   },
+  /** Invalidate filesArtifact queries */ filesArtifact: {
+    /** Invalidate all filesArtifact queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: filesArtifactKeys.all,
+      }),
+    /** Invalidate filesArtifact list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: filesArtifactKeys.lists(),
+      }),
+    /** Invalidate a specific filesArtifact */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: filesArtifactKeys.detail(id),
+      }),
+  },
+  /** Invalidate filesChunk queries */ filesChunk: {
+    /** Invalidate all filesChunk queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: filesChunkKeys.all,
+      }),
+    /** Invalidate filesChunk list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: filesChunkKeys.lists(),
+      }),
+    /** Invalidate a specific filesChunk */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: filesChunkKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgBucket queries */ orgBucket: {
+    /** Invalidate all orgBucket queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgBucketKeys.all,
+      }),
+    /** Invalidate orgBucket list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgBucketKeys.lists(),
+      }),
+    /** Invalidate a specific orgBucket */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: orgBucketKeys.detail(id),
+      }),
+  },
+  /** Invalidate orgFile queries */ orgFile: {
+    /** Invalidate all orgFile queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgFileKeys.all,
+      }),
+    /** Invalidate orgFile list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: orgFileKeys.lists(),
+      }),
+    /** Invalidate a specific orgFile */ detail: (queryClient: QueryClient, id: string | number) =>
+      queryClient.invalidateQueries({
+        queryKey: orgFileKeys.detail(id),
+      }),
+  },
   /** Invalidate platformBucket queries */ platformBucket: {
     /** Invalidate all platformBucket queries */ all: (queryClient: QueryClient) =>
       queryClient.invalidateQueries({
@@ -97,6 +173,40 @@ export const invalidate = {
         queryKey: platformFileKeys.detail(id),
       }),
   },
+  /** Invalidate platformFilesArtifact queries */ platformFilesArtifact: {
+    /** Invalidate all platformFilesArtifact queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFilesArtifactKeys.all,
+      }),
+    /** Invalidate platformFilesArtifact list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFilesArtifactKeys.lists(),
+      }),
+    /** Invalidate a specific platformFilesArtifact */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFilesArtifactKeys.detail(id),
+      }),
+  },
+  /** Invalidate platformFilesChunk queries */ platformFilesChunk: {
+    /** Invalidate all platformFilesChunk queries */ all: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFilesChunkKeys.all,
+      }),
+    /** Invalidate platformFilesChunk list queries */ lists: (queryClient: QueryClient) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFilesChunkKeys.lists(),
+      }),
+    /** Invalidate a specific platformFilesChunk */ detail: (
+      queryClient: QueryClient,
+      id: string | number
+    ) =>
+      queryClient.invalidateQueries({
+        queryKey: platformFilesChunkKeys.detail(id),
+      }),
+  },
 } as const;
 /**
 
@@ -120,6 +230,32 @@ export const remove = {
       queryKey: fileKeys.detail(id),
     });
   },
+  /** Remove filesArtifact from cache */ filesArtifact: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: filesArtifactKeys.detail(id),
+    });
+  },
+  /** Remove filesChunk from cache */ filesChunk: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: filesChunkKeys.detail(id),
+    });
+  },
+  /** Remove orgBucket from cache */ orgBucket: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: orgBucketKeys.detail(id),
+    });
+  },
+  /** Remove orgFile from cache */ orgFile: (queryClient: QueryClient, id: string | number) => {
+    queryClient.removeQueries({
+      queryKey: orgFileKeys.detail(id),
+    });
+  },
   /** Remove platformBucket from cache */ platformBucket: (
     queryClient: QueryClient,
     id: string | number
@@ -134,6 +270,22 @@ export const remove = {
   ) => {
     queryClient.removeQueries({
       queryKey: platformFileKeys.detail(id),
+    });
+  },
+  /** Remove platformFilesArtifact from cache */ platformFilesArtifact: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformFilesArtifactKeys.detail(id),
+    });
+  },
+  /** Remove platformFilesChunk from cache */ platformFilesChunk: (
+    queryClient: QueryClient,
+    id: string | number
+  ) => {
+    queryClient.removeQueries({
+      queryKey: platformFilesChunkKeys.detail(id),
     });
   },
 } as const;

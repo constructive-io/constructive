@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-explorer",
-  "version": "5.23.2",
+  "version": "5.25.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive GraphQL Explorer",
   "main": "index.js",
@@ -50,7 +50,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "nodemon": "^3.1.14",
     "ts-node": "^10.9.2"
   },

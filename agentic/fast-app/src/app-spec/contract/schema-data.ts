@@ -384,6 +384,10 @@ export const BUNDLED_APP_SPEC_SCHEMA: Record<string, unknown> = {
             "restrict"
           ]
         },
+        "required": {
+          "description": "Whether the foreign-key column is NOT NULL. Defaults to false when onDelete is \"set_null\", otherwise true. Set to false for optional keys with cascade or restrict (for example self-references).",
+          "type": "boolean"
+        },
         "label": {
           "$ref": "#/$defs/label"
         }

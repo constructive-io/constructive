@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/llm-env",
-  "version": "0.18.4",
+  "version": "0.20.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "LLM environment configuration — single source of truth for all LLM-related env vars and defaults",
   "main": "index.js",
@@ -29,7 +29,7 @@
     "test:watch": "jest --watch"
   },
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "llm",

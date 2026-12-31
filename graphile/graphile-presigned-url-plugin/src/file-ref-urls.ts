@@ -15,10 +15,9 @@
  * document with no versions (an `upload` column's, say) gives its source URL
  * and an empty list.
  *
- * The document is written by the client, `versions` included, so nothing in it
- * is authority for a URL:
- *   1. only a document with an `id` resolves, and the files row is read by that
- *      id on the reader's own request lane — the files table's RLS decides,
+ * A document without an `id` may supply an external HTTP(S) URL, with no versions.
+ * For an S3-backed document, nothing the client writes is authority for a URL:
+ *   1. the files row is read by `id` on the reader's own request lane — the files table's RLS decides,
  *      exactly as it does for `downloadUrl`;
  *   2. the source key, bucket, filename and publicness come from that row,
  *      never from the document;
@@ -216,7 +215,12 @@ export async function resolveFileDocument(
   doc: unknown,
 ): Promise<ResolvedFile | null> {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
-  const id = (doc as Record<string, unknown>).id;
+  const { id, url, versions: documentVersions } = doc as Record<string, unknown>;
+  if (id == null || id === '') {
+    return typeof url === 'string' && /^https?:\/\/[^/\\]/i.test(url) && URL.canParse(url)
+      ? { url, versions: [] }
+      : null;
+  }
   if (typeof id !== 'string' || !UUID.test(id)) return null;
   if (!withPgClient || !pgSettings) return null;
 
@@ -231,7 +235,7 @@ export async function resolveFileDocument(
       : generatePresignedGetUrl(s3, key, config.downloadUrlExpirySeconds, filename);
 
   const versions = await Promise.all(
-    ownVersions(row.key, (doc as Record<string, unknown>).versions).map(async (v) => ({ ...v, url: await urlFor(v.key) })),
+    ownVersions(row.key, documentVersions).map(async (v) => ({ ...v, url: await urlFor(v.key) })),
   );
   // As `downloadUrl` does, the source is served under the name it was uploaded with.
   return { url: await urlFor(row.key, row.filename || undefined), versions };

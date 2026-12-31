@@ -155,7 +155,7 @@ function facadeHarness(order?: SyncOrder) {
   } satisfies RunLogSyncClient;
   const onStatus = jest.fn();
   const handle = createConversationSync({
-    order,
+    order: order ?? createSyncOrder(),
     conversations,
     projects: {
       currentScope: () => scope,
@@ -331,6 +331,7 @@ describe('ConversationSyncService', () => {
     };
 
     const sync = new ConversationSyncService({
+      order: createSyncOrder(),
       conversations,
       projects: { get: () => undefined, hasStoredProject: () => false },
       deletions,
@@ -385,6 +386,7 @@ describe('ConversationSyncService', () => {
     };
 
     const sync = new ConversationSyncService({
+      order: createSyncOrder(),
       conversations,
       projects: { get: () => undefined, hasStoredProject: () => false },
       deletions,
@@ -448,6 +450,7 @@ describe('ConversationSyncService', () => {
     };
 
     const sync = new ConversationSyncService({
+      order: createSyncOrder(),
       conversations,
       projects: {
         get: (id) => (id === 'p-1' ? project : undefined),

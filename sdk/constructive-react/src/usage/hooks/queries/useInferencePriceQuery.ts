@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { inferencePriceKeys } from '../query-keys';
@@ -54,14 +54,15 @@ export function useInferencePriceQuery(
     selection: SelectionConfig<InferencePriceSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<InferencePriceSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: inferencePriceKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .inferencePrice.findOne({
+      client.inferencePrice
+        .findOne({
           id: params.id,
           select: args.select,
         })

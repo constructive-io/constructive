@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-env",
-  "version": "3.39.1",
+  "version": "3.43.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive environment configuration with GraphQL/Graphile support",
   "main": "index.js",
@@ -43,6 +43,6 @@
     "postgraphile"
   ],
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

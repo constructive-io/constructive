@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { tableBehaviorKeys } from '../query-keys';
@@ -65,6 +65,7 @@ export function useCreateTableBehaviorMutation(
     selection: SelectionConfig<TableBehaviorSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateTableBehaviorInput['tableBehavior']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<TableBehaviorSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -72,8 +73,8 @@ export function useCreateTableBehaviorMutation(
   return useMutation({
     mutationKey: tableBehaviorMutationKeys.create(),
     mutationFn: (data: CreateTableBehaviorInput['tableBehavior']) =>
-      getClient()
-        .tableBehavior.create({
+      client.tableBehavior
+        .create({
           data,
           select: args.select,
         })

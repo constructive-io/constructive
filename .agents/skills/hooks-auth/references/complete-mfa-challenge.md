@@ -7,7 +7,7 @@ React Query mutation hook for completeMfaChallenge
 ## Usage
 
 ```typescript
-const { mutate } = useCompleteMfaChallengeMutation(); mutate({ input: '<CompleteMfaChallengeInput>' });
+const { mutate } = useCompleteMfaChallengeMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: '<CompleteMfaChallengeInput>' });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useCompleteMfaChallengeMutation(); mutate({ input: '<Complete
 ### Use useCompleteMfaChallengeMutation
 
 ```typescript
-const { mutate, isLoading } = useCompleteMfaChallengeMutation();
+const { mutate, isPending } = useCompleteMfaChallengeMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: '<CompleteMfaChallengeInput>' });
 ```

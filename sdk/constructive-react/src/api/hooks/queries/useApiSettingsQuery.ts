@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { apiSettingKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useApiSettingsQuery(
     selection: ListSelectionConfig<ApiSettingSelect, ApiSettingFilter, ApiSettingOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<ApiSettingSelect, ApiSettingFilter, ApiSettingOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useApiSettingsQuery(
   void _selection;
   return useQuery({
     queryKey: apiSettingKeys.list(args),
-    queryFn: () => getClient().apiSetting.findMany(args).unwrap(),
+    queryFn: () => client.apiSetting.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

@@ -7,7 +7,7 @@ import { type ConstructiveEnv, getConstructiveEnv } from './env';
 import { agentBinding, hostAccount, hostBackendConfig, type PersonSession, resolveSession, sessionProblem } from './session';
 
 /**
- * The `configureHost` input of `@agentic-kit/db-tools`. Each call resolves the
+ * The `createDbTools` host of `@agentic-kit/db-tools`. Each call resolves the
  * session again, so a sign-in mid-session, or an agent token another process
  * minted, is picked up without a restart, and each answer comes from one
  * resolution. Absence is null (no account) or undefined (no backend). A

@@ -7,7 +7,7 @@ React Query mutation hook for appInternalSecretsRemoveArray
 ## Usage
 
 ```typescript
-const { mutate } = useAppInternalSecretsRemoveArrayMutation(); mutate({ input: { realm: '<String>', secretNames: '<String>' } });
+const { mutate } = useAppInternalSecretsRemoveArrayMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { realm: '<String>', secretNames: '<String>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useAppInternalSecretsRemoveArrayMutation(); mutate({ input: {
 ### Use useAppInternalSecretsRemoveArrayMutation
 
 ```typescript
-const { mutate, isLoading } = useAppInternalSecretsRemoveArrayMutation();
+const { mutate, isPending } = useAppInternalSecretsRemoveArrayMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { realm: '<String>', secretNames: '<String>' } });
 ```

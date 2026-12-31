@@ -21,7 +21,7 @@ describe('reference pages', () => {
       }
       for (const text of [...(node.use_when ?? []), ...(node.avoid_when ?? []), ...(node.risks ?? [])]) expect(section).toContain(text);
     }
-    expect(page).toContain('Give `membership_type`, or `entity_type`, or `sprt_schema` and `sprt_table`.');
+    expect(page).toContain('Give `membership_type`, or `entity_type`.');
   });
 
   test('the parameter help uses member list wording without renaming blueprint fields', () => {
@@ -75,7 +75,8 @@ describe('the blueprint node reference', () => {
   test('says where a blueprint names each node, and whether a table can name it as a string', () => {
     expect(section('DataId')).toContain('**In a blueprint:** in `tables[].nodes[]`, as `"DataId"` or as `{ "$type": "DataId", "data": { … } }`.');
     expect(section('JobTrigger')).toContain('**In a blueprint:** in `tables[].nodes[]`, as `{ "$type": "JobTrigger", "data": { … } }`. `data` is required.');
-    expect(section('ViewAggregated')).toContain('**In a blueprint:** no key of a blueprint takes it.');
+    expect(section('ViewAggregated')).toContain('**In a blueprint:** in `views[]`, as `{ "$type": "ViewAggregated", … }`. Required: `name`, `table_name` and `data`.');
+    expect(section('ViewComposite')).toContain('**In a blueprint:** no key of a blueprint takes it.');
   });
 
   test('places every node a blueprint can name, wherever the blueprint schema takes it', () => {

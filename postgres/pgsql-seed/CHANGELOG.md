@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.20.0](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.5...pgsql-seed@3.20.0) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.19.5](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.4...pgsql-seed@3.19.5) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.19.4](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.3...pgsql-seed@3.19.4) (2026-12-29)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.19.3](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.2...pgsql-seed@3.19.3) (2026-12-28)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.19.2](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.1...pgsql-seed@3.19.2) (2026-12-26)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.19.1](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.19.0...pgsql-seed@3.19.1) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-seed
+
+# [3.19.0](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.17...pgsql-seed@3.19.0) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.18.17](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.16...pgsql-seed@3.18.17) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.18.16](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.15...pgsql-seed@3.18.16) (2026-12-25)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.18.15](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.14...pgsql-seed@3.18.15) (2026-12-22)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.18.14](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.13...pgsql-seed@3.18.14) (2026-12-21)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.18.13](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.12...pgsql-seed@3.18.13) (2026-12-21)
+
+**Note:** Version bump only for package pgsql-seed
+
+## [3.18.12](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.11...pgsql-seed@3.18.12) (2026-12-19)
+
+**Note:** Version bump only for package pgsql-seed
+
 ## [3.18.11](https://github.com/constructive-io/constructive/compare/pgsql-seed@3.18.10...pgsql-seed@3.18.11) (2026-12-19)
 
 **Note:** Version bump only for package pgsql-seed

@@ -1,6 +1,6 @@
 {
   "name": "safegres",
-  "version": "1.31.12",
+  "version": "1.34.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Postgres security and performance auditor: RLS, grants and effective-access analysis plus index and policy-cost checks, scored on two independent axes. One connection, no framework.",
   "main": "index.js",
@@ -30,7 +30,8 @@
     "schema": "npm run build:dev && node scripts/write-schema.js",
     "lint": "eslint . --fix",
     "test": "jest --passWithNoTests",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "verify:dafny": "lsc check --backend=dafny src/checks/lattice-model.ts && dafny verify proofs/lattice-laws.dfy"
   },
   "keywords": [
     "postgres",
@@ -59,16 +60,16 @@
   "dependencies": {
     "@inquirerer/utils": "^3.3.16",
     "@pgpmjs/logger": "workspace:^",
-    "@pgsql/lint": "^18.3.19",
-    "@pgsql/traverse": "^18.8.17",
+    "@pgsql/lint": "^18.3.23",
+    "@pgsql/traverse": "^18.8.21",
     "@pgsql/types": "^18.0.0",
     "confstash": "^0.1.2",
     "inquirerer": "^4.9.8",
     "libpg-query": "^18.3.0",
     "pg": "^8.21.0",
     "pg-env": "workspace:^",
-    "pgsql-deparser": "^18.5.10",
-    "pgsql-parser": "^18.4.10",
+    "pgsql-deparser": "^18.5.14",
+    "pgsql-parser": "^18.4.14",
     "yanse": "^0.2.2"
   },
   "peerDependencies": {
@@ -82,7 +83,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   }
 }

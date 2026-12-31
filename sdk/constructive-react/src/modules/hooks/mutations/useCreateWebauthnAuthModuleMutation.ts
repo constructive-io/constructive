@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { webauthnAuthModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateWebauthnAuthModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<WebauthnAuthModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateWebauthnAuthModuleMutation(
   return useMutation({
     mutationKey: webauthnAuthModuleMutationKeys.create(),
     mutationFn: (data: CreateWebauthnAuthModuleInput['webauthnAuthModule']) =>
-      getClient()
-        .webauthnAuthModule.create({
+      client.webauthnAuthModule
+        .create({
           data,
           select: args.select,
         })

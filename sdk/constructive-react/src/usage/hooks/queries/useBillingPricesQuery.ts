@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { billingPriceKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useBillingPricesQuery(
     selection: ListSelectionConfig<BillingPriceSelect, BillingPriceFilter, BillingPriceOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<BillingPriceSelect, BillingPriceFilter, BillingPriceOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useBillingPricesQuery(
   void _selection;
   return useQuery({
     queryKey: billingPriceKeys.list(args),
-    queryFn: () => getClient().billingPrice.findMany(args).unwrap(),
+    queryFn: () => client.billingPrice.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

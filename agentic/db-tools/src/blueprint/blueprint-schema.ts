@@ -23,8 +23,12 @@ export const RULE_KEY_HINTS: Record<string, string> = {
   restrictive: 'is not a key of a rule: a restrictive rule has "permissive": false.',
   policy_type: 'is not a key of a rule: the type is "$type".',
   operations: 'is not a key of a rule: give "privileges" (select, insert, update, delete).',
-  with_check: 'is not supported in a rule you write: the tools cannot give an update rule its own check of the changed row.',
 };
+
+const WithCheckZod = looseObject({
+  $type: z.string().describe('The policy type for the changed row: an Authz node'),
+  data: z.record(z.string(), z.unknown()).optional().describe("The node's parameters, as its parameter schema names them"),
+});
 
 /**
  * One access rule, in the registry's blueprint shape (`BlueprintPolicy`). The tool checks it against that shape
@@ -37,7 +41,10 @@ export const AccessPolicyZod = looseObject({
   policy_role: textParam().optional().describe('Default "authenticated"'),
   policy_name: textParam().optional().describe('The name of the rule, when two rules of one policy type, role and privilege are on one table'),
   data: z.record(z.string(), z.unknown()).optional().describe("The node's parameters, as its parameter schema names them"),
-}).describe('One rule: {$type, privileges, permissive, policy_role, policy_name, data}');
+  with_check: WithCheckZod.optional().describe(
+    'Only for an update-only rule (privileges: ["update"]): check of the changed (new) row. Replaces the old-row check for the new row, so it must repeat any team or ownership condition.',
+  ),
+}).describe('One rule: {$type, privileges, permissive, policy_role, policy_name, data, with_check}');
 
 export type AccessPolicy = z.infer<typeof AccessPolicyZod>;
 
@@ -45,35 +52,76 @@ export type AccessPolicy = z.infer<typeof AccessPolicyZod>;
 // errors of its `then`.
 const reported = (error: { schemaPath: string; keyword: string }): boolean => !/\/(oneOf|anyOf)\/\d+\//.test(error.schemaPath) && error.keyword !== 'if';
 
-const RULE_KEYS = ['$type', 'privileges', 'permissive', 'policy_role', 'policy_name', 'data'];
+const RULE_KEYS = ['$type', 'privileges', 'permissive', 'policy_role', 'policy_name', 'data', 'with_check'];
 
 /**
  * The node a table takes for a limit on single columns: only the person one column names may change the columns it
- * lists. A rule decides for whole rows.
+ * lists. For arbitrary Authz expressions on column writes, use `AuthzColumnSecurity` (or `set_column_guard` on an
+ * existing table). A rule decides for whole rows.
  */
 export const COLUMN_LIMIT_NODE = 'DataOwnedFields';
 
 // A privilege written with a column: update(body), update:body, update body.
 const COLUMN_PRIVILEGE = /^(select|insert|update|delete)[\s(:.[_-]+\w/i;
 
+const isUpdateOnly = (privileges: unknown): boolean =>
+  Array.isArray(privileges) && privileges.length === 1 && typeof privileges[0] === 'string' && privileges[0].toLowerCase() === 'update';
+
 /**
  * What is wrong with one rule's shape, by the registry's `BlueprintPolicy`: its keys, its policy type and its
- * privileges, which a rule here always gives (its data is its policy type's to check). `with_check` is refused unless
- * `withCheck` allows it.
+ * privileges, which a rule here always gives (its data is its policy type's to check). `with_check` is allowed only
+ * on an update-only rule (`privileges: ["update"]`) unless `withCheck: false` refuses it.
  */
-export function ruleShapeProblems(rule: unknown, { withCheck = false }: { withCheck?: boolean } = {}): RuleProblem[] {
+export function ruleShapeProblems(rule: unknown, { withCheck = true }: { withCheck?: boolean } = {}): RuleProblem[] {
   if (typeof rule !== 'object' || rule === null || Array.isArray(rule)) return [{ path: '', code: 'type', message: 'A rule must be an object.' }];
   const without = (value: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
   const envelope = without(rule as Record<string, unknown>, 'data');
   const unchecked = without(envelope, 'with_check');
   const problems: RuleProblem[] = [];
   if (envelope.privileges === undefined) problems.push({ path: 'privileges', code: 'privileges', message: '"privileges" is missing: give the privileges the rule covers, from select, insert, update and delete.' });
-  if (!withCheck && envelope.with_check !== undefined) problems.push({ path: 'with_check', code: 'not-supported', message: `"with_check" ${RULE_KEY_HINTS.with_check}` });
+  if (envelope.with_check !== undefined) {
+    if (!withCheck) {
+      problems.push({ path: 'with_check', code: 'not-supported', message: '"with_check" is not supported in this context.' });
+    } else if (!isUpdateOnly(envelope.privileges)) {
+      problems.push({
+        path: 'with_check',
+        code: 'with-check-privileges',
+        message: '"with_check" is only allowed on an update-only rule ("privileges": ["update"]). Split update into its own rule to give the changed row its own check.',
+      });
+    } else if (typeof envelope.with_check !== 'object' || envelope.with_check === null || Array.isArray(envelope.with_check)) {
+      problems.push({ path: 'with_check', code: 'type', message: '"with_check" must be an object with "$type" and optional "data".' });
+    } else {
+      const wc = envelope.with_check as Record<string, unknown>;
+      for (const key of Object.keys(wc)) {
+        if (key !== '$type' && key !== 'data') {
+          const meant = nearestName(key, ['$type', 'data']);
+          problems.push({
+            path: `with_check.${key}`,
+            code: 'unknown-key',
+            message: `"with_check.${key}" is not a key of with_check: ${meant ? `use "${meant}"` : 'its keys are "$type" and "data"'}.`,
+            ...(meant ? { meant } : {}),
+          });
+        }
+      }
+      if (typeof wc.$type !== 'string' || !POLICY_TYPES.includes(wc.$type)) {
+        const meant = typeof wc.$type === 'string' ? nearestName(wc.$type, POLICY_TYPES) : undefined;
+        problems.push({
+          path: 'with_check.$type',
+          code: meant ? 'mistyped-node' : 'not-a-node',
+          message: `"with_check.$type" ${wc.$type === undefined ? 'is missing' : `is ${JSON.stringify(wc.$type)}, which is not a policy type`}${meant ? `; did you mean "${meant}"?` : '.'} Give the policy type for the changed row.`,
+          ...(meant ? { meant } : {}),
+        });
+      }
+      if (wc.data !== undefined && (typeof wc.data !== 'object' || wc.data === null || Array.isArray(wc.data))) {
+        problems.push({ path: 'with_check.data', code: 'type', message: '"with_check.data" must be an object.' });
+      }
+    }
+  }
   const validate = blueprintValidator('BlueprintPolicy');
-  // The rule's own data is left out here, and checkRule reports what it lacks.
+  // The rule's own data (and with_check's data) are left out here, and checkRule reports what they lack.
   const dataLeftOut = (error: { instancePath: string; keyword: string; params: Record<string, unknown> }) =>
     error.instancePath === '' && error.keyword === 'required' && error.params.missingProperty === 'data';
-  if (!validate(jsonCopy(withCheck ? envelope : unchecked))) {
+  if (!validate(jsonCopy(unchecked))) {
     for (const error of validate.errors.filter((error) => reported(error) && !dataLeftOut(error))) {
       const path = error.instancePath.split('/').slice(1).join('.');
       if (error.keyword === 'additionalProperties') {
@@ -101,7 +149,7 @@ export function ruleShapeProblems(rule: unknown, { withCheck = false }: { withCh
             ? {
               path,
               code: 'column-privilege',
-              message: `"privileges" must list one or more of select, insert, update and delete: a rule decides for whole rows, so ${JSON.stringify(column)} names no column; a limit on who may change single columns is the node ${COLUMN_LIMIT_NODE} of the table.`,
+              message: `"privileges" must list one or more of select, insert, update and delete: a rule decides for whole rows, so ${JSON.stringify(column)} names no column; a limit on who may change single columns is ${COLUMN_LIMIT_NODE} or AuthzColumnSecurity (set_column_guard on an existing table).`,
             }
             : { path, code: 'privileges', message: `"privileges" must list one or more of select, insert, update and delete.` },
         );
@@ -252,14 +300,32 @@ const limitWords = (value: string, length: string) =>
  */
 export function blueprintDefinitionShape(words: { node: string; rule: string }): JsonSchema {
   const field = propertiesOf(DEFS.BlueprintField);
-  // The tools refuse a rule's own check of the changed row (RULE_KEY_HINTS.with_check).
-  const rule = Object.fromEntries(Object.entries(propertiesOf(DEFS.BlueprintPolicy)).filter(([key]) => key !== 'with_check'));
+  const rule = propertiesOf(DEFS.BlueprintPolicy);
   const shapes: Record<string, JsonSchema> = {
     BlueprintNode: {
       anyOf: [{ type: 'string' }, { type: 'object', properties: { $type: { type: 'string' }, data: { type: 'object' } }, required: ['$type'], additionalProperties: false }],
       description: words.node,
     },
-    BlueprintPolicy: { type: 'object', properties: rule, required: DEFS.BlueprintPolicy.required, additionalProperties: false, description: words.rule },
+    BlueprintPolicy: {
+      type: 'object',
+      properties: {
+        ...rule,
+        ...(rule.with_check
+          ? {
+              with_check: {
+                type: 'object',
+                properties: { $type: { type: 'string' }, data: { type: 'object' } },
+                required: ['$type'],
+                additionalProperties: false,
+                description: rule.with_check.description,
+              },
+            }
+          : {}),
+      },
+      required: DEFS.BlueprintPolicy.required,
+      additionalProperties: false,
+      description: words.rule,
+    },
     BlueprintField: {
       ...DEFS.BlueprintField,
       properties: {

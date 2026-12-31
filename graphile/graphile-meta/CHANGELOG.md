@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.20.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.19.1...graphile-meta@1.20.0) (2026-12-29)
+
+**Note:** Version bump only for package graphile-meta
+
+## [1.19.1](https://github.com/constructive-io/constructive/compare/graphile-meta@1.19.0...graphile-meta@1.19.1) (2026-12-29)
+
+**Note:** Version bump only for package graphile-meta
+
+# [1.19.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.18.1...graphile-meta@1.19.0) (2026-12-26)
+
+### Features
+
+- **graphile:** move site uploads to storage, reserve config path, add _meta.apis ([#2293](https://github.com/constructive-io/constructive/issues/2293)) ([d088c76](https://github.com/constructive-io/constructive/commit/d088c76a42d03dad118d9800828c1d1a6ff3f3b0))
+
+## [1.18.1](https://github.com/constructive-io/constructive/compare/graphile-meta@1.18.0...graphile-meta@1.18.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-meta
+
+# [1.18.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.17.2...graphile-meta@1.18.0) (2026-12-25)
+
+**Note:** Version bump only for package graphile-meta
+
+## [1.17.2](https://github.com/constructive-io/constructive/compare/graphile-meta@1.17.1...graphile-meta@1.17.2) (2026-12-25)
+
+**Note:** Version bump only for package graphile-meta
+
+## [1.17.1](https://github.com/constructive-io/constructive/compare/graphile-meta@1.17.0...graphile-meta@1.17.1) (2026-12-25)
+
+**Note:** Version bump only for package graphile-meta
+
 # [1.17.0](https://github.com/constructive-io/constructive/compare/graphile-meta@1.16.2...graphile-meta@1.17.0) (2026-12-14)
 
 ### Features

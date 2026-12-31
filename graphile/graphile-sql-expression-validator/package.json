@@ -1,6 +1,6 @@
 {
   "name": "graphile-sql-expression-validator",
-  "version": "3.16.0",
+  "version": "3.18.0",
   "description": "SQL expression validation for PostGraphile v5",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -42,8 +42,8 @@
     "url": "https://github.com/constructive-io/constructive/issues"
   },
   "dependencies": {
-    "pgsql-deparser": "^18.5.10",
-    "pgsql-parser": "^18.4.10"
+    "pgsql-deparser": "^18.5.14",
+    "pgsql-parser": "^18.4.14"
   },
   "peerDependencies": {
     "grafast": "^1.3.0",
@@ -54,6 +54,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.11",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

@@ -6,10 +6,69 @@
 import { OrmClient } from '../client';
 import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
+import type {
+  EmbedTextResponse,
+  RagResponse,
+  EmbedTextResponseSelect,
+  RagResponseSelect,
+  AppCapabilityConnection,
+  OrgCapabilityConnection,
+} from '../input-types';
 import { connectionFieldsMap } from '../input-types';
+export interface AppCapabilitiesGetByMaskVariables {
+  /** Read all values in the set after (below) this cursor. */
+  after?: string;
+  /** Only read the first `n` values of the set. */
+  first?: number;
+  mask?: string;
+  /**
+   * Skip the first `n` values from our `after` cursor, an alternative to cursor
+   * based pagination. May not be used with `last`.
+   */
+  offset?: number;
+}
+export interface AppCapabilitiesGetMaskVariables {
+  ids?: string[];
+}
+export interface AppCapabilitiesGetMaskByNamesVariables {
+  names?: string[];
+}
+export interface AppCapabilitiesGetPaddedMaskVariables {
+  mask?: string;
+}
+/**
+ * Variables for embedText
+ * Convert text to a vector embedding using the configured embedding provider.
+Useful for client-side vector operations when you need the raw vector.
+ */
+export interface EmbedTextVariables {
+  /** The text to embed. */
+  text: string;
+}
 export interface GetOrganizationIdVariables {
   entityId?: string;
   entityType?: string;
+}
+export interface OrgCapabilitiesGetByMaskVariables {
+  /** Read all values in the set after (below) this cursor. */
+  after?: string;
+  /** Only read the first `n` values of the set. */
+  first?: number;
+  mask?: string;
+  /**
+   * Skip the first `n` values from our `after` cursor, an alternative to cursor
+   * based pagination. May not be used with `last`.
+   */
+  offset?: number;
+}
+export interface OrgCapabilitiesGetMaskVariables {
+  ids?: string[];
+}
+export interface OrgCapabilitiesGetMaskByNamesVariables {
+  names?: string[];
+}
+export interface OrgCapabilitiesGetPaddedMaskVariables {
+  mask?: string;
 }
 export interface OrgIsManagerOfVariables {
   managerId?: string;
@@ -17,8 +76,182 @@ export interface OrgIsManagerOfVariables {
   targetEntityId?: string;
   userId?: string;
 }
+/**
+ * Variables for ragQuery
+ * RAG (Retrieval-Augmented Generation) query.
+Embeds the prompt, searches chunk-aware tables for similar content,
+assembles context, and calls the chat LLM to generate an answer.
+Requires both an embedding provider and a chat provider to be configured.
+ */
+export interface RagQueryVariables {
+  /** Maximum number of context chunks to include (default: 5). */
+  contextLimit?: number;
+  /** Minimum similarity threshold (0..1). Chunks below this are excluded. */
+  minSimilarity?: number;
+  /** The natural language question or prompt. */
+  prompt: string;
+  /** Custom system prompt. Overrides the default RAG system prompt. */
+  systemPrompt?: string;
+}
 export function createQueryOperations(client: OrmClient) {
   return {
+    appCapabilitiesGetByMask: (
+      args: AppCapabilitiesGetByMaskVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        appCapabilitiesGetByMask: AppCapabilityConnection | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'AppCapabilitiesGetByMask',
+        fieldName: 'appCapabilitiesGetByMask',
+        ...buildCustomDocument(
+          'query',
+          'AppCapabilitiesGetByMask',
+          'appCapabilitiesGetByMask',
+          options?.select,
+          args,
+          [
+            {
+              name: 'after',
+              type: 'Cursor',
+            },
+            {
+              name: 'first',
+              type: 'Int',
+            },
+            {
+              name: 'mask',
+              type: 'BitString',
+            },
+            {
+              name: 'offset',
+              type: 'Int',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    appCapabilitiesGetMask: (
+      args: AppCapabilitiesGetMaskVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        appCapabilitiesGetMask: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'AppCapabilitiesGetMask',
+        fieldName: 'appCapabilitiesGetMask',
+        ...buildCustomDocument(
+          'query',
+          'AppCapabilitiesGetMask',
+          'appCapabilitiesGetMask',
+          options?.select,
+          args,
+          [
+            {
+              name: 'ids',
+              type: '[UUID]',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    appCapabilitiesGetMaskByNames: (
+      args: AppCapabilitiesGetMaskByNamesVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        appCapabilitiesGetMaskByNames: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'AppCapabilitiesGetMaskByNames',
+        fieldName: 'appCapabilitiesGetMaskByNames',
+        ...buildCustomDocument(
+          'query',
+          'AppCapabilitiesGetMaskByNames',
+          'appCapabilitiesGetMaskByNames',
+          options?.select,
+          args,
+          [
+            {
+              name: 'names',
+              type: '[String]',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    appCapabilitiesGetPaddedMask: (
+      args: AppCapabilitiesGetPaddedMaskVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        appCapabilitiesGetPaddedMask: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'AppCapabilitiesGetPaddedMask',
+        fieldName: 'appCapabilitiesGetPaddedMask',
+        ...buildCustomDocument(
+          'query',
+          'AppCapabilitiesGetPaddedMask',
+          'appCapabilitiesGetPaddedMask',
+          options?.select,
+          args,
+          [
+            {
+              name: 'mask',
+              type: 'BitString',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    embedText: <S extends EmbedTextResponseSelect>(
+      args: EmbedTextVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, EmbedTextResponseSelect>
+    ) =>
+      new QueryBuilder<{
+        embedText: InferSelectResult<EmbedTextResponse, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'EmbedText',
+        fieldName: 'embedText',
+        ...buildCustomDocument(
+          'query',
+          'EmbedText',
+          'embedText',
+          options.select,
+          args,
+          [
+            {
+              name: 'text',
+              type: 'String!',
+            },
+          ],
+          connectionFieldsMap,
+          'EmbedTextResponse'
+        ),
+      }),
     getOrganizationId: (
       args: GetOrganizationIdVariables,
       options?: {
@@ -46,6 +279,134 @@ export function createQueryOperations(client: OrmClient) {
             {
               name: 'entityType',
               type: 'String',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    orgCapabilitiesGetByMask: (
+      args: OrgCapabilitiesGetByMaskVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        orgCapabilitiesGetByMask: OrgCapabilityConnection | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'OrgCapabilitiesGetByMask',
+        fieldName: 'orgCapabilitiesGetByMask',
+        ...buildCustomDocument(
+          'query',
+          'OrgCapabilitiesGetByMask',
+          'orgCapabilitiesGetByMask',
+          options?.select,
+          args,
+          [
+            {
+              name: 'after',
+              type: 'Cursor',
+            },
+            {
+              name: 'first',
+              type: 'Int',
+            },
+            {
+              name: 'mask',
+              type: 'BitString',
+            },
+            {
+              name: 'offset',
+              type: 'Int',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    orgCapabilitiesGetMask: (
+      args: OrgCapabilitiesGetMaskVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        orgCapabilitiesGetMask: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'OrgCapabilitiesGetMask',
+        fieldName: 'orgCapabilitiesGetMask',
+        ...buildCustomDocument(
+          'query',
+          'OrgCapabilitiesGetMask',
+          'orgCapabilitiesGetMask',
+          options?.select,
+          args,
+          [
+            {
+              name: 'ids',
+              type: '[UUID]',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    orgCapabilitiesGetMaskByNames: (
+      args: OrgCapabilitiesGetMaskByNamesVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        orgCapabilitiesGetMaskByNames: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'OrgCapabilitiesGetMaskByNames',
+        fieldName: 'orgCapabilitiesGetMaskByNames',
+        ...buildCustomDocument(
+          'query',
+          'OrgCapabilitiesGetMaskByNames',
+          'orgCapabilitiesGetMaskByNames',
+          options?.select,
+          args,
+          [
+            {
+              name: 'names',
+              type: '[String]',
+            },
+          ],
+          connectionFieldsMap,
+          undefined
+        ),
+      }),
+    orgCapabilitiesGetPaddedMask: (
+      args: OrgCapabilitiesGetPaddedMaskVariables,
+      options?: {
+        select?: Record<string, unknown>;
+      }
+    ) =>
+      new QueryBuilder<{
+        orgCapabilitiesGetPaddedMask: string | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'OrgCapabilitiesGetPaddedMask',
+        fieldName: 'orgCapabilitiesGetPaddedMask',
+        ...buildCustomDocument(
+          'query',
+          'OrgCapabilitiesGetPaddedMask',
+          'orgCapabilitiesGetPaddedMask',
+          options?.select,
+          args,
+          [
+            {
+              name: 'mask',
+              type: 'BitString',
             },
           ],
           connectionFieldsMap,
@@ -91,6 +452,47 @@ export function createQueryOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           undefined
+        ),
+      }),
+    ragQuery: <S extends RagResponseSelect>(
+      args: RagQueryVariables,
+      options: {
+        select: S;
+      } & StrictSelect<S, RagResponseSelect>
+    ) =>
+      new QueryBuilder<{
+        ragQuery: InferSelectResult<RagResponse, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'RagQuery',
+        fieldName: 'ragQuery',
+        ...buildCustomDocument(
+          'query',
+          'RagQuery',
+          'ragQuery',
+          options.select,
+          args,
+          [
+            {
+              name: 'contextLimit',
+              type: 'Int',
+            },
+            {
+              name: 'minSimilarity',
+              type: 'Float',
+            },
+            {
+              name: 'prompt',
+              type: 'String!',
+            },
+            {
+              name: 'systemPrompt',
+              type: 'String',
+            },
+          ],
+          connectionFieldsMap,
+          'RagResponse'
         ),
       }),
   };

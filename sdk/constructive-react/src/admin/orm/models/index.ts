@@ -4,7 +4,9 @@
  * DO NOT EDIT - changes will be overwritten
  */
 export { AppAdminGrantModel } from './appAdminGrant';
+export { AppCapabilityModel } from './appCapability';
 export { AppCapabilityDefaultCapabilityModel } from './appCapabilityDefaultCapability';
+export { AppCapabilityDefaultModel } from './appCapabilityDefault';
 export { AppCapabilityDefaultGrantModel } from './appCapabilityDefaultGrant';
 export { AppClaimedInviteModel } from './appClaimedInvite';
 export { AppGrantModel } from './appGrant';
@@ -16,7 +18,9 @@ export { MembershipTypeModel } from './membershipType';
 export { MyPendingAppInvitesRecordModel } from './myPendingAppInvitesRecord';
 export { MyPendingOrgInvitesRecordModel } from './myPendingOrgInvitesRecord';
 export { OrgAdminGrantModel } from './orgAdminGrant';
+export { OrgCapabilityModel } from './orgCapability';
 export { OrgCapabilityDefaultCapabilityModel } from './orgCapabilityDefaultCapability';
+export { OrgCapabilityDefaultModel } from './orgCapabilityDefault';
 export { OrgCapabilityDefaultGrantModel } from './orgCapabilityDefaultGrant';
 export { OrgChartEdgeModel } from './orgChartEdge';
 export { OrgChartEdgeGrantModel } from './orgChartEdgeGrant';

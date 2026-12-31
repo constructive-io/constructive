@@ -57,6 +57,51 @@ export interface EndpointRegistry<T extends string> {
   one(query: EndpointQuery): NamedEndpoint;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isEndpointTarget(value: unknown): value is EndpointTarget {
+  return isRecord(value)
+    && isNonEmptyString(value.endpoint)
+    && (value.kind === undefined || typeof value.kind === 'string')
+    && (value.tags === undefined || (Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === 'string')))
+    && (value.metadata === undefined || isRecord(value.metadata));
+}
+
+function isEndpointContext(value: unknown): value is EndpointContext {
+  return isRecord(value)
+    && isNonEmptyString(value.name)
+    && isNonEmptyString(value.endpoint)
+    && isRecord(value.targets)
+    && Object.values(value.targets).every(isEndpointTarget);
+}
+
+/** Read the credential-free endpoint context published by the gateway. */
+export async function loadEndpointContext(
+  url = '/.well-known/constructive/config.json',
+  fetchImpl: typeof fetch = globalThis.fetch
+): Promise<EndpointContext> {
+  const response = await fetchImpl(url);
+  if (!response.ok) {
+    throw new EndpointRegistryError(`Could not load endpoint config from "${url}": HTTP ${response.status}.`);
+  }
+  let context: unknown;
+  try {
+    context = await response.json();
+  } catch {
+    throw new EndpointRegistryError(`Endpoint config from "${url}" is not valid JSON.`);
+  }
+  if (!isEndpointContext(context)) {
+    throw new EndpointRegistryError(`Endpoint config from "${url}" is not a valid EndpointContext.`);
+  }
+  return context;
+}
+
 function hasTag(target: EndpointTarget, tag: string): boolean {
   const tags = target.tags ?? [];
   return tag.includes(':') ? tags.includes(tag) : tags.some((candidate) => candidate === tag || candidate.startsWith(`${tag}:`));

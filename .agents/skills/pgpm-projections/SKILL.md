@@ -1,13 +1,15 @@
 ---
 name: pgpm-projections
 description: The pgpm projections pipeline — normalize any PostgreSQL schema source (module, .sql file, dump, live database) to an identity-keyed semantic model and project it into any representation. Use when asked to "import a schema", "introspect a database", "generate a migration", "diff two schemas", "change migration granularity", "split changes per column", "convert to one big migration", "restructure a pgpm module", "emit linear SQL", "partition a module", "verify a migration against a database", or when working with pgpm import/transform/diff, --granularity, --change-granularity, --partition, --emit-migration, --emit-sql, or --emit-bundle.
-compatibility: pgpm CLI, PostgreSQL 14+, Node.js 22+
+compatibility: pgpm CLI, PostgreSQL 18+, Node.js 22+
 metadata:
   author: constructive-io
   version: "1.0.0"
 ---
 
 # pgpm projections
+
+For Constructive API work, follow the [endpoint discovery, storage, and CORS rules](../constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
 One canonical semantic model, many representations. pgpm normalizes any schema
 source to an **identity-keyed object set** (objects keyed by kind/schema/name,

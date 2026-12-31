@@ -67,6 +67,24 @@ export {
   effectiveColumnGrants,
   effectiveGrants
 } from './checks/lattice';
+export type {
+  ColumnGrantEntry,
+  EffectiveGrantModel,
+  ExecuteOutcome,
+  GrantEntry,
+  ProvenanceKind,
+  RoleAccessVerdict
+} from './checks/lattice-model';
+export {
+  bestProvenance,
+  classifyGrantRole,
+  classifyRoleAccess,
+  effectiveColumnGrantForPrivilege,
+  effectiveExecuteModel,
+  effectiveGrantForPrivilege,
+  effectiveGrantsModel,
+  provenanceRank
+} from './checks/lattice-model';
 export {
   checkUntrustedForeignTableGrants,
   checkUntrustedSequenceGrants
@@ -219,7 +237,6 @@ export type { RoleAttributes, SchemaAclGrant, SchemaAclInfo, SchemaAclOptions } 
 export { introspectRoleGraph, introspectSchemaAcls } from './pg/acl';
 export type { ResolvedExposure, ResolvedPlane } from './pg/exposure';
 export {
-  resolveConstructiveExposure,
   resolveExposure,
   resolvePlanes,
   resolveReach,

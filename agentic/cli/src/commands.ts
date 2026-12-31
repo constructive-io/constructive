@@ -83,7 +83,7 @@ export async function login(config: AgentCliConfig, argv: Record<string, unknown
       {
         type: 'text',
         name: 'apiUrl',
-        message: 'API GraphQL endpoint (e.g. https://api.example.com/graphql)',
+        message: 'Configured API GraphQL endpoint',
         default: resolved.kind === 'target' ? resolved.backend.apiEndpoint : undefined
       },
       { type: 'text', name: 'email', message: 'Email' },

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { profilesModuleKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateProfilesModuleMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<ProfilesModuleSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateProfilesModuleMutation(
   return useMutation({
     mutationKey: profilesModuleMutationKeys.create(),
     mutationFn: (data: CreateProfilesModuleInput['profilesModule']) =>
-      getClient()
-        .profilesModule.create({
+      client.profilesModule
+        .create({
           data,
           select: args.select,
         })

@@ -397,6 +397,11 @@
       "table": "storage_module"
     },
     {
+      "key": "table_node_provision",
+      "schema": "metaschema_modules_public",
+      "table": "table_node_provision"
+    },
+    {
       "key": "transfer_log_module",
       "schema": "metaschema_modules_public",
       "table": "transfer_log_module"
@@ -947,6 +952,9 @@
       "created_at"
     ],
     "metaschema_modules_public.pages_module": [
+      "created_at"
+    ],
+    "metaschema_modules_public.table_node_provision": [
       "created_at"
     ],
     "metaschema_public.check_constraint": [

@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformDbTableStatsUsageLogKeys } from '../query-keys';
@@ -84,6 +84,7 @@ export function useDeletePlatformDbTableStatsUsageLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformDbTableStatsUsageLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -91,8 +92,8 @@ export function useDeletePlatformDbTableStatsUsageLogMutation(
   return useMutation({
     mutationKey: platformDbTableStatsUsageLogMutationKeys.all,
     mutationFn: ({ id, capturedAt }: { id: string; capturedAt: string }) =>
-      getClient()
-        .platformDbTableStatsUsageLog.delete({
+      client.platformDbTableStatsUsageLog
+        .delete({
           where: {
             id,
             capturedAt,

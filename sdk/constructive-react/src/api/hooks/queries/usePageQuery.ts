@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { pageKeys } from '../query-keys';
@@ -54,14 +54,15 @@ export function usePageQuery(
     selection: SelectionConfig<PageSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PageSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: pageKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .page.findOne({
+      client.page
+        .findOne({
           id: params.id,
           select: args.select,
         })

@@ -8,13 +8,16 @@ import type {
   AuditLogAuth,
   CryptoAddress,
   Email,
+  GetUserAuthDiagnosticsRecord,
   IdentityProvider,
+  ListTrustedDevicesRecord,
   OrgApiKeyList,
   PhoneNumber,
   Principal,
   PrincipalEntity,
   PrincipalScopeOverride,
   RoleType,
+  StepUpOptionsRecord,
   User,
   UserConnectedAccount,
   UserSetting,
@@ -204,6 +207,8 @@ export type PrincipalOrderBy =
   | 'NAME_ASC'
   | 'NAME_DESC'
   | 'NATURAL'
+  | 'ORG_ID_ASC'
+  | 'ORG_ID_DESC'
   | 'OWNER_ID_ASC'
   | 'OWNER_ID_DESC'
   | 'PARENT_PRINCIPAL_ID_ASC'
@@ -296,8 +301,20 @@ export type UserOrderBy =
   | 'USERNAME_DESC';
 /** Methods to use when ordering `UserSetting`. */
 export type UserSettingOrderBy =
+  | 'CHAT_COUNT_ASC'
+  | 'CHAT_COUNT_DESC'
+  | 'CHAT_SORT_ASC'
+  | 'CHAT_SORT_DESC'
+  | 'COMPACTION_ENABLED_ASC'
+  | 'COMPACTION_ENABLED_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
+  | 'DEFAULT_PERMISSION_MODE_ASC'
+  | 'DEFAULT_PERMISSION_MODE_DESC'
+  | 'DEFAULT_THINKING_LEVEL_ASC'
+  | 'DEFAULT_THINKING_LEVEL_DESC'
+  | 'HIDE_THINKING_BLOCK_ASC'
+  | 'HIDE_THINKING_BLOCK_DESC'
   | 'ID_ASC'
   | 'ID_DESC'
   | 'NATURAL'
@@ -305,6 +322,12 @@ export type UserSettingOrderBy =
   | 'OWNER_ID_DESC'
   | 'PRIMARY_KEY_ASC'
   | 'PRIMARY_KEY_DESC'
+  | 'SHOW_SUGGESTED_PROMPTS_ASC'
+  | 'SHOW_SUGGESTED_PROMPTS_DESC'
+  | 'SIDEBAR_SECTIONS_ASC'
+  | 'SIDEBAR_SECTIONS_DESC'
+  | 'THEME_ASC'
+  | 'THEME_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 /** Methods to use when ordering `UserSettingsSecurity`. */
@@ -363,6 +386,8 @@ export type WebauthnCredentialOrderBy =
   | 'TRANSPORTS_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC'
+  | 'USER_VERIFIED_ASC'
+  | 'USER_VERIFIED_DESC'
   | 'WEBAUTHN_USER_ID_ASC'
   | 'WEBAUTHN_USER_ID_DESC';
 export interface ApproveDeviceInput {
@@ -457,6 +482,14 @@ export interface Base64EncodedBinaryFilter {
   /** Not included in the specified list. */
   notIn?: Base64EncodedBinary[];
 }
+export interface BeginMfaResetSessionInput {
+  clientMutationId?: string;
+  mfaChallengeToken?: string;
+}
+export interface CancelMfaResetInput {
+  clientMutationId?: string;
+  targetUserId?: string;
+}
 export interface CancelSignUpHandoffInput {
   clientMutationId?: string;
   codeChallenge?: string;
@@ -477,12 +510,21 @@ export interface CompleteMfaChallengeInput {
   trustDevice?: boolean;
   userId?: string;
 }
+export interface CompleteMfaResetTotpInput {
+  clientMutationId?: string;
+  resetSessionToken?: string;
+  totpValue?: string;
+}
 export interface ConfirmDeleteAccountInput {
   clientMutationId?: string;
   token?: string;
   userId?: string;
 }
 export interface ConfirmTotpSetupInput {
+  clientMutationId?: string;
+  totpValue: string;
+}
+export interface ConfirmTotpSetupWithBackupCodesInput {
   clientMutationId?: string;
   totpValue: string;
 }
@@ -885,7 +927,7 @@ export interface DisableSmsMfaInput {
 }
 export interface DisableTotpInput {
   clientMutationId?: string;
-  totpValue: string;
+  totpValue?: string;
 }
 export interface DisconnectAccountInput {
   accountId: string;
@@ -951,7 +993,13 @@ export interface EmailPatch {
 export interface EnableEmailMfaInput {
   clientMutationId?: string;
 }
+export interface EnableEmailMfaWithBackupCodesInput {
+  clientMutationId?: string;
+}
 export interface EnableSmsMfaInput {
+  clientMutationId?: string;
+}
+export interface EnableSmsMfaWithBackupCodesInput {
   clientMutationId?: string;
 }
 export interface EnableTotpInput {
@@ -970,6 +1018,10 @@ export interface ExchangeNativeHandoffInput {
 export interface ExtendTokenExpiresInput {
   amount?: IntervalInput;
   clientMutationId?: string;
+}
+export interface ForgetTrustedDeviceInput {
+  clientMutationId?: string;
+  deviceId?: string;
 }
 export interface ForgotPasswordInput {
   clientMutationId?: string;
@@ -1048,6 +1100,15 @@ export interface MintAccessTokenInput {
   clientMutationId?: string;
   intent?: string;
   principalId?: string;
+}
+export interface MintTenantOwnerHandoffInput {
+  clientMutationId?: string;
+  /** S256 PKCE challenge the desktop will present at the exchange. */
+  codeChallenge: string;
+  /** The tenant database the caller owns. */
+  databaseId: string;
+  /** Device token from a pending-approval result, so the retry finds the approved device. */
+  deviceToken?: string;
 }
 /** A filter to be used against `OrgApiKeyList` object types. All fields are combined with a logical ‘and.’ */
 export interface OrgApiKeyListFilter {
@@ -1202,6 +1263,12 @@ export interface PrincipalFilter {
   not?: PrincipalFilter;
   /** Checks for any expressions in this list. */
   or?: PrincipalFilter[];
+  /** Filter by the object’s `org` relation. */
+  org?: UserFilter;
+  /** A related `org` exists. */
+  orgExists?: boolean;
+  /** Filter by the object’s `orgId` field. */
+  orgId?: UUIDFilter;
   /** Filter by the object’s `owner` relation. */
   owner?: UserFilter;
   /** Filter by the object’s `ownerId` field. */
@@ -1318,11 +1385,25 @@ export interface RequestMagicLinkInput {
   nativeRedirectUri?: string;
   next?: string;
 }
+export interface RequestMfaResetInput {
+  clientMutationId?: string;
+  targetUserId?: string;
+}
+export interface RequestSelfServiceMfaResetInput {
+  clientMutationId?: string;
+  mfaChallengeToken?: string;
+}
 export interface ResetPasswordInput {
   clientMutationId?: string;
   newPassword?: string;
   resetToken?: string;
   roleId?: string;
+}
+export interface ReviewMfaRecoveryRequestInput {
+  action?: string;
+  clientMutationId?: string;
+  note?: string;
+  recoveryRequestId?: string;
 }
 export interface RevokeApiKeyInput {
   clientMutationId?: string;
@@ -1391,6 +1472,10 @@ export interface SetPasswordInput {
   newPassword?: string;
   signOutOtherSessions?: boolean;
 }
+export interface SetPrimaryAuthMethodInput {
+  clientMutationId?: string;
+  method?: string;
+}
 export interface SetPrincipalEntitiesInput {
   clientMutationId?: string;
   entityIds?: string[];
@@ -1404,6 +1489,10 @@ export interface SetPrincipalScopeInput {
   membershipType?: number;
   principalId?: string;
   useAdminOwner?: boolean;
+}
+export interface SetSignInMethodLockInput {
+  clientMutationId?: string;
+  locked?: boolean;
 }
 export interface SignInCrossOriginInput {
   clientMutationId?: string;
@@ -1462,6 +1551,10 @@ export interface SignUpSmsInput {
   inviteToken?: string;
   phone?: string;
   rememberMe?: boolean;
+}
+export interface StartMfaResetTotpInput {
+  clientMutationId?: string;
+  resetSessionToken?: string;
 }
 /** A filter to be used against String fields with pg_trgm support. All fields are combined with a logical ‘and.’ */
 export interface StringTrgmFilter {
@@ -1544,12 +1637,20 @@ export interface StringTrgmFilter {
   /** Fuzzy matches using pg_trgm word_similarity. Finds the best matching substring within the column value. */
   wordSimilarTo?: TrgmSearchInput;
 }
+export interface SubmitMfaRecoveryRequestInput {
+  clientMutationId?: string;
+  mfaChallengeToken?: string;
+}
 /** Input for pg_trgm fuzzy text matching. Provide a search value and optional similarity threshold. */
 export interface TrgmSearchInput {
   /** Minimum similarity threshold (0.0 to 1.0). Higher = stricter matching. Default is 0.3. */
   threshold?: number;
   /** The text to fuzzy-match against. Typos and misspellings are tolerated. */
   value: string;
+}
+export interface TrustDeviceInput {
+  clientMutationId?: string;
+  deviceToken?: string;
 }
 export interface UpdateAuditLogAuthInput {
   /** An object where the defined keys will be set on the `AuditLogAuth` being updated. */
@@ -1667,6 +1768,10 @@ export interface UserFilter {
   not?: UserFilter;
   /** Checks for any expressions in this list. */
   or?: UserFilter[];
+  /** Filter by the object’s `org_principals` relation. */
+  org_principals?: UserToManyPrincipalFilter;
+  /** `org_principals` exist. */
+  org_principalsExist?: boolean;
   /** Filter by the object’s `ownedUserSetting` relation. */
   ownedUserSetting?: UserSettingFilter;
   /** A related `ownedUserSetting` exists. */
@@ -1740,8 +1845,20 @@ export interface UserPatch {
 export interface UserSettingFilter {
   /** Checks for all expressions in this list. */
   and?: UserSettingFilter[];
+  /** Filter by the object’s `chatCount` field. */
+  chatCount?: StringFilter;
+  /** Filter by the object’s `chatSort` field. */
+  chatSort?: StringFilter;
+  /** Filter by the object’s `compactionEnabled` field. */
+  compactionEnabled?: BooleanFilter;
   /** Filter by the object’s `createdAt` field. */
   createdAt?: DatetimeFilter;
+  /** Filter by the object’s `defaultPermissionMode` field. */
+  defaultPermissionMode?: StringFilter;
+  /** Filter by the object’s `defaultThinkingLevel` field. */
+  defaultThinkingLevel?: StringFilter;
+  /** Filter by the object’s `hideThinkingBlock` field. */
+  hideThinkingBlock?: BooleanFilter;
   /** Filter by the object’s `id` field. */
   id?: UUIDFilter;
   /** Negates the expression. */
@@ -1752,21 +1869,63 @@ export interface UserSettingFilter {
   owner?: UserFilter;
   /** Filter by the object’s `ownerId` field. */
   ownerId?: UUIDFilter;
+  /** Filter by the object’s `showSuggestedPrompts` field. */
+  showSuggestedPrompts?: BooleanFilter;
+  /** Filter by the object’s `sidebarSections` field. */
+  sidebarSections?: JSONFilter;
+  /** Filter by the object’s `theme` field. */
+  theme?: StringFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
 /** An input for mutations affecting `UserSetting` */
 export interface UserSettingInput {
+  /** Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all) */
+  chatCount?: string;
+  /** Sidebar chat list sort order (newest, recent) */
+  chatSort?: string;
+  /** Whether automatic context compaction is enabled */
+  compactionEnabled?: boolean;
   createdAt?: string;
+  /** Default tool-approval mode for new chats (ask, workspace, full) */
+  defaultPermissionMode?: string;
+  /** Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max) */
+  defaultThinkingLevel?: string;
+  /** Whether to hide model thinking blocks in chat transcripts */
+  hideThinkingBlock?: boolean;
   id?: string;
   ownerId?: string;
+  /** Whether to show suggested prompts on the new-chat screen */
+  showSuggestedPrompts?: boolean;
+  /** Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats) */
+  sidebarSections?: unknown;
+  /** Preferred UI color theme (system, light, dark) */
+  theme?: string;
   updatedAt?: string;
 }
 /** Represents an update to a `UserSetting`. Fields that are set will be updated. */
 export interface UserSettingPatch {
+  /** Number of sidebar chats shown before expanding (10, 20, 30, 50, 100, all) */
+  chatCount?: string;
+  /** Sidebar chat list sort order (newest, recent) */
+  chatSort?: string;
+  /** Whether automatic context compaction is enabled */
+  compactionEnabled?: boolean;
   createdAt?: string;
+  /** Default tool-approval mode for new chats (ask, workspace, full) */
+  defaultPermissionMode?: string;
+  /** Default reasoning effort level for new chats (off, minimal, low, medium, high, xhigh, max) */
+  defaultThinkingLevel?: string;
+  /** Whether to hide model thinking blocks in chat transcripts */
+  hideThinkingBlock?: boolean;
   id?: string;
   ownerId?: string;
+  /** Whether to show suggested prompts on the new-chat screen */
+  showSuggestedPrompts?: boolean;
+  /** Sidebar chat row display toggles (app, branch, host, database, lastActivity, diffStats) */
+  sidebarSections?: unknown;
+  /** Preferred UI color theme (system, light, dark) */
+  theme?: string;
   updatedAt?: string;
 }
 /** A filter to be used against `UserSettingsSecurity` object types. All fields are combined with a logical ‘and.’ */
@@ -1926,6 +2085,13 @@ export interface VerifyStepUpCodeInput {
   clientMutationId?: string;
   code: string;
 }
+export interface VerifyStepUpProofInput {
+  clientMutationId?: string;
+  /** The step-up method the token proves, as listed by stepUpOptions with serverVerified true. */
+  method: string;
+  /** What the method's challenge handed the client, e.g. a Turnstile token. */
+  token: string;
+}
 export interface VerifyTotpInput {
   clientMutationId?: string;
   totpValue: string;
@@ -1966,6 +2132,8 @@ export interface WebauthnCredentialFilter {
   transports?: StringListFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
+  /** Filter by the object’s `userVerified` field. */
+  userVerified?: BooleanFilter;
   /** Filter by the object’s `webauthnUserId` field. */
   webauthnUserId?: StringFilter;
 }
@@ -1993,6 +2161,8 @@ export interface WebauthnCredentialInput {
   /** Authenticator transport hints (e.g. usb, nfc, ble, internal, hybrid). Used to hint browser UI during sign-in. */
   transports?: string[];
   updatedAt?: string;
+  /** Whether user verification was performed when the passkey was registered. */
+  userVerified?: boolean;
   /** Random per-user handle sent to authenticators as user.id. Privacy-preserving; NOT the internal user UUID. */
   webauthnUserId: string;
 }
@@ -2020,11 +2190,14 @@ export interface WebauthnCredentialPatch {
   /** Authenticator transport hints (e.g. usb, nfc, ble, internal, hybrid). Used to hint browser UI during sign-in. */
   transports?: string[];
   updatedAt?: string;
+  /** Whether user verification was performed when the passkey was registered. */
+  userVerified?: boolean;
   /** Random per-user handle sent to authenticators as user.id. Privacy-preserving; NOT the internal user UUID. */
   webauthnUserId?: string;
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AuditLogAuth` values. */
@@ -2033,6 +2206,12 @@ export interface AuditLogAuthConnection {
   nodes: AuditLogAuth[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+export interface AuthContextResult {
+  hasPassword?: boolean | null;
+  methods?: AuthContextMethod[] | null;
+  sessionMethod?: string | null;
+  sessionProvider?: string | null;
 }
 /** A connection to a list of `CryptoAddress` values. */
 export interface CryptoAddressConnection {
@@ -2048,11 +2227,25 @@ export interface EmailConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from an embedText query. */
+export interface EmbedTextResponse {
+  /** Number of dimensions in the vector. */
+  dimensions: number;
+  /** The resulting vector embedding. */
+  vector: number[];
+}
 export interface GetMfaStatusRecord {
   backupCodesCount?: number | null;
   emailMfaEnabled?: boolean | null;
   smsMfaEnabled?: boolean | null;
   totpEnabled?: boolean | null;
+}
+/** A connection to a list of `GetUserAuthDiagnosticsRecord` values. */
+export interface GetUserAuthDiagnosticsConnection {
+  edges: GetUserAuthDiagnosticsEdge[];
+  nodes: GetUserAuthDiagnosticsRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
 }
 /** A connection to a list of `IdentityProvider` values. */
 export interface IdentityProviderConnection {
@@ -2060,6 +2253,20 @@ export interface IdentityProviderConnection {
   nodes: IdentityProvider[];
   pageInfo: PageInfo;
   totalCount: number;
+}
+/** A connection to a list of `ListTrustedDevicesRecord` values. */
+export interface ListTrustedDevicesConnection {
+  edges: ListTrustedDevicesEdge[];
+  nodes: ListTrustedDevicesRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
+}
+export interface MySignInMethodsRecord {
+  appLocksPrimary?: boolean | null;
+  enrolledMethods?: string[] | null;
+  lockedToPrimary?: boolean | null;
+  primaryMethod?: string | null;
+  usableMethods?: string[] | null;
 }
 /** A connection to a list of `OrgApiKeyList` values. */
 export interface OrgApiKeyListConnection {
@@ -2096,6 +2303,15 @@ export interface PrincipalConnection {
   pageInfo: PageInfo;
   totalCount: number;
 }
+/** Response from a RAG (Retrieval-Augmented Generation) query. */
+export interface RagResponse {
+  /** The LLM-generated answer based on retrieved context. */
+  answer: string;
+  /** The source chunks used as context for the answer. */
+  sources: RagSource[];
+  /** Approximate token count for the request (logging only, not metered). */
+  tokensUsed?: number | null;
+}
 /** A connection to a list of `RoleType` values. */
 export interface RoleTypeConnection {
   edges: RoleTypeEdge[];
@@ -2123,6 +2339,13 @@ export interface SignInOptionsRecord {
   nativeSignUpHandoff?: boolean | null;
   requireMfa?: boolean | null;
   signUpRequiresInvite?: boolean | null;
+}
+/** A connection to a list of `StepUpOptionsRecord` values. */
+export interface StepUpOptionsConnection {
+  edges: StepUpOptionsEdge[];
+  nodes: StepUpOptionsRecord[];
+  pageInfo: PageInfo;
+  totalCount: number;
 }
 /** A connection to a list of `UserConnectedAccount` values. */
 export interface UserConnectedAccountConnection {
@@ -2163,6 +2386,14 @@ export interface ApproveDevicePayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
+export interface BeginMfaResetSessionPayload {
+  clientMutationId?: string | null;
+  result?: BeginMfaResetSessionRecord[] | null;
+}
+export interface CancelMfaResetPayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
 export interface CancelSignUpHandoffPayload {
   clientMutationId?: string | null;
 }
@@ -2173,6 +2404,10 @@ export interface CompleteMfaChallengePayload {
   clientMutationId?: string | null;
   result?: CompleteMfaChallengeRecord | null;
 }
+export interface CompleteMfaResetTotpPayload {
+  clientMutationId?: string | null;
+  result?: string[][] | null;
+}
 export interface ConfirmDeleteAccountPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
@@ -2180,6 +2415,10 @@ export interface ConfirmDeleteAccountPayload {
 export interface ConfirmTotpSetupPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface ConfirmTotpSetupWithBackupCodesPayload {
+  clientMutationId?: string | null;
+  result?: unknown | null;
 }
 export interface CreateApiKeyPayload {
   clientMutationId?: string | null;
@@ -2345,9 +2584,17 @@ export interface EnableEmailMfaPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
+export interface EnableEmailMfaWithBackupCodesPayload {
+  clientMutationId?: string | null;
+  result?: unknown | null;
+}
 export interface EnableSmsMfaPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface EnableSmsMfaWithBackupCodesPayload {
+  clientMutationId?: string | null;
+  result?: unknown | null;
 }
 export interface EnableTotpPayload {
   clientMutationId?: string | null;
@@ -2365,6 +2612,10 @@ export interface ExtendTokenExpiresPayload {
   clientMutationId?: string | null;
   result?: ExtendTokenExpiresRecord[] | null;
 }
+export interface ForgetTrustedDevicePayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
 export interface ForgotPasswordPayload {
   clientMutationId?: string | null;
 }
@@ -2379,6 +2630,22 @@ export interface LinkIdentityPayload {
 export interface MintAccessTokenPayload {
   clientMutationId?: string | null;
   result?: MintAccessTokenRecord | null;
+}
+export interface MintTenantOwnerHandoffPayload {
+  /** One-time code to exchange for the tenant session; null when a challenge is pending. */
+  code?: string | null;
+  /** A new device must be approved by email before a session exists. */
+  deviceApprovalRequired: boolean;
+  /** Device token for the tenant's device-approval path. */
+  deviceToken?: string | null;
+  /** Token for the tenant's completeMfaChallenge path. */
+  mfaChallengeToken?: string | null;
+  /** An enrolled factor must be completed before a session exists. */
+  mfaRequired: boolean;
+  /** The tenant requires MFA but the owner has no factor enrolled yet. */
+  mfaSetupRequired: boolean;
+  /** The tenant user the session belongs to (the platform user's UUID). */
+  userId?: string | null;
 }
 export interface ProvisionBucketPayload {
   /** The logical bucket row whose reconciliation was requested. */
@@ -2404,9 +2671,21 @@ export interface RequestDeviceApprovalPayload {
 export interface RequestMagicLinkPayload {
   clientMutationId?: string | null;
 }
+export interface RequestMfaResetPayload {
+  clientMutationId?: string | null;
+  result?: RequestMfaResetRecord[] | null;
+}
+export interface RequestSelfServiceMfaResetPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
 export interface ResetPasswordPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface ReviewMfaRecoveryRequestPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
 }
 export interface RevokeApiKeyPayload {
   clientMutationId?: string | null;
@@ -2448,11 +2727,19 @@ export interface SetPasswordPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
+export interface SetPrimaryAuthMethodPayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
 export interface SetPrincipalEntitiesPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
 export interface SetPrincipalScopePayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
+}
+export interface SetSignInMethodLockPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
@@ -2485,6 +2772,18 @@ export interface SignUpMagicLinkPayload {
 export interface SignUpSmsPayload {
   clientMutationId?: string | null;
   result?: SignUpSmsRecord | null;
+}
+export interface StartMfaResetTotpPayload {
+  clientMutationId?: string | null;
+  result?: StartMfaResetTotpRecord[] | null;
+}
+export interface SubmitMfaRecoveryRequestPayload {
+  clientMutationId?: string | null;
+  result?: string | null;
+}
+export interface TrustDevicePayload {
+  clientMutationId?: string | null;
+  result?: boolean | null;
 }
 export interface UpdateAuditLogAuthPayload {
   /** The `AuditLogAuth` that was updated by this mutation. */
@@ -2564,9 +2863,19 @@ export interface VerifyStepUpCodePayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
+export interface VerifyStepUpProofPayload {
+  clientMutationId?: string | null;
+  verified: boolean;
+}
 export interface VerifyTotpPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {
@@ -2622,6 +2931,10 @@ export interface PageInfo {
   /** When paginating backwards, the cursor to continue. */
   startCursor?: string | null;
 }
+export interface AuthContextMethod {
+  method?: string | null;
+  provider?: string | null;
+}
 /** A `CryptoAddress` edge in the connection. */
 export interface CryptoAddressEdge {
   cursor?: string | null;
@@ -2634,11 +2947,23 @@ export interface EmailEdge {
   /** The `Email` at the end of the edge. */
   node?: Email | null;
 }
+/** A `GetUserAuthDiagnosticsRecord` edge in the connection. */
+export interface GetUserAuthDiagnosticsEdge {
+  cursor?: string | null;
+  /** The `GetUserAuthDiagnosticsRecord` at the end of the edge. */
+  node?: GetUserAuthDiagnosticsRecord | null;
+}
 /** A `IdentityProvider` edge in the connection. */
 export interface IdentityProviderEdge {
   cursor?: string | null;
   /** The `IdentityProvider` at the end of the edge. */
   node?: IdentityProvider | null;
+}
+/** A `ListTrustedDevicesRecord` edge in the connection. */
+export interface ListTrustedDevicesEdge {
+  cursor?: string | null;
+  /** The `ListTrustedDevicesRecord` at the end of the edge. */
+  node?: ListTrustedDevicesRecord | null;
 }
 /** A `OrgApiKeyList` edge in the connection. */
 export interface OrgApiKeyListEdge {
@@ -2670,11 +2995,30 @@ export interface PrincipalEdge {
   /** The `Principal` at the end of the edge. */
   node?: Principal | null;
 }
+/** A source chunk retrieved during RAG context assembly. */
+export interface RagSource {
+  /** The file artifact this chunk's text came from; null when it is the parent row's own text. */
+  artifactId?: string | null;
+  /** The text content of the retrieved chunk. */
+  content: string;
+  /** The parent row ID this chunk belongs to. */
+  parentId?: string | null;
+  /** Cosine similarity score (0..1, higher = more similar). */
+  similarity: number;
+  /** The parent table this chunk belongs to. */
+  tableName?: string | null;
+}
 /** A `RoleType` edge in the connection. */
 export interface RoleTypeEdge {
   cursor?: string | null;
   /** The `RoleType` at the end of the edge. */
   node?: RoleType | null;
+}
+/** A `StepUpOptionsRecord` edge in the connection. */
+export interface StepUpOptionsEdge {
+  cursor?: string | null;
+  /** The `StepUpOptionsRecord` at the end of the edge. */
+  node?: StepUpOptionsRecord | null;
 }
 /** A `UserConnectedAccount` edge in the connection. */
 export interface UserConnectedAccountEdge {
@@ -2705,6 +3049,10 @@ export interface WebauthnCredentialEdge {
   cursor?: string | null;
   /** The `WebauthnCredential` at the end of the edge. */
   node?: WebauthnCredential | null;
+}
+export interface BeginMfaResetSessionRecord {
+  expiresAt?: string | null;
+  resetSessionToken?: string | null;
 }
 export interface CompleteMfaChallengeRecord {
   accessToken?: string | null;
@@ -2754,6 +3102,12 @@ export interface RefreshAccessTokenRecord {
   refreshToken?: string | null;
   sessionId?: string | null;
 }
+export interface RequestMfaResetRecord {
+  availableAt?: string | null;
+  expiresAt?: string | null;
+  requestId?: string | null;
+  requestedAt?: string | null;
+}
 export interface SignInRecord {
   accessToken?: string | null;
   accessTokenExpiresAt?: string | null;
@@ -2782,6 +3136,7 @@ export interface SignInMagicLinkRecord {
   deviceApprovalRequired?: boolean | null;
   mfaChallengeToken?: string | null;
   mfaRequired?: boolean | null;
+  mfaSetupRequired?: boolean | null;
   nativeRedirectUri?: string | null;
   outDeviceToken?: string | null;
   userId?: string | null;
@@ -2792,6 +3147,7 @@ export interface SignInSmsOtpRecord {
   deviceApprovalRequired?: boolean | null;
   mfaChallengeToken?: string | null;
   mfaRequired?: boolean | null;
+  mfaSetupRequired?: boolean | null;
   outDeviceToken?: string | null;
   userId?: string | null;
 }
@@ -2808,6 +3164,10 @@ export interface SignUpSmsRecord {
   accessTokenExpiresAt?: string | null;
   outDeviceToken?: string | null;
   userId?: string | null;
+}
+export interface StartMfaResetTotpRecord {
+  otpauthUri?: string | null;
+  totpSecret?: string | null;
 }
 export interface VerifyEmailHandoffRecord {
   codeChallenge?: string | null;

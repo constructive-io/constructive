@@ -7,12 +7,13 @@ import { z } from 'zod';
 import type { CliCode } from '../errors';
 import { activeAccount, agentStep, CLI_NAME, configureTools, controlPlane, newTokenWords, openSession, type Session } from '../session';
 import { mayWords } from './agents';
-import { fastAppMcpTools } from './fast-app';
+import { fastAppMcpTools, fastAppMcpToolsFor, resolveSmokeAppPrompt, smokeAppTool } from './fast-app';
 import { WRITES_BY_HAND } from './setup';
 import { gate, toolEntries } from './tools';
 
 /** The tools the CLI binds to commands, each once: the agent gets what a person gets, and no more. */
-export const mcpTools = (): AnyHarnessTool[] => [...new Set([...toolEntries.map((entry) => entry.tool), ...fastAppMcpTools])];
+export const mcpTools = (ctx?: CommandContext): AnyHarnessTool[] =>
+  [...new Set([...toolEntries.map((entry) => entry.tool), ...(ctx ? fastAppMcpToolsFor(ctx) : fastAppMcpTools)])];
 
 const withFailure = (result: HarnessToolResult, failure: ToolFailure): HarnessToolResult => ({ ...result, failure, content: [{ type: 'text', text: failureText(failure) }] });
 
@@ -97,11 +98,18 @@ function serverInstructions(readOnly: boolean, session: Session): string | undef
 /** The server for the project directory of `ctx` and the session it acts as; `readOnly` serves only the tools that read. */
 export function mcpOptions(ctx: CommandContext, readOnly: boolean, session: Session): McpToolsOptions {
   const instructions = serverInstructions(readOnly, session);
+  const tools = mcpTools(ctx);
+  const policy: GatePolicy = {
+    isGated: (event) => event.toolName === smokeAppTool.name || gate.isGated(event),
+    resolvePrompt: async (event, cwd) => event.toolName === smokeAppTool.name
+      ? resolveSmokeAppPrompt(event.input, cwd)
+      : gate.resolvePrompt(event, cwd)
+  };
   return {
     name: CLI_NAME,
     version: getPackageJson(__dirname).version,
-    tools: ctx.globals.as === undefined ? mcpTools() : mcpTools().map((tool) => renewingTool(tool, ctx)),
-    gate: ctx.globals.as === undefined ? gate : renewingGate(gate, ctx),
+    tools: ctx.globals.as === undefined ? tools : tools.map((tool) => renewingTool(tool, ctx)),
+    gate: ctx.globals.as === undefined ? policy : renewingGate(policy, ctx),
     cwd: ctx.cwd,
     readOnly,
     ...(instructions ? { instructions } : {})

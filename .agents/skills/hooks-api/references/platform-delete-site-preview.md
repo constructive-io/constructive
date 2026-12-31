@@ -7,7 +7,7 @@ React Query mutation hook for platformDeleteSitePreview
 ## Usage
 
 ```typescript
-const { mutate } = usePlatformDeleteSitePreviewMutation(); mutate({ input: { targetName: '<String>', targetSiteId: '<UUID>' } });
+const { mutate } = usePlatformDeleteSitePreviewMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { targetName: '<String>', targetSiteId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = usePlatformDeleteSitePreviewMutation(); mutate({ input: { tar
 ### Use usePlatformDeleteSitePreviewMutation
 
 ```typescript
-const { mutate, isLoading } = usePlatformDeleteSitePreviewMutation();
+const { mutate, isPending } = usePlatformDeleteSitePreviewMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { targetName: '<String>', targetSiteId: '<UUID>' } });
 ```

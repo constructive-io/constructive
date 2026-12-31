@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { secureTableProvisionKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateSecureTableProvisionMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<SecureTableProvisionSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateSecureTableProvisionMutation(
   return useMutation({
     mutationKey: secureTableProvisionMutationKeys.create(),
     mutationFn: (data: CreateSecureTableProvisionInput['secureTableProvision']) =>
-      getClient()
-        .secureTableProvision.create({
+      client.secureTableProvision
+        .create({
           data,
           select: args.select,
         })

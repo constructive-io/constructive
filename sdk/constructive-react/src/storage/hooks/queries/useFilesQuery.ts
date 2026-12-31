@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { fileKeys } from '../query-keys';
@@ -62,12 +62,13 @@ export function useFilesQuery(
     selection: ListSelectionConfig<FileSelect, FileFilter, FileOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<FileSelect, FileFilter, FileOrderBy>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: fileKeys.list(args),
-    queryFn: () => getClient().file.findMany(args).unwrap(),
+    queryFn: () => client.file.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

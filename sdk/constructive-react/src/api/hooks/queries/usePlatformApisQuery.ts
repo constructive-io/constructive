@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { platformApiKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function usePlatformApisQuery(
     selection: ListSelectionConfig<PlatformApiSelect, PlatformApiFilter, PlatformApiOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<PlatformApiSelect, PlatformApiFilter, PlatformApiOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function usePlatformApisQuery(
   void _selection;
   return useQuery({
     queryKey: platformApiKeys.list(args),
-    queryFn: () => getClient().platformApi.findMany(args).unwrap(),
+    queryFn: () => client.platformApi.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

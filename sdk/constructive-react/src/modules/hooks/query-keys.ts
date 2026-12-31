@@ -731,6 +731,15 @@ export const storageModuleKeys = {
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...storageModuleKeys.details(), id] as const,
 } as const;
+export const tableNodeProvisionKeys = {
+  /** All tableNodeProvision queries */ all: ['tablenodeprovision'] as const,
+  /** List query keys */ lists: () => [...tableNodeProvisionKeys.all, 'list'] as const,
+  /** List query key with variables */ list: (variables?: object) =>
+    [...tableNodeProvisionKeys.lists(), variables] as const,
+  /** Detail query keys */ details: () => [...tableNodeProvisionKeys.all, 'detail'] as const,
+  /** Detail query key for specific item */ detail: (id: string | number) =>
+    [...tableNodeProvisionKeys.details(), id] as const,
+} as const;
 export const transferLogModuleKeys = {
   /** All transferLogModule queries */ all: ['transferlogmodule'] as const,
   /** List query keys */ lists: () => [...transferLogModuleKeys.all, 'list'] as const,
@@ -821,6 +830,18 @@ export const webhookModuleKeys = {
   /** Detail query keys */ details: () => [...webhookModuleKeys.all, 'detail'] as const,
   /** Detail query key for specific item */ detail: (id: string | number) =>
     [...webhookModuleKeys.details(), id] as const,
+} as const;
+
+// ============================================================================
+// Custom Query Keys
+// ============================================================================
+
+export const customQueryKeys = {
+  /** Query key for embedText */ embedText: (variables: object) =>
+    ['embedText', variables] as const,
+  /** Query key for exportBlueprint */ exportBlueprint: (variables?: object) =>
+    ['exportBlueprint', variables] as const,
+  /** Query key for ragQuery */ ragQuery: (variables: object) => ['ragQuery', variables] as const,
 } as const;
 /**
 
@@ -924,6 +945,7 @@ export const queryKeys = {
   siteSurfaceModule: siteSurfaceModuleKeys,
   storageLogModule: storageLogModuleKeys,
   storageModule: storageModuleKeys,
+  tableNodeProvision: tableNodeProvisionKeys,
   transferLogModule: transferLogModuleKeys,
   userAuthModule: userAuthModuleKeys,
   userCredentialsModule: userCredentialsModuleKeys,
@@ -934,6 +956,7 @@ export const queryKeys = {
   webauthnAuthModule: webauthnAuthModuleKeys,
   webauthnCredentialsModule: webauthnCredentialsModuleKeys,
   webhookModule: webhookModuleKeys,
+  custom: customQueryKeys,
 } as const;
 /** Type representing all available query key scopes */
 export type QueryKeyScope = keyof typeof queryKeys;

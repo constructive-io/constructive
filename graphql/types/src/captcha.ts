@@ -22,4 +22,11 @@ export interface CaptchaOptions {
    * every token.
    */
   expectedHostnames?: string[];
+  /**
+   * Whether a token accepted under a Turnstile testing key may be recorded as
+   * a step-up proof, from `CAPTCHA_TESTING_KEY_PROOF`. A testing key accepts
+   * any token, so it proves nothing about a human and is refused unless this
+   * is true. For test environments only.
+   */
+  testingKeyProof?: boolean;
 }

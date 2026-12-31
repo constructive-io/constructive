@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { platformCorsSettingKeys } from '../query-keys';
@@ -60,14 +60,15 @@ export function usePlatformCorsSettingQuery(
     selection: SelectionConfig<PlatformCorsSettingSelect>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<PlatformCorsSettingSelect>(params.selection);
   const { selection: _selection, ...queryOptions } = params ?? {};
   void _selection;
   return useQuery({
     queryKey: platformCorsSettingKeys.detail(params.id),
     queryFn: () =>
-      getClient()
-        .platformCorsSetting.findOne({
+      client.platformCorsSetting
+        .findOne({
           id: params.id,
           select: args.select,
         })

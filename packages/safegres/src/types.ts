@@ -253,7 +253,7 @@ export interface Report {
   provenance?: import('./config/fingerprint').Provenance;
   summary: Summary;
   findings: Finding[];
-  /** Config-driven audit score (weighted deductions, 0-100 + grade). */
+  /** Config-driven audit score (0-100 + grade). */
   score?: import('./score/score').Score;
   /** Performance dimension, present when the audit ran with `perf` enabled. */
   perf?: PerfReport;

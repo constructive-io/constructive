@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions, UseQueryResult, QueryClient } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { getClient, useConstructiveClient } from '../client';
 import { buildListSelectionArgs } from '../selection';
 import type { ListSelectionConfig } from '../selection';
 import { meterSourceKeys } from '../query-keys';
@@ -72,6 +72,7 @@ export function useMeterSourcesQuery(
     selection: ListSelectionConfig<MeterSourceSelect, MeterSourceFilter, MeterSourceOrderBy>;
   } & Omit<UseQueryOptions<any, Error, any, any>, 'queryKey' | 'queryFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildListSelectionArgs<MeterSourceSelect, MeterSourceFilter, MeterSourceOrderBy>(
     params.selection
   );
@@ -79,7 +80,7 @@ export function useMeterSourcesQuery(
   void _selection;
   return useQuery({
     queryKey: meterSourceKeys.list(args),
-    queryFn: () => getClient().meterSource.findMany(args).unwrap(),
+    queryFn: () => client.meterSource.findMany(args).unwrap(),
     ...queryOptions,
   });
 }

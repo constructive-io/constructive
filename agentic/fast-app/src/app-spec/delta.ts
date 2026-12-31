@@ -34,6 +34,7 @@ import {
   entityTypeColumns,
   linkTable,
   scopePolicy,
+  scopeReadOnlyPolicy,
 } from './translate';
 import type { AppSpec } from './types';
 
@@ -93,13 +94,13 @@ function newTable(run: Run, table: ModelTable) {
     if (sideColumn === undefined) return;
     const scoped = sideColumn
       ? accessPlan(scopedSide.access, {
-          kind: 'inherited',
-          scope: sideColumn.scope,
-          field: sideColumn.field,
-          via: { field: linkKey(scopedSide.name), to: scopedSide.name, onDelete: 'cascade' },
-          parent: scopedSide.name,
-          ...(sideColumn.kind !== 'workspace' && { membershipType: sideColumn.membershipType }),
-        })
+        kind: 'inherited',
+        scope: sideColumn.scope,
+        field: sideColumn.field,
+        via: { field: linkKey(scopedSide.name), to: scopedSide.name, onDelete: 'cascade' },
+        parent: scopedSide.name,
+        ...(sideColumn.kind !== 'workspace' && { membershipType: sideColumn.membershipType }),
+      })
       : undefined;
     const built = linkTable(
       table.link,
@@ -192,11 +193,9 @@ function changeAccess(run: Run, now: ModelTable) {
     params: {
       table_name: now.name,
       owns: ['policies'],
-      policies: [
-        column
-          ? scopePolicy(column)
-          : accessPolicy(now.access === 'private' ? 'private' : 'shared'),
-      ],
+      policies: column
+        ? [scopePolicy(column), scopeReadOnlyPolicy(column)]
+        : [accessPolicy(now.access === 'private' ? 'private' : 'shared')],
     },
   });
 }

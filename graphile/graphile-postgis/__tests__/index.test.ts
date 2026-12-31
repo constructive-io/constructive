@@ -43,6 +43,7 @@ describe('graphile-postgis exports', () => {
       'PostgisMeasurementFieldsPlugin',
       'PostgisTransformationFieldsPlugin',
       'PostgisAggregatePlugin',
+      'PostgisDistanceOrderPlugin',
       'PostgisSpatialRelationsPlugin',
       // Spatial-relations helpers
       'OPERATOR_REGISTRY',

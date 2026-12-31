@@ -6,7 +6,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { customMutationKeys } from '../mutation-keys';
@@ -48,14 +48,15 @@ export function usePlatformResourceInstallationsUninstallMutation<
   Error,
   PlatformResourceInstallationsUninstallVariables
 > {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<S>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
   return useMutation({
     mutationKey: customMutationKeys.platformResourceInstallationsUninstall(),
     mutationFn: (variables: PlatformResourceInstallationsUninstallVariables) =>
-      getClient()
-        .mutation.platformResourceInstallationsUninstall(variables, {
+      client.mutation
+        .platformResourceInstallationsUninstall(variables, {
           select: args.select,
         } as {
           select: S;

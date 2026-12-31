@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { meterKeys } from '../query-keys';
@@ -57,6 +57,7 @@ export function useCreateMeterMutation(
     selection: SelectionConfig<MeterSelect>;
   } & Omit<UseMutationOptions<any, Error, CreateMeterInput['meter']>, 'mutationFn'>
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<MeterSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -64,8 +65,8 @@ export function useCreateMeterMutation(
   return useMutation({
     mutationKey: meterMutationKeys.create(),
     mutationFn: (data: CreateMeterInput['meter']) =>
-      getClient()
-        .meter.create({
+      client.meter
+        .create({
           data,
           select: args.select,
         })

@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.23.1](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.23.0...graphql-orm-test@1.23.1) (2026-12-30)
+
+**Note:** Version bump only for package graphql-orm-test
+
+# [1.23.0](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.6...graphql-orm-test@1.23.0) (2026-12-29)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.22.6](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.5...graphql-orm-test@1.22.6) (2026-12-29)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.22.5](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.4...graphql-orm-test@1.22.5) (2026-12-29)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.22.4](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.3...graphql-orm-test@1.22.4) (2026-12-28)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.22.3](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.2...graphql-orm-test@1.22.3) (2026-12-27)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.22.2](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.1...graphql-orm-test@1.22.2) (2026-12-26)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.22.1](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.22.0...graphql-orm-test@1.22.1) (2026-12-25)
+
+**Note:** Version bump only for package graphql-orm-test
+
+# [1.22.0](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.31...graphql-orm-test@1.22.0) (2026-12-25)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.31](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.30...graphql-orm-test@1.21.31) (2026-12-25)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.30](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.29...graphql-orm-test@1.21.30) (2026-12-25)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.29](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.28...graphql-orm-test@1.21.29) (2026-12-24)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.28](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.27...graphql-orm-test@1.21.28) (2026-12-24)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.27](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.26...graphql-orm-test@1.21.27) (2026-12-23)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.26](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.25...graphql-orm-test@1.21.26) (2026-12-22)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.25](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.24...graphql-orm-test@1.21.25) (2026-12-21)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.24](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.23...graphql-orm-test@1.21.24) (2026-12-21)
+
+**Note:** Version bump only for package graphql-orm-test
+
+## [1.21.23](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.22...graphql-orm-test@1.21.23) (2026-12-19)
+
+**Note:** Version bump only for package graphql-orm-test
+
 ## [1.21.22](https://github.com/constructive-io/constructive/compare/graphql-orm-test@1.21.21...graphql-orm-test@1.21.22) (2026-12-19)
 
 **Note:** Version bump only for package graphql-orm-test

@@ -75,7 +75,7 @@ describe('constructive help', () => {
       expect(Buffer.byteLength(lines.slice(0, lines.indexOf('}', start) + 1).join('\n'))).toBeLessThan(2000);
     });
 
-    it('gives each key of a table, a field, a relation (of each type), an index, a constraint and a rule on a line of its own, in under 7.2 KB', async () => {
+    it('gives each key of a table, a field, a relation (of each type), an index, a constraint and a rule on a line of its own, in under 7.8 KB', async () => {
       const shown = await text();
       const { tables, relations, indexes, unique_constraints: unique } = shape.properties;
       const keys = [
@@ -88,7 +88,7 @@ describe('constructive help', () => {
         ...keysOf(unique.items.properties)
       ];
       for (const key of new Set(keys)) expect(shown).toMatch(new RegExp(`\\n {2}${key.replace('$', '\\$')}: `));
-      expect(Buffer.byteLength(shown)).toBeLessThan(7200);
+      expect(Buffer.byteLength(shown)).toBeLessThan(7800);
     });
 
     it('names where the data of a node and of a rule are, and --schema for the exact JSON Schema', async () => {

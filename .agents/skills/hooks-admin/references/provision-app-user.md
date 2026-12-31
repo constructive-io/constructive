@@ -7,7 +7,7 @@ React Query mutation hook for provisionAppUser
 ## Usage
 
 ```typescript
-const { mutate } = useProvisionAppUserMutation(); mutate({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } });
+const { mutate } = useProvisionAppUserMutation({ selection: { fields: { clientMutationId: true } } }); mutate({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } });
 ```
 
 ## Examples
@@ -15,6 +15,6 @@ const { mutate } = useProvisionAppUserMutation(); mutate({ input: { email: '<Str
 ### Use useProvisionAppUserMutation
 
 ```typescript
-const { mutate, isLoading } = useProvisionAppUserMutation();
+const { mutate, isPending } = useProvisionAppUserMutation({ selection: { fields: { clientMutationId: true } } });
 mutate({ input: { email: '<String>', phone: '<String>', profileId: '<UUID>' } });
 ```

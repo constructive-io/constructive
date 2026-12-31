@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionGraphObjectKeys } from '../query-keys';
@@ -79,6 +79,7 @@ export function useDeleteFunctionGraphObjectMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionGraphObjectSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -86,8 +87,8 @@ export function useDeleteFunctionGraphObjectMutation(
   return useMutation({
     mutationKey: functionGraphObjectMutationKeys.all,
     mutationFn: ({ id, scopeId }: { id: string; scopeId: string }) =>
-      getClient()
-        .functionGraphObject.delete({
+      client.functionGraphObject
+        .delete({
           where: {
             id,
             scopeId,

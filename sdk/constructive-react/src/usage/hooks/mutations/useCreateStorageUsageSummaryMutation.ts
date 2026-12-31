@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { storageUsageSummaryKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateStorageUsageSummaryMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<StorageUsageSummarySelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateStorageUsageSummaryMutation(
   return useMutation({
     mutationKey: storageUsageSummaryMutationKeys.create(),
     mutationFn: (data: CreateStorageUsageSummaryInput['storageUsageSummary']) =>
-      getClient()
-        .storageUsageSummary.create({
+      client.storageUsageSummary
+        .create({
           data,
           select: args.select,
         })

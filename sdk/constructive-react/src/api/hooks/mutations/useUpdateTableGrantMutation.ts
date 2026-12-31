@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { tableGrantKeys } from '../query-keys';
@@ -81,6 +81,7 @@ export function useUpdateTableGrantMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<TableGrantSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -88,8 +89,8 @@ export function useUpdateTableGrantMutation(
   return useMutation({
     mutationKey: tableGrantMutationKeys.all,
     mutationFn: ({ id, tableGrantPatch }: { id: string; tableGrantPatch: TableGrantPatch }) =>
-      getClient()
-        .tableGrant.update({
+      client.tableGrant
+        .update({
           where: {
             id,
           },

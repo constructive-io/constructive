@@ -6,7 +6,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
-import { getClient } from '../client';
+import { useConstructiveClient } from '../client';
 import { buildSelectionArgs } from '../selection';
 import type { SelectionConfig } from '../selection';
 import { functionExecutionLogKeys } from '../query-keys';
@@ -68,6 +68,7 @@ export function useCreateFunctionExecutionLogMutation(
     'mutationFn'
   >
 ) {
+  const client = useConstructiveClient();
   const args = buildSelectionArgs<FunctionExecutionLogSelect>(params.selection);
   const { selection: _selection, ...mutationOptions } = params ?? {};
   void _selection;
@@ -75,8 +76,8 @@ export function useCreateFunctionExecutionLogMutation(
   return useMutation({
     mutationKey: functionExecutionLogMutationKeys.create(),
     mutationFn: (data: CreateFunctionExecutionLogInput['functionExecutionLog']) =>
-      getClient()
-        .functionExecutionLog.create({
+      client.functionExecutionLog
+        .create({
           data,
           select: args.select,
         })

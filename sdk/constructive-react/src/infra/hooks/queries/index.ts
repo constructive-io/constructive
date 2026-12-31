@@ -24,3 +24,5 @@ export * from './usePlatformNamespacesQuery';
 export * from './usePlatformNamespaceQuery';
 export * from './usePlatformNamespaceEventsQuery';
 export * from './usePlatformNamespaceEventQuery';
+export * from './useEmbedTextQuery';
+export * from './useRagQueryQuery';
