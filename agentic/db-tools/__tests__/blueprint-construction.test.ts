@@ -112,6 +112,21 @@ describe('waiting for a blueprint build', () => {
       { code: 'PROVISION_CHECK_CONSTRAINT', class: 'internal', context: { arg1: 'quantity', arg2: 'stock', reason: 'field "%" not found on table "%"' } },
       'The blueprint build failed with the code PROVISION_CHECK_CONSTRAINT: field "quantity" not found on table "stock". Construction id: con-1.',
     ],
+    // What the backend's field check stores for a default its column type cannot read: a detail, and the field.
+    [
+      'a coded error with a detail, by its detail and the field it names',
+      {
+        code: 'BAD_FIELD_INPUT_INVALID_DEFAULT',
+        class: 'public',
+        context: {
+          detail: 'The default value must be a valid uuid, given as the plain value without quotes or a SQL type cast such as ::uuid.',
+          problem: 'sql_cast_suffix',
+          expected: 'uuid',
+          field: 'customer_id',
+        },
+      },
+      'The blueprint build failed with the code BAD_FIELD_INPUT_INVALID_DEFAULT on field "customer_id": The default value must be a valid uuid, given as the plain value without quotes or a SQL type cast such as ::uuid. Construction id: con-1.',
+    ],
     [
       'a database error, by its text and code',
       { code: '57014', message: 'canceling statement due to statement timeout' },
