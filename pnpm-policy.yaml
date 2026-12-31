@@ -60,10 +60,19 @@ intersect: true
 # nx, protobufjs and unrs-resolver install without their scripts and the build
 # works. An install script is arbitrary code at install time, so each addition is
 # a deliberate decision and the value is the reason.
-allowBuilds:
-  '@launchql/protobufjs': true
-  core-js-pure: true
-  node-pty: node-gyp native pty bindings, compiled at install time
+# pnpm-policy 0.4.0 predates denyBuilds and replaces top-level allowBuilds with
+# settings.allowBuilds, so keep allowed and denied entries together here until
+# upgrading to pnpm-policy 0.5+.
+settings:
+  allowBuilds:
+    '@constructive-io/protobufjs': false # postinstall only warns on version-scheme mismatch
+    '@launchql/protobufjs': true
+    core-js-pure: true
+    esbuild: false # prebuilt binary ships as an optional dep
+    node-pty: true # node-gyp native pty bindings, compiled at install time
+    nx: false # postinstall only runs when nx.json exists
+    protobufjs: false # postinstall only warns on version-scheme mismatch
+    unrs-resolver: false # prebuilt binary ships as an optional dep
 
 # Escape hatch for third-party packages that cannot wait — an urgent security
 # release, typically. A reason is required, and `until` makes the waiver expire

@@ -15,12 +15,13 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
       ca-certificates curl git python3 make g++; \
     update-ca-certificates || true; \
-    npm install -g pnpm@10.10.0; \
+    npm install -g pnpm@11.29.1; \
     rm -rf /var/lib/apt/lists/*
 
 # Fetch all dependencies into the pnpm store (cached unless lockfile changes).
 # This layer avoids re-downloading packages when only source code changes.
-COPY pnpm-lock.yaml ./
+# Include pnpm-workspace.yaml so pnpm fetch applies workspace policy settings.
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm fetch
 
 # Copy full repo and install from local store + build
@@ -41,7 +42,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates postgresql-client; \
     update-ca-certificates || true; \
-    npm install -g pnpm@10.10.0; \
+    npm install -g pnpm@11.29.1; \
     rm -rf /var/lib/apt/lists/*
 
 # Copy built repo from builder
