@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.61.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/types@2.60.2...@pgpmjs/types@2.61.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/types
+
+## [2.60.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/types@2.60.1...@pgpmjs/types@2.60.2) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/types
+
 ## [2.60.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/types@2.60.0...@pgpmjs/types@2.60.1) (2026-12-25)
 
 **Note:** Version bump only for package @pgpmjs/types

@@ -1,6 +1,6 @@
 {
   "name": "@pgpmjs/import",
-  "version": "0.13.3",
+  "version": "0.14.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "pgpm import — pgpm-itize arbitrary SQL dumps (pg_dump output, raw .sql) through the dials pipeline",
   "main": "index.js",
@@ -39,7 +39,7 @@
     "migration"
   ],
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgpmjs/ast": "workspace:^",

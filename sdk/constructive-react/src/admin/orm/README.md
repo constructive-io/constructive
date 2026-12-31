@@ -1426,6 +1426,21 @@ acceptOrgInvite
 const result = await db.mutation.acceptOrgInvite({ input: { inviteId: '<UUID>' } }).execute();
 ```
 
+### `db.mutation.addEntityMember`
+
+addEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | AddEntityMemberInput (required) |
+
+```typescript
+const result = await db.mutation.addEntityMember({ input: { actorId: '<UUID>', entityId: '<UUID>', entityType: '<String>' } }).execute();
+```
+
 ### `db.mutation.provisionAppUser`
 
 provisionAppUser
@@ -1504,6 +1519,21 @@ provisionOrgUsersBulk
 
 ```typescript
 const result = await db.mutation.provisionOrgUsersBulk({ input: { entityId: '<UUID>', users: '<JSON>' } }).execute();
+```
+
+### `db.mutation.removeEntityMember`
+
+removeEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RemoveEntityMemberInput (required) |
+
+```typescript
+const result = await db.mutation.removeEntityMember({ input: { actorId: '<UUID>', entityId: '<UUID>', entityType: '<String>' } }).execute();
 ```
 
 ### `db.mutation.submitAppInviteCode`

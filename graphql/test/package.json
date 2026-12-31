@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-test",
-  "version": "5.31.3",
+  "version": "5.32.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive GraphQL Testing with all plugins loaded",
   "main": "index.js",
@@ -31,7 +31,7 @@
   "devDependencies": {
     "@types/pg": "^8.20.4",
     "graphql-tag": "2.12.6",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@constructive-io/graphql-codegen": "workspace:^",

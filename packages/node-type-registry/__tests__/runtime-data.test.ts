@@ -10,7 +10,8 @@ const DENIED: Array<[string, RegExp]> = [
   ['the policy parser', /rls_parser/],
   ['a private schema', /metaschema_private/],
   ['a private schema', /_private\./],
-  ['a file:line pointer', /[\w-]+\.[a-z]{1,5}:\d+/],
+  // A host and port in a URL (https://example.io:6333) is not a pointer into the source.
+  ['a file:line pointer', /(?<!:\/\/[\w.-]*)[\w-]+\.[a-z]{1,5}:\d+/],
   ['an issue number', /planning#/]
 ];
 

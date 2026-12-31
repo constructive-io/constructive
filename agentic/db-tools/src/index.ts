@@ -231,6 +231,7 @@ export {
   fetchDatabaseEndpoints,
   projectApiEndpoints,
   projectApiEntry,
+  refreshBoundProjectEndpoints,
 } from './run-codegen/endpoints';
 export {
   accessOf,
@@ -289,6 +290,7 @@ export const {
   retypeFieldTool,
   runCodegenTool,
   setAccessTool,
+  setColumnGuardTool,
   updateFieldTool,
   updateRecordsTool,
   updateTemplateTool

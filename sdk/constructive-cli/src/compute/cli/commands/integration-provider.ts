@@ -23,6 +23,7 @@ import type {
 import type { FindManyArgs, FindFirstArgs } from '../../orm/select-types';
 const fieldSchema: FieldSchema = {
   brand: 'json',
+  cardShape: 'string',
   category: 'string',
   createdAt: 'string',
   description: 'string',
@@ -35,6 +36,7 @@ const fieldSchema: FieldSchema = {
   requiredConfigs: 'string',
   requiredSecrets: 'string',
   slug: 'string',
+  uiSchema: 'json',
   updatedAt: 'string',
 };
 const usage =
@@ -89,6 +91,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
   try {
     const defaultSelect = {
       brand: true,
+      cardShape: true,
       category: true,
       createdAt: true,
       description: true,
@@ -97,6 +100,7 @@ async function handleList(argv: Partial<Record<string, unknown>>, _prompter: Inq
       logo: true,
       name: true,
       slug: true,
+      uiSchema: true,
       updatedAt: true,
     };
     const findManyArgs = parseFindManyArgs<
@@ -123,6 +127,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
   try {
     const defaultSelect = {
       brand: true,
+      cardShape: true,
       category: true,
       createdAt: true,
       description: true,
@@ -131,6 +136,7 @@ async function handleFindFirst(argv: Partial<Record<string, unknown>>, _prompter
       logo: true,
       name: true,
       slug: true,
+      uiSchema: true,
       updatedAt: true,
     };
     const findFirstArgs = parseFindFirstArgs<
@@ -172,6 +178,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
         id: answers.id as string,
         select: {
           brand: true,
+          cardShape: true,
           category: true,
           createdAt: true,
           description: true,
@@ -180,6 +187,7 @@ async function handleGet(argv: Partial<Record<string, unknown>>, prompter: Inqui
           logo: true,
           name: true,
           slug: true,
+          uiSchema: true,
           updatedAt: true,
         },
       })
@@ -201,6 +209,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         type: 'json',
         name: 'brand',
         message: 'brand',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
+        name: 'cardShape',
+        message: 'cardShape',
         required: false,
         skipPrompt: true,
       },
@@ -258,6 +273,13 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
         message: 'slug',
         required: true,
       },
+      {
+        type: 'json',
+        name: 'uiSchema',
+        message: 'uiSchema',
+        required: false,
+        skipPrompt: true,
+      },
     ]);
     const answers = coerceAnswers(rawAnswers, fieldSchema);
     const cleanedData = stripUndefined(
@@ -269,6 +291,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
       .create({
         data: {
           brand: cleanedData.brand,
+          cardShape: cleanedData.cardShape,
           category: cleanedData.category,
           description: cleanedData.description,
           icon: cleanedData.icon,
@@ -277,9 +300,11 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           requiredConfigs: cleanedData.requiredConfigs,
           requiredSecrets: cleanedData.requiredSecrets,
           slug: cleanedData.slug,
+          uiSchema: cleanedData.uiSchema,
         },
         select: {
           brand: true,
+          cardShape: true,
           category: true,
           createdAt: true,
           description: true,
@@ -288,6 +313,7 @@ async function handleCreate(argv: Partial<Record<string, unknown>>, prompter: In
           logo: true,
           name: true,
           slug: true,
+          uiSchema: true,
           updatedAt: true,
         },
       })
@@ -320,6 +346,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
       },
       {
         type: 'text',
+        name: 'cardShape',
+        message: 'cardShape',
+        required: false,
+        skipPrompt: true,
+      },
+      {
+        type: 'text',
         name: 'category',
         message: 'category',
         required: false,
@@ -372,6 +405,13 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         message: 'slug',
         required: false,
       },
+      {
+        type: 'json',
+        name: 'uiSchema',
+        message: 'uiSchema',
+        required: false,
+        skipPrompt: true,
+      },
     ]);
     const answers = coerceAnswers(rawAnswers, fieldSchema);
     const cleanedData = stripUndefined(answers, fieldSchema) as IntegrationProviderPatch;
@@ -383,6 +423,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
         },
         data: {
           brand: cleanedData.brand,
+          cardShape: cleanedData.cardShape,
           category: cleanedData.category,
           description: cleanedData.description,
           icon: cleanedData.icon,
@@ -391,9 +432,11 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           requiredConfigs: cleanedData.requiredConfigs,
           requiredSecrets: cleanedData.requiredSecrets,
           slug: cleanedData.slug,
+          uiSchema: cleanedData.uiSchema,
         },
         select: {
           brand: true,
+          cardShape: true,
           category: true,
           createdAt: true,
           description: true,
@@ -402,6 +445,7 @@ async function handleUpdate(argv: Partial<Record<string, unknown>>, prompter: In
           logo: true,
           name: true,
           slug: true,
+          uiSchema: true,
           updatedAt: true,
         },
       })

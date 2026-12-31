@@ -29,7 +29,8 @@ export default async (
       {
         type: 'text',
         name: 'input',
-        message: 'input',
+        message:
+          'The exclusive input argument for this mutation. An object type, make sure to see documentation for this object\u2019s fields.',
         required: true,
       },
     ]);

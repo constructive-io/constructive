@@ -8,6 +8,7 @@ import {
   explainAccessTool,
   type ExplainedTable,
   setAccessTool,
+  setColumnGuardTool,
   type TableFinding,
   type TableKind
 } from '@agentic-kit/db-tools';
@@ -307,5 +308,15 @@ export const accessEntries = [
     }),
     warnings: ({ findings }) => findingWarnings(findings),
     next: async (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules the table has now'), ...(await testUserSteps(ctx))]
+  }),
+  toolCommand(setColumnGuardTool, {
+    name: 'access guard',
+    summary: 'Add or replace a column write guard on a table',
+    positionals: ['table_name'],
+    examples: changeExamples(
+      `access guard orders --columns approved_by --rule writable_when --authz '{"$type":"AuthzDirectOwner","data":{"entity_field":"approver_id"}}'`,
+      { plan: 'See the column guard plan; nothing changes' }
+    ),
+    next: async (_details, params, ctx) => [ctx.nextFor('access explain', { table_name: params.table_name }, 'See the rules and column guards the table has now')]
   })
 ];

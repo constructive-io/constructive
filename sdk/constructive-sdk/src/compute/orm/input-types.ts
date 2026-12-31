@@ -1328,12 +1328,14 @@ export interface InfraStore {
 export interface IntegrationProvider {
   /** Brand metadata: colors, fonts, and other provider-specific styling. Not a foreign key. */
   brand?: Record<string, unknown> | null;
+  /** Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible. */
+  cardShape?: string | null;
   /** Browser category (e.g. email, database, storage, ai, analytics) */
   category?: string | null;
   createdAt?: string | null;
   /** Short description of what this integration provides and when to use it */
   description?: string | null;
-  /** Icon identifier for the UI (e.g. mail, database, cloud) */
+  /** Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql) */
   icon?: string | null;
   id: string;
   /** Provider logo as an image domain value (url, id, key, bucket, provider) */
@@ -1350,6 +1352,8 @@ export interface IntegrationProvider {
   requiredSecrets?: ResourceRequirement[] | null;
   /** Stable URL-safe identifier for the provider. Other tables match by this string, not by FK. */
   slug?: string | null;
+  /** blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms. */
+  uiSchema?: Record<string, unknown> | null;
   updatedAt?: string | null;
 }
 /** Logical namespace containers for grouping secrets, config, functions, and other resources */
@@ -5045,6 +5049,7 @@ export type InfraStoreSelect = {
 };
 export type IntegrationProviderSelect = {
   brand?: boolean;
+  cardShape?: boolean;
   category?: boolean;
   createdAt?: boolean;
   description?: boolean;
@@ -5068,6 +5073,7 @@ export type IntegrationProviderSelect = {
     select: ResourceRequirementSelect;
   };
   slug?: boolean;
+  uiSchema?: boolean;
   updatedAt?: boolean;
 };
 export type NamespaceSelect = {
@@ -8653,6 +8659,8 @@ export interface IntegrationProviderFilter {
   and?: IntegrationProviderFilter[];
   /** Filter by the object’s `brand` field. */
   brand?: JSONFilter;
+  /** Filter by the object’s `cardShape` field. */
+  cardShape?: StringFilter;
   /** Filter by the object’s `category` field. */
   category?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -8673,6 +8681,8 @@ export interface IntegrationProviderFilter {
   or?: IntegrationProviderFilter[];
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
+  /** Filter by the object’s `uiSchema` field. */
+  uiSchema?: JSONFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -13551,6 +13561,8 @@ export type InfraStoreOrderBy =
 export type IntegrationProviderOrderBy =
   | 'BRAND_ASC'
   | 'BRAND_DESC'
+  | 'CARD_SHAPE_ASC'
+  | 'CARD_SHAPE_DESC'
   | 'CATEGORY_ASC'
   | 'CATEGORY_DESC'
   | 'CREATED_AT_ASC'
@@ -13574,6 +13586,8 @@ export type IntegrationProviderOrderBy =
   | 'REQUIRED_SECRETS_DESC'
   | 'SLUG_ASC'
   | 'SLUG_DESC'
+  | 'UI_SCHEMA_ASC'
+  | 'UI_SCHEMA_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 export type NamespaceOrderBy =
@@ -17928,6 +17942,7 @@ export interface CreateIntegrationProviderInput {
   clientMutationId?: string;
   integrationProvider: {
     brand?: Record<string, unknown>;
+    cardShape?: string;
     category?: string;
     description?: string;
     icon?: string;
@@ -17936,10 +17951,12 @@ export interface CreateIntegrationProviderInput {
     requiredConfigs?: ResourceRequirementInput[];
     requiredSecrets?: ResourceRequirementInput[];
     slug: string;
+    uiSchema?: Record<string, unknown>;
   };
 }
 export interface IntegrationProviderPatch {
   brand?: Record<string, unknown> | null;
+  cardShape?: string | null;
   category?: string | null;
   description?: string | null;
   icon?: string | null;
@@ -17948,6 +17965,7 @@ export interface IntegrationProviderPatch {
   requiredConfigs?: ResourceRequirementInput[] | null;
   requiredSecrets?: ResourceRequirementInput[] | null;
   slug?: string | null;
+  uiSchema?: Record<string, unknown> | null;
 }
 export interface UpdateIntegrationProviderInput {
   clientMutationId?: string;
@@ -24043,12 +24061,14 @@ export interface InfraStoreInput {
 export interface IntegrationProviderInput {
   /** Brand metadata: colors, fonts, and other provider-specific styling. Not a foreign key. */
   brand?: Record<string, unknown>;
+  /** Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible. */
+  cardShape?: string;
   /** Browser category (e.g. email, database, storage, ai, analytics) */
   category?: string;
   createdAt?: string;
   /** Short description of what this integration provides and when to use it */
   description?: string;
-  /** Icon identifier for the UI (e.g. mail, database, cloud) */
+  /** Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql) */
   icon?: string;
   id?: string;
   /** Provider logo as an image domain value (url, id, key, bucket, provider) */
@@ -24061,6 +24081,8 @@ export interface IntegrationProviderInput {
   requiredSecrets?: ResourceRequirementInput[];
   /** Stable URL-safe identifier for the provider. Other tables match by this string, not by FK. */
   slug: string;
+  /** blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms. */
+  uiSchema?: Record<string, unknown>;
   updatedAt?: string;
 }
 /** An input for mutations affecting `Namespace` */

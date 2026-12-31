@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/orm",
-  "version": "2.35.1",
+  "version": "2.36.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL ORM",
   "main": "index.js",
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "orm",

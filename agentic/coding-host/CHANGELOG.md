@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.5.3](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.5.2...@constructive-db/coding-host@0.5.3) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-db/coding-host
+
+## [0.5.2](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.5.1...@constructive-db/coding-host@0.5.2) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-db/coding-host
+
+## [0.5.1](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.5.0...@constructive-db/coding-host@0.5.1) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-db/coding-host
+
+# [0.5.0](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.4.6...@constructive-db/coding-host@0.5.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-db/coding-host
+
+## [0.4.6](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.4.5...@constructive-db/coding-host@0.4.6) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-db/coding-host
+
 ## [0.4.5](https://github.com/constructive-io/constructive/compare/@constructive-db/coding-host@0.4.4...@constructive-db/coding-host@0.4.5) (2026-12-29)
 
 **Note:** Version bump only for package @constructive-db/coding-host

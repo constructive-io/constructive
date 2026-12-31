@@ -16,10 +16,10 @@ import {
   reprovisionAdvice,
   type ToolsHost,
 } from './host';
-import { readProjectBinding } from './project-binding';
+import { type ProjectBindingRead, readProjectBinding } from './project-binding';
 import { isDatabaseName, isUuid, PROJECT_FILE } from './project-file';
-import type { ProjectApi } from './project-store';
-import { endpointMissingHint, fetchDatabaseEndpoints, safeEndpointUrl } from './run-codegen/endpoints';
+import type { HostProjectStore } from './project-store';
+import { endpointMissingHint, refreshBoundProjectEndpoints, safeEndpointUrl } from './run-codegen/endpoints';
 
 export type ApiClient = ReturnType<typeof api.createClient>;
 export type ModulesClient = ReturnType<typeof modules.createClient>;
@@ -160,7 +160,7 @@ export async function resolveProjectContext(
 ): Promise<ResolveResult> {
   let env: Record<ContextEnvKey, string | undefined>;
   let endpointNetwork: string | null | undefined;
-  let boundApi: ProjectApi | undefined;
+  let bound: { store: HostProjectStore; binding: ProjectBindingRead } | undefined;
   // A directory with no binding is reported only to someone signed in, as main does: the sign-in is checked first.
   let deferredBindingFailure: Why | undefined;
   const host = getHost();
@@ -188,7 +188,7 @@ export async function resolveProjectContext(
           return unresolved(binding.failure.code === 'missing-credentials' ? 'missing-credentials' : 'failed', { ...binding.failure, calls: [NEW_DATABASE] });
         }
       } else {
-        boundApi = binding.value.api;
+        bound = { store, binding: binding.value };
         env = { ACCESS_TOKEN: undefined, DATA_ENDPOINT: undefined, DATABASE_ID: binding.value.databaseId, DATABASE_NAME: undefined, OWNER_ID: undefined };
       }
     }
@@ -223,7 +223,7 @@ export async function resolveProjectContext(
   const accountBearer = account?.apiKey ?? account?.accessToken;
   if (!accountBearer) {
     const signedOut = signedOutFailure(host.signInHint);
-    const signedOutDatabaseName = env.DATABASE_NAME || boundApi?.name || '';
+    const signedOutDatabaseName = env.DATABASE_NAME || bound?.binding.api.name || '';
     const appUser = databaseId ? await host.previewToken?.({ databaseId, databaseName: signedOutDatabaseName })?.catch((): null => null) : null;
     if (!appUser) return unresolved('missing-credentials', signedOut);
     const app = signedOutDatabaseName ? `the app ${signedOutDatabaseName}` : 'the app of this database';
@@ -304,40 +304,18 @@ export async function resolveProjectContext(
   const ownerId = probe.ownerId || env.OWNER_ID || undefined;
   let dataEndpoint = env.DATA_ENDPOINT ?? '';
   let authEndpoint: string | undefined;
-  if (boundApi) {
-    dataEndpoint = boundApi.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
-    authEndpoint = boundApi.endpoints.find((endpoint) => endpoint.name === 'auth')?.url;
-    if (dataEndpoint || authEndpoint) {
-      const stored = [['app', dataEndpoint], ['auth', authEndpoint]] as const;
-      const hint = host.endpointMissingHint ?? endpointMissingHint;
-      if (stored.some(([, target]) => target && !safeEndpointUrl(target))) {
-        return unresolved('failed', { message: `The project entry for database ${databaseId} has an unsafe endpoint URL. Nothing was sent to it.`, hint });
-      }
-      let published;
-      try {
-        published = await fetchDatabaseEndpoints(apiClient, databaseId, databaseName || boundApi.name);
-      } catch (err) {
-        return unresolved('failed', {
-          message: `Could not read the published endpoints for database ${databaseId}: ${err instanceof Error ? err.message : String(err)}`,
-          hint,
-        });
-      }
-      for (const [name, target] of stored) {
-        if (target && !backendEndpointTarget(target, undefined, [published[name].endpoint])) {
-          return unresolved('failed', {
-            message: `The project entry for database ${databaseId} targets an unrecognized ${name} endpoint. Nothing was sent to it.`,
-            hint,
-          });
-        }
-      }
-    }
+  if (bound) {
+    const endpoints = await refreshBoundProjectEndpoints(apiClient, bound.store, bound.binding, host.endpointMissingHint);
+    if (endpoints.kind === 'failed') return unresolved('failed', endpoints.failure);
+    dataEndpoint = endpoints.value.endpoints.find((endpoint) => endpoint.name === 'app')?.url ?? '';
+    authEndpoint = endpoints.value.endpoints.find((endpoint) => endpoint.name === 'auth')?.url;
   }
   if (!dataEndpoint && options.plane === 'data') {
-    const hint = boundApi
+    const hint = bound
       ? host.endpointMissingHint ?? endpointMissingHint
       : `Supply the app's published serviceUrl as ${CONTEXT_ENV_PREFIX}DATA_ENDPOINT.`;
-    return unresolved(boundApi ? 'not-bound' : 'missing-credentials', {
-      message: boundApi
+    return unresolved(bound ? 'not-bound' : 'missing-credentials', {
+      message: bound
         ? `The project entry for database ${databaseId} on the "${endpointNetwork}" network has no cached app endpoint.`
         : 'The injected project context has no app endpoint.',
       hint,

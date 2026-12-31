@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.36.1](https://github.com/constructive-io/constructive/compare/mime-bytes@0.36.0...mime-bytes@0.36.1) (2026-12-30)
+
+### Bug Fixes
+
+- **uploads:** accept application/sql against .sql filename ([#2325](https://github.com/constructive-io/constructive/issues/2325)) ([bcc6111](https://github.com/constructive-io/constructive/commit/bcc6111871baf0995d2a5cf73d7485baf6e51de7))
+
+# [0.36.0](https://github.com/constructive-io/constructive/compare/mime-bytes@0.35.2...mime-bytes@0.36.0) (2026-12-29)
+
+**Note:** Version bump only for package mime-bytes
+
+## [0.35.2](https://github.com/constructive-io/constructive/compare/mime-bytes@0.35.1...mime-bytes@0.35.2) (2026-12-29)
+
+**Note:** Version bump only for package mime-bytes
+
 ## [0.35.1](https://github.com/constructive-io/constructive/compare/mime-bytes@0.35.0...mime-bytes@0.35.1) (2026-12-25)
 
 **Note:** Version bump only for package mime-bytes

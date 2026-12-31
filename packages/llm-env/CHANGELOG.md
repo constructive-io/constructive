@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/constructive-io/constructive/compare/@constructive-io/llm-env@0.19.3...@constructive-io/llm-env@0.20.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/llm-env
+
+## [0.19.3](https://github.com/constructive-io/constructive/compare/@constructive-io/llm-env@0.19.2...@constructive-io/llm-env@0.19.3) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/llm-env
+
 ## [0.19.2](https://github.com/constructive-io/constructive/compare/@constructive-io/llm-env@0.19.1...@constructive-io/llm-env@0.19.2) (2026-12-26)
 
 **Note:** Version bump only for package @constructive-io/llm-env

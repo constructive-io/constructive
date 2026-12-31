@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.23.2](https://github.com/constructive-io/constructive/compare/@pgpmjs/pglite-adapter@1.23.1...@pgpmjs/pglite-adapter@1.23.2) (2026-12-30)
+
+**Note:** Version bump only for package @pgpmjs/pglite-adapter
+
+## [1.23.1](https://github.com/constructive-io/constructive/compare/@pgpmjs/pglite-adapter@1.23.0...@pgpmjs/pglite-adapter@1.23.1) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/pglite-adapter
+
+# [1.23.0](https://github.com/constructive-io/constructive/compare/@pgpmjs/pglite-adapter@1.22.6...@pgpmjs/pglite-adapter@1.23.0) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/pglite-adapter
+
+## [1.22.6](https://github.com/constructive-io/constructive/compare/@pgpmjs/pglite-adapter@1.22.5...@pgpmjs/pglite-adapter@1.22.6) (2026-12-29)
+
+**Note:** Version bump only for package @pgpmjs/pglite-adapter
+
 ## [1.22.5](https://github.com/constructive-io/constructive/compare/@pgpmjs/pglite-adapter@1.22.4...@pgpmjs/pglite-adapter@1.22.5) (2026-12-29)
 
 **Note:** Version bump only for package @pgpmjs/pglite-adapter

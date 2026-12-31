@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent-conversation@0.6.1...@agentic-kit/agent-conversation@0.6.2) (2026-12-30)
+
+**Note:** Version bump only for package @agentic-kit/agent-conversation
+
+## [0.6.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent-conversation@0.6.0...@agentic-kit/agent-conversation@0.6.1) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/agent-conversation
+
+# [0.6.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent-conversation@0.5.6...@agentic-kit/agent-conversation@0.6.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/agent-conversation
+
+## [0.5.6](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent-conversation@0.5.5...@agentic-kit/agent-conversation@0.5.6) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/agent-conversation
+
 ## [0.5.5](https://github.com/constructive-io/constructive/compare/@agentic-kit/agent-conversation@0.5.4...@agentic-kit/agent-conversation@0.5.5) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/agent-conversation

@@ -1340,6 +1340,8 @@ export type InfraStoreOrderBy =
 export type IntegrationProviderOrderBy =
   | 'BRAND_ASC'
   | 'BRAND_DESC'
+  | 'CARD_SHAPE_ASC'
+  | 'CARD_SHAPE_DESC'
   | 'CATEGORY_ASC'
   | 'CATEGORY_DESC'
   | 'CREATED_AT_ASC'
@@ -1363,6 +1365,8 @@ export type IntegrationProviderOrderBy =
   | 'REQUIRED_SECRETS_DESC'
   | 'SLUG_ASC'
   | 'SLUG_DESC'
+  | 'UI_SCHEMA_ASC'
+  | 'UI_SCHEMA_DESC'
   | 'UPDATED_AT_ASC'
   | 'UPDATED_AT_DESC';
 /** Methods to use when ordering `NamespaceEvent`. */
@@ -9591,6 +9595,8 @@ export interface IntegrationProviderFilter {
   and?: IntegrationProviderFilter[];
   /** Filter by the object’s `brand` field. */
   brand?: JSONFilter;
+  /** Filter by the object’s `cardShape` field. */
+  cardShape?: StringFilter;
   /** Filter by the object’s `category` field. */
   category?: StringFilter;
   /** Filter by the object’s `createdAt` field. */
@@ -9611,6 +9617,8 @@ export interface IntegrationProviderFilter {
   or?: IntegrationProviderFilter[];
   /** Filter by the object’s `slug` field. */
   slug?: StringFilter;
+  /** Filter by the object’s `uiSchema` field. */
+  uiSchema?: JSONFilter;
   /** Filter by the object’s `updatedAt` field. */
   updatedAt?: DatetimeFilter;
 }
@@ -9618,12 +9626,14 @@ export interface IntegrationProviderFilter {
 export interface IntegrationProviderInput {
   /** Brand metadata: colors, fonts, and other provider-specific styling. Not a foreign key. */
   brand?: unknown;
+  /** Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible. */
+  cardShape?: string;
   /** Browser category (e.g. email, database, storage, ai, analytics) */
   category?: string;
   createdAt?: string;
   /** Short description of what this integration provides and when to use it */
   description?: string;
-  /** Icon identifier for the UI (e.g. mail, database, cloud) */
+  /** Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql) */
   icon?: string;
   id?: string;
   /** Provider logo as an image domain value (url, id, key, bucket, provider) */
@@ -9636,18 +9646,22 @@ export interface IntegrationProviderInput {
   requiredSecrets?: ResourceRequirementInput[];
   /** Stable URL-safe identifier for the provider. Other tables match by this string, not by FK. */
   slug: string;
+  /** blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms. */
+  uiSchema?: unknown;
   updatedAt?: string;
 }
 /** Represents an update to a `IntegrationProvider`. Fields that are set will be updated. */
 export interface IntegrationProviderPatch {
   /** Brand metadata: colors, fonts, and other provider-specific styling. Not a foreign key. */
   brand?: unknown;
+  /** Card layout shape for the integration UI (e.g. api_key, oauth, cloud_key_pair, host_credentials, webhook, custom). Plain text so new integration types stay extensible. */
+  cardShape?: string;
   /** Browser category (e.g. email, database, storage, ai, analytics) */
   category?: string;
   createdAt?: string;
   /** Short description of what this integration provides and when to use it */
   description?: string;
-  /** Icon identifier for the UI (e.g. mail, database, cloud) */
+  /** Semantic icon identifier matching @constructive-io/integration-icons (e.g. mailgun, openai, postgresql) */
   icon?: string;
   id?: string;
   /** Provider logo as an image domain value (url, id, key, bucket, provider) */
@@ -9660,6 +9674,8 @@ export interface IntegrationProviderPatch {
   requiredSecrets?: ResourceRequirementInput[];
   /** Stable URL-safe identifier for the provider. Other tables match by this string, not by FK. */
   slug?: string;
+  /** blocks-schema UIDocument (UISchema) JSONB describing the provider connection and configuration form — the same UI document format used for customer-facing forms. */
+  uiSchema?: unknown;
   updatedAt?: string;
 }
 /** A filter to be used against Interval fields. All fields are combined with a logical ‘and.’ */
@@ -18778,6 +18794,7 @@ export interface WebhookEventPatch {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `BuildStep` values. */
@@ -21837,6 +21854,12 @@ export interface UpdateWebhookEventPayload {
 export interface ValidateFunctionGraphPayload {
   clientMutationId?: string | null;
   result?: boolean | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

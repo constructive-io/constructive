@@ -56,7 +56,11 @@ export async function addPoliciesReady(params: AddPoliciesParams, cwd: string): 
   const nodes = neededNodes(policies, table, scopes);
   if (nodes.kind === 'failed') return nodes;
   const provision: Provision = { nodes: nodes.value, policies, grants };
-  const rules = policies.map((policy) => ({ type: policy.$type, data: policy.data ?? {} }));
+  const rules = policies.map((policy) => ({
+    type: policy.$type,
+    data: policy.data ?? {},
+    ...(policy.with_check ? { with_check: { type: policy.with_check.$type, data: policy.with_check.data ?? {} } } : {}),
+  }));
   const columns = await existingTableChange(context, table, provision.nodes, rules);
   if (columns.kind === 'failed') return columns;
   return {

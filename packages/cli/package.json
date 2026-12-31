@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/cli",
-  "version": "10.15.2",
+  "version": "10.17.2",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive CLI",
   "main": "index.js",
@@ -46,7 +46,7 @@
     "@types/pg": "^8.20.4",
     "@types/shelljs": "^0.10.0",
     "glob": "^13.0.6",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pg": "^8.21.0",
     "remark-man": "^9.0.0",
     "remark-parse": "^11.0.0",

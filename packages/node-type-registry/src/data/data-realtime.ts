@@ -6,7 +6,9 @@ export const DataRealtime: NodeTypeDefinition = {
   category: 'data',
   display_name: 'Realtime Subscriptions',
   description:
-    'Lets subscribers receive changes for the selected operations, subject to the source table\'s read permissions.',
+    'Creates per-table subscriber tables in subscriptions_public with ' +
+    'RLS policies derived from source table SELECT policies. Attaches ' +
+    'statement-level triggers to emit changes to subscribers.',
   parameter_schema: {
     type: 'object',
     properties: {
@@ -17,7 +19,7 @@ export const DataRealtime: NodeTypeDefinition = {
           enum: ['INSERT', 'UPDATE', 'DELETE']
         },
         description:
-          'Which operations subscribers can receive changes for',
+          'Which DML operations to track with emit_change triggers',
         default: ['INSERT', 'UPDATE', 'DELETE']
       },
       subscriber_table_name: {
@@ -28,8 +30,8 @@ export const DataRealtime: NodeTypeDefinition = {
       ephemeral: {
         type: 'boolean',
         description:
-          'When true, events are delivered live without ' +
-          'retaining a history. Ideal for high-frequency ephemeral ' +
+          'When true, events are delivered via pg_notify only without ' +
+          'writing to change_log. Ideal for high-frequency ephemeral ' +
           'signals (e.g. cursor positions, live indicators) where ' +
           'persistence is unnecessary. Subscriber table and RLS ' +
           'policies are still created for access control.',

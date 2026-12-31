@@ -1,6 +1,6 @@
 {
   "name": "pg-ast",
-  "version": "3.16.3",
+  "version": "3.17.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL ASTs in JS",
   "main": "index.js",
@@ -37,7 +37,7 @@
     "parse"
   ],
   "devDependencies": {
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pg-proto-parser": "^1.32.10",
     "pgsql-deparser": "^18.5.14"
   },

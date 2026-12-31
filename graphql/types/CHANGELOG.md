@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.42.0](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.41.3...@constructive-io/graphql-types@3.42.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-types
+
+## [3.41.3](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.41.2...@constructive-io/graphql-types@3.41.3) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/graphql-types
+
 ## [3.41.2](https://github.com/constructive-io/constructive/compare/@constructive-io/graphql-types@3.41.1...@constructive-io/graphql-types@3.41.2) (2026-12-27)
 
 ### Bug Fixes

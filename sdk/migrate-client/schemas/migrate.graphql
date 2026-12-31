@@ -291,6 +291,13 @@ input JSONFilter {
   notIn: [JSON!]
 }
 
+type MetaApi {
+  kind: String!
+  name: String!
+  tags: [String!]!
+  url: String!
+}
+
 """A belongs-to (forward FK) relation"""
 type MetaBelongsToRelation {
   fieldName: String
@@ -555,6 +562,7 @@ type MetaScalarEncoding {
 
 """Root meta schema type"""
 type MetaSchema {
+  apis: [MetaApi!]!
   tables: [MetaTable!]!
 }
 

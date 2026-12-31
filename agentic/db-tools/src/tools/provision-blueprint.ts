@@ -100,11 +100,21 @@ const MADE_HERE = '00000000-0000-0000-0000-000000000000';
 const asBuilt = (rule: BlueprintPolicy, ids: ReadonlyMap<string, string>): BlueprintPolicy => ({
   ...rule,
   data: withTableKeys(rule.data, (named) => (named.idKey === 'ref_table_id' && ids.has(named.name) ? { ref_table_id: ids.get(named.name) } : undefined)) as BlueprintPolicy['data'],
+  ...(rule.with_check
+    ? {
+      with_check: {
+        ...rule.with_check,
+        data: withTableKeys(rule.with_check.data, (named) => (named.idKey === 'ref_table_id' && ids.has(named.name) ? { ref_table_id: ids.get(named.name) } : undefined)) as NonNullable<BlueprintPolicy['with_check']>['data'],
+      },
+    }
+    : {}),
 });
 
 // Whether the backend builds a rule of a table after the relations: it names a table by "ref_table" alone, which the
 // backend resolves once every table of the blueprint is made. It builds every other rule with its table.
-const builtAfterRelations = (rule: BlueprintPolicy): boolean => tablesNamedAlone(rule.data).some(({ idKey }) => idKey === 'ref_table_id');
+const builtAfterRelations = (rule: BlueprintPolicy): boolean =>
+  tablesNamedAlone(rule.data).some(({ idKey }) => idKey === 'ref_table_id') ||
+  (rule.with_check ? tablesNamedAlone(rule.with_check.data).some(({ idKey }) => idKey === 'ref_table_id') : false);
 
 // The new tables of a blueprint: the entries that name a table (an entry may attach to a module's table instead).
 const newTables = (definition: BlueprintDefinition): Array<BlueprintTable & { table_name: string }> =>
@@ -150,13 +160,18 @@ function relationColumns(definition: BlueprintDefinition): { columns: Map<string
   return { columns, derived };
 }
 
+// The name of a new table's row id: the one its DataId gives, else the default.
+function rowIdOf(added: ReadonlyArray<{ name: string; node: string }>): string {
+  return added.find((column) => column.node === 'DataId')?.name ?? ROW_ID;
+}
+
 // The columns of each new table, by its name: its own fields, the row id, and the columns its nodes add.
 function newTableColumns(definition: BlueprintDefinition): RelatedColumns {
   return Object.fromEntries(
-    newTables(definition).map((table) => [
-      table.table_name,
-      [...new Set([ROW_ID, ...(table.fields ?? []).map((field) => field.name), ...fieldsAddedByNodes(table.nodes ?? []).fields.map((column) => column.name)])],
-    ]),
+    newTables(definition).map((table) => {
+      const added = fieldsAddedByNodes(table.nodes ?? []).fields;
+      return [table.table_name, [...new Set([rowIdOf(added), ...(table.fields ?? []).map((field) => field.name), ...added.map((column) => column.name)])]];
+    }),
   );
 }
 
@@ -167,12 +182,13 @@ function newTableColumns(definition: BlueprintDefinition): RelatedColumns {
  */
 function fieldNodeClash(table: BlueprintTable & { table_name: string }): ToolFailure | null {
   const added = fieldsAddedByNodes(table.nodes ?? []).fields;
+  const rowId = rowIdOf(added);
   for (const field of table.fields ?? []) {
     const column = added.find((entry) => entry.name === field.name);
-    if (field.name === ROW_ID) {
+    if (field.name === rowId) {
       return {
         code: 'invalid-input',
-        message: `Table "${table.table_name}": the field ${ROW_ID} is the row id, which every table gets. Leave it out of the fields.`,
+        message: `Table "${table.table_name}": the field ${rowId} is the row id, which every table gets. Leave it out of the fields.`,
       };
     }
     const type = fieldTypeToTypeName(field.type);

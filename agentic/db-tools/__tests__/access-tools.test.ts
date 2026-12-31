@@ -1653,7 +1653,7 @@ describe('a key a rule object does not have is refused, not dropped', () => {
     ['permisive', { permisive: false }, '"permisive" is not a key of a rule: use "permissive".'],
     ['role', { role: 'anonymous' }, '"role" is not a key of a rule: the role is "policy_role".'],
     ['restrictive', { restrictive: true }, '"restrictive" is not a key of a rule: a restrictive rule has "permissive": false.'],
-    ['with_check', { with_check: { $type: 'AuthzAllowAll' } }, '"with_check" is not supported in a rule you write: the tools cannot give an update rule its own check of the changed row.'],
+    ['with_check', { with_check: { $type: 'AuthzAllowAll' } }, '"with_check" is only allowed on an update-only rule ("privileges": ["update"]).'],
   ])('set_access: %s', async (_key, extra, message) => {
     const failure = await blocked('set_access', { table_name: 'posts', policies: [{ ...team, ...extra }] });
 
@@ -1703,7 +1703,7 @@ describe('a privilege written with a column', () => {
       const result = await run('set_access', { table_name: 'posts', policies: [{ $type: 'AuthzAllowAll', privileges: ['select', privilege] }] });
 
       expect(result.failure.message).toBe(
-        `Rule 1 (AuthzAllowAll): "privileges" must list one or more of select, insert, update and delete: a rule decides for whole rows, so ${JSON.stringify(privilege)} names no column; a limit on who may change single columns is the node ${COLUMN_LIMIT_NODE} of the table.`,
+        `Rule 1 (AuthzAllowAll): "privileges" must list one or more of select, insert, update and delete: a rule decides for whole rows, so ${JSON.stringify(privilege)} names no column; a limit on who may change single columns is ${COLUMN_LIMIT_NODE} or AuthzColumnSecurity (set_column_guard on an existing table).`,
       );
       expect(result.failure.calls[0]).toEqual(suggests('describe_node_type', { type: COLUMN_LIMIT_NODE }));
     }

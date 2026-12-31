@@ -1,6 +1,6 @@
 ---
 name: hooks-admin
-description: React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 21 custom operations
+description: React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 23 custom operations
 ---
 
 # hooks-admin
@@ -9,7 +9,7 @@ description: React Query hooks for the admin API — provides typed query and mu
 
 Use published API URLs unchanged; never infer a host or append `/graphql`. Use codegen’s `EndpointContext` in apps and send all object, bucket, and site file uploads to `storage`. See the [endpoint discovery, storage, and CORS rules](https://github.com/constructive-io/constructive/blob/main/.agents/skills/constructive-api-access/SKILL.md#endpoint-discovery-and-storage).
 
-React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 21 custom operations
+React Query hooks for the admin API — provides typed query and mutation hooks for 32 tables and 23 custom operations
 
 ## Usage
 
@@ -86,10 +86,12 @@ See the `references/` directory for detailed per-entity API documentation:
 - [rag-query](references/rag-query.md)
 - [accept-app-invite](references/accept-app-invite.md)
 - [accept-org-invite](references/accept-org-invite.md)
+- [add-entity-member](references/add-entity-member.md)
 - [provision-app-user](references/provision-app-user.md)
 - [provision-app-users-bulk](references/provision-app-users-bulk.md)
 - [provision-bucket](references/provision-bucket.md)
 - [provision-org-user](references/provision-org-user.md)
 - [provision-org-users-bulk](references/provision-org-users-bulk.md)
+- [remove-entity-member](references/remove-entity-member.md)
 - [submit-app-invite-code](references/submit-app-invite-code.md)
 - [submit-org-invite-code](references/submit-org-invite-code.md)

@@ -1,6 +1,6 @@
 {
   "name": "introspectron",
-  "version": "5.23.5",
+  "version": "5.24.1",
   "description": "introspect your Postgres database and generate an SDK",
   "author": "Constructive <developers@constructive.io>",
   "main": "index.js",
@@ -32,7 +32,7 @@
     "@constructive-io/graphql-test": "workspace:^",
     "@jest/test-sequencer": "^30.4.1",
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   },
   "dependencies": {

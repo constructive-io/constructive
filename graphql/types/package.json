@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/graphql-types",
-  "version": "3.41.2",
+  "version": "3.42.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "Constructive GraphQL/Graphile types for PostGraphile integration",
   "main": "index.js",
@@ -43,6 +43,6 @@
     "graphile"
   ],
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

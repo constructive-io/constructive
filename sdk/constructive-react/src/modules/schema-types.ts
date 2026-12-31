@@ -1191,6 +1191,10 @@ export type DbPoolOrderBy =
   | 'CLAIMED_AT_DESC'
   | 'CLAIMED_BY_ASC'
   | 'CLAIMED_BY_DESC'
+  | 'CLAIM_DOMAIN_ASC'
+  | 'CLAIM_DOMAIN_DESC'
+  | 'CLAIM_SUBDOMAIN_ASC'
+  | 'CLAIM_SUBDOMAIN_DESC'
   | 'CREATED_AT_ASC'
   | 'CREATED_AT_DESC'
   | 'DATABASE_ID_ASC'
@@ -1504,6 +1508,8 @@ export type EmailsModuleOrderBy =
 export type EntityTypeProvisionOrderBy =
   | 'AGENTS_ASC'
   | 'AGENTS_DESC'
+  | 'CAPABILITIES_ASC'
+  | 'CAPABILITIES_DESC'
   | 'DATABASE_ID_ASC'
   | 'DATABASE_ID_DESC'
   | 'DESCRIPTION_ASC'
@@ -7156,6 +7162,10 @@ export interface DbPoolFilter {
   bootstrapError?: StringFilter;
   /** Filter by the object’s `bootstrapStatus` field. */
   bootstrapStatus?: StringFilter;
+  /** Filter by the object’s `claimDomain` field. */
+  claimDomain?: StringFilter;
+  /** Filter by the object’s `claimSubdomain` field. */
+  claimSubdomain?: StringFilter;
   /** Filter by the object’s `claimedAt` field. */
   claimedAt?: DatetimeFilter;
   /** Filter by the object’s `claimedBy` field. */
@@ -7188,6 +7198,8 @@ export interface DbPoolInput {
   bootstrapError?: string;
   /** Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed */
   bootstrapStatus?: string;
+  claimDomain?: string;
+  claimSubdomain?: string;
   claimedAt?: string;
   /** User the database was transferred to at claim time */
   claimedBy?: string;
@@ -7210,6 +7222,8 @@ export interface DbPoolPatch {
   bootstrapError?: string;
   /** Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed */
   bootstrapStatus?: string;
+  claimDomain?: string;
+  claimSubdomain?: string;
   claimedAt?: string;
   /** User the database was transferred to at claim time */
   claimedBy?: string;
@@ -8234,6 +8248,8 @@ export interface EntityTypeProvisionFilter {
   agents?: JSONFilter;
   /** Checks for all expressions in this list. */
   and?: EntityTypeProvisionFilter[];
+  /** Filter by the object’s `capabilities` field. */
+  capabilities?: JSONFilter;
   /** Filter by the object’s `databaseId` field. */
   databaseId?: UUIDFilter;
   /** Filter by the object’s `description` field. */
@@ -8310,6 +8326,11 @@ export interface EntityTypeProvisionFilter {
 /** An input for mutations affecting `EntityTypeProvision` */
 export interface EntityTypeProvisionInput {
   agents?: unknown;
+  /**
+   * Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+   *      Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+   */
+  capabilities?: unknown;
   /** The database to provision this entity type in. Required. */
   databaseId: string;
   /** Description of this entity type. Stored in the entity_types registry table. Defaults to empty string. */
@@ -8556,6 +8577,11 @@ export interface EntityTypeProvisionInput {
 /** Represents an update to a `EntityTypeProvision`. Fields that are set will be updated. */
 export interface EntityTypeProvisionPatch {
   agents?: unknown;
+  /**
+   * Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+   *      Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+   */
+  capabilities?: unknown;
   /** The database to provision this entity type in. Required. */
   databaseId?: string;
   /** Description of this entity type. Stored in the entity_types registry table. Defaults to empty string. */
@@ -15438,6 +15464,7 @@ export interface WebhookModulePatch {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `AgentModule` values. */
@@ -17704,6 +17731,12 @@ export interface UpdateWebhookModulePayload {
   /** The `WebhookModule` that was updated by this mutation. */
   webhookModule?: WebhookModule | null;
   webhookModuleEdge?: WebhookModuleEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.28.2](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.28.1...@constructive-io/react@1.28.2) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/react
+
+## [1.28.1](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.28.0...@constructive-io/react@1.28.1) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/react
+
+# [1.28.0](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.27.4...@constructive-io/react@1.28.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/react
+
+## [1.27.4](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.27.3...@constructive-io/react@1.27.4) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/react
+
 ## [1.27.3](https://github.com/constructive-io/constructive/compare/@constructive-io/react@1.27.2...@constructive-io/react@1.27.3) (2026-12-29)
 
 ### Bug Fixes

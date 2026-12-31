@@ -1,6 +1,6 @@
 {
   "name": "pg-query-context",
-  "version": "2.34.1",
+  "version": "2.35.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "pg query context",
   "main": "index.js",
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "postgresql",

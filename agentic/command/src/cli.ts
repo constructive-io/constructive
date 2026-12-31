@@ -990,6 +990,7 @@ export function createCli(definition: CliConfig): Cli {
       cwd,
       interactive,
       format: output.format,
+      dryRun: layer.dryRun,
       yes: layer.yes,
       ...(layer.approve === undefined ? {} : { approve: layer.approve }),
       globals,

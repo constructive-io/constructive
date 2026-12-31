@@ -136,6 +136,7 @@ export const ADDED_FIELDS: Record<string, AddedField[] | 'unknown'> = {
   CheckNotEqual: [],
   CheckOneOf: [],
   CheckOwnedRelation: [],
+  CheckPresence: [],
   DataArchivable: [
     { name: 'is_archived', type: 'boolean', required: true, default: { value: false } },
     { name: 'archived_at', type: 'timestamptz', required: false, default: null }

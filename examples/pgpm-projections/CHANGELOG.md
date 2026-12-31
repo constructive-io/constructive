@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.14.2](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.14.1...@constructive-io/examples-pgpm-projections@0.14.2) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/examples-pgpm-projections
+
+## [0.14.1](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.14.0...@constructive-io/examples-pgpm-projections@0.14.1) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/examples-pgpm-projections
+
+# [0.14.0](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.13.6...@constructive-io/examples-pgpm-projections@0.14.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/examples-pgpm-projections
+
+## [0.13.6](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.13.5...@constructive-io/examples-pgpm-projections@0.13.6) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/examples-pgpm-projections
+
 ## [0.13.5](https://github.com/constructive-io/constructive/compare/@constructive-io/examples-pgpm-projections@0.13.4...@constructive-io/examples-pgpm-projections@0.13.5) (2026-12-29)
 
 **Note:** Version bump only for package @constructive-io/examples-pgpm-projections

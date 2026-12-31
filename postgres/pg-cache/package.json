@@ -1,6 +1,6 @@
 {
   "name": "pg-cache",
-  "version": "3.33.1",
+  "version": "3.34.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL connection pool LRU cache manager",
   "main": "index.js",
@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "postgresql",

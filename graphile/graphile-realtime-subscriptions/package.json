@@ -1,6 +1,6 @@
 {
   "name": "graphile-realtime-subscriptions",
-  "version": "1.15.3",
+  "version": "1.16.0",
   "description": "Realtime subscription plugin for PostGraphile v5 — per-table GraphQL subscriptions via LISTEN/NOTIFY",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -54,6 +54,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.11",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

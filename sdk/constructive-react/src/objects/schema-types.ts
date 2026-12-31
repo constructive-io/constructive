@@ -478,6 +478,7 @@ export interface UpdateStoreInput {
 }
 /** Root meta schema type */
 export interface MetaSchema {
+  apis: MetaApi[];
   tables: MetaTable[];
 }
 /** A connection to a list of `Commit` values. */
@@ -636,6 +637,12 @@ export interface UpdateStorePayload {
   /** The `Store` that was updated by this mutation. */
   store?: Store | null;
   storeEdge?: StoreEdge | null;
+}
+export interface MetaApi {
+  kind: string;
+  name: string;
+  tags: string[];
+  url: string;
 }
 /** Information about a database table */
 export interface MetaTable {

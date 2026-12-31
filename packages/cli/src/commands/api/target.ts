@@ -127,7 +127,7 @@ export async function resolveTarget(input: TargetInput, session: Session, ctx: C
     });
   }
   if (isAppPlane(plane)) {
-    const app = await boundApp(session, ctx);
+    const app = await boundApp(session, ctx, { refreshEndpoints: true });
     try {
       return appTarget(plane, app, !session.agent);
     } catch (error) {

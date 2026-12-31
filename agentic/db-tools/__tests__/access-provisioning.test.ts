@@ -49,6 +49,7 @@ const DATA_ROWS: Array<[string, string[] | 'unknown']> = [
   ['CheckNotEqual', []],
   ['CheckOneOf', []],
   ['CheckOwnedRelation', []],
+  ['CheckPresence', []],
   ['DataArchivable', ['is_archived boolean not null', 'archived_at timestamptz']],
   ['DataBulk', 'unknown'],
   ['DataCapabilities', ['required_capabilities bit not null']],

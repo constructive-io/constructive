@@ -1096,6 +1096,8 @@ CRUD operations for DbPool records.
 |-------|------|
 | `bootstrapError` | String |
 | `bootstrapStatus` | String |
+| `claimDomain` | String |
+| `claimSubdomain` | String |
 | `claimedAt` | Datetime |
 | `claimedBy` | UUID |
 | `createdAt` | Datetime |
@@ -1109,7 +1111,7 @@ CRUD operations for DbPool records.
 | `updatedAt` | Datetime |
 
 **Required create fields:** `presetSlug`
-**Optional create fields (backend defaults):** `bootstrapError`, `bootstrapStatus`, `claimedAt`, `claimedBy`, `databaseId`, `errorMessage`, `expiresAt`, `presetCommitId`, `status`
+**Optional create fields (backend defaults):** `bootstrapError`, `bootstrapStatus`, `claimDomain`, `claimSubdomain`, `claimedAt`, `claimedBy`, `databaseId`, `errorMessage`, `expiresAt`, `presetCommitId`, `status`
 
 ### `db-preset-module`
 
@@ -1420,6 +1422,7 @@ CRUD operations for EntityTypeProvision records.
 | Field | Type |
 |-------|------|
 | `agents` | JSON |
+| `capabilities` | JSON |
 | `databaseId` | UUID |
 | `description` | String |
 | `functions` | JSON |
@@ -1456,7 +1459,7 @@ CRUD operations for EntityTypeProvision records.
 | `tableProvision` | JSON |
 
 **Required create fields:** `databaseId`, `name`, `prefix`
-**Optional create fields (backend defaults):** `agents`, `description`, `functions`, `graphs`, `hasInviteAchievements`, `hasInvites`, `hasLevels`, `hasLimits`, `hasProfiles`, `isVisible`, `namespaces`, `outAgentModuleId`, `outDefinitionsTableId`, `outEntityTableId`, `outEntityTableName`, `outExecutionLogsTableId`, `outFunctionModuleId`, `outGraphModuleId`, `outGraphsTableId`, `outInstalledModules`, `outInvitesModuleId`, `outInvocationsTableId`, `outMembershipType`, `outNamespaceEventsTableId`, `outNamespaceModuleId`, `outNamespacesTableId`, `parentEntity`, `skipEntityPolicies`, `storage`, `tableName`, `tableProvision`
+**Optional create fields (backend defaults):** `agents`, `capabilities`, `description`, `functions`, `graphs`, `hasInviteAchievements`, `hasInvites`, `hasLevels`, `hasLimits`, `hasProfiles`, `isVisible`, `namespaces`, `outAgentModuleId`, `outDefinitionsTableId`, `outEntityTableId`, `outEntityTableName`, `outExecutionLogsTableId`, `outFunctionModuleId`, `outGraphModuleId`, `outGraphsTableId`, `outInstalledModules`, `outInvitesModuleId`, `outInvocationsTableId`, `outMembershipType`, `outNamespaceEventsTableId`, `outNamespaceModuleId`, `outNamespacesTableId`, `parentEntity`, `skipEntityPolicies`, `storage`, `tableName`, `tableProvision`
 
 ### `events-module`
 

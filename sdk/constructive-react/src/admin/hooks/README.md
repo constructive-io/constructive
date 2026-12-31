@@ -200,6 +200,7 @@ assembles context, and calls the chat LLM to generate an answer.
 Requires both an embedding provider and a chat provider to be configured. |
 | `useAcceptAppInviteMutation` | Mutation | acceptAppInvite |
 | `useAcceptOrgInviteMutation` | Mutation | acceptOrgInvite |
+| `useAddEntityMemberMutation` | Mutation | addEntityMember |
 | `useProvisionAppUserMutation` | Mutation | provisionAppUser |
 | `useProvisionAppUsersBulkMutation` | Mutation | provisionAppUsersBulk |
 | `useProvisionBucketMutation` | Mutation | Reconcile an S3 bucket for a logical bucket in the database.
@@ -210,6 +211,7 @@ idempotent for an already-reconciled bucket; failures become GraphQL
 errors. |
 | `useProvisionOrgUserMutation` | Mutation | provisionOrgUser |
 | `useProvisionOrgUsersBulkMutation` | Mutation | provisionOrgUsersBulk |
+| `useRemoveEntityMemberMutation` | Mutation | removeEntityMember |
 | `useSubmitAppInviteCodeMutation` | Mutation | submitAppInviteCode |
 | `useSubmitOrgInviteCodeMutation` | Mutation | submitOrgInviteCode |
 
@@ -1028,6 +1030,17 @@ acceptOrgInvite
   |----------|------|
   | `input` | AcceptOrgInviteInput (required) |
 
+### `useAddEntityMemberMutation`
+
+addEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | AddEntityMemberInput (required) |
+
 ### `useProvisionAppUserMutation`
 
 provisionAppUser
@@ -1087,6 +1100,17 @@ provisionOrgUsersBulk
   | Argument | Type |
   |----------|------|
   | `input` | ProvisionOrgUsersBulkInput (required) |
+
+### `useRemoveEntityMemberMutation`
+
+removeEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `input` | RemoveEntityMemberInput (required) |
 
 ### `useSubmitAppInviteCodeMutation`
 

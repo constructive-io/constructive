@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.32.0](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.6...graphile-llm@1.32.0) (2026-12-29)
+
+**Note:** Version bump only for package graphile-llm
+
+## [1.31.6](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.5...graphile-llm@1.31.6) (2026-12-29)
+
+**Note:** Version bump only for package graphile-llm
+
 ## [1.31.5](https://github.com/constructive-io/constructive/compare/graphile-llm@1.31.4...graphile-llm@1.31.5) (2026-12-29)
 
 **Note:** Version bump only for package graphile-llm

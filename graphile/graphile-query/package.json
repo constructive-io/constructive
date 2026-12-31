@@ -1,6 +1,6 @@
 {
   "name": "graphile-query",
-  "version": "5.23.5",
+  "version": "5.24.1",
   "author": "Constructive <developers@constructive.io>",
   "description": "Execute GraphQL queries against PostGraphile v5 schemas",
   "main": "index.js",
@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   },
   "keywords": [

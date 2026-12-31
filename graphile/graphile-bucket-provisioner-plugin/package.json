@@ -1,6 +1,6 @@
 {
   "name": "graphile-bucket-provisioner-plugin",
-  "version": "1.21.3",
+  "version": "1.22.0",
   "description": "Bucket provisioning plugin for PostGraphile v5 — explicitly provisions S3 buckets via a GraphQL mutation",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -56,6 +56,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.11",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

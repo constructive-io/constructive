@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.40.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.40.1...@agentic-kit/pi@0.40.2) (2026-12-30)
+
+**Note:** Version bump only for package @agentic-kit/pi
+
+## [0.40.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.40.0...@agentic-kit/pi@0.40.1) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/pi
+
+# [0.40.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.39.0...@agentic-kit/pi@0.40.0) (2026-12-29)
+
+### Features
+
+- **db-tools:** add with_check support and set_column_guard for existing tables ([#2322](https://github.com/constructive-io/constructive/issues/2322)) ([a8927d7](https://github.com/constructive-io/constructive/commit/a8927d7a93a4ae2ba5119a5d8db1052a1e264680))
+
+# [0.39.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.38.4...@agentic-kit/pi@0.39.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/pi
+
+## [0.38.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.38.3...@agentic-kit/pi@0.38.4) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/pi
+
 ## [0.38.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/pi@0.38.2...@agentic-kit/pi@0.38.3) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/pi

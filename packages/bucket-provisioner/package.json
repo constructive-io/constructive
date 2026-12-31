@@ -1,6 +1,6 @@
 {
   "name": "@constructive-io/bucket-provisioner",
-  "version": "0.34.2",
+  "version": "0.35.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "S3-compatible bucket provisioning library — create buckets, configure privacy policies, CORS, and access controls",
   "main": "index.js",
@@ -33,7 +33,7 @@
     "@constructive-io/s3-utils": "workspace:^"
   },
   "devDependencies": {
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "keywords": [
     "s3",

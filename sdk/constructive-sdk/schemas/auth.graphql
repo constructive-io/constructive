@@ -231,6 +231,18 @@ input AuditLogAuthPatch {
   userAgent: String
 }
 
+type AuthContextMethod {
+  method: String
+  provider: String
+}
+
+type AuthContextResult {
+  hasPassword: Boolean
+  methods: [AuthContextMethod]
+  sessionMethod: String
+  sessionProvider: String
+}
+
 """Binary data encoded using Base64"""
 scalar Base64EncodedBinary
 
@@ -3128,6 +3140,13 @@ type ListTrustedDevicesRecord {
   userAgent: String
 }
 
+type MetaApi {
+  kind: String!
+  name: String!
+  tags: [String!]!
+  url: String!
+}
+
 """A belongs-to (forward FK) relation"""
 type MetaBelongsToRelation {
   fieldName: String
@@ -3392,6 +3411,7 @@ type MetaScalarEncoding {
 
 """Root meta schema type"""
 type MetaSchema {
+  apis: [MetaApi!]!
   tables: [MetaTable!]!
 }
 
@@ -5392,6 +5412,7 @@ type Query {
     """
     where: AuditLogAuthFilter
   ): AuditLogAuthConnection
+  authContext: AuthContextResult
 
   """Reads and enables pagination through a set of `CryptoAddress`."""
   cryptoAddresses(

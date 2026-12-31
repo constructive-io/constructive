@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.27.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.27.1...@agentic-kit/db-tools@0.27.2) (2026-12-30)
+
+### Bug Fixes
+
+- refresh published TLS endpoints ([#2313](https://github.com/constructive-io/constructive/issues/2313)) ([a5d7431](https://github.com/constructive-io/constructive/commit/a5d743193092fda24a3ce4505145e4a89eb9fd05))
+
+## [0.27.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.27.0...@agentic-kit/db-tools@0.27.1) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+# [0.27.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.26.0...@agentic-kit/db-tools@0.27.0) (2026-12-29)
+
+### Features
+
+- **db-tools:** add with_check support and set_column_guard for existing tables ([#2322](https://github.com/constructive-io/constructive/issues/2322)) ([a8927d7](https://github.com/constructive-io/constructive/commit/a8927d7a93a4ae2ba5119a5d8db1052a1e264680))
+
+# [0.26.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.25.4...@agentic-kit/db-tools@0.26.0) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
+## [0.25.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.25.3...@agentic-kit/db-tools@0.25.4) (2026-12-29)
+
+**Note:** Version bump only for package @agentic-kit/db-tools
+
 ## [0.25.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.25.2...@agentic-kit/db-tools@0.25.3) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/db-tools

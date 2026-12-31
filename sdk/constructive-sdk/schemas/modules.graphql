@@ -9336,6 +9336,8 @@ type DbPool {
   Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed
   """
   bootstrapStatus: String!
+  claimDomain: String
+  claimSubdomain: String
   claimedAt: Datetime
 
   """User the database was transferred to at claim time"""
@@ -9599,6 +9601,12 @@ input DbPoolFilter {
   """Filter by the object’s `bootstrapStatus` field."""
   bootstrapStatus: StringFilter
 
+  """Filter by the object’s `claimDomain` field."""
+  claimDomain: StringFilter
+
+  """Filter by the object’s `claimSubdomain` field."""
+  claimSubdomain: StringFilter
+
   """Filter by the object’s `claimedAt` field."""
   claimedAt: DatetimeFilter
 
@@ -9647,6 +9655,8 @@ input DbPoolInput {
   Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed
   """
   bootstrapStatus: String
+  claimDomain: String
+  claimSubdomain: String
   claimedAt: Datetime
 
   """User the database was transferred to at claim time"""
@@ -9684,6 +9694,10 @@ enum DbPoolOrderBy {
   CLAIMED_AT_DESC
   CLAIMED_BY_ASC
   CLAIMED_BY_DESC
+  CLAIM_DOMAIN_ASC
+  CLAIM_DOMAIN_DESC
+  CLAIM_SUBDOMAIN_ASC
+  CLAIM_SUBDOMAIN_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   DATABASE_ID_ASC
@@ -9717,6 +9731,8 @@ input DbPoolPatch {
   Status of the deferred owner bootstrap job after claim: not_requested, pending, completed, or failed
   """
   bootstrapStatus: String
+  claimDomain: String
+  claimSubdomain: String
   claimedAt: Datetime
 
   """User the database was transferred to at claim time"""
@@ -14270,6 +14286,12 @@ Provisions a new membership entity type. Each INSERT creates an entity table, re
 type EntityTypeProvision {
   agents: JSON
 
+  """
+  Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+       Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+  """
+  capabilities: JSON
+
   """The database to provision this entity type in. Required."""
   databaseId: UUID!
 
@@ -14582,6 +14604,9 @@ input EntityTypeProvisionFilter {
   """Checks for all expressions in this list."""
   and: [EntityTypeProvisionFilter!]
 
+  """Filter by the object’s `capabilities` field."""
+  capabilities: JSONFilter
+
   """Filter by the object’s `databaseId` field."""
   databaseId: UUIDFilter
 
@@ -14694,6 +14719,12 @@ input EntityTypeProvisionFilter {
 """An input for mutations affecting `EntityTypeProvision`"""
 input EntityTypeProvisionInput {
   agents: JSON
+
+  """
+  Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+       Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+  """
+  capabilities: JSON
 
   """The database to provision this entity type in. Required."""
   databaseId: UUID!
@@ -14973,6 +15004,8 @@ input EntityTypeProvisionInput {
 enum EntityTypeProvisionOrderBy {
   AGENTS_ASC
   AGENTS_DESC
+  CAPABILITIES_ASC
+  CAPABILITIES_DESC
   DATABASE_ID_ASC
   DATABASE_ID_DESC
   DESCRIPTION_ASC
@@ -15051,6 +15084,12 @@ Represents an update to a `EntityTypeProvision`. Fields that are set will be upd
 """
 input EntityTypeProvisionPatch {
   agents: JSON
+
+  """
+  Optional JSON array of custom capabilities for this entity type: [{ "name", "description"? }].
+       Each takes the next free bit in the entity type's capability mask, so AuthzEntityMembership and DataCapabilities can name it. NULL = none.
+  """
+  capabilities: JSON
 
   """The database to provision this entity type in. Required."""
   databaseId: UUID
@@ -18541,7 +18580,7 @@ input InfraConfigModulePatch {
 }
 
 """
-Namespace-backed PGP-encrypted key-value secrets module. Requires namespace_module and emits namespace:sync_secrets job triggers for K8s Secret synchronization.
+Namespace-backed sealed key-value secrets module. Requires namespace_module and emits namespace:sync_secrets job triggers for K8s Secret synchronization.
 """
 type InfraSecretsModule {
   apiName: String
@@ -19199,7 +19238,7 @@ input InternalConfigModulePatch {
 }
 
 """
-App-scoped PGP-encrypted internal secrets store. No namespace_module dependency and no K8s synchronization. Used by identity_providers_module for OAuth2 client_secret storage.
+App-scoped sealed internal secrets store. No namespace_module dependency and no K8s synchronization. Used by identity_providers_module for OAuth2 client_secret storage.
 """
 type InternalSecretsModule {
   apiName: String
@@ -21697,6 +21736,13 @@ input MerkleStoreModuleToManyResourceModuleFilter {
   some: ResourceModuleFilter
 }
 
+type MetaApi {
+  kind: String!
+  name: String!
+  tags: [String!]!
+  url: String!
+}
+
 """A belongs-to (forward FK) relation"""
 type MetaBelongsToRelation {
   fieldName: String
@@ -21961,6 +22007,7 @@ type MetaScalarEncoding {
 
 """Root meta schema type"""
 type MetaSchema {
+  apis: [MetaApi!]!
   tables: [MetaTable!]!
 }
 

@@ -72,6 +72,7 @@ describe('constructiveDbTools', () => {
       'run_codegen',
       'explain_access',
       'set_access',
+      'set_column_guard',
       'describe_policy_type',
       'describe_node_type',
     ]);

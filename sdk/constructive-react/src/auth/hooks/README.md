@@ -104,6 +104,7 @@ function App() {
 | `useCreateWebauthnCredentialMutation` | Mutation | WebAuthn/passkey credentials owned by users. One row per registered authenticator (security key, device biometric, synced passkey). Schema mirrors SimpleWebAuthn's canonical Passkey object. |
 | `useUpdateWebauthnCredentialMutation` | Mutation | WebAuthn/passkey credentials owned by users. One row per registered authenticator (security key, device biometric, synced passkey). Schema mirrors SimpleWebAuthn's canonical Passkey object. |
 | `useDeleteWebauthnCredentialMutation` | Mutation | WebAuthn/passkey credentials owned by users. One row per registered authenticator (security key, device biometric, synced passkey). Schema mirrors SimpleWebAuthn's canonical Passkey object. |
+| `useAuthContextQuery` | Query | authContext |
 | `useCurrentIpAddressQuery` | Query | currentIpAddress |
 | `useCurrentUserQuery` | Query | currentUser |
 | `useCurrentUserAgentQuery` | Query | currentUserAgent |
@@ -525,6 +526,13 @@ create({ backupEligible: '<Boolean>', backupState: '<Boolean>', credentialDevice
 ```
 
 ## Custom Operation Hooks
+
+### `useAuthContextQuery`
+
+authContext
+
+- **Type:** query
+- **Arguments:** none
 
 ### `useCurrentIpAddressQuery`
 

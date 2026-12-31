@@ -1,6 +1,6 @@
 {
   "name": "graphile-function-source",
-  "version": "0.6.5",
+  "version": "0.7.0",
   "description": "Author PostgreSQL functions from CREATE FUNCTION source text in PostGraphile v5",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -52,6 +52,6 @@
   "devDependencies": {
     "@types/node": "^22.19.11",
     "graphile-test": "workspace:^",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   }
 }

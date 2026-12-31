@@ -72,6 +72,15 @@ export type FunctionRouteBinding = {
    * definition must itself declare `anonymous_callable`.
    */
   anonymous?: boolean;
+  /**
+   * The auth feature this page belongs to, named by the module that provides
+   * it (a `metaschema_modules_public` table such as `phone_numbers_module`).
+   * An install of a named preset ignores it; `<sites>_ensure_auth_routes`
+   * installs the binding only for a database that has that module, so a tenant
+   * without phone sign-in gets no phone sign-in page. Omitted, the page belongs
+   * to every auth setup.
+   */
+  requires?: string;
 };
 
 /**

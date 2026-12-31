@@ -503,6 +503,10 @@ function buildBlueprintField(): t.ExportNamedDeclaration {
       optionalProp('index', strUnion(['btree', 'gin', 'gist', 'brin', 'hash'])),
       addJSDoc(optionalProp('description', t.tsStringKeyword()), 'Comment/description for this field.'),
       addJSDoc(
+        optionalProp('immutable', strUnion(['api', 'none'])),
+        'Whether the column can change after a row is created. "api": it cannot be changed through the API. "none": it can. Left out, a primary-key column is "api" and any other column is "none".'
+      ),
+      addJSDoc(
         optionalProp(
           'processing',
           t.tsUnionType([
@@ -631,35 +635,31 @@ function buildBlueprintTableFullTextSearch(): t.ExportNamedDeclaration {
   );
 }
 
-function buildBlueprintIndex(
-  meta?: MetaTableInfo[]
-): t.ExportNamedDeclaration {
-  const table = meta && findTable(meta, 'metaschema_public', 'index');
-  if (table) {
-    return deriveInterfaceFromTable(
-      table,
-      'BlueprintIndex',
-      'An index definition within a blueprint. Derived from _meta.',
-      {
-        // JSONB columns get Record<string, unknown> instead of the default
-        index_params: recordType(t.tsStringKeyword(), t.tsUnknownKeyword()),
-        where_clause: recordType(t.tsStringKeyword(), t.tsUnknownKeyword()),
-        options: recordType(t.tsStringKeyword(), t.tsUnknownKeyword())
-      }
-    );
-  }
-  // Static fallback
+function blueprintIndexProperties(): t.TSTypeElement[] {
+  return [
+    addJSDoc(optionalProp('column', t.tsStringKeyword()), 'Single column name for the index.'),
+    addJSDoc(optionalProp('columns', t.tsArrayType(t.tsStringKeyword())), 'Ordered column names for a multi-column index.'),
+    addJSDoc(requiredProp('access_method', t.tsStringKeyword()), 'Index access method (e.g., "BTREE", "GIN", "GIST", "HNSW", "BM25").'),
+    addJSDoc(optionalProp('is_unique', t.tsBooleanKeyword()), 'Whether this is a unique index.'),
+    addJSDoc(optionalProp('name', t.tsStringKeyword()), 'Informational name; the physical index name is derived.'),
+    addJSDoc(optionalProp('op_classes', t.tsArrayType(t.tsUnionType([t.tsStringKeyword(), t.tsNullKeyword()]))), 'Operator classes in column order; null selects the default for that column.'),
+    addJSDoc(optionalProp('options', recordType(t.tsStringKeyword(), t.tsUnknownKeyword())), 'Additional index-specific options.'),
+    addJSDoc(optionalProp('where_clause', recordType(t.tsStringKeyword(), t.tsUnknownKeyword())), 'Predicate for a partial index.'),
+    addJSDoc(optionalProp('index_params', t.tsArrayType(t.tsTypeLiteral([
+      requiredProp('expr', recordType(t.tsStringKeyword(), t.tsUnknownKeyword()))
+    ]))), 'Ordered expression keys appended after any column keys. May be used without column keys.'),
+    addJSDoc(optionalProp('include', t.tsArrayType(t.tsStringKeyword())), 'Ordered names of included (non-key) columns.'),
+    addJSDoc(optionalProp('include_field_ids', t.tsArrayType(t.tsStringKeyword())), 'Field IDs for included columns, when include is omitted.'),
+    addJSDoc(optionalProp('nulls_not_distinct', t.tsBooleanKeyword()), 'Treat null key values as equal in a unique index.')
+  ];
+}
+
+function buildBlueprintIndex(): t.ExportNamedDeclaration {
   return addJSDoc(
     exportInterface('BlueprintIndex', [
       addJSDoc(requiredProp('table_name', t.tsStringKeyword()), 'Table name this index belongs to.'),
       addJSDoc(optionalProp('schema_name', t.tsStringKeyword()), 'Optional schema name for disambiguation (falls back to top-level default).'),
-      addJSDoc(optionalProp('column', t.tsStringKeyword()), 'Single column name for the index.'),
-      addJSDoc(optionalProp('columns', t.tsArrayType(t.tsStringKeyword())), 'Array of column names for a multi-column index.'),
-      addJSDoc(requiredProp('access_method', t.tsStringKeyword()), 'Index access method (e.g., "BTREE", "GIN", "GIST", "HNSW", "BM25").'),
-      addJSDoc(optionalProp('is_unique', t.tsBooleanKeyword()), 'Whether this is a unique index.'),
-      addJSDoc(optionalProp('name', t.tsStringKeyword()), 'Optional custom name for the index.'),
-      addJSDoc(optionalProp('op_classes', t.tsArrayType(t.tsStringKeyword())), 'Operator classes for the index columns.'),
-      addJSDoc(optionalProp('options', recordType(t.tsStringKeyword(), t.tsUnknownKeyword())), 'Additional index-specific options.')
+      ...blueprintIndexProperties()
     ]),
     'An index definition within a blueprint (top-level, requires table_name).'
   );
@@ -668,13 +668,7 @@ function buildBlueprintIndex(
 function buildBlueprintTableIndex(): t.ExportNamedDeclaration {
   return addJSDoc(
     exportInterface('BlueprintTableIndex', [
-      addJSDoc(optionalProp('column', t.tsStringKeyword()), 'Single column name for the index.'),
-      addJSDoc(optionalProp('columns', t.tsArrayType(t.tsStringKeyword())), 'Array of column names for a multi-column index.'),
-      addJSDoc(requiredProp('access_method', t.tsStringKeyword()), 'Index access method (e.g., "BTREE", "GIN", "GIST", "HNSW", "BM25").'),
-      addJSDoc(optionalProp('is_unique', t.tsBooleanKeyword()), 'Whether this is a unique index.'),
-      addJSDoc(optionalProp('name', t.tsStringKeyword()), 'Optional custom name for the index.'),
-      addJSDoc(optionalProp('op_classes', t.tsArrayType(t.tsStringKeyword())), 'Operator classes for the index columns.'),
-      addJSDoc(optionalProp('options', recordType(t.tsStringKeyword(), t.tsUnknownKeyword())), 'Additional index-specific options.'),
+      ...blueprintIndexProperties(),
       addJSDoc(optionalProp('schema_name', t.tsStringKeyword()), 'Optional schema name override.')
     ]),
     'An index definition nested inside a table definition (table_name not required).'
@@ -854,7 +848,7 @@ function buildBlueprintTableUniqueConstraint(): t.ExportNamedDeclaration {
 }
 
 // The check node types a check_constraints[] entry may name; the backend refuses any other.
-const CHECK_CONSTRAINT_TYPES = ['CheckOneOf', 'CheckGreaterThan', 'CheckLessThan', 'CheckNotEqual'];
+const CHECK_CONSTRAINT_TYPES = ['CheckOneOf', 'CheckGreaterThan', 'CheckLessThan', 'CheckNotEqual', 'CheckPresence'];
 
 function buildBlueprintTableCheckConstraint(): t.ExportNamedDeclaration {
   const members = CHECK_CONSTRAINT_TYPES.map((name) =>
@@ -881,6 +875,41 @@ function buildBlueprintCheckConstraint(): t.ExportNamedDeclaration {
       ])
     ),
     'A CHECK constraint definition within a blueprint (top-level, requires table_name).'
+  );
+}
+
+// The view node types a views[] entry may name; the backend refuses any other.
+const BLUEPRINT_VIEW_TYPES = ['ViewAggregated'];
+
+function buildBlueprintView(): t.ExportNamedDeclaration {
+  const members = BLUEPRINT_VIEW_TYPES.map((name) =>
+    t.tsTypeLiteral([
+      requiredProp('$type', strLit(name)),
+      addJSDoc(requiredProp('name', t.tsStringKeyword()), 'Name of the view.'),
+      addJSDoc(requiredProp('table_name', t.tsStringKeyword()), 'Table the view reads, by name. Resolved to the node\'s source_table_id.'),
+      addJSDoc(optionalProp('schema_name', t.tsStringKeyword()), 'Schema of the source table, when the name alone is ambiguous. The view is created in the source table\'s schema.'),
+      addJSDoc(
+        requiredProp(
+          'data',
+          t.tsTypeReference(
+            t.identifier('Omit'),
+            t.tsTypeParameterInstantiation([
+              t.tsTypeReference(t.identifier(`${name}Params`)),
+              strLit('source_table_id')
+            ])
+          )
+        ),
+        'The view node\'s parameters, without source_table_id.'
+      ),
+      addJSDoc(
+        optionalProp('grant_roles', t.tsArrayType(t.tsStringKeyword())),
+        'Roles granted SELECT on the view. The view runs with the caller\'s rights (security_invoker), so each caller only totals the rows the source table\'s policies let them read. Defaults to none.'
+      )
+    ])
+  );
+  return addJSDoc(
+    exportTypeAlias('BlueprintView', t.tsUnionType(members)),
+    'A read-only view over a blueprint table, e.g. totals per group (ViewAggregated).'
   );
 }
 
@@ -1329,6 +1358,10 @@ function buildBlueprintAgentConfig(): t.ExportNamedDeclaration {
         'Whether to attach resources to the repositories they apply to, through an agent_resource_repository junction (resource_id, repository_id, priority). Requires resources and a repository module at this same scope — with no repository catalog to point at, the junction is not created. Defaults to false.'
       ),
       addJSDoc(
+        optionalProp('has_resource_files', t.tsBooleanKeyword()),
+        'Whether to provision agent_resource_file for storage-backed bundled files (references, scripts, assets) attached to agent_resource via DataFileRef. Requires resources and a storage module at this same scope. Defaults to false.'
+      ),
+      addJSDoc(
         optionalProp('has_runs', t.tsBooleanKeyword()),
         "Whether to provision the agent execution surface: agent_run (one supervised run of a thread — placement, cursor, artifacts), agent_event (that run's append-only transcript, agent session entries stored verbatim, append-only by grant with UNIQUE (run_id, seq)) and agent_run_workspace (the repositories a run works in — zero rows for a chat with no clone, one per repository otherwise, UNIQUE (run_id, repo)). Defaults to false."
       ),
@@ -1343,6 +1376,16 @@ function buildBlueprintAgentConfig(): t.ExportNamedDeclaration {
       addJSDoc(
         optionalProp('max_handoffs', t.tsNumberKeyword()),
         'How many times the agents in a new thread may hand a turn to each other before one must answer the user. The owner can change it per thread; 0 turns handoffs off. Read only with has_participants. Defaults to 4.'
+      ),
+      addJSDoc(
+        optionalProp('has_thread_status', t.tsBooleanKeyword()),
+        'Whether to provision thread status and status details, with rollup from runs when enabled. Defaults to false.'
+      ),
+      addJSDoc(
+        optionalProp('thread_status', t.tsTypeLiteral([
+          optionalProp('read_state', t.tsBooleanKeyword())
+        ])),
+        'Optional thread status features. Requires has_thread_status. read_state adds private per-actor read state and defaults to false.'
       ),
       addJSDoc(
         optionalProp('has_delegation', t.tsBooleanKeyword()),
@@ -1423,10 +1466,14 @@ function buildBlueprintAgentConfig(): t.ExportNamedDeclaration {
             optionalProp(
               'workspace',
               t.tsTypeReference(t.identifier('BlueprintEntityTableProvision'))
+            ),
+            optionalProp(
+              'thread_read',
+              t.tsTypeReference(t.identifier('BlueprintEntityTableProvision'))
             )
           ])
         ),
-        'Per-table overrides for agent tables. Each key targets a specific table (thread, message, task, prompt, plan, resource, agent, persona, run, event, workspace) and uses the same shape as table_provision: { nodes, fields, grants, use_rls, policies }. Fanned out to secure_table_provision. Overriding `event` replaces the append-only default, so a grant list there can make the transcript mutable; overriding `workspace` replaces its no-delete default.'
+        'Per-table overrides for agent tables. Each key targets a specific table and uses the same shape as table_provision: { nodes, fields, grants, use_rls, policies }. Fanned out to secure_table_provision. The thread_read role is reserved; its security cannot be overridden. Overriding `event` replaces the append-only default, so a grant list there can make the transcript mutable; overriding `workspace` replaces its no-delete default.'
       )
     ]),
     'Agent module configuration. When used at the top level of a blueprint, the scope field controls whether agents are app-level ("app", default) or org-level ("org"). When used inside entity_types[], scope is inherited from the entity type. Provisions thread, message, task, prompt tables. has_resources adds unified agent_resource (skills + knowledge). has_agents adds agent registry + personas (implies has_resources).'
@@ -1602,6 +1649,18 @@ function buildBlueprintEntityType(): t.ExportNamedDeclaration {
       ),
       addJSDoc(
         optionalProp(
+          'capabilities',
+          t.tsArrayType(
+            t.tsTypeLiteral([
+              addJSDoc(requiredProp('name', t.tsStringKeyword()), 'Capability name, unique within the entity type (e.g. "see_pricing", "approve_invoices").'),
+              addJSDoc(optionalProp('description', t.tsStringKeyword()), 'What holding the capability allows.')
+            ])
+          )
+        ),
+        'Custom capabilities to register on this entity type, beside the built-in and module ones. Each gets the next free bit in the entity type\'s capability mask, so AuthzEntityMembership and DataCapabilities can name it and a membership or profile can grant it.'
+      ),
+      addJSDoc(
+        optionalProp(
           'graphs',
           t.tsArrayType(
             t.tsTypeReference(t.identifier('BlueprintGraphConfig'))
@@ -1768,6 +1827,13 @@ function buildBlueprintDefinition(): t.ExportNamedDeclaration {
       ),
       addJSDoc(
         optionalProp(
+          'views',
+          t.tsArrayType(t.tsTypeReference(t.identifier('BlueprintView')))
+        ),
+        'Read-only views over the blueprint\'s tables, created after every table, relation and constraint.'
+      ),
+      addJSDoc(
+        optionalProp(
           'entity_types',
           t.tsArrayType(
             t.tsTypeReference(t.identifier('BlueprintEntityType'))
@@ -1915,6 +1981,7 @@ function tsTypeSchema(type: t.TSType): Json {
   if (t.isTSStringKeyword(type)) return { type: 'string' };
   if (t.isTSNumberKeyword(type)) return { type: 'number' };
   if (t.isTSBooleanKeyword(type)) return { type: 'boolean' };
+  if (t.isTSNullKeyword(type)) return { type: 'null' };
   if (t.isTSUnknownKeyword(type) || t.isTSAnyKeyword(type)) return {};
   if (t.isTSNeverKeyword(type)) return { not: {} };
   if (t.isTSLiteralType(type) && (t.isStringLiteral(type.literal) || t.isBooleanLiteral(type.literal) || t.isNumericLiteral(type.literal))) {
@@ -2124,9 +2191,18 @@ function buildBlueprintJsonSchema(statements: t.Statement[], nodeTypes: NodeType
     if (t.isTSInterfaceDeclaration(declaration)) {
       declared.set(declaration.id.name, () => {
         const schema = withDoc(membersSchema(declaration.body.body), statement);
-        return declaration.id.name === 'BlueprintTable'
-          ? { ...schema, ...tableTargetSchema() }
-          : schema;
+        if (declaration.id.name === 'BlueprintTable') return { ...schema, ...tableTargetSchema() };
+        if (['BlueprintIndex', 'BlueprintTableIndex'].includes(declaration.id.name)) {
+          return {
+            ...schema,
+            anyOf: [
+              { required: ['column'] },
+              { required: ['columns'], properties: { columns: { minItems: 1 } } },
+              { required: ['index_params'], properties: { index_params: { minItems: 1 } } }
+            ]
+          };
+        }
+        return schema;
       });
     }
     if (t.isTSTypeAliasDeclaration(declaration)) declared.set(declaration.id.name, () => withDoc(tsTypeSchema(declaration.typeAnnotation), statement));
@@ -2333,12 +2409,13 @@ function buildProgram(meta?: MetaTableInfo[]): { types: string; schema: string }
   statements.push(buildBlueprintFtsSource());
   statements.push(buildBlueprintFullTextSearch());
   statements.push(buildBlueprintTableFullTextSearch());
-  statements.push(buildBlueprintIndex(meta));
+  statements.push(buildBlueprintIndex());
   statements.push(buildBlueprintTableIndex());
   statements.push(buildBlueprintUniqueConstraint());
   statements.push(buildBlueprintTableUniqueConstraint());
   statements.push(buildBlueprintTableCheckConstraint());
   statements.push(buildBlueprintCheckConstraint());
+  statements.push(buildBlueprintView());
   statements.push(buildBlueprintModuleTableRef());
   statements.push(buildBlueprintModuleInstallRef());
   statements.push(buildBlueprintBucketSeed());

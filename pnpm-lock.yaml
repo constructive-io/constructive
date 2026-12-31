@@ -80,8 +80,8 @@ importers:
         specifier: ^8.2.3
         version: 8.2.4(@types/node@22.19.11)(encoding@0.1.13)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pnpm-policy:
         specifier: ^0.4.0
         version: 0.4.0
@@ -155,8 +155,8 @@ importers:
         specifier: ^5.2.1
         version: 5.2.1
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   agentic/anthropic:
@@ -709,8 +709,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.15
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-bulk-mutations:
@@ -747,8 +747,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -785,8 +785,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -832,8 +832,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -885,8 +885,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -926,8 +926,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-history:
@@ -967,8 +967,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -1023,8 +1023,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -1085,8 +1085,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1129,8 +1129,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1161,8 +1161,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-pg-aggregates:
@@ -1205,8 +1205,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1240,8 +1240,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-postgis:
@@ -1284,8 +1284,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1355,8 +1355,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1393,8 +1393,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1434,8 +1434,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.15
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-realtime-test:
@@ -1487,8 +1487,8 @@ importers:
         specifier: 1.0.4
         version: 1.0.4(@types/node@25.9.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(grafast@1.3.0(graphql@16.13.0))(graphile-config@1.1.3)(graphql@16.13.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(use-sync-external-store@1.6.0(react@19.2.8))(ws@8.20.1)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1528,8 +1528,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -1578,8 +1578,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -1727,8 +1727,8 @@ importers:
         specifier: workspace:^
         version: link:../graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -1765,8 +1765,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-storage-registry:
@@ -1775,8 +1775,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphile/graphile-test:
@@ -1825,8 +1825,8 @@ importers:
         specifier: 2.12.6
         version: 2.12.6(graphql@16.13.0)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/codegen:
@@ -2015,8 +2015,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/env:
@@ -2035,8 +2035,8 @@ importers:
         version: 4.3.1
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/explorer:
@@ -2085,8 +2085,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -2102,8 +2102,8 @@ importers:
         version: 16.13.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/orm-test:
@@ -2194,8 +2194,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/query:
@@ -2247,8 +2247,8 @@ importers:
         version: 5.3.0(6bad84607600f2d5c36960be8e366f1c)
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/realtime-test:
@@ -2300,8 +2300,8 @@ importers:
         specifier: ^8.18.1
         version: 8.18.1
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -2473,8 +2473,8 @@ importers:
         specifier: workspace:*
         version: link:../../graphile/graphile-test/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -2595,8 +2595,8 @@ importers:
         specifier: ^4.9.8
         version: 4.9.8
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       nested-obj:
         specifier: ^0.2.3
         version: 0.2.3
@@ -2669,8 +2669,8 @@ importers:
         specifier: 2.12.6
         version: 2.12.6(graphql@16.13.0)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   graphql/test-app:
@@ -2741,8 +2741,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/12factor-env:
@@ -2758,8 +2758,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -2775,8 +2775,8 @@ importers:
         version: link:../../uploads/s3-utils/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/captcha:
@@ -2785,8 +2785,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.19
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.19)(typescript@6.0.3)
@@ -2895,8 +2895,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -2924,15 +2924,15 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/coerce:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/compute-client:
@@ -2948,8 +2948,8 @@ importers:
         version: 3.69.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/csrf:
@@ -2958,8 +2958,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -2990,8 +2990,8 @@ importers:
         specifier: ^4.0.9
         version: 4.0.9
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-parser:
         specifier: ^18.4.14
         version: 18.4.14
@@ -3003,8 +3003,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -3050,15 +3050,15 @@ importers:
         specifier: ^5.2.1
         version: 5.2.1
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/llm-env:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/node-type-registry:
@@ -3076,8 +3076,8 @@ importers:
         specifier: ^0.5.4
         version: 0.5.5
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       schema-typescript:
         specifier: ^0.14.4
         version: 0.14.4
@@ -3093,8 +3093,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@22.19.11)(typescript@6.0.3)
@@ -3110,8 +3110,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/perf-harness:
@@ -3154,8 +3154,8 @@ importers:
         specifier: workspace:^
         version: link:../../graphile/graphile-cache/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg-cache:
         specifier: workspace:^
         version: link:../../postgres/pg-cache/dist
@@ -3176,15 +3176,15 @@ importers:
         version: 10.4.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/query-spec:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/safegres:
@@ -3236,8 +3236,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -3268,8 +3268,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@25.9.1)(typescript@6.0.3)
@@ -3288,8 +3288,8 @@ importers:
         version: 0.4.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/smtppostmaster:
@@ -3311,8 +3311,8 @@ importers:
         specifier: ^3.5.13
         version: 3.5.13
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       smtp-server:
         specifier: ^3.18.4
         version: 3.18.4
@@ -3324,8 +3324,8 @@ importers:
   packages/tabular-import:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/upload-client:
@@ -3338,8 +3338,8 @@ importers:
         version: 0.4.0
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   packages/url-domains:
@@ -3352,8 +3352,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/ast:
@@ -3366,8 +3366,8 @@ importers:
         version: link:../types/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/bundle:
@@ -3380,8 +3380,8 @@ importers:
         version: link:../traverse/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/cli:
@@ -3481,8 +3481,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg:
         specifier: ^8.21.0
         version: 8.21.0
@@ -3582,8 +3582,8 @@ importers:
         specifier: ^4.9.8
         version: 4.9.8
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/diff:
@@ -3599,8 +3599,8 @@ importers:
         version: link:../transform/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/env:
@@ -3616,8 +3616,8 @@ importers:
         version: 4.3.1
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/export:
@@ -3675,8 +3675,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -3695,8 +3695,8 @@ importers:
         version: link:../transform/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/logger:
@@ -3706,15 +3706,15 @@ importers:
         version: 0.2.2
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/naming-spec:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/portability:
@@ -3733,8 +3733,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../../postgres/pgsql-test/dist
@@ -3756,8 +3756,8 @@ importers:
         version: 18.6.21
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/transform:
@@ -3785,8 +3785,8 @@ importers:
         specifier: workspace:^
         version: link:../bundle/dist
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/traverse:
@@ -3796,8 +3796,8 @@ importers:
         version: link:../ast/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   pgpm/types:
@@ -3810,8 +3810,8 @@ importers:
         version: link:../../postgres/pg-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/constructive-test:
@@ -3821,8 +3821,8 @@ importers:
         version: link:../pgsql-test/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/drizzle-orm-test:
@@ -3841,8 +3841,8 @@ importers:
         specifier: ^0.45.2
         version: 0.45.2(@electric-sql/pglite@0.5.4)(@opentelemetry/api@1.9.0)(@types/pg@8.20.4)(pg@8.21.0)
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/insforge-test:
@@ -3861,8 +3861,8 @@ importers:
         version: link:../pgsql-test/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/introspectron:
@@ -3887,8 +3887,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
@@ -3904,8 +3904,8 @@ importers:
         version: 0.2.3
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pg-proto-parser:
         specifier: ^1.32.10
         version: 1.32.10
@@ -3939,8 +3939,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pg-codegen:
@@ -3977,8 +3977,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
@@ -3991,8 +3991,8 @@ importers:
         version: link:../../packages/12factor-env/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pg-query-context:
@@ -4005,8 +4005,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pg-seed:
@@ -4028,8 +4028,8 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pglite-adapter:
@@ -4051,8 +4051,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgpm:
         specifier: workspace:^
         version: link:../../pgpm/cli/dist
@@ -4089,8 +4089,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pgsql-client:
@@ -4115,8 +4115,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pgsql-seed:
@@ -4141,8 +4141,8 @@ importers:
         specifier: ^8.20.4
         version: 8.20.4
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/pgsql-test:
@@ -4185,8 +4185,8 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   postgres/query-builder:
@@ -4205,8 +4205,8 @@ importers:
         version: link:../../packages/query-spec/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       pgsql-test:
         specifier: workspace:^
         version: link:../pgsql-test/dist
@@ -4228,8 +4228,8 @@ importers:
         version: link:../pgsql-test/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   sdk/constructive-cli:
@@ -4272,8 +4272,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       tsx:
         specifier: ^4.19.0
         version: 4.21.0
@@ -4313,8 +4313,8 @@ importers:
         specifier: ^19.2.18
         version: 19.2.18
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -4351,8 +4351,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       tsx:
         specifier: ^4.19.0
         version: 4.21.0
@@ -4383,8 +4383,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.15
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -4403,15 +4403,15 @@ importers:
         version: link:../uuid-hash/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/etag-hash:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/etag-stream:
@@ -4424,8 +4424,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/mime-bytes:
@@ -4434,8 +4434,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/s3-streamer:
@@ -4460,8 +4460,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/s3-utils:
@@ -4480,8 +4480,8 @@ importers:
         specifier: ^22.19.11
         version: 22.19.11
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/stream-to-etag:
@@ -4494,8 +4494,8 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/upload-names:
@@ -4504,15 +4504,15 @@ importers:
         specifier: ^13.0.6
         version: 13.0.6
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/uuid-hash:
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
   uploads/uuid-stream:
@@ -4522,8 +4522,8 @@ importers:
         version: link:../uuid-hash/dist
     devDependencies:
       makage:
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.3
+        version: 0.8.3
     publishDirectory: dist
 
 packages:
@@ -7255,6 +7255,42 @@ packages:
     resolution: {integrity: sha512-dkKR8q+lKciskj1Y3vthHktl+3cMLWGyVUP23bRiPZ5O9BRT++4EqDDV+TVeIKBL1VXVEqrJlz8MYbcnvJcAlg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+
   '@ungap/structured-clone@1.3.1':
     resolution: {integrity: sha512-mUFwbeTqrVgDQxFveS+df2yfap6iuP20NAKAsBt5jDEoOTDew+zwLAOilHCeQJOVSvmgCX4ogqIrA0mnyr08yQ==}
 
@@ -9639,8 +9675,8 @@ packages:
     resolution: {integrity: sha512-YrdaZEAJwwjXGBTfZTNQ1LM7tmkdUaz2NpZEu7+zULcG4Wrlhd7cWSNZW0bxT3bP48k5N0mZWz8C2f9gc2+Geg==}
     engines: {node: '>=18.0.0'}
 
-  makage@0.8.0:
-    resolution: {integrity: sha512-GY2cNOoz1/KCJ12WFgCBjGmSka6oLgaBpPvl2ApWLO3DxpAd+caf36UKhYNfE2Kk8LlEu4w7aRxzIYCPMtRIVA==}
+  makage@0.8.3:
+    resolution: {integrity: sha512-ou0YVrD2j1HmDVKLHlT4VEzF43wRYV3GheSwnhYRqJF4M9rxFXqlM6vrC+NdqPEyoV89lbOV9DfelVXvLyr+YA==}
     hasBin: true
 
   make-dir@2.1.0:
@@ -15553,6 +15589,24 @@ snapshots:
       '@typescript-eslint/types': 8.66.0
       eslint-visitor-keys: 5.0.1
 
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    optional: true
+
   '@ungap/structured-clone@1.3.1': {}
 
   '@unrs/resolver-binding-android-arm-eabi@1.12.2':
@@ -16568,7 +16622,7 @@ snapshots:
 
   execa@5.0.0:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -18510,10 +18564,17 @@ snapshots:
     transitivePeerDependencies:
       - debug
 
-  makage@0.8.0:
+  makage@0.8.3:
     dependencies:
       glob: 11.1.0
       yaml: 2.9.0
+    optionalDependencies:
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   make-dir@2.1.0:
     dependencies:

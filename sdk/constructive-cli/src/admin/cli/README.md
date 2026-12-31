@@ -76,6 +76,7 @@ assembles context, and calls the chat LLM to generate an answer.
 Requires both an embedding provider and a chat provider to be configured. |
 | `accept-app-invite` | acceptAppInvite |
 | `accept-org-invite` | acceptOrgInvite |
+| `add-entity-member` | addEntityMember |
 | `provision-app-user` | provisionAppUser |
 | `provision-app-users-bulk` | provisionAppUsersBulk |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
@@ -86,6 +87,7 @@ idempotent for an already-reconciled bucket; failures become GraphQL
 errors. |
 | `provision-org-user` | provisionOrgUser |
 | `provision-org-users-bulk` | provisionOrgUsersBulk |
+| `remove-entity-member` | removeEntityMember |
 | `submit-app-invite-code` | submitAppInviteCode |
 | `submit-org-invite-code` | submitOrgInviteCode |
 
@@ -1215,6 +1217,20 @@ acceptOrgInvite
   | `--input.clientMutationId` | String |
   | `--input.inviteId` | UUID |
 
+### `add-entity-member`
+
+addEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.actorId` | UUID |
+  | `--input.clientMutationId` | String |
+  | `--input.entityId` | UUID |
+  | `--input.entityType` | String |
+
 ### `provision-app-user`
 
 provisionAppUser
@@ -1286,6 +1302,20 @@ provisionOrgUsersBulk
   | `--input.clientMutationId` | String |
   | `--input.entityId` | UUID |
   | `--input.users` | JSON |
+
+### `remove-entity-member`
+
+removeEntityMember
+
+- **Type:** mutation
+- **Arguments:**
+
+  | Argument | Type |
+  |----------|------|
+  | `--input.actorId` | UUID |
+  | `--input.clientMutationId` | String |
+  | `--input.entityId` | UUID |
+  | `--input.entityType` | String |
 
 ### `submit-app-invite-code`
 

@@ -17,6 +17,28 @@ const table = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe('the blueprint definition JSON Schema', () => {
+  test('accepts rich indexes at both levels and requires at least one key', () => {
+    const expressionIndex = {
+      access_method: 'btree',
+      index_params: [{ expr: { function: 'lower', args: [{ column: 'email' }] } }],
+      where_clause: { field: 'active', op: '=', value: true },
+      include: ['payload'],
+      is_unique: true,
+      nulls_not_distinct: true
+    };
+    expect(errors({
+      ...table({ indexes: [expressionIndex] }),
+      indexes: [{ table_name: 'projects', access_method: 'btree', columns: ['active', 'email'], op_classes: [null, 'text_ops'] }]
+    })).toEqual([]);
+    expect(errors(table({ indexes: [{ access_method: 'btree', index_params: [] }] }))).not.toEqual([]);
+  });
+
+  test('accepts a portable SearchSpatialAggregate source and rejects a missing source', () => {
+    const aggregate = { $type: 'SearchSpatialAggregate', data: { source_table: 'child', source_fk_field: 'parent_id' } };
+    expect(errors(table({ nodes: ['DataId', aggregate] }))).toEqual([]);
+    expect(errors(table({ nodes: [{ ...aggregate, data: { source_fk_field: 'parent_id' } }] }))).not.toEqual([]);
+  });
+
   test('a blueprint with tables, fields, relations and constraints at both levels passes', () => {
     const definition = {
       ...table({
@@ -105,6 +127,16 @@ describe('the blueprint definition JSON Schema', () => {
     expect(errors(table({ policies: [{ ...TEAM, privileges: ['select', 'update'], with_check: check }] }))).toContain('/tables/0/policies/0/privileges/0 must match pattern "^[Uu][Pp][Dd][Aa][Tt][Ee]$"');
   });
 
+  // An attribute is a row of the database's step_up_attributes, so the schema
+  // checks the shape of a name and the guard judges the name at run time.
+  test.each(['GuardStepUp', 'DataLock'])('%s names any attribute by its shape', ($type) => {
+    const guard = (data: Record<string, unknown>) => table({ nodes: [{ $type, data }] });
+    for (const attribute of ['password', 'mfa', 'password_or_mfa', 'fresh_auth', 'human']) {
+      expect(errors(guard({ step_up_type: attribute }))).toEqual([]);
+    }
+    expect(errors(guard({ step_up_type: 'Human' }))).toContain('/tables/0/nodes/0/data/step_up_type must match pattern "^[a-z][a-z0-9_]*$"');
+  });
+
   test('a DataFileRef node binds a file column to a storage module and a bucket', () => {
     const nodes = (...refs: Record<string, unknown>[]) => table({ nodes: refs.map((data) => ({ $type: 'DataFileRef', data })) });
     expect(
@@ -122,12 +154,6 @@ describe('the blueprint definition JSON Schema', () => {
     expect(errors(nodes({ field: 'photo', enforce_fk: true }))).toContain('/tables/0/nodes/0/data/enforce_fk must be equal to constant');
   });
 
-  test('a DataEntityMembership node names the entity type whose table its column references, by its scope', () => {
-    const entity = (data: Record<string, unknown>) => table({ nodes: [{ $type: 'DataEntityMembership', data: { entity_field_name: 'room_id', ...data } }] });
-    expect(errors(entity({ entity_type: 'data_room' }))).toEqual([]);
-    expect(errors(entity({ entity_type: 3 }))).toContain('/tables/0/nodes/0/data/entity_type must be string');
-  });
-
   test('a DataStatusField default is a FieldDefault, as the backend reads it', () => {
     const status = (data: Record<string, unknown>) => table({ nodes: [{ $type: 'DataStatusField', data }] });
     expect(errors(status({ field_name: 'status', allowed_values: ['open', 'full'], is_required: false, default_value: { value: 'open' } }))).toEqual([]);
@@ -138,5 +164,40 @@ describe('the blueprint definition JSON Schema', () => {
     expect(errors(table({ check_constraints: [{ $type: 'CheckOwnedRelation', name: 'x', data: { column: 'a' } }] }))).toContain(
       '/tables/0/check_constraints/0/$type must be equal to one of the allowed values'
     );
+  });
+
+  test('a file field states its processing lanes, or false', () => {
+    const photo = (processing: unknown) => table({ fields: [{ name: 'photo', type: { name: 'image' }, processing }] });
+    expect(errors(photo(false))).toEqual([]);
+    expect(errors(photo({ versions: [{ name: 'thumb', width: 64 }], embedding: true, extraction: false }))).toEqual([]);
+    expect(errors(photo(true)).length).toBeGreaterThan(0);
+    expect(errors(photo({ versions: 'all' })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the defaults of the blueprint definition JSON Schema', () => {
+  // A client that fills the defaults before it checks a definition (ajv's useDefaults) refuses a node that leaves a
+  // key out when that key's default is not a value of its own schema.
+  test('each default is a value its own schema accepts', () => {
+    const refs = new Ajv({ strict: false, allErrors: true });
+    for (const format of ['column-ref', 'uuid', 'function-ref', 'labeled']) refs.addFormat(format, true);
+    refs.addSchema(blueprintDefinitionJsonSchema, 'blueprint');
+    const refused: string[] = [];
+    const walk = (node: unknown, pointer: string): void => {
+      if (node === null || typeof node !== 'object' || Array.isArray(node)) return;
+      const schema = node as Record<string, unknown>;
+      if ('default' in schema && !refs.validate({ $ref: `blueprint#${pointer}` }, schema.default)) refused.push(`${pointer} default ${JSON.stringify(schema.default)}`);
+      for (const keyword of ['properties', '$defs', 'definitions', 'patternProperties']) {
+        const map = schema[keyword];
+        if (map && typeof map === 'object') for (const [name, child] of Object.entries(map)) walk(child, `${pointer}/${keyword}/${name}`);
+      }
+      for (const keyword of ['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains', 'propertyNames']) walk(schema[keyword], `${pointer}/${keyword}`);
+      for (const keyword of ['anyOf', 'oneOf', 'allOf', 'items']) {
+        const list = schema[keyword];
+        if (Array.isArray(list)) list.forEach((child, index) => walk(child, `${pointer}/${keyword}/${index}`));
+      }
+    };
+    walk(blueprintDefinitionJsonSchema, '');
+    expect(refused).toEqual([]);
   });
 });

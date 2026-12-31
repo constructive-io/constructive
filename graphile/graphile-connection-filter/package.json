@@ -1,6 +1,6 @@
 {
   "name": "graphile-connection-filter",
-  "version": "2.22.5",
+  "version": "2.23.0",
   "description": "PostGraphile v5 native connection filter plugin - adds advanced filtering to connections",
   "author": "Constructive <developers@constructive.io>",
   "homepage": "https://github.com/constructive-io/constructive",
@@ -45,7 +45,7 @@
   "devDependencies": {
     "@types/node": "^22.19.11",
     "graphile-test": "workspace:^",
-    "makage": "^0.8.0",
+    "makage": "^0.8.3",
     "pgsql-test": "workspace:^"
   },
   "peerDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "pgsql-client",
-  "version": "4.20.4",
+  "version": "4.21.0",
   "author": "Constructive <developers@constructive.io>",
   "description": "PostgreSQL client utilities with query helpers, RLS context management, and database administration",
   "main": "index.js",
@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.20.4",
-    "makage": "^0.8.0"
+    "makage": "^0.8.3"
   },
   "dependencies": {
     "@pgpmjs/core": "workspace:^",

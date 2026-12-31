@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.17.2](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.17.1...@constructive-io/cli@10.17.2) (2026-12-30)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+## [10.17.1](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.17.0...@constructive-io/cli@10.17.1) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+# [10.17.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.16.0...@constructive-io/cli@10.17.0) (2026-12-29)
+
+### Features
+
+- **db-tools:** add with_check support and set_column_guard for existing tables ([#2322](https://github.com/constructive-io/constructive/issues/2322)) ([a8927d7](https://github.com/constructive-io/constructive/commit/a8927d7a93a4ae2ba5119a5d8db1052a1e264680))
+
+# [10.16.0](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.15.3...@constructive-io/cli@10.16.0) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/cli
+
+## [10.15.3](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.15.2...@constructive-io/cli@10.15.3) (2026-12-29)
+
+**Note:** Version bump only for package @constructive-io/cli
+
 ## [10.15.2](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.15.1...@constructive-io/cli@10.15.2) (2026-12-29)
 
 **Note:** Version bump only for package @constructive-io/cli

@@ -46,8 +46,8 @@ describe('blueprintProblems', () => {
   });
 
   it('names a top-level key the blueprint build does not read, and the key meant when it is a typo', () => {
-    expect(blueprintProblems({ tables: [], views: [{ name: 'titles' }] })).toEqual([
-      'definition has the key "views", which the blueprint build does not read, so it would make nothing for it: take it out.',
+    expect(blueprintProblems({ tables: [], widgets: [{ name: 'titles' }] })).toEqual([
+      'definition has the key "widgets", which the blueprint build does not read, so it would make nothing for it: take it out.',
     ]);
     expect(blueprintProblems({ tables: [], relation: [] })).toEqual([expect.stringContaining('definition has the key "relation"; did you mean "relations"?')]);
   });
@@ -78,6 +78,12 @@ describe('expandBlueprintDefaults', () => {
     expect(table.policies).toEqual([
       { $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' }, privileges: ['select', 'insert', 'update', 'delete'], policy_role: 'authenticated', permissive: true },
     ]);
+  });
+
+  it('keeps the DataId a table gives, with its parameters, in first place', () => {
+    const id = { $type: 'DataId', data: { immutable: 'none' } };
+    const [table] = expand({ tables: [{ table_name: 'notes', nodes: ['DataTimestamps', id] }] }).tables;
+    expect(table.nodes).toEqual([id, 'DataTimestamps']);
   });
 
   it('keeps the grants a table gives, and gives the default only to a table that has none', () => {
@@ -233,6 +239,17 @@ describe('provision_blueprint sends the blueprint the schema takes', () => {
 
     expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(message) });
     expect(sent()).toBeUndefined();
+  });
+
+  it('takes the row id from the name the table\'s DataId gives: that field is refused, and a field named id is not', async () => {
+    const nodes = [{ $type: 'DataId', data: { field_name: 'uid' } }];
+    const table = (name: string) => ({ table_name: 'notes', nodes, fields: [{ name, type: 'uuid' }], policies: [{ $type: 'AuthzAllowAll' }] });
+    const run = (name: string) => tool.execute(tool.parameters.parse({ name: 'notes', description: 'Notes', definition: { tables: [table(name)] } }), { cwd });
+
+    expect((await run('uid')).failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('the field uid is the row id') });
+    expect(sent()).toBeUndefined();
+    expect((await run('id')).failure?.code).not.toBe('invalid-input');
+    expect(sent()?.input.blueprint.definition.tables).toEqual([expect.objectContaining({ nodes: expect.arrayContaining(nodes) })]);
   });
 
   it.each([

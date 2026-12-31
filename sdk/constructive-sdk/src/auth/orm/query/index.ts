@@ -8,12 +8,14 @@ import { QueryBuilder, buildCustomDocument } from '../query-builder';
 import type { InferSelectResult, StrictSelect } from '../select-types';
 import type {
   IntervalInput,
+  AuthContextResult,
   User,
   EmbedTextResponse,
   GetMfaStatusRecord,
   MySignInMethodsRecord,
   RagResponse,
   SignInOptionsRecord,
+  AuthContextResultSelect,
   UserSelect,
   EmbedTextResponseSelect,
   GetMfaStatusRecordSelect,
@@ -60,6 +62,29 @@ export interface VerifyEmailPasswordRequiredVariables {
 }
 export function createQueryOperations(client: OrmClient) {
   return {
+    authContext: <S extends AuthContextResultSelect>(
+      options: {
+        select: S;
+      } & StrictSelect<S, AuthContextResultSelect>
+    ) =>
+      new QueryBuilder<{
+        authContext: InferSelectResult<AuthContextResult, S> | null;
+      }>({
+        client,
+        operation: 'query',
+        operationName: 'AuthContext',
+        fieldName: 'authContext',
+        ...buildCustomDocument(
+          'query',
+          'AuthContext',
+          'authContext',
+          options.select,
+          undefined,
+          [],
+          connectionFieldsMap,
+          'AuthContextResult'
+        ),
+      }),
     currentIpAddress: (options?: { select?: Record<string, unknown> }) =>
       new QueryBuilder<{
         currentIpAddress: string | null;
