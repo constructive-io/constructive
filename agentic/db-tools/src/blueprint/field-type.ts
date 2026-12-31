@@ -74,16 +74,9 @@ function quotedEnd(raw: string, start: number): number {
   return -1;
 }
 
-const CALL_START = /^[a-zA-Z_][a-zA-Z0-9_]*\s*\(/;
-
-// Where the leading operand of SQL text ends: after a quoted string, or after a whole function call, with the quotes and
-// nested calls inside it. -1 when the text starts with neither, or the call is never closed.
-function operandEnd(raw: string): number {
-  if (raw.startsWith("'")) return quotedEnd(raw, 0);
-  const start = raw.match(CALL_START);
-  if (!start) return -1;
+function parenthesizedEnd(raw: string, start: number): number {
   let depth = 0;
-  for (let i = start[0].length - 1; i < raw.length; i++) {
+  for (let i = start; i < raw.length; i++) {
     if (raw[i] === "'") {
       const end = quotedEnd(raw, i);
       if (end < 0) return -1;
@@ -95,6 +88,16 @@ function operandEnd(raw: string): number {
     }
   }
   return -1;
+}
+
+const CALL_START = /^[a-zA-Z_][a-zA-Z0-9_]*\s*\(/;
+
+// Where the leading operand of SQL text ends: after a quoted string, or after a whole function call, with the quotes and
+// nested calls inside it. -1 when the text starts with neither, or the call is never closed.
+function operandEnd(raw: string): number {
+  if (raw.startsWith("'")) return quotedEnd(raw, 0);
+  const start = raw.match(CALL_START);
+  return start ? parenthesizedEnd(raw, start[0].length - 1) : -1;
 }
 
 // Text split at the commas that are outside quotes and parentheses.
@@ -159,6 +162,23 @@ function jsonValue(value: unknown): unknown[] | Record<string, unknown> | undefi
 // The text of a single-quoted SQL string, with each doubled quote read as one.
 const unquoted = (quoted: string): string => quoted.slice(1, -1).replace(/''/g, "'");
 
+const CTE_START = /^(?:[a-z_][a-z0-9_$]*|"(?:[^"]|"")+")\s*(?:\([^()]*\)\s*)?as\b\s*(?:(?:not\s+)?materialized\s*)?\(/i;
+
+function isCteQuery(expression: string): boolean {
+  const withClause = expression.match(/^with\s+(?:recursive\s+)?/i);
+  if (!withClause) return false;
+  let rest = expression.slice(withClause[0].length);
+  for (;;) {
+    const clause = rest.match(CTE_START);
+    if (!clause) return false;
+    const end = parenthesizedEnd(rest, clause[0].length - 1);
+    if (end < 0) return false;
+    rest = rest.slice(end).trimStart();
+    if (!rest.startsWith(',')) return /^(?:select|values|table)(?=\s|\()/i.test(rest);
+    rest = rest.slice(1).trimStart();
+  }
+}
+
 /**
  * The kind of SQL expression a default written as text is, when it is one a field default cannot hold: a CASE
  * expression, a subquery, or a quoted value or a function call that an operator joins to more. Read as a plain value,
@@ -167,8 +187,12 @@ const unquoted = (quoted: string): string => quoted.slice(1, -1).replace(/''/g, 
 export function sqlExpressionKind(def: unknown): string | undefined {
   if (typeof def !== 'string') return undefined;
   const raw = def.trim();
-  if (/^case\s[\s\S]*\bwhen\b[\s\S]*\bthen\b[\s\S]*\bend$/i.test(raw)) return 'a CASE expression';
-  if (/^\(\s*select\s[\s\S]*\)$/i.test(raw)) return 'a subquery';
+  let expression = raw;
+  while (expression.startsWith('(') && parenthesizedEnd(expression, 0) === expression.length) {
+    expression = expression.slice(1, -1).trim();
+  }
+  if (/^case\s[\s\S]*\bwhen\b[\s\S]*\bthen\b[\s\S]*\bend$/i.test(expression)) return 'a CASE expression';
+  if ((expression !== raw && /^select(?=\s|\()/i.test(expression)) || isCteQuery(expression)) return 'a subquery';
   // A quoted value, or a call written as code (no space before its parenthesis, so "Sale (50%) - x" stays text).
   const operand = /^('|[a-z_][a-z0-9_]*\()/i.test(raw) ? operandEnd(raw) : -1;
   if (operand > 0 && /^\s*(?:\|\||[-+*/%])\s*\S/.test(raw.slice(operand))) return 'an expression with an operator';

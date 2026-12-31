@@ -230,7 +230,7 @@ const unreadKeys = (definition: unknown): string[] =>
 
 // A sentence for each field default written as a SQL expression no default can hold, which the build would store as
 // the value itself, and for each time word a date or time field would keep as the moment it was created.
-function expressionDefaults(definition: unknown): string[] {
+export function blueprintDefaultProblems(definition: unknown): string[] {
   const tables = (definition as { tables?: unknown } | null)?.tables;
   if (!Array.isArray(tables)) return [];
   return tables.flatMap((table, t) => {
@@ -253,7 +253,7 @@ function expressionDefaults(definition: unknown): string[] {
  * rules.
  */
 export function blueprintProblems(definition: unknown): string[] {
-  const unread = [...unreadKeys(definition), ...expressionDefaults(definition)];
+  const unread = [...unreadKeys(definition), ...blueprintDefaultProblems(definition)];
   const validate = blueprintValidator('BlueprintDefinition');
   if (validate(jsonCopy(definition))) return unread;
   const sentences = validate.errors.filter(reported).map((error) => {

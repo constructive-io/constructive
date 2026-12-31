@@ -158,7 +158,10 @@ describe('waiting for a blueprint build', () => {
 });
 
 describe('provision_blueprint', () => {
-  async function provision(client: ReturnType<typeof backend>['client']) {
+  async function provision(
+    client: ReturnType<typeof backend>['client'],
+    fields: { name: string; type: string; default: string }[] = [],
+  ) {
     // The project has no table yet, so the blueprint's tables are free to make.
     const noTables = { table: { findMany: () => ({ execute: async () => ({ ok: true, data: { tables: { nodes: [] as { name: string }[] } } }) }) } };
     mockResolve.mockResolvedValue({
@@ -169,12 +172,28 @@ describe('provision_blueprint', () => {
     const result = await provisionBlueprintTool.execute(
       {
         name: 'library',
-        definition: { tables: [{ table_name: 'books', fields: [], policies: [] }] },
+        definition: { tables: [{ table_name: 'books', fields, policies: [] }] },
       } as never,
       ctx,
     );
     return result;
   }
+
+  it.each([
+    ['text', "CASE WHEN true THEN 'pending' ELSE 'approved' END", 'a CASE expression'],
+    ['date', 'today', '"today" is read once'],
+  ])('rejects an unsupported %s default before creating the blueprint', async (type, value, message) => {
+    const { client, documents } = backend({ statuses: [{ status: 'succeeded', tableMap: {} }] });
+
+    const result = await provision(client, [{ name: 'status', type, default: value }]);
+
+    expect(result.failure).toMatchObject({
+      code: 'invalid-input',
+      message: expect.stringMatching(/definition\.tables\.0\.fields\.0\.default/),
+    });
+    expect(result.failure?.message).toContain(message);
+    expect(documents).toEqual([]);
+  });
 
   it('reports a failed build instead of the tables it asked for', async () => {
     const { client } = backend({

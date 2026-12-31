@@ -123,6 +123,26 @@ describe('a SQL expression no field default can hold', () => {
     expect(sqlExpressionKind("encode(gen_random_bytes(16), 'hex') || '-x'")).toBe('an expression with an operator');
   });
 
+  it.each([
+    [`(${CASE_DEFAULT})`, 'a CASE expression'],
+    [`( (${CASE_DEFAULT}) )`, 'a CASE expression'],
+    ['((SELECT max(id) FROM orders))', 'a subquery'],
+    ["(SELECT concat(')', 'pending'))", 'a subquery'],
+    ["WITH approval AS (SELECT 'pending') SELECT * FROM approval", 'a subquery'],
+    ["(WITH approval AS (SELECT 'pending') SELECT * FROM approval)", 'a subquery'],
+    ['((WITH RECURSIVE items(id) AS (SELECT 1), next_item AS NOT MATERIALIZED (SELECT id FROM items) SELECT * FROM next_item))', 'a subquery'],
+  ])('rejects %s as %s', (value, kind) => {
+    expect(sqlExpressionKind(value)).toBe(kind);
+    const input = { table_name: 'orders', field_name: 'approval_status', default_value: value };
+    expect(createFieldTool.parameters.safeParse({ ...input, type: 'text' }).success).toBe(false);
+    expect(updateFieldTool.parameters.safeParse(input).success).toBe(false);
+  });
+
+  it.each(['with care', 'With care (or caution)', 'With care as (always)', '(Select carefully) today', "'(SELECT current_date)'"])(
+    'keeps %s as text',
+    (value) => expect(sqlExpressionKind(value)).toBeUndefined(),
+  );
+
   it('is not found in plain text, a value with a cast, a call or a constant', () => {
     for (const plain of ['draft', "it's", 'Sale (50%) - limited', 'case closed', 'N/A', `'${UUID}'::uuid`, 'now()', '-5', 42, true, null, undefined]) {
       expect(sqlExpressionKind(plain)).toBeUndefined();
