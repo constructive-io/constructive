@@ -292,13 +292,13 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
         .filter((policy) => policy.privileges.includes(privilege) && (policy.permissive !== false) === permissive)
         .map((policy) => {
           const check = privilege === 'update' && policy.with_check ? ` A changed row must pass instead: ${ruleWords(policy.with_check.type, policy.with_check.data ?? {}, related.value)}` : '';
-          return `${policy.role && policy.role !== 'authenticated' ? `(role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}${check}`;
+          return `${policy.role && policy.role !== 'authenticated' ? `(only for the role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}${check}`;
         });
     const rules = words(verb, true);
     const limits = words(verb, false);
     const reads = words('select', true);
     const readLimits = words('select', false);
-    const act = verb === 'insert' ? `A new row of "${tableName}"` : `A changed row of "${tableName}"`;
+    const act = verb === 'insert' ? `A new row of "${tableName}"` : `The row to change in "${tableName}"`;
     if (rules.length === 0) return `"${tableName}" has no rule for ${verb}, so its rules let no one ${verb}: add one, or read the rules of the table.`;
     return [
       `${act} must pass ${rules.length === 1 ? 'this rule' : 'one of these rules'}: ${rules.join(' ')}`,

@@ -170,7 +170,7 @@ describe('update_records', () => {
 
     expect(change).toMatch(/A changed row must pass instead: .*owner_id/);
     expect(result.failure?.hint).toBe(
-      `A changed row of "deals" must pass this rule: ${change} The row is read back after the update, so it must pass this read rule too: ${read} ` +
+      `The row to change in "deals" must pass this rule: ${change} The row is read back after the update, so it must pass this read rule too: ${read} ` +
         'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
     );
   });
