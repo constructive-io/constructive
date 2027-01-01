@@ -395,6 +395,7 @@ describe('awaitTenantEndpoints', () => {
   it.each([
     ['HTTP 404', failed('HTTP 404: Not Found', { code: 'HTTP_ERROR', httpStatus: 404 }, 404)],
     ['HTTP 502', failed('HTTP 502: Bad Gateway', { code: 'HTTP_ERROR', httpStatus: 502 }, 502)],
+    ['HTTP 200 page that is not JSON', failed('HTTP 200: OK (the body was not JSON)', { httpStatus: 200 }, 200)],
   ])('does not take a gateway %s for an answer', async (_label, response) => {
     const post = jest.fn().mockResolvedValue(response) as unknown as typeof postGraphQL;
 

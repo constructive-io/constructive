@@ -250,8 +250,8 @@ export type AwaitTenantEndpointsOptions = AwaitDataPlaneOptions & {
 
 /**
  * Whether a published endpoint answers at all. A host the platform has not finished routing refuses the connection,
- * fails its TLS handshake, or answers 404 or 5xx from the gateway in front of it; none of those is an answer. Anything
- * else is: a refusal by the endpoint itself (sign in, forbidden, rate limit) shows it is serving.
+ * fails its TLS handshake, or answers 404, 5xx or a page that is not GraphQL from the gateway in front of it; none of
+ * those is an answer. A refusal by the endpoint itself (sign in, forbidden, rate limit) is: it shows it is serving.
  */
 export async function probeEndpointAnswer(
   endpoint: string,
@@ -263,8 +263,15 @@ export async function probeEndpointAnswer(
   });
   if (answer.errors.length === 0) return { answered: true, detail: '' };
   if (answer.httpStatus === 404) return { answered: false, detail: 'HTTP 404' };
-  const kind = classifyBackendErrors(answer.errors);
-  return kind === 'network' || kind === 'server' ? { answered: false, detail: answerText(answer.errors) } : { answered: true, detail: '' };
+  switch (classifyBackendErrors(answer.errors)) {
+  case 'network':
+  case 'server':
+  // An error with no public code, such as a page that is not JSON from whatever stands in for the host.
+  case 'graphql':
+    return { answered: false, detail: answerText(answer.errors) };
+  default:
+    return { answered: true, detail: '' };
+  }
 }
 
 /**
