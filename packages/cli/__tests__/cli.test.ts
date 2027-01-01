@@ -1097,7 +1097,8 @@ describe('db create while the backend provisions', () => {
     let requested = false;
     const backend = await fakeBackend((query, endpoint, requestPath) => {
       if (query.includes('serviceUrl')) return { data: { apis: { nodes: [
-        ...publishedApiRows(endpoint),
+        // db create waits for every published host, so each one is served by this backend.
+        ...publishedApiRows(endpoint).map((row) => ({ ...row, serviceUrl: endpoint })),
         { name: 'usage', serviceUrl: new URL('/tenant-usage', endpoint).href },
       ] } } };
       if (requestPath === '/tenant-usage') return { data: { __typename: 'UsageQuery' } };

@@ -87,6 +87,25 @@ async function signIn() {
   storeSignedIn(openStore(stash), 'dev', { userId: OWNER });
 }
 
+async function runHuman(argv: string[]) {
+  const stdout = sink();
+  await createConstructiveCli().run(argv, { stdin: new PassThrough(), stdout: stdout.stream, stderr: sink().stream, env: process.env, cwd: project });
+  return stdout.text();
+}
+
+/** Give the stored project entry's "dev" database the published endpoints the CLI reads. */
+function bindEndpoints(endpoints: Array<{ name: string; url: string }>) {
+  const file = JSON.parse(fs.readFileSync(path.join(project, '.constructive', 'project.json'), 'utf8')) as { id: string };
+  const store = openStore(stash);
+  const existing = store.getProject(file.id)!;
+  const target = existing.apis.find((api) => api.network === 'dev') ?? existing.apis[0];
+  store.upsertProject(file.id, {
+    apis: existing.apis.map((api) =>
+      api === target ? { ...api, endpoints: endpoints.map((one) => ({ ...one, kind: 'graphql' })) } : api
+    )
+  });
+}
+
 /** Give the stored project entry's "dev" database the app endpoint the CLI reads for its data-plane check. */
 function bindAppEndpoint(url: string) {
   const file = JSON.parse(fs.readFileSync(path.join(project, '.constructive', 'project.json'), 'utf8')) as { id: string };
@@ -132,6 +151,41 @@ describe('db status', () => {
 
     expect(result.code).toBe(0);
     expect(result.json.data).toMatchObject({ status: 'found', databaseId: DATABASE.id, name: 'shop' });
+  });
+
+  it('does not call a database live while one of its published hosts gives no answer, and names that host', async () => {
+    await signIn();
+    schemas = [{ id: 'schema-1', name: 'app_public' }];
+    const silent = 'http://127.0.0.1:1/graphql';
+    bindEndpoints([{ name: 'app', url: endpoint }, { name: 'auth', url: silent }]);
+
+    const result = await run(['db', 'status']);
+
+    expect(result.code).toBe(0);
+    expect(result.json.data).toMatchObject({
+      status: 'found',
+      databaseId: DATABASE.id,
+      unanswered: [{ name: 'auth', endpoint: silent, detail: expect.any(String) }]
+    });
+    const next = result.json.meta.next.map((step: { argv: string[] }) => step.argv.join(' '));
+    expect(next).toContain('constructive db status');
+    expect(next).not.toContain('constructive schema show');
+
+    const human = await runHuman(['db', 'status']);
+    expect(human).toContain('not live yet');
+    expect(human).toContain(`auth at ${silent}`);
+  });
+
+  it('calls a database live once every published host answers', async () => {
+    await signIn();
+    schemas = [{ id: 'schema-1', name: 'app_public' }];
+    bindEndpoints([{ name: 'app', url: endpoint }, { name: 'auth', url: endpoint }]);
+
+    const result = await run(['db', 'status']);
+
+    expect(result.json.data).toMatchObject({ status: 'found', databaseId: DATABASE.id });
+    expect(result.json.data.unanswered).toBeUndefined();
+    expect(await runHuman(['db', 'status'])).toMatch(/shop.*, live/);
   });
 
   it('reports a database live when its app endpoint serves a schema, even with no platform schema rows', async () => {

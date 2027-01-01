@@ -233,6 +233,84 @@ export async function awaitDataPlane(
   }
 }
 
+/** One published endpoint of a database, by the name its binding gives it (`app`, `auth`, …). */
+export type TenantEndpoint = { name: string; endpoint: string };
+
+/** An endpoint that gave no answer yet, and what came instead. */
+export type UnansweredEndpoint = TenantEndpoint & { detail: string };
+
+export type TenantEndpointsWait =
+  | { status: 'answering' }
+  | { status: 'unanswered'; unanswered: UnansweredEndpoint[] };
+
+export type AwaitTenantEndpointsOptions = AwaitDataPlaneOptions & {
+  /** Told once, with the endpoints still being waited for, when the first round leaves some unanswered. */
+  onWaiting?: (unanswered: readonly UnansweredEndpoint[]) => void;
+};
+
+/**
+ * Whether a published endpoint answers at all. A host the platform has not finished routing refuses the connection,
+ * fails its TLS handshake, or answers 404 or 5xx from the gateway in front of it; none of those is an answer. Anything
+ * else is: a refusal by the endpoint itself (sign in, forbidden, rate limit) shows it is serving.
+ */
+export async function probeEndpointAnswer(
+  endpoint: string,
+  options: { post?: typeof postGraphQL; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<{ answered: boolean; detail: string }> {
+  const answer = await probeReadiness(endpoint, options.post ?? postGraphQL, {
+    ...(options.signal ? { signal: options.signal } : {}),
+    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+  });
+  if (answer.errors.length === 0) return { answered: true, detail: '' };
+  if (answer.httpStatus === 404) return { answered: false, detail: 'HTTP 404' };
+  const kind = classifyBackendErrors(answer.errors);
+  return kind === 'network' || kind === 'server' ? { answered: false, detail: answerText(answer.errors) } : { answered: true, detail: '' };
+}
+
+/**
+ * Poll every endpoint in `endpoints` until each one answers or `deadlineMs` expires. Returns `answering` once all of
+ * them do, and `unanswered` with the ones still silent at the deadline. Throws `NoAnswerError('stopped')` when
+ * cancelled.
+ */
+export async function awaitTenantEndpoints(
+  endpoints: readonly TenantEndpoint[],
+  options: AwaitTenantEndpointsOptions,
+): Promise<TenantEndpointsWait> {
+  const { deadlineMs, signal, post, onWaiting } = options;
+  const pollMs = options.pollMs ?? DEFAULT_DATA_PLANE_POLL_MS;
+  const deadline = Date.now() + Math.max(0, deadlineMs);
+  let waiting: readonly TenantEndpoint[] = endpoints;
+  let told = false;
+  for (;;) {
+    if (isRunStopped(signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
+    const budget = deadline - Date.now();
+    const probes = await Promise.all(
+      waiting.map(async (target) => ({
+        target,
+        probe: await probeEndpointAnswer(target.endpoint, {
+          ...(post ? { post } : {}),
+          ...(signal ? { signal } : {}),
+          ...(deadlineMs > 0 ? { timeoutMs: Math.max(1, budget) } : {}),
+        }),
+      })),
+    );
+    const unanswered = probes.flatMap(({ target, probe }) => (probe.answered ? [] : [{ ...target, detail: probe.detail }]));
+    if (unanswered.length === 0) return { status: 'answering' };
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return { status: 'unanswered', unanswered };
+    if (!told) {
+      told = true;
+      onWaiting?.(unanswered);
+    }
+    waiting = unanswered.map(({ name, endpoint }) => ({ name, endpoint }));
+    if (await pauseInRun(Math.min(pollMs, remaining), signal)) {
+      throw new NoAnswerError('stopped', 'the run was stopped', false, false);
+    }
+  }
+}
+
 /**
  * Whether the database still has its schemas, from its app endpoint when the caller knows it, else from the platform's
  * schema rows. The data plane wins: it is the only answer that sees a physical schema drop.

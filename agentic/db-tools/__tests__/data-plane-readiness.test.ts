@@ -47,7 +47,7 @@ import { type HttpGraphQLResponse, NoAnswerError, postGraphQL, withRequestSignal
 import { configureHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
 import { provisionFromTool } from '../src/provision-database/provision';
-import { memoryProjectStore, publishedApiRows, testEndpointHost } from './fake-backend';
+import { memoryProjectStore, PUBLISHED_AUTH_ENDPOINT, PUBLISHED_DATA_ENDPOINT, publishedApiRows, testEndpointHost } from './fake-backend';
 
 const mockPost = postGraphQL as jest.MockedFunction<typeof postGraphQL>;
 
@@ -115,6 +115,7 @@ describe('provisionFromTool data-plane readiness', () => {
     let dataCalls = 0;
     mockPost.mockImplementation(async ({ endpoint }) => {
       if (endpoint === API) return controlPlaneFound();
+      if (endpoint !== PUBLISHED_DATA_ENDPOINT) return dataPlane200();
       dataCalls += 1;
       return dataResponses.shift() ?? dataPlane200();
     });
@@ -173,6 +174,52 @@ describe('provisionFromTool data-plane readiness', () => {
     expect(second.details.databaseId).toBe(DB_ID);
     expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
     expect(binding().pending).toBeUndefined();
+  });
+
+  it('does not bind while the auth host is unreachable, though the data API answers, and says which host it waits for', async () => {
+    const heard: string[] = [];
+    configureHost({
+      account: () => ({ userId: USER_ID, accessToken: 'account-token' }),
+      backendConfig: () => ({ apiEndpoint: API, modulesEndpoint: MODULES }),
+      provisionPollDeadlineMs: 1,
+      dataPlaneDeadlineMs: 100,
+      provisionProgress: (database, stage) => heard.push(`${database} ${stage}`),
+      ...testEndpointHost(),
+    });
+    mockRequestDatabase.mockResolvedValue({ requestDatabase: { result: completedTicket } });
+    mockFindTicket.mockResolvedValue({ databaseProvisionModule: completedTicket });
+    mockPost.mockImplementation(async ({ endpoint }) => {
+      if (endpoint === API) return controlPlaneFound();
+      if (endpoint === PUBLISHED_AUTH_ENDPOINT) {
+        return { httpStatus: null, data: null, errors: [{ message: 'getaddrinfo ENOTFOUND identity.example.test', extensions: { code: 'NETWORK' } }] };
+      }
+      return dataPlane200();
+    });
+
+    const first = await provisionFromTool({ databaseName: 'myapp' }, { cwd }, refuse);
+
+    expect(first.details).toMatchObject({ success: false, pending: true, databaseId: DB_ID });
+    expect(first.failure).toMatchObject({ code: 'provision-pending', retryable: true });
+    expect(first.failure?.message).toContain(`Still waiting for auth at ${PUBLISHED_AUTH_ENDPOINT}`);
+    expect(first.failure?.message).not.toContain(PUBLISHED_DATA_ENDPOINT);
+    expect(heard).toContain('myapp routing');
+    expect(binding().id).toBeUndefined();
+    expect(binding().pending?.ticketId).toBe(TICKET_ID);
+
+    // A refusal by the auth API itself shows the host is serving.
+    mockPost.mockImplementation(async ({ endpoint }) => {
+      if (endpoint === API) return controlPlaneFound();
+      if (endpoint === PUBLISHED_AUTH_ENDPOINT) {
+        return { httpStatus: 401, data: null, errors: [{ message: 'sign in', extensions: { code: 'UNAUTHENTICATED' } }] };
+      }
+      return dataPlane200();
+    });
+
+    const second = await provisionFromTool({ databaseName: 'myapp' }, { cwd }, refuse);
+
+    expect(second.failure).toBeUndefined();
+    expect(second.details).toMatchObject({ success: true, databaseId: DB_ID });
+    expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
   });
 
   it('resolveProjectContext tolerates transient 404, 404, 200 within the grace period', async () => {

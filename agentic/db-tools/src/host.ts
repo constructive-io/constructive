@@ -163,8 +163,9 @@ export interface ToolsHost {
    */
   provisionPollDeadlineMs?: number;
   /**
-   * How long a fresh provision waits for the tenant data-plane endpoint
-   * to stop returning 404 after provisioning completes. Default 90s.
+   * How long a fresh provision waits for every published endpoint of the
+   * tenant (app, auth, admin, storage) to answer after provisioning
+   * completes. Default 90s.
    */
   dataPlaneDeadlineMs?: number;
   /**

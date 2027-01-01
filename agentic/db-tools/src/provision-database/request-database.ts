@@ -53,8 +53,11 @@ export type ProvisionRequestExecutor = {
   listOwn(filter: { databaseName: string; ownerId: string }): Promise<ProvisionTicket[]>;
 };
 
-/** Where a provision waits: requested and not started, being created, or created with its owner being set up. */
-export type ProvisionStage = 'queued' | 'provisioning' | 'owner-setup';
+/**
+ * Where a provision waits: requested and not started, being created, created with its owner being set up, or set up
+ * with its published hosts not answering yet.
+ */
+export type ProvisionStage = 'queued' | 'provisioning' | 'owner-setup' | 'routing';
 
 function stageOf(ticket: ProvisionTicket): ProvisionStage {
   if (ticket.status === 'completed') return 'owner-setup';

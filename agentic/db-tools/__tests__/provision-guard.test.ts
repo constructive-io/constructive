@@ -29,14 +29,14 @@ jest.mock('@constructive-io/sdk', () => ({
 jest.mock('../src/db-probe', () => ({
   ...jest.requireActual('../src/db-probe'),
   probeDatabase: jest.fn(),
-  awaitDataPlane: jest.fn(),
+  awaitTenantEndpoints: jest.fn(),
 }));
 
 import { createConstructiveGatePolicy } from '@agentic-kit/harness';
 
 import { constructiveGateDeps } from '../src';
 import type { RunCommand } from '../src/app-workspace';
-import { awaitDataPlane, type DatabaseProbe, probeDatabase } from '../src/db-probe';
+import { awaitTenantEndpoints, type DatabaseProbe, probeDatabase } from '../src/db-probe';
 import { type GraphQLError, NoAnswerError, unansweredError } from '../src/graphql-http';
 import { configureHost, type ToolsHost } from '../src/host';
 import type { ProjectFile } from '../src/project-file';
@@ -49,7 +49,7 @@ import {
 import { expectTextNamesNoTool, suggests } from './follow-up';
 
 const mockProbe = probeDatabase as jest.MockedFunction<typeof probeDatabase>;
-const mockAwaitDataPlane = awaitDataPlane as jest.MockedFunction<typeof awaitDataPlane>;
+const mockAwaitTenantEndpoints = awaitTenantEndpoints as jest.MockedFunction<typeof awaitTenantEndpoints>;
 const API = 'http://api.localhost:3000/graphql';
 
 type Ticket = { id: string; status: string; bootstrapStatus: string; databaseId: string | null; createdAt?: string };
@@ -115,8 +115,8 @@ beforeEach(() => {
   mockFindApis.mockResolvedValue({ apis: { nodes: publishedApiRows() } });
   mockProbe.mockReset();
   mockProbe.mockImplementation(async ({ databaseId }) => found(databaseId));
-  mockAwaitDataPlane.mockReset();
-  mockAwaitDataPlane.mockResolvedValue({ status: 'present' });
+  mockAwaitTenantEndpoints.mockReset();
+  mockAwaitTenantEndpoints.mockResolvedValue({ status: 'answering' });
   useHost();
 });
 
@@ -686,7 +686,16 @@ describe('the database entry of a binding', () => {
         isPublished: { equalTo: true },
       },
     });
-    expect(mockAwaitDataPlane).toHaveBeenCalledWith(PUBLISHED_DATA_ENDPOINT, expect.any(Object));
+    expect(mockAwaitTenantEndpoints).toHaveBeenCalledWith(
+      [
+        { name: 'app', endpoint: PUBLISHED_DATA_ENDPOINT },
+        { name: 'auth', endpoint: PUBLISHED_AUTH_ENDPOINT },
+        { name: 'admin', endpoint: PUBLISHED_ADMIN_ENDPOINT },
+        { name: 'storage', endpoint: PUBLISHED_STORAGE_ENDPOINT },
+        { name: 'usage', endpoint: usage },
+      ],
+      expect.any(Object),
+    );
     expect(storedApi()).toEqual({
       network: 'localnet',
       app: 'd0000000-0000-4000-8000-000000000001',
@@ -710,7 +719,7 @@ describe('the database entry of a binding', () => {
 
     expect(result.failure).toMatchObject({ code: 'binding-not-saved', message: expect.stringContaining('has no published storage endpoint') });
     expect(storedApi()).toBeUndefined();
-    expect(mockAwaitDataPlane).not.toHaveBeenCalled();
+    expect(mockAwaitTenantEndpoints).not.toHaveBeenCalled();
   });
 
   it('refreshes the endpoints when a live binding is kept', async () => {
