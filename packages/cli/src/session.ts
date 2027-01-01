@@ -7,11 +7,14 @@ import {
   type HttpGraphQLResponse,
   probeBoundDatabase,
   probeDatabaseSchemas,
+  probeEndpointAnswer,
   projectBindingFromFile,
   type ProjectFile,
   type ProvisionStage,
   readProjectFile,
-  transportFailure
+  type TenantEndpoint,
+  transportFailure,
+  type UnansweredEndpoint
 } from '@agentic-kit/db-tools';
 import type { PlanAccount, ToolFailure, ToolFailureCode } from '@agentic-kit/harness';
 import {
@@ -442,7 +445,8 @@ export function bindTools(session: Session, stderr?: Writable): void {
 const PROVISION_STAGE: Record<ProvisionStage, (database: string) => string> = {
   queued: (database) => `Waiting for the backend to start creating the database ${database}.`,
   provisioning: (database) => `The backend is creating the database ${database}. This can take a minute.`,
-  'owner-setup': (database) => `The database ${database} exists. The backend is setting up its owner.`
+  'owner-setup': (database) => `The database ${database} exists. The backend is setting up its owner.`,
+  routing: (database) => `The database ${database} is set up. Waiting for its hosts to answer.`
 };
 
 /**
@@ -885,7 +889,7 @@ async function boundValue(cwd: string, pick: (file: ProjectFile) => string | und
 /** The database id the project uses on the session's network, or why it has none. The file and store checks are the resolver's. */
 export type BoundDatabase =
   | { status: 'absent' }
-  | { status: 'valid'; value: string; dataEndpoint?: string }
+  | { status: 'valid'; value: string; dataEndpoint?: string; endpoints?: TenantEndpoint[] }
   | { status: 'unbound'; problem: string }
   | { status: 'invalid'; problem: string };
 
@@ -898,7 +902,8 @@ export async function boundDatabaseId(cwd: string, session: Session): Promise<Bo
   const binding = projectBindingFromFile(file.value, network, session.store, cwd);
   if (binding.kind === 'ok') {
     const dataEndpoint = binding.value.api.endpoints.find((endpoint) => endpoint.name === 'app')?.url;
-    return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}) };
+    const endpoints = binding.value.api.endpoints.map(({ name, url }) => ({ name, endpoint: url }));
+    return { status: 'valid', value: binding.value.databaseId, ...(dataEndpoint ? { dataEndpoint } : {}), ...(endpoints.length ? { endpoints } : {}) };
   }
   return binding.failure.code === 'not-bound'
     ? { status: 'unbound', problem: binding.failure.message }
@@ -923,7 +928,20 @@ export type DatabaseState =
   | { status: 'invalid'; problem: string }
   /** The platform still lists the database, but its schemas are gone: nothing can be built or read from it. */
   | { status: 'phantom'; databaseId: string; name?: string; ownerId?: string }
-  | DatabaseProbe;
+  /** `unanswered`: the published hosts of a found database that gave no answer, so it is not live yet. */
+  | (Extract<DatabaseProbe, { status: 'found' }> & { unanswered?: UnansweredEndpoint[] })
+  | Exclude<DatabaseProbe, { status: 'found' }>;
+
+/** How long `db status` and `status` give each published host of the bound database to answer. */
+const HOST_ANSWER_TIMEOUT_MS = 5_000;
+
+/** The published hosts in `endpoints` that do not answer: still being routed after a provision, or down. */
+async function unansweredHosts(endpoints: readonly TenantEndpoint[]): Promise<UnansweredEndpoint[]> {
+  const probes = await Promise.all(
+    endpoints.map(async (target) => ({ target, probe: await probeEndpointAnswer(target.endpoint, { timeoutMs: HOST_ANSWER_TIMEOUT_MS }) }))
+  );
+  return probes.flatMap(({ target, probe }) => (probe.answered ? [] : [{ ...target, detail: probe.detail }]));
+}
 
 /** The database `cwd` is bound to, probed on the backend. Call `bindTools` first. */
 export async function databaseState(cwd: string, session: Session): Promise<DatabaseState> {
@@ -939,14 +957,16 @@ export async function databaseState(cwd: string, session: Session): Promise<Data
     const probe = await probeBoundDatabase(bound.value);
     if (probe.status !== 'found') return probe;
     const schema = await probeDatabaseSchemas(bound.value, bound.dataEndpoint ? { dataEndpoint: bound.dataEndpoint } : {});
-    return schema.status === 'phantom'
-      ? {
+    if (schema.status === 'phantom') {
+      return {
         status: 'phantom',
         databaseId: probe.databaseId,
         ...(probe.name ? { name: probe.name } : {}),
         ...(probe.ownerId ? { ownerId: probe.ownerId } : {})
-      }
-      : probe;
+      };
+    }
+    const unanswered = bound.endpoints ? await unansweredHosts(bound.endpoints) : [];
+    return unanswered.length ? { ...probe, unanswered } : probe;
   }
   }
 }
@@ -1096,7 +1116,7 @@ export function databaseNext(state: DatabaseState, session: Session): NextStep[]
   case 'invalid':
     return [];
   case 'found':
-    return [SCHEMA_SHOW(session.next)];
+    return state.unanswered?.length ? [session.next(['db', 'status'], 'Check again once the hosts of the database answer')] : [SCHEMA_SHOW(session.next)];
   case 'phantom':
     return [DB_RECREATE(session.next)];
   case 'missing':
@@ -1129,7 +1149,9 @@ export function databaseText(state: DatabaseState): string {
   case 'invalid':
     return state.problem;
   case 'found':
-    return `${databaseLabel(state.name, state.databaseId)}, live`;
+    return state.unanswered?.length
+      ? `${databaseLabel(state.name, state.databaseId)}, created, but not live yet: no answer from ${state.unanswered.map(({ name, endpoint, detail }) => `${name} at ${endpoint} (${detail})`).join(', ')}`
+      : `${databaseLabel(state.name, state.databaseId)}, live`;
   case 'phantom':
     return `${databaseLabel(state.name, state.databaseId)}, a phantom: its row exists but its schemas are gone, so nothing can be built or read from it`;
   case 'suspended':

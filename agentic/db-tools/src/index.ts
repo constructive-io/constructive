@@ -121,6 +121,8 @@ export {
 export {
   awaitDataPlane,
   type AwaitDataPlaneOptions,
+  awaitTenantEndpoints,
+  type AwaitTenantEndpointsOptions,
   DATA_PLANE_GRACE_MS,
   DATA_PLANE_PROVISION_DEADLINE_MS,
   type DatabaseProbe,
@@ -130,6 +132,10 @@ export {
   probeDatabase,
   probeDatabaseDataPlane,
   probeDatabaseSchemas,
+  probeEndpointAnswer,
+  type TenantEndpoint,
+  type TenantEndpointsWait,
+  type UnansweredEndpoint,
   type UnreachableCause,
 } from './db-probe';
 export { failureFromErrors,type FailureMeaning,passwordMeetsStepUp,stepUpWords } from './failure';

@@ -15,7 +15,7 @@ import path from 'node:path';
 import type { PlanAgent, PlanDatabase, PlanTarget, ToolFailure } from '@agentic-kit/harness';
 
 import { prewarmAppWorkspaceForHost, run, type RunCommand } from '../app-workspace';
-import { awaitDataPlane, DATA_PLANE_PROVISION_DEADLINE_MS, type DatabaseProbe, probeDatabase } from '../db-probe';
+import { awaitTenantEndpoints, DATA_PLANE_PROVISION_DEADLINE_MS, type DatabaseProbe, probeDatabase, type TenantEndpoint, type UnansweredEndpoint } from '../db-probe';
 import { failureText, noBackendFailure, type Result, signedOutFailure, suggest } from '../failure';
 import { answersSignedOut, answerWords, type GraphQLError, lostChange, NoAnswerError, thrownText, transportFailure, unansweredError } from '../graphql-http';
 import { getHost, readAccount, readBackendConfig, replaceCall, reprovisionAdvice, type ToolsHost } from '../host';
@@ -1019,11 +1019,11 @@ async function saveBinding(
 
   // Read the published endpoints before writing the link, so a failed lookup leaves the binding unchanged.
   let api;
-  let appEndpoint;
+  let published: TenantEndpoint[];
   try {
     const targets = await r.executor.databaseEndpoints(databaseId, databaseName);
     api = projectApiEntry(network, databaseId, databaseName, targets);
-    appEndpoint = targets.app.endpoint;
+    published = Object.entries(targets).flatMap(([name, target]) => (target?.endpoint ? [{ name, endpoint: target.endpoint }] : []));
   } catch (err) {
     return {
       outcome: refuse(
@@ -1036,14 +1036,17 @@ async function saveBinding(
     };
   }
 
+  // A database is live once every host it publishes answers: a host still being routed fails the first sign-in or
+  // request sent to it, so the binding waits for all of them, not only the data API.
   if (waitForDataPlane) {
     try {
-      const readiness = await awaitDataPlane(appEndpoint, {
+      const readiness = await awaitTenantEndpoints(published, {
         deadlineMs: pollDeadline(r.host.dataPlaneDeadlineMs) ?? DATA_PLANE_PROVISION_DEADLINE_MS,
         signal: r.signal,
+        onWaiting: () => r.host.provisionProgress?.(r.name, 'routing'),
       });
-      if (readiness.status === 'unrouted') {
-        return { outcome: await dataPlanePendingResult(r, databaseId, ticket, waitForDataPlane.recovered) };
+      if (readiness.status === 'unanswered') {
+        return { outcome: await dataPlanePendingResult(r, databaseId, ticket, waitForDataPlane.recovered, readiness.unanswered) };
       }
     } catch (err) {
       if (err instanceof NoAnswerError && err.reason === 'stopped') {
@@ -1168,12 +1171,16 @@ async function dataPlanePendingResult(
   databaseId: string,
   ticket: PendingTicket | undefined,
   recovered: boolean,
+  unanswered: readonly UnansweredEndpoint[] = [],
 ): Promise<Outcome> {
   if (ticket) {
     await updateProjectFile(r.cwd, (current) => recordPendingTicket(current, ticket)).catch(noop);
   }
+  const silent = unanswered.length
+    ? ` Still waiting for ${unanswered.map(({ name, endpoint, detail }) => `${name} at ${endpoint} (${detail})`).join(', ')}.`
+    : '';
   const message =
-    `Database "${r.name}" (${databaseId.slice(0, 8)}) is created, but its API is not routing yet. ` +
+    `Database "${r.name}" (${databaseId.slice(0, 8)}) is created, but its API is not routing yet.${silent} ` +
     `Re-run the same command to keep waiting on it. Don't change the name: that starts a second database.`;
   return {
     success: false,

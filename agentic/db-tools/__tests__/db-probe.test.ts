@@ -4,7 +4,7 @@ jest.mock('../src/graphql-http', () => ({
   postGraphQL: jest.fn(),
 }));
 
-import { awaitDataPlane, probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
+import { awaitDataPlane, awaitTenantEndpoints, probeBoundDatabase, probeDatabase, probeDatabaseDataPlane, probeDatabaseSchemas } from '../src/db-probe';
 import { type HttpGraphQLResponse, NoAnswerError, postGraphQL } from '../src/graphql-http';
 import { configureHost } from '../src/host';
 import { READINESS_QUERY } from '../src/readiness';
@@ -355,5 +355,75 @@ describe('probeBoundDatabase', () => {
       detail: expect.stringMatching(/CONSTRUCTIVE_API_ENDPOINT is not set/),
     });
     expect(mockPost).not.toHaveBeenCalled();
+  });
+});
+
+describe('awaitTenantEndpoints', () => {
+  const APP = { name: 'app', endpoint: 'http://api-myapp.localhost/graphql' };
+  const AUTH = { name: 'auth', endpoint: 'http://auth-myapp.localhost/graphql' };
+  const live = (): HttpGraphQLResponse<unknown> => ({ httpStatus: 200, data: { __typename: 'Query' }, errors: [] });
+  const unreachable = (): HttpGraphQLResponse<unknown> => failed('fetch failed (ENOTFOUND)', { code: 'NETWORK' }, null);
+  /** A post that gives each endpoint its own answers in turn, repeating the last one. */
+  const postBy = (answers: Record<string, Array<() => HttpGraphQLResponse<unknown>>>) =>
+    jest.fn(async ({ endpoint }: { endpoint: string }) => {
+      const queue = answers[endpoint];
+      return (queue.length > 1 ? queue.shift()! : queue[0])();
+    });
+
+  it('waits for every endpoint, and asks again only the ones that have not answered', async () => {
+    const post = postBy({ [APP.endpoint]: [live], [AUTH.endpoint]: [unreachable, unreachable, live] });
+    const waiting = jest.fn();
+
+    await expect(
+      awaitTenantEndpoints([APP, AUTH], { deadlineMs: 500, pollMs: 5, post: post as unknown as typeof postGraphQL, onWaiting: waiting }),
+    ).resolves.toEqual({ status: 'answering' });
+
+    expect(post.mock.calls.filter(([args]) => args.endpoint === APP.endpoint)).toHaveLength(1);
+    expect(post.mock.calls.filter(([args]) => args.endpoint === AUTH.endpoint)).toHaveLength(3);
+    expect(waiting).toHaveBeenCalledTimes(1);
+    expect(waiting).toHaveBeenCalledWith([{ ...AUTH, detail: expect.stringContaining('ENOTFOUND') }]);
+  });
+
+  it('names the endpoints still silent at the deadline', async () => {
+    const post = postBy({ [APP.endpoint]: [live], [AUTH.endpoint]: [unreachable] });
+
+    await expect(
+      awaitTenantEndpoints([APP, AUTH], { deadlineMs: 30, pollMs: 5, post: post as unknown as typeof postGraphQL }),
+    ).resolves.toEqual({ status: 'unanswered', unanswered: [{ ...AUTH, detail: expect.stringContaining('ENOTFOUND') }] });
+  });
+
+  it.each([
+    ['HTTP 404', failed('HTTP 404: Not Found', { code: 'HTTP_ERROR', httpStatus: 404 }, 404)],
+    ['HTTP 502', failed('HTTP 502: Bad Gateway', { code: 'HTTP_ERROR', httpStatus: 502 }, 502)],
+    ['HTTP 200 page that is not JSON', failed('HTTP 200: OK (the body was not JSON)', { httpStatus: 200 }, 200)],
+  ])('does not take a gateway %s for an answer', async (_label, response) => {
+    const post = jest.fn().mockResolvedValue(response) as unknown as typeof postGraphQL;
+
+    await expect(awaitTenantEndpoints([AUTH], { deadlineMs: 20, pollMs: 5, post })).resolves.toMatchObject({ status: 'unanswered' });
+  });
+
+  it.each([
+    ['sign-in', failed('sign in', { code: 'UNAUTHENTICATED', httpStatus: 401 }, 401)],
+    ['forbidden', failed('no access', { code: 'FORBIDDEN', httpStatus: 403 }, 403)],
+  ])('takes a %s refusal by the endpoint itself for an answer', async (_label, response) => {
+    const post = jest.fn().mockResolvedValue(response) as unknown as typeof postGraphQL;
+    const waiting = jest.fn();
+
+    await expect(awaitTenantEndpoints([AUTH], { deadlineMs: 500, pollMs: 5, post, onWaiting: waiting })).resolves.toEqual({ status: 'answering' });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(waiting).not.toHaveBeenCalled();
+  });
+
+  it('throws NoAnswerError(stopped) when aborted during the wait', async () => {
+    const controller = new AbortController();
+    const post = jest.fn(async () => {
+      controller.abort();
+      return unreachable();
+    }) as unknown as typeof postGraphQL;
+
+    await expect(
+      awaitTenantEndpoints([AUTH], { deadlineMs: 5_000, pollMs: 1_000, signal: controller.signal, post }),
+    ).rejects.toThrow(NoAnswerError);
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });
