@@ -57,6 +57,7 @@ export {
   type EmailConfirmation,
   loadSignInChallenge,
   parseConfirmationLink,
+  parseInviteLink,
   parseResetLink,
   type PasswordReset,
   requestPasswordReset,

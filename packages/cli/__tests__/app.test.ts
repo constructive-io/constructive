@@ -41,6 +41,8 @@ let onProvision: (() => void) | undefined;
 // The operations whose answer the backend loses on the way back.
 let dropped: Set<string>;
 // The file the steps of a test user name: in the home directory, outside every project.
+// The link of the invite email the app sends to an address: only that email holds the token.
+const inviteLink = (email: string, token = 'invite-tok'): string => `https://shop.example.com/signup?invite_token=${token}&email=${encodeURIComponent(email)}&type=app`;
 const HOME_PASSWORD_FILE = path.join(os.homedir(), 'test-user.pw');
 
 /** The admin plane of the app shop, as the backend answers its owner: it makes a user with an invite, and approves a member. */
@@ -53,7 +55,7 @@ function adminAnswer(query: string, variables: Record<string, any>): unknown {
     if (!members.some((member) => member.actorId === TESTER)) members.push(membership(TESTER));
     return { data: { provisionAppUser: { result: { userId: TESTER, inviteId: 'i-tester', created: true } } } };
   }
-  if (query.includes('appInvites')) return { data: { appInvites: { nodes: variables.where?.id?.equalTo === 'i-tester' ? [{ inviteToken: 'invite-tok' }] : [] } } };
+  if (query.includes('appInvites')) return { data: { appInvites: { nodes: variables.where?.id?.equalTo === 'i-tester' ? [{ inviteToken: 'sha256-of-invite-tok' }] : [] } } };
   if (query.includes('updateAppMembershipDefault')) {
     defaults = { ...defaults, ...input.appMembershipDefaultPatch };
     return { data: { updateAppMembershipDefault: { appMembershipDefault: defaults } } };
@@ -137,6 +139,8 @@ beforeEach(async () => {
           return res.end(JSON.stringify({ data: { signUp: null }, errors: [{ message: 'INVITE_NOT_FOUND', path: ['signUp'], extensions: { code: 'INVITE_NOT_FOUND', class: 'public' } }] }));
         }
         if (variables?.input?.inviteToken === 'invite-tok' && variables.input.email !== 'unverified@example.com') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true, isApproved: true, isActive: true });
+        // An invite whose sender may not send approved invites verifies the address and leaves the member to be approved.
+        if (variables?.input?.inviteToken === 'unapproved-tok') Object.assign(members.find((member) => member.actorId === TESTER), { isVerified: true });
         return res.end(JSON.stringify({ data: { signUp: { clientMutationId: null } } }));
       }
       if (host.startsWith('auth') && query.includes('sendVerificationEmail')) {
@@ -513,29 +517,77 @@ describe('the members of the app of this directory', () => {
     expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
   });
 
-  it('makes a test user that signs in at once: the app makes it as the owner, it takes its invite with no credential and a new password, which goes only to a file that only the person reads', async () => {
+  it('makes a test user in two runs: the owner makes it and the app mails its invite, then the link of that email takes the invite with a new password, which goes only to a file that only the person reads', async () => {
     await signedInToApp();
-    const { code, json, out, err } = await run(['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'tester.pw'), '--yes']);
-    expect(code).toBe(0);
     const file = path.join(fs.realpathSync(outside), 'tester.pw');
+    const argv = ['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'tester.pw')];
+
+    const invited = await run([...argv, '--yes']);
+    expect(invited.code).toBe(0);
+    expect(invited.json.data).toMatchObject({ user: { userId: TESTER, email: 'tester@example.com' }, invited: true });
+    expect(invited.json.data.member).toBeUndefined();
+    expect(seen.find((call) => /provisionAppUser/.test(call.query))).toMatchObject({ host: 'admin-shop.localhost', bearer: 'app-token', input: { email: 'tester@example.com' } });
+    // The app serves the owner no token of an addressed invite, so the command asks for none and claims nothing.
+    expect(seen.filter((call) => /signUp|appInvites/.test(call.query))).toEqual([]);
+    expect(fs.existsSync(file)).toBe(false);
+    expect(stepWords(invited.json)).toEqual([[...argv, '--invite-stdin']]);
+
+    const { code, json, out, err } = await run([...argv, '--invite-stdin', '--yes'], inviteLink('tester@example.com'));
+    expect(code).toBe(0);
     expect(json.data).toMatchObject({ user: { userId: TESTER, email: 'tester@example.com' }, member: { isVerified: true, isApproved: true, isActive: true } });
     expect(fs.realpathSync(json.data.passwordFile)).toBe(file);
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     const password = fs.readFileSync(file, 'utf8');
     expect(password.length).toBeGreaterThanOrEqual(24);
 
-    const made = seen.find((call) => /provisionAppUser/.test(call.query));
-    expect(made).toMatchObject({ host: 'admin-shop.localhost', bearer: 'app-token', input: { email: 'tester@example.com' } });
     const claim = seen.find((call) => /signUp/.test(call.query));
     expect(claim).toMatchObject({ host: 'auth-shop.localhost', bearer: undefined, input: { email: 'tester@example.com', password, inviteToken: 'invite-tok' } });
+    expect(seen.filter((call) => /appInvites/.test(call.query))).toEqual([]);
     expect(out + err).not.toContain(password);
     expect(out + err).not.toContain('invite-tok');
     expect(stepWords(json)).toEqual([['app', 'login', '--email', 'tester@example.com', '--password-stdin']]);
   });
 
+  it('sends nothing for a link that is no invite link or is the invite of another address, and says the app did not take a link it does not know', async () => {
+    await signedInToApp();
+    const argv = ['app', 'members', 'add', 'tester@example.com', '--save-password', path.join(outside, 'tester.pw'), '--invite-stdin', '--yes'];
+    for (const link of ['https://shop.example.com/verify-email?email_id=0b6d5c1e-0000-4000-8000-000000000009&verification_token=tok', inviteLink('other@example.com'), 'invite-tok']) {
+      const { code, json } = await run(argv, link);
+      expect(code).toBe(2);
+      expect(json.error).toMatchObject({ code: 'invalid-input', details: { flag: '--invite-stdin' } });
+    }
+    expect(seen.filter((call) => call.host === 'admin-shop.localhost' || /signUp/.test(call.query))).toEqual([]);
+    expect(fs.existsSync(path.join(outside, 'tester.pw'))).toBe(false);
+
+    // The app answers a sign-up with a token it does not know as it answers any other, and the member stays as it was.
+    const stale = await run(argv, inviteLink('tester@example.com', 'sha256-of-invite-tok'));
+    expect(stale.code).toBe(1);
+    expect(stale.json.error.message).toMatch(/did not take the invite of tester@example\.com with that link/);
+    expect(members.find((member) => member.actorId === TESTER)).toMatchObject({ isVerified: false, isApproved: false });
+  });
+
+  it('names the step that approves a test user the invite left not approved', async () => {
+    await signedInToApp();
+    const { code, json } = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--invite-stdin', '--yes'], `${inviteLink('tester@example.com', 'unapproved-tok')}\nchosen-pw`);
+    expect(code).toBe(0);
+    expect(json.data.member).toMatchObject({ isVerified: true, isApproved: false });
+    expect(stepWords(json)).toEqual([['app', 'members', 'approve', TESTER], ['app', 'login', '--email', 'tester@example.com', '--password-stdin']]);
+  });
+
+  it('plans with the link and no password given, and the step it names applies that plan', async () => {
+    await signedInToApp();
+    const planned = await run(['app', 'members', 'add', 'tester@example.com', '--invite-stdin', '--dry-run']);
+    expect(planned.code).toBe(0);
+    const step: string[] = planned.json.meta.next[0].argv.slice(1);
+    expect(step).toEqual(['app', 'members', 'add', 'tester@example.com', '--invite-stdin', '--json', '--password-stdin', '--approve', planned.json.data.planId]);
+    const applied = await run(step, `${inviteLink('tester@example.com')}\nchosen-pw`);
+    expect(applied.code).toBe(0);
+    expect(applied.json.data.member).toMatchObject({ isVerified: true, isApproved: true });
+  });
+
   it('takes the password from stdin; an address with an account, a file that exists or a run under --as changes nothing, and a refusal points to the owner', async () => {
     await signedInToApp();
-    const piped = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], 'chosen-pw');
+    const piped = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--invite-stdin', '--yes'], `${inviteLink('tester@example.com')}\nchosen-pw`);
     expect(piped.code).toBe(0);
     expect(seen.find((call) => /signUp/.test(call.query)).input).toMatchObject({ password: 'chosen-pw' });
     expect(piped.out + piped.err).not.toContain('chosen-pw');
@@ -611,7 +663,7 @@ describe('the members of the app of this directory', () => {
   it('takes the invite on the auth plane of the app it planned for, when the directory is bound to another database after the plan', async () => {
     await signedInToApp();
     onProvision = () => writeBinding(project, { database: { id: 'd0000000-0000-4000-8000-000000000009', name: 'other' } }, 'dev');
-    const { code } = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--yes'], 'chosen-pw');
+    const { code } = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--invite-stdin', '--yes'], `${inviteLink('tester@example.com')}\nchosen-pw`);
     expect(code).toBe(0);
     expect(seen.filter((call) => /signUp/.test(call.query)).map((call) => call.host)).toEqual(['auth-shop.localhost']);
   });
@@ -622,7 +674,7 @@ describe('the members of the app of this directory', () => {
     for (const [email, operation] of [['unverified@example.com', 'none'], ['tester@example.com', 'SignUp'], ['tester@example.com', 'AppMembershipQuery']]) {
       dropped = new Set([operation]);
       const file = path.join(outside, `${operation}.pw`);
-      const { code, json } = await run(['app', 'members', 'add', email, '--save-password', file, '--yes']);
+      const { code, json } = await run(['app', 'members', 'add', email, '--save-password', file, '--invite-stdin', '--yes'], inviteLink(email));
       expect(code).toBe(1);
       expect(fs.readFileSync(file, 'utf8')).toBe(seen.filter((call) => /signUp/.test(call.query)).at(-1).input.password);
       expect(json.error.message).toContain(`kept in ${file}`);
@@ -632,7 +684,7 @@ describe('the members of the app of this directory', () => {
     }
 
     dropped = new Set();
-    const refused = await run(['app', 'members', 'add', 'refused-claim@example.com', '--save-password', path.join(outside, 'refused.pw'), '--yes']);
+    const refused = await run(['app', 'members', 'add', 'refused-claim@example.com', '--save-password', path.join(outside, 'refused.pw'), '--invite-stdin', '--yes'], inviteLink('refused-claim@example.com'));
     expect(refused.code).toBe(1);
     expect(seen.at(-1).input).toMatchObject({ email: 'refused-claim@example.com' });
     expect(fs.existsSync(path.join(outside, 'refused.pw'))).toBe(false);

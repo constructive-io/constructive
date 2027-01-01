@@ -327,6 +327,28 @@ export function parseConfirmationLink(link: string): EmailConfirmation | null {
   return UUID.test(emailId) && token ? { emailId, token } : null;
 }
 
+/** What the link of an invite email carries: the token mailed to the address, and the address when the link names it. */
+export interface InviteLink {
+  token: string;
+  email?: string;
+}
+
+/**
+ * The token of an invite link, read from its `invite_token` parameter, with the `email` beside it; null when `link` is
+ * no URL or has no token. The token goes to the invited address alone, so holding the link shows the address is read.
+ */
+export function parseInviteLink(link: string): InviteLink | null {
+  let url: URL;
+  try {
+    url = new URL(link.trim().replaceAll('&amp;', '&'));
+  } catch {
+    return null;
+  }
+  const token = url.searchParams.get('invite_token') ?? '';
+  const email = url.searchParams.get('email')?.trim();
+  return token ? { token, ...(email ? { email } : {}) } : null;
+}
+
 /**
  * Confirm the address of a confirmation link at `authEndpoint`, as the page the link opens would, with the `password`
  * the account signed up with: the backend switches a sign-up's password on only for a caller who also knows it. False

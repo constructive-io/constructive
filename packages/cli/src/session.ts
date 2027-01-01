@@ -40,6 +40,7 @@ import {
   loadSignInChallenge,
   openStore,
   parseConfirmationLink,
+  parseInviteLink,
   type PersonSession,
   type Plane,
   PLANES,
@@ -134,7 +135,7 @@ export function appSignInSteps(ctx: CommandContext, email: string | undefined, p
 /** How a person tests the rules of a table for real, in the words explain_access ends with. */
 const TEST_RULES_HINT =
   'Test these rules for real as two users of the app, trying the table as each in turn: with the person\'s own app sign-in as the owner (app login), ' +
-  `\`${CLI_NAME} app members add <email> --save-password "$HOME"/test-user.pw\` makes one, and \`cat "$HOME"/test-user.pw | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
+  `\`${CLI_NAME} app members add <email> --save-password "$HOME"/test-user.pw\` makes one and mails its invite, the same command with --invite-stdin and the link of that email on stdin sets its password, and \`cat "$HOME"/test-user.pw | ${CLI_NAME} app login --email <email> --password-stdin\` signs in to the app as it.`;
 
 /** What gives an agent a usable key again, as the person. */
 const agentRenewHint = (agent: string): string => `Renew the key of the agent as the person signed in: \`${CLI_NAME} agent renew ${agent}\`, without --as.`;
@@ -1336,7 +1337,7 @@ async function readStdin(stdin: CommandContext['stdin']): Promise<string> {
 
 export const NO_PROMPT_CAUSE = 'prompts are off, because there is no terminal or --no-input was given';
 
-type Secret = { flag: 'password-stdin' | 'code-stdin' | 'confirm'; what: string; pipe: string };
+type Secret = { flag: 'password-stdin' | 'code-stdin' | 'confirm' | 'invite-stdin'; what: string; pipe: string };
 
 const PASSWORD: Secret = { flag: 'password-stdin', what: "the person's password", pipe: '"$PASSWORD"' };
 const CODE: Secret = { flag: 'code-stdin', what: 'the code', pipe: '"$CODE"' };
@@ -1423,6 +1424,52 @@ export async function readConfirmation(ctx: CommandContext, { stdin, command, ca
   }
   const link = await readSecret(ctx, LINK, { stdin: false, command, prompt: 'Link of the confirmation email', cause });
   return { link, password: await readPassword(ctx, { stdin: false, command, prompt, cause }) };
+}
+
+const INVITE: Secret = { flag: 'invite-stdin', what: 'the link of the invite email', pipe: '"$LINK"' };
+
+/** The flag that gives the link of an invite email, which only the invited address is sent. */
+export const INVITE_STDIN = {
+  invite_stdin: z
+    .boolean()
+    .optional()
+    .meta({ description: 'Read the link of the invite email from stdin; on a terminal it is asked for. With --password-stdin, stdin holds two lines, the link first', 'x-delivery': true })
+};
+
+/**
+ * The token of the invite the app mailed to `email`, and with `password` the password piped after it. The link arrives
+ * as a secret does: from stdin with --invite-stdin, as the first of two lines when the password is piped too, or from a
+ * prompt. A link that is no invite link, or that names another address, is refused before anything is sent.
+ */
+export async function readInvite(
+  ctx: CommandContext,
+  { email, stdin, password, command, cause }: { email: string; stdin: boolean | undefined; password: boolean | undefined; command: string; cause: string }
+): Promise<{ inviteToken: string; password?: string }> {
+  const two = stdin && password ? { holds: 'the link of the invite email, then the password', pipe: '"$LINK" "$PASSWORD"' } : undefined;
+  const read = await readSecret(ctx, INVITE, { stdin, command, prompt: 'Link of the invite email', cause, two });
+  const end = two ? read.indexOf('\n') : -1;
+  if (two && end < 0) {
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: '--invite-stdin with --password-stdin reads two lines from stdin, the link of the invite email and then the password, and stdin held one.',
+      hint: `Pipe both, for example: printf '%s\\n%s' "$LINK" "$PASSWORD" | ${CLI_NAME} ${command} --invite-stdin --password-stdin.`,
+      exitCode: ExitCode.usage,
+      details: { flag: '--invite-stdin' }
+    });
+  }
+  const link = parseInviteLink(two ? read.slice(0, end).replace(/\r$/, '') : read);
+  if (!link || (link.email && link.email.toLowerCase() !== email.trim().toLowerCase())) {
+    throw new CliError<CliCode>({
+      code: 'invalid-input',
+      message: link
+        ? `The link read is the invite of another address, not of ${email}, so nothing was sent.`
+        : 'What was read is not the link of an invite email: a link carries invite_token. Nothing was sent.',
+      hint: `Copy the whole link from the invite email the app sent to ${email}.`,
+      exitCode: ExitCode.usage,
+      details: { flag: '--invite-stdin' }
+    });
+  }
+  return { inviteToken: link.token, ...(two ? { password: read.slice(end + 1) } : {}) };
 }
 
 /** The person's password, from stdin with --password-stdin or from a prompt on a terminal; never a flag value. */
