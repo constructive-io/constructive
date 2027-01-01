@@ -88,8 +88,9 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
 }
 
 // The stored rules of "data_rooms" on the control plane: none unless a test sets them, so its rules cannot be read.
-type StoredRule = { policyType: string; privilege: string; permissive?: boolean; data: Record<string, unknown> };
+type StoredRule = { policyType: string; privilege: string; permissive?: boolean; granteeName?: string; data: Record<string, unknown>; withCheck?: unknown };
 let storedRules: StoredRule[] | undefined;
+let storedTable = 'data_rooms';
 const ORG_MEMBERS = { entity_field: 'entity_id', membership_type: 2 };
 
 function controlPlane(query: string): GraphQLAnswer {
@@ -101,7 +102,7 @@ function controlPlane(query: string): GraphQLAnswer {
     return { data: { tableGrants: { nodes: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({ tableId: 't1', privilege, granteeName: 'authenticated', fieldIds: null as string[] | null, isGrant: true })) } } };
   }
   if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'entity_id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null }] } } };
-  if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'data_rooms', category: 'APP', schemaId: 'schema-1', useRls: true }] } } };
+  if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: storedTable, category: 'APP', schemaId: 'schema-1', useRls: true }] } } };
   for (const list of ['derives', 'triggers', 'entityTypeProvisions', 'foreignKeyConstraints']) {
     if (new RegExp(`\\b${list}\\b`).test(query)) return { data: { [list]: { nodes: [] } } };
   }
@@ -122,6 +123,7 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 beforeEach(async () => {
   metadataError = undefined;
   storedRules = undefined;
+  storedTable = 'data_rooms';
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-records-'));
   writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) =>
@@ -153,6 +155,24 @@ describe('update_records', () => {
     expect(result.failure?.message).toMatch(/^The update of "deals" may have been applied: /);
 
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'deals', rows: [UNANSWERED_DEAL] })]);
+  });
+
+  it('names the check a changed row must pass when an update is refused', async () => {
+    storedTable = 'deals';
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'UPDATE', data: ORG_MEMBERS, withCheck: { $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } } },
+    ];
+
+    const result = await update([{ id: REFUSED_DEAL, stage: 'closed' }]);
+    const { tables } = (await explainAccessTool.execute({ table_name: 'deals' }, { cwd })).details;
+    const [read, change] = ['select', 'update'].map((privilege) => tables[0].rules.find((rule) => rule.privileges.includes(privilege as 'select'))?.words);
+
+    expect(change).toMatch(/A changed row must pass instead: .*owner_id/);
+    expect(result.failure?.hint).toBe(
+      `A changed row of "deals" must pass this rule: ${change} The row is read back after the update, so it must pass this read rule too: ${read} ` +
+        'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
+    );
   });
 
   it('sets columns by their column names, on the row its primary key names', async () => {
@@ -246,20 +266,25 @@ describe('add_records', () => {
       { policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS },
       { policyType: 'AuthzNotReadOnly', privilege: 'INSERT', permissive: false, data: ORG_MEMBERS },
       { policyType: 'AuthzDirectOwner', privilege: 'DELETE', data: { entity_field: 'owner_id' } },
+      { policyType: 'AuthzDenyAll', privilege: 'INSERT', permissive: false, granteeName: 'anonymous', data: {} },
     ];
 
     const result = await add([{ name: REFUSED_ROOM }]);
     const { tables } = (await explainAccessTool.execute({ table_name: 'data_rooms' }, { cwd })).details;
     const wordsOf = (type: string) => tables[0].rules.find((rule) => rule.$type === type)?.words;
-    const [members, notReadOnly, owner] = ['AuthzEntityMembership', 'AuthzNotReadOnly', 'AuthzDirectOwner'].map(wordsOf);
+    const [members, notReadOnly, owner, denied] = ['AuthzEntityMembership', 'AuthzNotReadOnly', 'AuthzDirectOwner', 'AuthzDenyAll'].map(wordsOf);
 
     expect(result.failure).toMatchObject({ code: 'permission-denied', calls: [suggests('explain_access', { table_name: 'data_rooms' })] });
     expect(result.failure?.hint).toBe(
       `A new row of "data_rooms" must pass this rule: ${members} It must also pass this limit: ${notReadOnly} ` +
-        'The row, or the person signed in to the app, does not: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
+        `The row is read back after the insert, so it must pass this read rule too: ${members} ` +
+        'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
     );
     expect(members).toMatch(/entity_id/);
     expect(result.failure?.hint).not.toContain(owner);
+    // The limit for people who are not signed in does not decide for the person signed in to the app.
+    expect(denied).toBeDefined();
+    expect(result.failure?.hint).not.toContain(denied);
   });
 
   it('says a table with no rule for insert lets no one insert', async () => {

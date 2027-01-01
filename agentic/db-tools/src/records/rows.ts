@@ -23,6 +23,7 @@ import {
 import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
+import type { TablePrivilege } from '../access/policies';
 import { accessInputOf, readTable, ruleWords } from '../table-access';
 import { relatedColumns } from '../tools/access';
 import { cleanTable, findMetaTable, loadTenantTables, type RawField, type RawMetaTable, tenantExecutor, TenantGraphqlError } from './meta';
@@ -284,19 +285,29 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
     if (access.rls_enabled === false) return undefined;
     const related = await relatedColumns(context, read.value.policyRules);
     if (related.kind === 'failed') return undefined;
-    const decide = access.policies.filter((policy) => policy.privileges.includes(verb));
-    const words = (permissive: boolean) =>
-      decide
-        .filter((policy) => (policy.permissive !== false) === permissive)
-        .map((policy) => `${policy.role && policy.role !== 'authenticated' ? `(role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}`);
-    const rules = words(true);
-    const limits = words(false);
+    // The person is signed in to the app, so a rule for people who are not signed in does not decide for them.
+    const apply = access.policies.filter((policy) => policy.role !== 'anonymous');
+    const words = (privilege: TablePrivilege, permissive: boolean) =>
+      apply
+        .filter((policy) => policy.privileges.includes(privilege) && (policy.permissive !== false) === permissive)
+        .map((policy) => {
+          const check = privilege === 'update' && policy.with_check ? ` A changed row must pass instead: ${ruleWords(policy.with_check.type, policy.with_check.data ?? {}, related.value)}` : '';
+          return `${policy.role && policy.role !== 'authenticated' ? `(role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}${check}`;
+        });
+    const rules = words(verb, true);
+    const limits = words(verb, false);
+    const reads = words('select', true);
+    const readLimits = words('select', false);
     const act = verb === 'insert' ? `A new row of "${tableName}"` : `A changed row of "${tableName}"`;
     if (rules.length === 0) return `"${tableName}" has no rule for ${verb}, so its rules let no one ${verb}: add one, or read the rules of the table.`;
     return [
       `${act} must pass ${rules.length === 1 ? 'this rule' : 'one of these rules'}: ${rules.join(' ')}`,
       ...(limits.length ? [`It must also pass ${limits.length === 1 ? 'this limit' : 'each of these limits'}: ${limits.join(' ')}`] : []),
-      'The row, or the person signed in to the app, does not: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
+      reads.length
+        ? `The row is read back after the ${verb}, so it must pass ${reads.length === 1 ? 'this read rule' : 'one of these read rules'} too: ${reads.join(' ')}`
+        : `The row is read back after the ${verb}, and "${tableName}" has no rule for select, so no one may read it.`,
+      ...(readLimits.length ? [`And ${readLimits.length === 1 ? 'this read limit' : 'each of these read limits'}: ${readLimits.join(' ')}`] : []),
+      'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
     ].join(' ');
   } catch {
     return undefined;
