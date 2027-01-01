@@ -574,6 +574,17 @@ describe('the members of the app of this directory', () => {
     expect(stepWords(json)).toEqual([['app', 'members', 'approve', TESTER], ['app', 'login', '--email', 'tester@example.com', '--password-stdin']]);
   });
 
+  it('plans with the link and no password given, and the step it names applies that plan', async () => {
+    await signedInToApp();
+    const planned = await run(['app', 'members', 'add', 'tester@example.com', '--invite-stdin', '--dry-run']);
+    expect(planned.code).toBe(0);
+    const step: string[] = planned.json.meta.next[0].argv.slice(1);
+    expect(step).toEqual(['app', 'members', 'add', 'tester@example.com', '--invite-stdin', '--json', '--password-stdin', '--approve', planned.json.data.planId]);
+    const applied = await run(step, `${inviteLink('tester@example.com')}\nchosen-pw`);
+    expect(applied.code).toBe(0);
+    expect(applied.json.data.member).toMatchObject({ isVerified: true, isApproved: true });
+  });
+
   it('takes the password from stdin; an address with an account, a file that exists or a run under --as changes nothing, and a refusal points to the owner', async () => {
     await signedInToApp();
     const piped = await run(['app', 'members', 'add', 'tester@example.com', '--password-stdin', '--invite-stdin', '--yes'], `${inviteLink('tester@example.com')}\nchosen-pw`);

@@ -259,10 +259,11 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
     return {
       plan: {
         title: `Make the test user ${input.email} of the app ${admin.database.name}`,
+        // The text names no way a secret arrives, so the step that adds --password-stdin applies this same plan.
         message: [
           `+ user ${input.email}  a member of the app ${admin.database.name}`,
           ...(finishes
-            ? [`  invite    taken with the link of its email${input.invite_stdin ? ', from stdin' : ', asked for'}: it confirms the address and approves the user`, `  password  ${file ? `new, written to ${file}` : input.password_stdin ? 'from stdin' : 'asked for'}`]
+            ? [`  invite    taken with the link of its email: it confirms the address and approves the user`, `  password  ${file ? `new, written to ${file}` : 'the one you give, from a prompt or stdin'}`]
             : ['  invite    mailed to the address; the user has no password until this command runs again with the link of that email (--invite-stdin)'])
         ].join('\n'),
         target: planTarget(admin)
