@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.16.1](https://github.com/constructive-io/constructive/compare/query-spec@0.16.0...query-spec@0.16.1) (2027-01-01)
+
+**Note:** Version bump only for package query-spec
+
 # [0.16.0](https://github.com/constructive-io/constructive/compare/query-spec@0.15.2...query-spec@0.16.0) (2026-12-29)
 
 **Note:** Version bump only for package query-spec

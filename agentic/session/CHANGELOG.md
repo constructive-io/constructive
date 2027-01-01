@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.4](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.13.3...@agentic-kit/session@0.13.4) (2027-01-01)
+
+### Bug Fixes
+
+- **cli:** app members add takes the invite with the link of its email ([#2334](https://github.com/constructive-io/constructive/issues/2334)) ([f533d00](https://github.com/constructive-io/constructive/commit/f533d00d68a7c58fc9e958b6e28ad5a6113f743d))
+
 ## [0.13.3](https://github.com/constructive-io/constructive/compare/@agentic-kit/session@0.13.2...@agentic-kit/session@0.13.3) (2026-12-30)
 
 **Note:** Version bump only for package @agentic-kit/session

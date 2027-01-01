@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.1](https://github.com/constructive-io/constructive/compare/@constructive-io/tabular-import@0.6.0...@constructive-io/tabular-import@0.6.1) (2027-01-01)
+
+### Bug Fixes
+
+- **tabular-import:** merge partial parent rows before required-field validation ([#2331](https://github.com/constructive-io/constructive/issues/2331)) ([91cfb87](https://github.com/constructive-io/constructive/commit/91cfb872c4ed7c1b624610016e785813c195a1c9))
+
 # [0.6.0](https://github.com/constructive-io/constructive/compare/@constructive-io/tabular-import@0.5.1...@constructive-io/tabular-import@0.6.0) (2026-12-29)
 
 **Note:** Version bump only for package @constructive-io/tabular-import

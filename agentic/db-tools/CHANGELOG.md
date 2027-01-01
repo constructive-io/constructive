@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.28.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.27.2...@agentic-kit/db-tools@0.28.0) (2027-01-01)
+
+### Bug Fixes
+
+- **cli:** harden published TLS endpoint refresh across cnc ([#2327](https://github.com/constructive-io/constructive/issues/2327)) ([16a947f](https://github.com/constructive-io/constructive/commit/16a947f6d3386d882872ed3f72212e35848a9afc))
+- **cli:** wait for every published tenant host before a database is live ([#2333](https://github.com/constructive-io/constructive/issues/2333)) ([bca5280](https://github.com/constructive-io/constructive/commit/bca5280fc129024480a9b14ff03f779e3c8fd619))
+- **db-tools:** name the rules a refused insert or update had to pass ([#2332](https://github.com/constructive-io/constructive/issues/2332)) ([495cada](https://github.com/constructive-io/constructive/commit/495cadadde26f3b846f93c3937fe0b45238236ce))
+- **db-tools:** read a SQL cast in a field default, and refuse SQL expressions ([#2183](https://github.com/constructive-io/constructive/issues/2183)) ([023c665](https://github.com/constructive-io/constructive/commit/023c665bb5866f2e3d7d1d47da28f3ceefd1ba8c))
+- **db-tools:** show what the backend says about a refused field ([#2182](https://github.com/constructive-io/constructive/issues/2182)) ([11af41d](https://github.com/constructive-io/constructive/commit/11af41d242e1e43fab515949e833cda6f578e759))
+
+### Features
+
+- **db-tools:** create and read back computed (generated) columns ([#2181](https://github.com/constructive-io/constructive/issues/2181)) ([cd6fa75](https://github.com/constructive-io/constructive/commit/cd6fa75c0c5d98955953deff254b16417eaa074c))
+- **db-tools:** write computed columns with the backend's full formulas ([#2329](https://github.com/constructive-io/constructive/issues/2329)) ([5e0fb08](https://github.com/constructive-io/constructive/commit/5e0fb08d62b89458a92e04e5631e0e8907925106))
+
 ## [0.27.2](https://github.com/constructive-io/constructive/compare/@agentic-kit/db-tools@0.27.1...@agentic-kit/db-tools@0.27.2) (2026-12-30)
 
 ### Bug Fixes

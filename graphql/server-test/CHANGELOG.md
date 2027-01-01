@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.55.2](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.55.1...graphql-server-test@3.55.2) (2027-01-01)
+
+### Bug Fixes
+
+- **uploads:** match text media types by whole name ([#2326](https://github.com/constructive-io/constructive/issues/2326)) ([f799a18](https://github.com/constructive-io/constructive/commit/f799a18b508fa738c90a08a537b7a82339d12095))
+
 ## [3.55.1](https://github.com/constructive-io/constructive/compare/graphql-server-test@3.55.0...graphql-server-test@3.55.1) (2026-12-30)
 
 **Note:** Version bump only for package graphql-server-test

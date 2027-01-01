@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.35.1](https://github.com/constructive-io/constructive/compare/@constructive-io/bucket-provisioner@0.35.0...@constructive-io/bucket-provisioner@0.35.1) (2027-01-01)
+
+**Note:** Version bump only for package @constructive-io/bucket-provisioner
+
 # [0.35.0](https://github.com/constructive-io/constructive/compare/@constructive-io/bucket-provisioner@0.34.3...@constructive-io/bucket-provisioner@0.35.0) (2026-12-29)
 
 **Note:** Version bump only for package @constructive-io/bucket-provisioner

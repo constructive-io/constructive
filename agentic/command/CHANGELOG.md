@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.8.1](https://github.com/constructive-io/constructive/compare/@agentic-kit/command@0.8.0...@agentic-kit/command@0.8.1) (2027-01-01)
+
+### Bug Fixes
+
+- **cli:** harden published TLS endpoint refresh across cnc ([#2327](https://github.com/constructive-io/constructive/issues/2327)) ([16a947f](https://github.com/constructive-io/constructive/commit/16a947f6d3386d882872ed3f72212e35848a9afc))
+
 # [0.8.0](https://github.com/constructive-io/constructive/compare/@agentic-kit/command@0.7.4...@agentic-kit/command@0.8.0) (2026-12-29)
 
 **Note:** Version bump only for package @agentic-kit/command

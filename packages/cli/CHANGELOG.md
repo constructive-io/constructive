@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.17.3](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.17.2...@constructive-io/cli@10.17.3) (2027-01-01)
+
+### Bug Fixes
+
+- **cli:** app members add takes the invite with the link of its email ([#2334](https://github.com/constructive-io/constructive/issues/2334)) ([f533d00](https://github.com/constructive-io/constructive/commit/f533d00d68a7c58fc9e958b6e28ad5a6113f743d))
+- **cli:** harden published TLS endpoint refresh across cnc ([#2327](https://github.com/constructive-io/constructive/issues/2327)) ([16a947f](https://github.com/constructive-io/constructive/commit/16a947f6d3386d882872ed3f72212e35848a9afc))
+- **cli:** wait for every published tenant host before a database is live ([#2333](https://github.com/constructive-io/constructive/issues/2333)) ([bca5280](https://github.com/constructive-io/constructive/commit/bca5280fc129024480a9b14ff03f779e3c8fd619))
+
 ## [10.17.2](https://github.com/constructive-io/constructive/compare/@constructive-io/cli@10.17.1...@constructive-io/cli@10.17.2) (2026-12-30)
 
 **Note:** Version bump only for package @constructive-io/cli

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.23.1](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.23.0...graphile-pg-aggregates@2.23.1) (2027-01-01)
+
+**Note:** Version bump only for package graphile-pg-aggregates
+
 # [2.23.0](https://github.com/constructive-io/constructive/compare/graphile-pg-aggregates@2.22.6...graphile-pg-aggregates@2.23.0) (2026-12-29)
 
 **Note:** Version bump only for package graphile-pg-aggregates
