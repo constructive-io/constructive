@@ -264,7 +264,7 @@ describe('add_records', () => {
     storedRules = [
       { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
       { policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS },
-      { policyType: 'AuthzNotReadOnly', privilege: 'INSERT', permissive: false, data: ORG_MEMBERS },
+      { policyType: 'AuthzNotReadOnly', privilege: 'INSERT', permissive: false, granteeName: 'public', data: ORG_MEMBERS },
       { policyType: 'AuthzDirectOwner', privilege: 'DELETE', data: { entity_field: 'owner_id' } },
       { policyType: 'AuthzDenyAll', privilege: 'INSERT', permissive: false, granteeName: 'anonymous', data: {} },
     ];

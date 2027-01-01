@@ -285,14 +285,15 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
     if (access.rls_enabled === false) return undefined;
     const related = await relatedColumns(context, read.value.policyRules);
     if (related.kind === 'failed') return undefined;
-    // The person is signed in to the app, so a rule for people who are not signed in does not decide for them.
+    // The person is signed in to the app, so a rule for people who are not signed in does not decide for them; a rule
+    // for public holds for every role, so it is named as one of theirs.
     const apply = access.policies.filter((policy) => policy.role !== 'anonymous');
     const words = (privilege: TablePrivilege, permissive: boolean) =>
       apply
         .filter((policy) => policy.privileges.includes(privilege) && (policy.permissive !== false) === permissive)
         .map((policy) => {
           const check = privilege === 'update' && policy.with_check ? ` A changed row must pass instead: ${ruleWords(policy.with_check.type, policy.with_check.data ?? {}, related.value)}` : '';
-          return `${policy.role && policy.role !== 'authenticated' ? `(only for the role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}${check}`;
+          return `${policy.role && policy.role !== 'authenticated' && policy.role !== 'public' ? `(only for the role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}${check}`;
         });
     const rules = words(verb, true);
     const limits = words(verb, false);
