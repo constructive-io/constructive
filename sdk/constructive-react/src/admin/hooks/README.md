@@ -188,7 +188,6 @@ function App() {
 | `useAppCapabilitiesGetPaddedMaskQuery` | Query | appCapabilitiesGetPaddedMask |
 | `useEmbedTextQuery` | Query | Convert text to a vector embedding using the configured embedding provider.
 Useful for client-side vector operations when you need the raw vector. |
-| `useGetOrganizationIdQuery` | Query | getOrganizationId |
 | `useOrgCapabilitiesGetByMaskQuery` | Query | Reads and enables pagination through a set of `OrgCapability`. |
 | `useOrgCapabilitiesGetMaskQuery` | Query | orgCapabilitiesGetMask |
 | `useOrgCapabilitiesGetMaskByNamesQuery` | Query | orgCapabilitiesGetMaskByNames |
@@ -200,7 +199,6 @@ assembles context, and calls the chat LLM to generate an answer.
 Requires both an embedding provider and a chat provider to be configured. |
 | `useAcceptAppInviteMutation` | Mutation | acceptAppInvite |
 | `useAcceptOrgInviteMutation` | Mutation | acceptOrgInvite |
-| `useAddEntityMemberMutation` | Mutation | addEntityMember |
 | `useProvisionAppUserMutation` | Mutation | provisionAppUser |
 | `useProvisionAppUsersBulkMutation` | Mutation | provisionAppUsersBulk |
 | `useProvisionBucketMutation` | Mutation | Reconcile an S3 bucket for a logical bucket in the database.
@@ -211,7 +209,6 @@ idempotent for an already-reconciled bucket; failures become GraphQL
 errors. |
 | `useProvisionOrgUserMutation` | Mutation | provisionOrgUser |
 | `useProvisionOrgUsersBulkMutation` | Mutation | provisionOrgUsersBulk |
-| `useRemoveEntityMemberMutation` | Mutation | removeEntityMember |
 | `useSubmitAppInviteCodeMutation` | Mutation | submitAppInviteCode |
 | `useSubmitOrgInviteCodeMutation` | Mutation | submitOrgInviteCode |
 
@@ -757,13 +754,13 @@ create({ actorId: '<UUID>', entityId: '<UUID>', isAdmin: '<Boolean>' });
 ```typescript
 // List all orgMemberProfiles
 const { data, isLoading } = useOrgMemberProfilesQuery({
-  selection: { fields: { actorId: true, bio: true, createdAt: true, displayName: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } },
+  selection: { fields: { actorId: true, bio: true, createdAt: true, displayName: true, effectiveName: true, effectivePicture: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } },
 });
 
 // Get one orgMemberProfile
 const { data: item } = useOrgMemberProfileQuery({
   id: '<UUID>',
-  selection: { fields: { actorId: true, bio: true, createdAt: true, displayName: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } },
+  selection: { fields: { actorId: true, bio: true, createdAt: true, displayName: true, effectiveName: true, effectivePicture: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } },
 });
 
 // Create a orgMemberProfile
@@ -918,18 +915,6 @@ Useful for client-side vector operations when you need the raw vector.
   |----------|------|
   | `text` | String (required) |
 
-### `useGetOrganizationIdQuery`
-
-getOrganizationId
-
-- **Type:** query
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `entityId` | UUID |
-  | `entityType` | String |
-
 ### `useOrgCapabilitiesGetByMaskQuery`
 
 Reads and enables pagination through a set of `OrgCapability`.
@@ -1030,17 +1015,6 @@ acceptOrgInvite
   |----------|------|
   | `input` | AcceptOrgInviteInput (required) |
 
-### `useAddEntityMemberMutation`
-
-addEntityMember
-
-- **Type:** mutation
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `input` | AddEntityMemberInput (required) |
-
 ### `useProvisionAppUserMutation`
 
 provisionAppUser
@@ -1100,17 +1074,6 @@ provisionOrgUsersBulk
   | Argument | Type |
   |----------|------|
   | `input` | ProvisionOrgUsersBulkInput (required) |
-
-### `useRemoveEntityMemberMutation`
-
-removeEntityMember
-
-- **Type:** mutation
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `input` | RemoveEntityMemberInput (required) |
 
 ### `useSubmitAppInviteCodeMutation`
 

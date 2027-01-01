@@ -45,10 +45,6 @@ export interface EmbedTextVariables {
   /** The text to embed. */
   text: string;
 }
-export interface GetOrganizationIdVariables {
-  entityId?: string;
-  entityType?: string;
-}
 export interface OrgCapabilitiesGetByMaskVariables {
   /** Read all values in the set after (below) this cursor. */
   after?: string;
@@ -250,39 +246,6 @@ export function createQueryOperations(client: OrmClient) {
           ],
           connectionFieldsMap,
           'EmbedTextResponse'
-        ),
-      }),
-    getOrganizationId: (
-      args: GetOrganizationIdVariables,
-      options?: {
-        select?: Record<string, unknown>;
-      }
-    ) =>
-      new QueryBuilder<{
-        getOrganizationId: string | null;
-      }>({
-        client,
-        operation: 'query',
-        operationName: 'GetOrganizationId',
-        fieldName: 'getOrganizationId',
-        ...buildCustomDocument(
-          'query',
-          'GetOrganizationId',
-          'getOrganizationId',
-          options?.select,
-          args,
-          [
-            {
-              name: 'entityId',
-              type: 'UUID',
-            },
-            {
-              name: 'entityType',
-              type: 'String',
-            },
-          ],
-          connectionFieldsMap,
-          undefined
         ),
       }),
     orgCapabilitiesGetByMask: (

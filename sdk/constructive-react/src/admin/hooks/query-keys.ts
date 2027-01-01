@@ -331,8 +331,6 @@ export const customQueryKeys = {
   ) => ['appCapabilitiesGetPaddedMask', variables] as const,
   /** Query key for embedText */ embedText: (variables: object) =>
     ['embedText', variables] as const,
-  /** Query key for getOrganizationId */ getOrganizationId: (variables?: object) =>
-    ['getOrganizationId', variables] as const,
   /** Query key for orgCapabilitiesGetByMask */ orgCapabilitiesGetByMask: (variables?: object) =>
     ['orgCapabilitiesGetByMask', variables] as const,
   /** Query key for orgCapabilitiesGetMask */ orgCapabilitiesGetMask: (variables?: object) =>

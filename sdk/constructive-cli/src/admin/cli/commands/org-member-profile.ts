@@ -26,6 +26,8 @@ const fieldSchema: FieldSchema = {
   bio: 'string',
   createdAt: 'string',
   displayName: 'string',
+  effectiveName: 'string',
+  effectivePicture: 'string',
   email: 'string',
   entityId: 'uuid',
   id: 'uuid',

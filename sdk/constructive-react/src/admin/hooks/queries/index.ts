@@ -70,7 +70,6 @@ export * from './useAppCapabilitiesGetMaskQuery';
 export * from './useAppCapabilitiesGetMaskByNamesQuery';
 export * from './useAppCapabilitiesGetPaddedMaskQuery';
 export * from './useEmbedTextQuery';
-export * from './useGetOrganizationIdQuery';
 export * from './useOrgCapabilitiesGetByMaskQuery';
 export * from './useOrgCapabilitiesGetMaskQuery';
 export * from './useOrgCapabilitiesGetMaskByNamesQuery';

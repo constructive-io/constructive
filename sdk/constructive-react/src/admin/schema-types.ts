@@ -680,12 +680,6 @@ export interface AcceptOrgInviteInput {
   clientMutationId?: string;
   inviteId?: string;
 }
-export interface AddEntityMemberInput {
-  actorId?: string;
-  clientMutationId?: string;
-  entityId?: string;
-  entityType?: string;
-}
 /** A filter to be used against `AppAdminGrant` object types. All fields are combined with a logical ‘and.’ */
 export interface AppAdminGrantFilter {
   /** Filter by the object’s `actorId` field. */
@@ -2409,7 +2403,7 @@ export interface OrgMemberProfileInput {
   /** Short biography visible to other entity members */
   bio?: string;
   createdAt?: string;
-  /** Display name shown to other entity members */
+  /** Display name shown to other entity members; NULL shows the name on the member's account */
   displayName?: string;
   /** Email address visible to other entity members (auto-populated from verified primary email) */
   email?: string;
@@ -2418,7 +2412,7 @@ export interface OrgMemberProfileInput {
   id?: string;
   /** References the membership this profile belongs to (1:1) */
   membershipId: string;
-  /** Profile picture visible to other entity members */
+  /** Profile picture visible to other entity members; NULL shows the picture on the member's account */
   profilePicture?: ConstructiveInternalTypeImage;
   /** Job title or role description visible to other entity members */
   title?: string;
@@ -2431,7 +2425,7 @@ export interface OrgMemberProfilePatch {
   /** Short biography visible to other entity members */
   bio?: string;
   createdAt?: string;
-  /** Display name shown to other entity members */
+  /** Display name shown to other entity members; NULL shows the name on the member's account */
   displayName?: string;
   /** Email address visible to other entity members (auto-populated from verified primary email) */
   email?: string;
@@ -2440,7 +2434,7 @@ export interface OrgMemberProfilePatch {
   id?: string;
   /** References the membership this profile belongs to (1:1) */
   membershipId?: string;
-  /** Profile picture visible to other entity members */
+  /** Profile picture visible to other entity members; NULL shows the picture on the member's account */
   profilePicture?: ConstructiveInternalTypeImage;
   /** Job title or role description visible to other entity members */
   title?: string;
@@ -2813,12 +2807,6 @@ export interface ProvisionOrgUsersBulkInput {
   clientMutationId?: string;
   entityId?: string;
   users?: unknown;
-}
-export interface RemoveEntityMemberInput {
-  actorId?: string;
-  clientMutationId?: string;
-  entityId?: string;
-  entityType?: string;
 }
 export interface SubmitAppInviteCodeInput {
   clientMutationId?: string;
@@ -3250,10 +3238,6 @@ export interface AcceptOrgInvitePayload {
   clientMutationId?: string | null;
   result?: boolean | null;
 }
-export interface AddEntityMemberPayload {
-  clientMutationId?: string | null;
-  result?: string | null;
-}
 export interface CreateAppAdminGrantPayload {
   /** The `AppAdminGrant` that was created by this mutation. */
   appAdminGrant?: AppAdminGrant | null;
@@ -3614,10 +3598,6 @@ export interface ProvisionOrgUserPayload {
 export interface ProvisionOrgUsersBulkPayload {
   clientMutationId?: string | null;
   result?: ProvisionOrgUsersBulkRecord[] | null;
-}
-export interface RemoveEntityMemberPayload {
-  clientMutationId?: string | null;
-  result?: string | null;
 }
 export interface SubmitAppInviteCodePayload {
   clientMutationId?: string | null;

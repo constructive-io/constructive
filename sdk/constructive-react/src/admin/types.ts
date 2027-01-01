@@ -254,6 +254,8 @@ export interface OrgMemberProfile {
   bio: string | null;
   createdAt: string | null;
   displayName: string | null;
+  effectiveName: string | null;
+  effectivePicture: ConstructiveInternalTypeImage | null;
   email: string | null;
   entityId: string | null;
   id: string | null;

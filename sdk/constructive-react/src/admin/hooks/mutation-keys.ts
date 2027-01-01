@@ -336,10 +336,6 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'acceptOrgInvite', identifier] as const)
       : (['mutation', 'acceptOrgInvite'] as const),
-  /** Mutation key for addEntityMember */ addEntityMember: (identifier?: string) =>
-    identifier
-      ? (['mutation', 'addEntityMember', identifier] as const)
-      : (['mutation', 'addEntityMember'] as const),
   /** Mutation key for provisionAppUser */ provisionAppUser: (identifier?: string) =>
     identifier
       ? (['mutation', 'provisionAppUser', identifier] as const)
@@ -360,10 +356,6 @@ export const customMutationKeys = {
     identifier
       ? (['mutation', 'provisionOrgUsersBulk', identifier] as const)
       : (['mutation', 'provisionOrgUsersBulk'] as const),
-  /** Mutation key for removeEntityMember */ removeEntityMember: (identifier?: string) =>
-    identifier
-      ? (['mutation', 'removeEntityMember', identifier] as const)
-      : (['mutation', 'removeEntityMember'] as const),
   /** Mutation key for submitAppInviteCode */ submitAppInviteCode: (identifier?: string) =>
     identifier
       ? (['mutation', 'submitAppInviteCode', identifier] as const)
