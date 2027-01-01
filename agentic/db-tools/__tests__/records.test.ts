@@ -177,7 +177,7 @@ describe('update_records', () => {
     expect(change).toMatch(/A changed row must pass instead: .*owner_id/);
     expect(result.failure?.hint).toBe(
       `The row to change in "deals" must pass this rule: ${change} The row is read back after the update, so it must pass this read rule too: ${read} ` +
-        'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
+        'The row, or the person signed in to the app, does not pass one of the rules: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
     );
   });
 
@@ -284,7 +284,7 @@ describe('add_records', () => {
     expect(result.failure?.hint).toBe(
       `A new row of "data_rooms" must pass this rule: ${members} It must also pass this limit: ${notReadOnly} ` +
         `The row is read back after the insert, so it must pass this read rule too: ${members} ` +
-        'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
+        'The row, or the person signed in to the app, does not pass one of the rules: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
     );
     expect(members).toMatch(/entity_id/);
     expect(result.failure?.hint).not.toContain(owner);
@@ -350,7 +350,18 @@ describe('add_records', () => {
     const result = await add([{ name: REFUSED_ROOM }]);
 
     expect(result.failure?.hint).toMatch(/^A new row of "data_rooms" must pass this rule: \(only for the role editor\) /);
-    expect(result.failure?.hint).toContain('The table grants insert only to editor, not to authenticated, so a person who does not act under that role is refused whatever the rules say.');
+    expect(result.failure?.hint).toContain('The table grants insert only to editor, not to authenticated, so a person who does not act under that role is refused whatever the rules say. If the person does act under that role, the row, or the person, does not pass one of the rules: ');
+  });
+
+  it('says who holds the grant when the table has no rule for insert either', async () => {
+    storedRules = [{ policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS }];
+    storedGrants = [{ privilege: 'SELECT' }, { privilege: 'INSERT', granteeName: 'editor' }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toBe(
+      '"data_rooms" has no rule for insert, so its rules let no one insert: add one, or read the rules of the table. The table grants insert only to editor, not to authenticated, so a person who does not act under that role is refused whatever the rules say.',
+    );
   });
 
   it('keeps the hint it had when row security is off and the grants cover the insert', async () => {

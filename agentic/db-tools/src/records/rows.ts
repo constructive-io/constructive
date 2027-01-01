@@ -336,7 +336,9 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
     const reads = words('select', true);
     const readLimits = words('select', false);
     const act = verb === 'insert' ? `A new row of "${tableName}"` : `The row to change in "${tableName}"`;
-    if (rules.length === 0) return `"${tableName}" has no rule for ${verb}, so its rules let no one ${verb}: add one, or read the rules of the table.`;
+    if (rules.length === 0) {
+      return [`"${tableName}" has no rule for ${verb}, so its rules let no one ${verb}: add one, or read the rules of the table.`, ...someColumns].join(' ');
+    }
     return [
       `${act} must pass ${rules.length === 1 ? 'this rule' : 'one of these rules'}: ${rules.join(' ')}`,
       ...(limits.length ? [`It must also pass ${limits.length === 1 ? 'this limit' : 'each of these limits'}: ${limits.join(' ')}`] : []),
@@ -345,7 +347,7 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
         : `The row is read back after the ${verb}, and "${tableName}" has no rule for select, so no one may read it.`,
       ...(readLimits.length ? [`And ${readLimits.length === 1 ? 'this read limit' : 'each of these read limits'}: ${readLimits.join(' ')}`] : []),
       ...someColumns,
-      'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
+      `${onlyOthers.length ? 'If the person does act under that role, the row, or the person,' : 'The row, or the person signed in to the app,'} does not pass one of the rules: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.`,
     ].join(' ');
   } catch {
     return undefined;
