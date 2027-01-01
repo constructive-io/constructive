@@ -8,7 +8,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { loadSession, openStore, saveSession, storeDirs } from '../src/account-store';
-import { confirmEmail, loadSignInChallenge, parseConfirmationLink, resendConfirmation, saveSignInChallenge, signIn, type SignInChallenge, signOut, signUp, verifySession } from '../src/auth';
+import { confirmEmail, loadSignInChallenge, parseConfirmationLink, parseInviteLink, resendConfirmation, saveSignInChallenge, signIn, type SignInChallenge, signOut, signUp, verifySession } from '../src/auth';
 import { BackendUnreachableError, SignInError, signInFailure } from '../src/auth-error';
 import { addBackend, BackendConfig, backendFromEndpoints, ContextInUseError, contextNameFor, type Endpoint, removeBackend, selectBackend } from '../src/backend-store';
 import { OperationStoppedError } from '../src/operation';
@@ -347,6 +347,13 @@ describe('signUp and resendConfirmation', () => {
 
   const EMAIL_ID = '0f0e0d0c-0000-4000-8000-000000000001';
 
+
+  it('reads the token and the address of an invite link, and nothing from a link with no invite token', () => {
+    expect(parseInviteLink(' https://app.example.com/signup?invite_token=t%2B1&email=you%2Btest%40example.com&type=app ')).toEqual({ token: 't+1', email: 'you+test@example.com' });
+    expect(parseInviteLink('https://app.example.com/signup?invite_token=tok-html&amp;type=app')).toEqual({ token: 'tok-html' });
+    expect(parseInviteLink(`https://app.example.com/verify-email?email_id=${EMAIL_ID}&verification_token=tok`)).toBeNull();
+    expect(parseInviteLink('tok')).toBeNull();
+  });
   it('reads the address id and the token of a confirmation link, including HTML-escaped &amp;, and nothing from a value that is not one', () => {
     expect(parseConfirmationLink(` https://app.example.com/verify-email?email_id=${EMAIL_ID}&verification_token=t%2B1&type=sign_up `)).toEqual({ emailId: EMAIL_ID, token: 't+1' });
     expect(parseConfirmationLink(`https://app.example.com/verify-email?email_id=${EMAIL_ID}&amp;verification_token=tok-html&amp;type=sign_up`)).toEqual({ emailId: EMAIL_ID, token: 'tok-html' });

@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import type { CliCode } from '../errors';
 import { within } from '../project-files';
-import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readPassword, type Session, type StoredCredentialUse } from '../session';
+import { activeAccount, APP_SIGN_IN_HINT, appSignInStep, AS_PERSON, changeExamples, CLI_NAME, failureNext, openSession, INVITE_STDIN, PASSWORD_STDIN, passwordNeeds, passwordWords, personOnly, readInvite, readPassword, type Session, type StoredCredentialUse } from '../session';
 import { sdk, type TypedRequest } from '../typed';
 import { type RequestNext, resolveTarget, sendSdk, type Target } from './api/target';
 import { afterAppSignIn } from './app';
@@ -82,7 +82,7 @@ function testUserFile(): string {
 }
 
 const addStep = (ctx: CommandContext): NextStep =>
-  ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', testUserFile()], 'Make a test user of the app, who signs in at once', AS_PERSON);
+  ctx.next(['app', 'members', 'add', { placeholder: 'email' }, '--save-password', testUserFile()], 'Make a test user of the app: the app mails its invite, and the same command with the link of that email sets its password', AS_PERSON);
 
 /** The steps that test the rules of a table for real: make a user of the app as its owner, then sign in to the app as it. */
 export const testUserSteps = (ctx: CommandContext): Promise<NextStep[]> =>
@@ -160,21 +160,23 @@ const appMembers: ReadCommand<z.ZodObject<Record<string, never>>, MembersData> =
 };
 
 const AddInput = z.object({
-  email: z.email().describe('The email of the test user. The app sends an invite email to it, which the test user does not need'),
+  email: z.email().describe('The email of the test user. The app sends an invite email to it, and the link of that email finishes the user, so use an address you read'),
   save_password: z.string().optional().describe('Make a new password for the test user and write it to this file, readable only by you. The file must not exist yet, and must be outside the project, as nothing secret is written to it'),
-  ...PASSWORD_STDIN
+  ...PASSWORD_STDIN,
+  ...INVITE_STDIN
 });
 
 type Added = Planned & StoredCredentialUse & { session: Session; admin: OwnerTarget; auth: Target; file?: string };
 
-type AddData = { database: { id: string; name: string }; user: { userId: string; email: string }; member: AppMember; passwordFile?: string };
+/** `invited` with no member: the app made the user and mailed its invite, and the user has no password until the command runs with the link. */
+type AddData = { database: { id: string; name: string }; user: { userId: string; email: string }; invited?: true; member?: AppMember; passwordFile?: string };
 
 /** What failed after the app made the user, with no password set: the same command finishes it, as the app keeps the invite for 6 months. */
 const notFinished = (email: string, why: string): CliError =>
   new CliError<CliCode>({
     code: 'backend-error',
     message: `The app made the user ${email}, but ${why}, so the user has no password yet and cannot sign in.`,
-    hint: 'Run the same command again: the app keeps the invite of the user for 6 months, and the command finishes it. If it fails again, check the backend logs.',
+    hint: 'Run the same command again with the link of the invite email the app sent to the address: the app keeps the invite of the user for 6 months. If it fails again, check the backend logs.',
     exitCode: ExitCode.failure
   });
 
@@ -214,9 +216,10 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
   name: 'app members add',
   summary: 'Make a test user of the app of this directory',
   description:
-    'Makes a user of the app of the database bound to this directory, as its owner (your app sign-in, from app login), with a password, so that the user signs in at once with app login: a second user to test the row rules with. ' +
-    'The app makes the user and an invite; the command takes the invite with the password, which verifies and approves the user, so no email has to be opened. ' +
-    'The address counts as confirmed with no mail check, and the app sends an invite email to it, so use an address of your own, such as you+test@example.com. ' +
+    'Makes a user of the app of the database bound to this directory, as its owner (your app sign-in, from app login), with a password, so that the user signs in with app login: a second user to test the row rules with. ' +
+    'The app makes the user and mails an invite to the address; only that email holds the link that takes the invite, and the app shows it to no one else, its owner included. ' +
+    'So the command runs twice, or once on a terminal, where it asks for the link: without the link it makes the user and sends the invite, and with the link of that email, from the prompt or from stdin with --invite-stdin, it takes the invite with the password, which confirms the address and approves the user. ' +
+    'Use an address you read, such as you+test@example.com. ' +
     'The password comes from a prompt on a terminal, from stdin with --password-stdin, or new with --save-password <file>, a new file outside the project; never from a flag, and never in the output. ' +
     'An address that has an account of the app already is refused, and its password stays as it is.',
   effect: 'write',
@@ -248,6 +251,8 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
         details: { flag: '--save-password' }
       });
     }
+    // A run with no terminal and no link on stdin only sends the invite.
+    const finishes = Boolean(input.invite_stdin) || ctx.interactive;
     const session = await openSession(ctx);
     const admin = await ownerTarget(session, ctx, 'app members add');
     const auth = await resolveTarget({ plane: 'app-auth' }, session, ctx);
@@ -255,13 +260,14 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
       plan: {
         title: `Make the test user ${input.email} of the app ${admin.database.name}`,
         message: [
-          `+ user ${input.email}  a member of the app ${admin.database.name}, verified and approved`,
-          `  password  ${file ? `new, written to ${file}` : input.password_stdin ? 'from stdin' : 'asked for'}`,
-          '! The address counts as confirmed with no mail check, and the app sends an invite email to it.'
+          `+ user ${input.email}  a member of the app ${admin.database.name}`,
+          ...(finishes
+            ? [`  invite    taken with the link of its email${input.invite_stdin ? ', from stdin' : ', asked for'}: it confirms the address and approves the user`, `  password  ${file ? `new, written to ${file}` : input.password_stdin ? 'from stdin' : 'asked for'}`]
+            : ['  invite    mailed to the address; the user has no password until this command runs again with the link of that email (--invite-stdin)'])
         ].join('\n'),
         target: planTarget(admin)
       },
-      ...(file ? {} : passwordNeeds(input.password_stdin)),
+      ...(file || !finishes ? {} : passwordNeeds(input.password_stdin)),
       sendsStoredCredential: false,
       session,
       admin,
@@ -272,9 +278,10 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
   async apply(input, { session, admin, auth, file }, ctx) {
     const app = admin.database.name;
     const next = ownerNext(session, ctx, 'app members add');
-    const password = file
-      ? randomBytes(24).toString('base64url')
-      : await readPassword(ctx, { stdin: input.password_stdin, command: 'app members add', prompt: 'Password for the test user', cause: `The test user ${input.email} of the app ${app} signs in with it.` });
+    const cause = `The test user ${input.email} of the app ${app} signs in with it.`;
+    const inviteCause = `The app ${app} mails the invite of ${input.email} to that address alone, and its link sets the password.`;
+    // A link piped in is read before anything is sent, so a wrong one changes nothing.
+    let proof = input.invite_stdin ? await readInvite(ctx, { email: input.email, stdin: true, password: !file && input.password_stdin, command: 'app members add', cause: inviteCause }) : undefined;
     const provisioned = await sendSdk(
       admin,
       sdk.admin.mutation.provisionAppUser({ input: { email: input.email } }, { select: { result: { select: { userId: true, inviteId: true, created: true } } } }),
@@ -292,9 +299,22 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
         next: [ctx.next(['app', 'login', '--email', input.email, ...passwordWords(ctx.interactive)], 'Sign in to the app as that user, with its own password', AS_PERSON), membersStep(ctx)]
       });
     }
-    const invite = await sendSdk(admin, sdk.admin.appInvite.findMany({ where: { id: { equalTo: inviteId } }, first: 1, select: { inviteToken: true } }), `Reading the invite of ${input.email}`, next);
-    const inviteToken = invite.appInvites.nodes[0]?.inviteToken;
-    if (!inviteToken) throw notFinished(input.email, 'its invite could not be read');
+    if (!proof && !ctx.interactive) {
+      const again = ['app', 'members', 'add', input.email, ...(input.save_password === undefined ? ['--password-stdin'] : ['--save-password', input.save_password]), '--invite-stdin'];
+      return {
+        data: { database: admin.database, user: { userId, email: input.email }, invited: true as const },
+        id: userId,
+        text:
+          `Made the user ${input.email} (${userId}) of the app ${app} and sent its invite email. The user has no password yet: the link of that email proves the address, and the app shows it to no one else. ` +
+          'Run the command again with that link on stdin to set the password.',
+        next: [ctx.next(again, `Take the invite with the link of the email sent to ${input.email}, on stdin${file ? '' : ', then the password on a second line'}`, AS_PERSON)]
+      };
+    }
+    proof ??= await readInvite(ctx, { email: input.email, stdin: false, password: false, command: 'app members add', cause: inviteCause });
+    const { inviteToken } = proof;
+    const password = file
+      ? randomBytes(24).toString('base64url')
+      : proof.password ?? (await readPassword(ctx, { stdin: input.password_stdin, command: 'app members add', prompt: 'Password for the test user', cause }));
     if (file) await writeFile(file, password, { mode: 0o600, flag: 'wx' });
     // The invitee takes the invite as a person who is not signed in, as the sign-up page of the app does.
     const anonymous: Target = { ...auth, credential: { kind: 'none', why: '' } };
@@ -313,8 +333,11 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
       throw file ? passwordKept(error, file, userId, ctx) : error;
     }
     if (!member?.isVerified) {
-      if (!file) throw notFinished(input.email, 'the app did not take its invite');
-      const unverified = new CliError<CliCode>({ code: 'backend-error', message: `The app took the invite of ${input.email}, but does not show the user as verified.`, exitCode: ExitCode.failure });
+      if (!file) throw notFinished(input.email, 'the app did not take its invite with that link');
+      const unverified = new CliError<CliCode>({ code: 'backend-error', message: `The app did not take the invite of ${input.email} with that link, and does not show the user as verified.`,
+        cause: 'The link is not that of the invite email the app sent to the address: a confirmation email has another link.',
+        exitCode: ExitCode.failure
+      });
       throw passwordKept(unverified, file, userId, ctx);
     }
     return {
@@ -324,6 +347,7 @@ const appMembersAdd: ChangeCommand<typeof AddInput, AddData, Added> = {
         `Made the test user ${input.email} (${userId}) of the app ${app}: ${member.isActive ? 'verified, approved and active' : `verified, ${member.isApproved ? 'approved' : 'not approved'}`}. ` +
         (file ? `Its password is in ${file}.` : 'It signs in with the password you gave.'),
       next: [
+        ...(member.isApproved ? [] : [ctx.next(['app', 'members', 'approve', userId], "Approve the test user: the app's member rules count them once approved", AS_PERSON)]),
         ctx.next(['app', 'login', '--email', input.email, '--password-stdin'], file ? `Sign in to the app as the test user, with ${file} on stdin` : 'Sign in to the app as the test user, with its password on stdin', AS_PERSON)
       ]
     };
