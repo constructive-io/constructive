@@ -114,6 +114,9 @@ export type StepUpRequest = {
   authEndpoint: string;
 };
 
+/** The computed-column expressions a backend builds: see `ToolsHost.computedFormulas`. */
+export type ComputedFormulas = 'basic' | 'full';
+
 export interface ToolsHost {
   /**
    * Signed-in platform account, or null/undefined when signed out. It may be a promise: a host that mints a
@@ -212,6 +215,13 @@ export interface ToolsHost {
    * or installed, and run_codegen only generates into an app that is there.
    */
   prewarmApp?: boolean;
+  /**
+   * The computed-column expressions the host's backend builds. `basic`, the default, is fields, constants, symbolic
+   * operators, IS and IS DISTINCT FROM, functions, case and casts, which every backend with computed columns takes.
+   * `full` adds AND, OR, NOT, IN, BETWEEN, LIKE and ILIKE, lists of expressions, subscripts and a cast of a cast. Set it
+   * only once the backend takes them: with `basic` such an expression is refused before anything is sent.
+   */
+  computedFormulas?: ComputedFormulas;
   /**
    * The ids of the sample rows the host seeded into the project's database, by table name, in seed order (null for
    * a row that did not land). A value "@<table>[<index>]" in add_records, update_records or delete_records names one of them, and delete_records

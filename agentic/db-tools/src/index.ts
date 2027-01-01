@@ -153,6 +153,7 @@ export {
 export { type PostGraphQLArgs } from './graphql-http';
 export {
   type ActiveDataToken,
+  type ComputedFormulas,
   configureHost,
   type DataAuthBroker,
   DEFAULT_DATA_TOKEN_SKEW_MS,

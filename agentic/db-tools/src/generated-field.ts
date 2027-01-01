@@ -9,6 +9,7 @@
 import { listed, nearestName, type ToolFailure } from '@agentic-kit/harness';
 
 import { DESCRIBE_SCHEMA } from './failure';
+import type { ComputedFormulas } from './host';
 import { normalizeType } from './schema-model/normalize';
 import { notFound, type ResolvedTable, storedName } from './schema-resolve';
 
@@ -21,7 +22,9 @@ export type GenerationCast = { name: string; schema?: string; args?: Array<strin
 /**
  * A computed column's expression in the backend's FieldGeneration form, as create_field takes it. Plain text, a
  * number or a boolean is a constant; an object reads a field, holds a value, applies an operator, calls a function or
- * picks a value by case, and any of those can carry a cast.
+ * picks a value by case, and any of those can carry a cast. IN and BETWEEN take a list on the right. The word operators
+ * (AND, OR, NOT, IN, BETWEEN, LIKE, ILIKE), `array`, `subscript` and `of` need a backend that builds them, which the
+ * host says with `computedFormulas`.
  */
 export type GenerationExpression =
   | string
@@ -29,9 +32,12 @@ export type GenerationExpression =
   | boolean
   | { column: string; cast?: GenerationCast }
   | { value: unknown; cast?: GenerationCast }
-  | { operator: string; left?: GenerationExpression; right: GenerationExpression; cast?: GenerationCast }
+  | { operator: string; left?: GenerationExpression; right: GenerationExpression | GenerationExpression[]; cast?: GenerationCast }
   | { function: string; schema?: string; args?: GenerationExpression[]; cast?: GenerationCast }
-  | { case: GenerationWhen | GenerationWhen[]; else?: GenerationExpression; cast?: GenerationCast };
+  | { case: GenerationWhen | GenerationWhen[]; else?: GenerationExpression; cast?: GenerationCast }
+  | { array: GenerationExpression[]; cast?: GenerationCast }
+  | { subscript: GenerationExpression; of: GenerationExpression; cast?: GenerationCast }
+  | { of: GenerationExpression; cast: GenerationCast };
 
 export type GenerationWhen = { when: GenerationExpression; then: GenerationExpression };
 
@@ -42,7 +48,8 @@ const quoted = (words: readonly string[]): string[] => words.map((word) => `"${w
 
 // ---- the shape of an expression ----------------------------------------
 
-const KINDS = ['column', 'value', 'operator', 'function', 'case'] as const;
+const BASIC_KINDS = ['column', 'value', 'operator', 'function', 'case'] as const;
+const KINDS = [...BASIC_KINDS, 'array', 'subscript', 'of'] as const;
 type Kind = (typeof KINDS)[number];
 
 const KEYS: Record<Kind, readonly string[]> = {
@@ -51,6 +58,9 @@ const KEYS: Record<Kind, readonly string[]> = {
   operator: ['operator', 'left', 'right', 'cast'],
   function: ['function', 'schema', 'args', 'cast'],
   case: ['case', 'else', 'cast'],
+  array: ['array', 'cast'],
+  subscript: ['subscript', 'of', 'cast'],
+  of: ['of', 'cast'],
 };
 const CAST_KEYS = ['name', 'schema', 'args', 'array_dimensions'];
 
@@ -102,6 +112,22 @@ const COMPARISONS = new Set(['=', '<>', '!=', '<', '>', '<=', '>=', '~~', '!~~',
 const ARITHMETIC = new Set(['+', '-', '*', '/', '%', '^']);
 
 const PREDICATE_OPERATORS = new Set(['IS', 'IS NOT', 'IS DISTINCT FROM', 'IS NOT DISTINCT FROM']);
+const LIST_OPERATORS = new Set(['IN', 'NOT IN', 'BETWEEN', 'NOT BETWEEN']);
+// The operators only a backend with full formulas builds, all of which give true or false.
+const WORD_OPERATORS = new Set(['AND', 'OR', 'NOT', ...LIST_OPERATORS, 'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE']);
+
+// What a backend with basic formulas takes in place of a part it does not build.
+const BASIC_INSTEAD: Record<string, string> = {
+  LIKE: 'use the operator ~~, which is LIKE',
+  'NOT LIKE': 'use the operator !~~, which is NOT LIKE',
+  ILIKE: 'use the operator ~~*, which is ILIKE',
+  'NOT ILIKE': 'use the operator !~~*, which is NOT ILIKE',
+  array: 'give a list of constants as {"value": [...]}',
+  subscript: 'read a JSON value with the operator -> or ->>',
+  of: 'give the cast on the expression itself',
+};
+const basicOnly = (part: string): string =>
+  `"${part}" is not taken yet by the backend this app is on: ${BASIC_INSTEAD[part] ?? 'write the condition with case, whose else also answers for an empty value'}`;
 
 const MAX_DEPTH = 32;
 const NAME = /^[A-Za-z_][A-Za-z0-9_$]*$/;
@@ -149,8 +175,13 @@ function castShape(cast: unknown, at: Path): void {
   }
 }
 
+// Each expression of a list, such as the arguments of a function.
+function shapes(list: unknown[], at: Path, depth: number, columns: string[], formulas: ComputedFormulas): void {
+  list.forEach((item, index) => shape(item, [...at, index], depth + 1, columns, formulas));
+}
+
 // One expression and everything inside it, in the order the backend reads them; the fields it names go to `columns`.
-function shape(node: unknown, at: Path, depth: number, columns: string[]): void {
+function shape(node: unknown, at: Path, depth: number, columns: string[], formulas: ComputedFormulas): void {
   if (depth > MAX_DEPTH) throw new ShapeProblem(at, `nests more than ${MAX_DEPTH} levels`);
   if (typeof node === 'string' || typeof node === 'boolean') return;
   if (typeof node === 'number') {
@@ -166,13 +197,17 @@ function shape(node: unknown, at: Path, depth: number, columns: string[]): void 
   const keys = Object.keys(node);
   const refused = keys.find((key) => Object.hasOwn(REFUSED_KEYS, key));
   if (refused !== undefined) throw new ShapeProblem(at, `"${refused}" ${REFUSED_KEYS[refused]}`);
-  const kinds = KINDS.filter((kind) => Object.hasOwn(node, kind));
+  const taken: readonly Kind[] = formulas === 'full' ? KINDS : BASIC_KINDS;
+  // A subscript reads an element "of" an expression, so the two are one kind.
+  const kinds = KINDS.filter((kind) => Object.hasOwn(node, kind) && !(kind === 'of' && Object.hasOwn(node, 'subscript')));
   if (kinds.length === 0) {
-    const near = keys.map((key) => [key, nearestName(key, KINDS)] as const).find(([, nearest]) => nearest !== undefined);
-    throw new ShapeProblem(at, near ? `"${near[0]}" is not a key of an expression: use "${near[1]}"` : `an expression has one of the keys ${listed(quoted(KINDS), 'or')}`);
+    const near = keys.map((key) => [key, nearestName(key, taken)] as const).find(([, nearest]) => nearest !== undefined);
+    throw new ShapeProblem(at, near ? `"${near[0]}" is not a key of an expression: use "${near[1]}"` : `an expression has one of the keys ${listed(quoted(taken), 'or')}`);
   }
+  const untaken = kinds.find((kind) => !taken.includes(kind));
+  if (untaken !== undefined) throw new ShapeProblem(at, basicOnly(untaken));
   if (kinds.length > 1) {
-    throw new ShapeProblem(at, `an expression has one of the keys ${listed(quoted(KINDS), 'or')}, not ${listed(quoted(kinds))} together: nest one in the other`);
+    throw new ShapeProblem(at, `an expression has one of the keys ${listed(quoted(taken), 'or')}, not ${listed(quoted(kinds))} together: nest one in the other`);
   }
   const [kind] = kinds;
   const extra = keys.find((key) => !KEYS[kind].includes(key));
@@ -198,15 +233,25 @@ function shape(node: unknown, at: Path, depth: number, columns: string[]): void 
   }
   if (kind === 'operator') {
     const operator = node.operator;
-    const predicate = typeof operator === 'string' && PREDICATE_OPERATORS.has(operator);
-    if (typeof operator !== 'string' || !(symbolicOperator(operator) || predicate)) {
-      throw new ShapeProblem([...at, 'operator'], `${JSON.stringify(operator)} is not an operator: give one such as =, <>, <, >, +, -, *, /, || or IS DISTINCT FROM`);
+    const word = typeof operator === 'string' && WORD_OPERATORS.has(operator);
+    const predicate = typeof operator === 'string' && (PREDICATE_OPERATORS.has(operator) || (word && operator !== 'NOT'));
+    if (typeof operator !== 'string' || !(symbolicOperator(operator) || predicate || word)) {
+      const upper = typeof operator === 'string' ? operator.toUpperCase() : '';
+      const known = PREDICATE_OPERATORS.has(upper) || (formulas === 'full' && WORD_OPERATORS.has(upper));
+      const examples = formulas === 'full' ? '=, <>, <, >, +, -, *, /, ||, AND, OR, NOT, IN, BETWEEN, LIKE or IS DISTINCT FROM' : '=, <>, <, >, +, -, *, /, || or IS DISTINCT FROM';
+      throw new ShapeProblem([...at, 'operator'], `${JSON.stringify(operator)} is not an operator: ${known ? `write it in capitals, "${upper}"` : `give one such as ${examples}`}`);
     }
+    if (word && formulas !== 'full') throw new ShapeProblem([...at, 'operator'], basicOnly(operator));
     if (!Object.hasOwn(node, 'right')) throw new ShapeProblem(at, 'an operator needs "right", and "left" unless it comes first (as in -x)');
     if (predicate && !Object.hasOwn(node, 'left')) throw new ShapeProblem(at, `${operator} needs both "left" and "right"`);
-    if (Object.hasOwn(node, 'left')) shape(node.left, [...at, 'left'], depth + 1, columns);
-    shape(node.right, [...at, 'right'], depth + 1, columns);
-    return;
+    if (operator === 'NOT' && Object.hasOwn(node, 'left')) throw new ShapeProblem(at, 'NOT comes first, so it takes "right" and no "left"');
+    if (Object.hasOwn(node, 'left')) shape(node.left, [...at, 'left'], depth + 1, columns, formulas);
+    if (!LIST_OPERATORS.has(operator)) return shape(node.right, [...at, 'right'], depth + 1, columns, formulas);
+    const bounds = operator.endsWith('BETWEEN');
+    if (!Array.isArray(node.right) || (bounds ? node.right.length !== 2 : node.right.length === 0)) {
+      throw new ShapeProblem([...at, 'right'], `${operator} takes a list here: ${bounds ? 'the lower and the upper bound' : 'the values to look for'}`);
+    }
+    return shapes(node.right, [...at, 'right'], depth, columns, formulas);
   }
   if (kind === 'function') {
     const name = node.function;
@@ -217,8 +262,19 @@ function shape(node: unknown, at: Path, depth: number, columns: string[]): void 
     if (why) throw new ShapeProblem([...at, 'function'], why);
     if (node.args !== undefined) {
       if (!Array.isArray(node.args)) throw new ShapeProblem([...at, 'args'], 'lists the arguments of the function');
-      node.args.forEach((arg, index) => shape(arg, [...at, 'args', index], depth + 1, columns));
+      shapes(node.args, [...at, 'args'], depth, columns, formulas);
     }
+    return;
+  }
+  if (kind === 'array') {
+    if (!Array.isArray(node.array)) throw new ShapeProblem([...at, 'array'], 'lists the expressions the array holds');
+    return shapes(node.array, [...at, 'array'], depth, columns, formulas);
+  }
+  if (kind === 'subscript' || kind === 'of') {
+    if (!Object.hasOwn(node, 'of')) throw new ShapeProblem(at, 'a subscript needs "of", the array or JSON value it reads');
+    if (kind === 'of' && node.cast === undefined) throw new ShapeProblem(at, '"of" goes with "cast", the type to give the expression, or with "subscript"');
+    shape(node.of, [...at, 'of'], depth + 1, columns, formulas);
+    if (kind === 'subscript') shape(node.subscript, [...at, 'subscript'], depth + 1, columns, formulas);
     return;
   }
   const many = Array.isArray(node.case);
@@ -230,10 +286,10 @@ function shape(node: unknown, at: Path, depth: number, columns: string[]): void 
     const odd = Object.keys(item).find((key) => key !== 'when' && key !== 'then');
     if (odd !== undefined) throw new ShapeProblem(where, keyProblem(odd, 'a case', ['when', 'then']));
     if (!Object.hasOwn(item, 'when') || !Object.hasOwn(item, 'then')) throw new ShapeProblem(where, 'needs both "when" and "then"');
-    shape(item.when, [...where, 'when'], depth + 1, columns);
-    shape(item.then, [...where, 'then'], depth + 1, columns);
+    shape(item.when, [...where, 'when'], depth + 1, columns, formulas);
+    shape(item.then, [...where, 'then'], depth + 1, columns, formulas);
   });
-  if (Object.hasOwn(node, 'else')) shape(node.else, [...at, 'else'], depth + 1, columns);
+  if (Object.hasOwn(node, 'else')) shape(node.else, [...at, 'else'], depth + 1, columns, formulas);
 }
 
 /** What a computed column's expression reads, or the first problem with its shape and where it is (`left.args.0`). */
@@ -247,16 +303,16 @@ export type GenerationRead =
     }
   | { kind: 'failed'; at: string; problem: string };
 
-export function readGeneration(expression: unknown): GenerationRead {
+export function readGeneration(expression: unknown, formulas: ComputedFormulas = 'full'): GenerationRead {
   const columns: string[] = [];
   try {
-    shape(expression, [], 0, columns);
+    shape(expression, [], 0, columns, formulas);
   } catch (err) {
     if (err instanceof ShapeProblem) return { kind: 'failed', at: err.at.join('.'), problem: err.message };
     throw err;
   }
-  const top = isObject(expression) && expression.cast === undefined && typeof expression.operator === 'string' && Object.hasOwn(expression, 'left') ? expression.operator : undefined;
-  const result = top === undefined ? undefined : COMPARISONS.has(top) || PREDICATE_OPERATORS.has(top) ? 'boolean' : ARITHMETIC.has(top) ? 'arithmetic' : undefined;
+  const top = isObject(expression) && expression.cast === undefined && typeof expression.operator === 'string' && (expression.operator === 'NOT' || Object.hasOwn(expression, 'left')) ? expression.operator : undefined;
+  const result = top === undefined ? undefined : COMPARISONS.has(top) || PREDICATE_OPERATORS.has(top) || WORD_OPERATORS.has(top) ? 'boolean' : ARITHMETIC.has(top) ? 'arithmetic' : undefined;
   return { kind: 'ok', columns, ...(top !== undefined && result ? { gives: { result, operator: top } } : {}) };
 }
 
@@ -295,9 +351,10 @@ const invalid = (message: string, hint?: string): ToolFailure => ({ code: 'inval
 
 /**
  * What stops create_field from making the computed column it is asked for, from its input alone, or null when
- * nothing does or the field is not computed. `computedFieldReads` checks the fields it reads against the table.
+ * nothing does or the field is not computed. `formulas` is what the backend builds, as the host says.
+ * `computedFieldReads` checks the fields it reads against the table.
  */
-export function computedFieldProblem(params: ComputedFieldParams): ToolFailure | null {
+export function computedFieldProblem(params: ComputedFieldParams, formulas: ComputedFormulas): ToolFailure | null {
   const expression = params.generation_expression;
   if (expression === undefined) {
     if (params.generation_type === undefined) return null;
@@ -306,7 +363,7 @@ export function computedFieldProblem(params: ComputedFieldParams): ToolFailure |
   if (params.default_value !== undefined && params.default_value !== null) {
     return invalid('A computed column takes no default: the database computes each of its values from generation_expression.', 'Leave default_value out.');
   }
-  const read = readGeneration(expression);
+  const read = readGeneration(expression, formulas);
   if (read.kind === 'failed') return invalid(`generation_expression${read.at ? `.${read.at}` : ''}: ${read.problem}.`, SHAPE_HINT);
 
   const type = normalizeType(params.type);
@@ -318,7 +375,7 @@ export function computedFieldProblem(params: ComputedFieldParams): ToolFailure |
   }
   const gives = read.gives;
   if (gives?.result === 'boolean' && type !== 'boolean' && !TEXT.has(baseType(type))) {
-    return invalid(`generation_expression compares with "${gives.operator}", which gives true or false, so the field takes type boolean, not "${params.type}".`, 'Give type boolean.');
+    return invalid(`generation_expression uses "${gives.operator}", which gives true or false, so the field takes type boolean, not "${params.type}".`, 'Give type boolean.');
   }
   if (gives?.result === 'arithmetic' && type === 'boolean') {
     return invalid(
@@ -427,10 +484,10 @@ function printForm(node: Node): Printed {
   if (typeof node.column === 'string') printed = atom(ident(node.column));
   else if (Object.hasOwn(node, 'value')) printed = valueText(node.value, cast);
   else if (typeof node.operator === 'string') {
-    printed = applied(node.operator, Object.hasOwn(node, 'left') ? print(node.left) : undefined, print(node.right));
+    printed = operatorForm(node.operator, node);
   } else if (typeof node.function === 'string') {
     const args = node.args === undefined ? [] : Array.isArray(node.args) ? node.args : [node.args];
-    printed = atom(`${typeof node.schema === 'string' ? `${ident(node.schema)}.` : ''}${ident(node.function)}(${args.map((arg) => print(arg).text).join(', ')})`);
+    printed = atom(`${unqualified([...(typeof node.schema === 'string' ? [node.schema] : []), node.function])}(${args.map((arg) => print(arg).text).join(', ')})`);
   } else if (Object.hasOwn(node, 'case')) {
     const items = Array.isArray(node.case) ? node.case : [node.case];
     printed = caseText(
@@ -438,9 +495,25 @@ function printForm(node: Node): Printed {
       items.map((item) => (isObject(item) ? [print(item.when), print(item.then)] : unprintable())),
       Object.hasOwn(node, 'else') ? print(node.else) : undefined,
     );
-  } else throw new Unprintable();
+  } else if (Array.isArray(node.array)) printed = arrayText(node.array.map(print));
+  else if (Object.hasOwn(node, 'subscript')) printed = elementText(node.of, `[${print(node.subscript).text}]`);
+  else if (Object.hasOwn(node, 'of') && cast) printed = print(node.of);
+  else throw new Unprintable();
   return cast ? castTo(printed, castType(cast)) : printed;
 }
+
+// An operator of the form, with a word operator written as the syntax tree the backend builds for it reads.
+function operatorForm(operator: string, node: Node): Printed {
+  const { left, right } = node;
+  if (operator === 'AND' || operator === 'OR') return joined(` ${operator} `, [...sameOperator(operator, left), ...sameOperator(operator, right)]);
+  if (operator.endsWith('IN')) return Array.isArray(right) ? inText(print(left), operator, right.map(print)) : unprintable();
+  if (operator.endsWith('BETWEEN')) return Array.isArray(right) ? betweenText(print(left), operator, right.map(print)) : unprintable();
+  return applied(operator, Object.hasOwn(node, 'left') ? print(left) : undefined, print(right));
+}
+
+// a AND b AND c is one node of three conditions, however the form nests it.
+const sameOperator = (operator: string, node: unknown): Printed[] =>
+  isObject(node) && node.operator === operator && node.cast === undefined ? [...sameOperator(operator, node.left), ...sameOperator(operator, node.right)] : [print(node)];
 
 function unprintable(): never {
   throw new Unprintable();
@@ -467,11 +540,26 @@ function jsonbText(value: unknown): string {
 const castType = (cast: Node): string => {
   const args = Array.isArray(cast.args) && cast.args.length ? `(${cast.args.map(String).join(', ')})` : '';
   const dims = typeof cast.array_dimensions === 'number' ? '[]'.repeat(cast.array_dimensions) : '';
-  return `${typeof cast.schema === 'string' ? `${ident(cast.schema)}.` : ''}${ident(String(cast.name))}${args}${dims}`;
+  return `${unqualified([...(typeof cast.schema === 'string' ? [cast.schema] : []), String(cast.name)])}${args}${dims}`;
 };
 
 const applied = (operator: string, left: Printed | undefined, right: Printed): Printed =>
   operation(left ? `${operand(left)} ${operator} ${operand(right)}` : `${operator} ${operand(right)}`);
+
+const joined = (joiner: string, parts: Printed[]): Printed => operation(parts.map(operand).join(joiner));
+const inText = (left: Printed, operator: string, items: Printed[]): Printed => operation(`${operand(left)} ${operator} (${items.map((item) => item.text).join(', ')})`);
+const betweenText = (left: Printed, operator: string, bounds: Printed[]): Printed =>
+  bounds.length === 2 ? operation(`${operand(left)} ${operator} ${operand(bounds[0])} AND ${operand(bounds[1])}`) : unprintable();
+const arrayText = (items: Printed[]): Printed => atom(`ARRAY[${items.map((item) => item.text).join(', ')}]`);
+
+// An element or a part of a value: SQL takes it from a field as it is, and from anything else in parentheses.
+function elementText(of: unknown, part: string): Printed {
+  const field = isObject(of) && (Object.hasOwn(of, 'ColumnRef') || (typeof of.column === 'string' && of.cast === undefined));
+  return atom(field ? `${print(of).text}${part}` : `(${print(of).text})${part}`);
+}
+
+// The parser names a built-in type, and a function with syntax of its own, with its schema, pg_catalog; the form does not.
+const unqualified = (names: string[]): string => (names.length > 1 && names[0] === 'pg_catalog' ? names.slice(1) : names).map(ident).join('.');
 
 function caseText(arg: Printed | undefined, whens: Array<[Printed, Printed]>, otherwise: Printed | undefined): Printed {
   if (whens.length === 0) throw new Unprintable();
@@ -521,12 +609,10 @@ function typeNameText(value: unknown): string {
   const node = isObject(value) && isObject(value.TypeName) ? value.TypeName : value;
   if (!isObject(node) || node.setof === true || node.pct_type === true) throw new Unprintable();
   const names = itemsOf(node.names).map(stringOf);
-  // The parser names a built-in type with its schema, pg_catalog; the backend's own form does not.
-  const shown = names.length > 1 && names[0] === 'pg_catalog' ? names.slice(1) : names;
-  if (shown.length === 0) throw new Unprintable();
+  if (names.length === 0) throw new Unprintable();
   const mods = itemsOf(node.typmods).map((mod) => (isObject(mod) && isObject(mod.A_Const) ? constText(mod.A_Const) : stringOf(mod)));
   const dims = itemsOf(node.arrayBounds).length;
-  return `${shown.map(ident).join('.')}${mods.length ? `(${mods.join(', ')})` : ''}${'[]'.repeat(dims)}`;
+  return `${unqualified(names)}${mods.length ? `(${mods.join(', ')})` : ''}${'[]'.repeat(dims)}`;
 }
 
 function aExpr(node: Node): Printed {
@@ -539,7 +625,11 @@ function aExpr(node: Node): Printed {
   if (!left) throw new Unprintable();
   if (kind === 'AEXPR_DISTINCT') return operation(`${operand(left)} IS DISTINCT FROM ${operand(print(node.rexpr))}`);
   if (kind === 'AEXPR_NOT_DISTINCT') return operation(`${operand(left)} IS NOT DISTINCT FROM ${operand(print(node.rexpr))}`);
-  if (kind === 'AEXPR_IN') return operation(`${operand(left)} ${operator === '<>' ? 'NOT IN' : 'IN'} (${itemsOf(node.rexpr).map((item) => print(item).text).join(', ')})`);
+  if (kind === 'AEXPR_IN') return inText(left, operator === '<>' ? 'NOT IN' : 'IN', itemsOf(node.rexpr).map(print));
+  if (kind === 'AEXPR_BETWEEN' || kind === 'AEXPR_NOT_BETWEEN') return betweenText(left, operator, itemsOf(node.rexpr).map(print));
+  if (kind === 'AEXPR_LIKE') return applied(operator === '!~~' ? 'NOT LIKE' : 'LIKE', left, print(node.rexpr));
+  if (kind === 'AEXPR_ILIKE') return applied(operator === '!~~*' ? 'NOT ILIKE' : 'ILIKE', left, print(node.rexpr));
+  if (kind === 'AEXPR_NULLIF') return atom(`nullif(${left.text}, ${print(node.rexpr).text})`);
   if (kind === 'AEXPR_OP_ANY' || kind === 'AEXPR_OP_ALL') return operation(`${operand(left)} ${operator} ${kind === 'AEXPR_OP_ANY' ? 'ANY' : 'ALL'} (${print(node.rexpr).text})`);
   throw new Unprintable();
 }
@@ -549,7 +639,7 @@ function funcCall(node: Node): Printed {
   const names = itemsOf(node.funcname).map(stringOf);
   if (names.length === 0) throw new Unprintable();
   const args = node.agg_star === true ? '*' : itemsOf(node.args).map((arg) => print(arg).text).join(', ');
-  return atom(`${names.map(ident).join('.')}(${args})`);
+  return atom(`${unqualified(names)}(${args})`);
 }
 
 function boolExpr(node: Node): Printed {
@@ -557,8 +647,29 @@ function boolExpr(node: Node): Printed {
   if (node.boolop === 'NOT_EXPR' && args.length === 1) return operation(`NOT ${operand(args[0])}`);
   const joiner = node.boolop === 'AND_EXPR' ? ' AND ' : node.boolop === 'OR_EXPR' ? ' OR ' : unprintable();
   if (args.length < 2) throw new Unprintable();
-  return operation(args.map(operand).join(joiner));
+  return joined(joiner, args);
 }
+
+// x[1], or x[1:3] with either bound left out.
+function indirection(node: Node): Printed {
+  const parts = itemsOf(node.indirection);
+  if (parts.length === 0) throw new Unprintable();
+  const bound = (value: unknown): string => (value == null ? '' : print(value).text);
+  const text = parts.map((part) => {
+    const index = isObject(part) && isObject(part.A_Indices) ? part.A_Indices : unprintable();
+    return index.is_slice === true ? `[${bound(index.lidx)}:${bound(index.uidx)}]` : `[${print(index.uidx).text}]`;
+  });
+  return elementText(node.arg, text.join(''));
+}
+
+const BOOLEAN_TESTS: Record<string, string> = {
+  IS_TRUE: 'IS true',
+  IS_NOT_TRUE: 'IS NOT true',
+  IS_FALSE: 'IS false',
+  IS_NOT_FALSE: 'IS NOT false',
+  IS_UNKNOWN: 'IS UNKNOWN',
+  IS_NOT_UNKNOWN: 'IS NOT UNKNOWN',
+};
 
 // The Postgres syntax tree nodes the backend builds a computed column's expression from, and the ones the parser
 // gives for the same SQL.
@@ -581,5 +692,7 @@ const SYNTAX: Record<string, (node: Node) => Printed> = {
   NullTest: (node) => operation(`${operand(print(node.arg))} ${node.nulltesttype === 'IS_NOT_NULL' ? 'IS NOT NULL' : node.nulltesttype === 'IS_NULL' ? 'IS NULL' : unprintable()}`),
   CoalesceExpr: (node) => atom(`coalesce(${itemsOf(node.args).map((arg) => print(arg).text).join(', ')})`),
   MinMaxExpr: (node) => atom(`${node.op === 'IS_LEAST' ? 'least' : node.op === 'IS_GREATEST' ? 'greatest' : unprintable()}(${itemsOf(node.args).map((arg) => print(arg).text).join(', ')})`),
-  A_ArrayExpr: (node) => atom(`ARRAY[${itemsOf(node.elements).map((element) => print(element).text).join(', ')}]`),
+  BooleanTest: (node) => operation(`${operand(print(node.arg))} ${BOOLEAN_TESTS[String(node.booltesttype)] ?? unprintable()}`),
+  A_ArrayExpr: (node) => arrayText(itemsOf(node.elements).map(print)),
+  A_Indirection: indirection,
 };

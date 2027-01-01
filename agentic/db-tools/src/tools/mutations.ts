@@ -6,6 +6,7 @@ import { DEFAULT_FORMS, fixedMomentWord, fixedMomentWords, sqlExpressionKind, to
 import type { ProjectContext } from '../context';
 import { DESCRIBE_SCHEMA, failedResult, failureFromError, failureFromErrors, failureText, noRowCreated, noRowsChanged, type Result, suggest } from '../failure';
 import { computedFieldProblem, computedFieldReads, generationFormula } from '../generated-field';
+import { getHost } from '../host';
 import { projectReady } from '../ready';
 import {
   findUniqueConstraintId,
@@ -217,7 +218,10 @@ const CreateFieldZod = strictObject('the input', {
         'so no one writes it. The expression as JSON: {"column": "amount"} reads a field; {"value": 50000}, or a plain number, text or ' +
         'boolean, is a constant; {"operator": ">", "left": …, "right": …} applies an operator (such as =, <>, <, >, <=, >=, +, -, *, /, || or IS DISTINCT FROM); ' +
         '{"function": "round", "args": […]} calls a function that always gives the same result (not now(), random() or concat()); ' +
-        '{"case": [{"when": …, "then": …}], "else": …} picks a value; any of them takes "cast": {"name": "numeric"}. It reads only ' +
+        '{"case": [{"when": …, "then": …}], "else": …} picks a value; any of them takes "cast": {"name": "numeric"}. ' +
+        'A backend with full formulas also takes the operators AND, OR, NOT (with only "right"), LIKE and ILIKE, IN and BETWEEN with a list as "right", ' +
+        '{"array": […]} for a list of expressions, {"subscript": 1, "of": …} for an element and {"of": …, "cast": …} for a cast of a cast; ' +
+        'one without them says so and changes nothing. It reads only ' +
         'fields of this table that are not computed themselves, and its result must fit type: a comparison needs boolean. ' +
         'Example: {"operator": ">", "left": {"column": "amount"}, "right": 50000}. Takes no default_value.',
     )
@@ -240,7 +244,7 @@ const CreateFieldZod = strictObject('the input', {
  * field's stored name is free, and the fields a computed column reads.
  */
 export async function createFieldReady(params: z.infer<typeof CreateFieldZod>, cwd: string): Promise<Result<Named>> {
-  const computed = computedFieldProblem(params);
+  const computed = computedFieldProblem(params, getHost().computedFormulas ?? 'basic');
   if (computed) return { kind: 'failed', failure: computed };
   const ready = await namedReady(cwd, params.table_name);
   if (ready.kind === 'failed') return ready;

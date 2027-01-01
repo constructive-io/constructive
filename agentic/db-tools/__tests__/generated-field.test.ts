@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import type { AnyHarnessTool } from '@agentic-kit/harness';
 
-import { constructiveDbTools, constructiveGateDeps, generationFormula } from '../src';
+import { constructiveDbTools, constructiveGateDeps, failureFromErrors, generationFormula } from '../src';
 import type { ProjectContext } from '../src/context';
 import { readGeneration } from '../src/generated-field';
-import { configureHost } from '../src/host';
+import { configureHost, type ToolsHost } from '../src/host';
 import { readSchemaModel } from '../src/schema-model';
 import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
@@ -36,6 +36,9 @@ const cast = (arg: unknown, name: string, typmods?: unknown[], dims = 0) => ({
     },
   },
 });
+const exprOf = (kind: string, name: string, lexpr: unknown, rexpr: unknown) => ({ A_Expr: { kind, name: [str(name)], lexpr, rexpr } });
+const boolOf = (boolop: string, ...args: unknown[]) => ({ BoolExpr: { boolop, args } });
+const element = (arg: unknown, uidx: unknown) => ({ A_Indirection: { arg, indirection: [{ A_Indices: { uidx } }] } });
 const caseOf = (whens: Array<[unknown, unknown]>, defresult?: unknown) => ({
   CaseExpr: { args: whens.map(([expr, result]) => ({ CaseWhen: { expr, result } })), ...(defresult ? { defresult } : {}) },
 });
@@ -81,6 +84,78 @@ describe('generationFormula', () => {
     ['an operator before its operand', { operator: '-', right: { column: 'discount' } }, op('-', undefined, col('discount')), '- discount'],
     // The backend keeps the value's JSON text as Postgres prints jsonb: shorter keys first.
     ['JSON cast to jsonb', { value: { bb: [1, 2], a: 'x' }, cast: { name: 'jsonb' } }, cast(text('{"a": "x", "bb": [1, 2]}'), 'jsonb'), '\'{"a": "x", "bb": [1, 2]}\'::jsonb'],
+    [
+      'an OR inside an IS NULL, which keeps its parentheses',
+      { operator: 'IS', left: { operator: 'OR', left: { column: 'a' }, right: { column: 'b' } }, right: { value: null } },
+      op('IS', boolOf('OR_EXPR', col('a'), col('b')), NULL),
+      '(a OR b) IS NULL',
+    ],
+    [
+      'three conditions joined by AND, which the backend keeps as one node, beside an OR',
+      {
+        operator: 'AND',
+        left: { operator: 'AND', left: OVER_50K, right: { column: 'is_paid' } },
+        right: { operator: 'OR', left: { column: 'a' }, right: { operator: 'NOT', right: { column: 'b' } } },
+      },
+      boolOf('AND_EXPR', op('>', col('amount'), int(50000)), col('is_paid'), boolOf('OR_EXPR', col('a'), boolOf('NOT_EXPR', col('b')))),
+      '(amount > 50000) AND is_paid AND (a OR (NOT b))',
+    ],
+    [
+      'an AND with a cast inside an AND, which stays a part of its own',
+      { operator: 'AND', left: { operator: 'AND', left: { column: 'a' }, right: { column: 'b' }, cast: { name: 'bool' } }, right: { column: 'c' } },
+      boolOf('AND_EXPR', cast(boolOf('AND_EXPR', col('a'), col('b')), 'bool'), col('c')),
+      '(a AND b)::bool AND c',
+    ],
+    [
+      'IN',
+      { operator: 'IN', left: { column: 'status' }, right: ['new', { function: 'lower', args: [{ column: 'code' }] }] },
+      exprOf('AEXPR_IN', '=', col('status'), [text('new'), fn('lower', [col('code')])]),
+      "status IN ('new', lower(code))",
+    ],
+    ['NOT IN', { operator: 'NOT IN', left: { column: 'qty' }, right: [1, 2] }, exprOf('AEXPR_IN', '<>', col('qty'), [int(1), int(2)]), 'qty NOT IN (1, 2)'],
+    [
+      'BETWEEN',
+      { operator: 'BETWEEN', left: { column: 'qty' }, right: [1, { operator: '*', left: { column: 'cap' }, right: 2 }] },
+      exprOf('AEXPR_BETWEEN', 'BETWEEN', col('qty'), [int(1), op('*', col('cap'), int(2))]),
+      'qty BETWEEN 1 AND (cap * 2)',
+    ],
+    ['NOT BETWEEN', { operator: 'NOT BETWEEN', left: { column: 'qty' }, right: [1, 9] }, exprOf('AEXPR_NOT_BETWEEN', 'NOT BETWEEN', col('qty'), [int(1), int(9)]), 'qty NOT BETWEEN 1 AND 9'],
+    ['LIKE', { operator: 'LIKE', left: { column: 'sku' }, right: 'A%' }, exprOf('AEXPR_LIKE', '~~', col('sku'), text('A%')), "sku LIKE 'A%'"],
+    ['NOT LIKE', { operator: 'NOT LIKE', left: { column: 'sku' }, right: 'A%' }, exprOf('AEXPR_LIKE', '!~~', col('sku'), text('A%')), "sku NOT LIKE 'A%'"],
+    ['ILIKE', { operator: 'ILIKE', left: { column: 'sku' }, right: 'a%' }, exprOf('AEXPR_ILIKE', '~~*', col('sku'), text('a%')), "sku ILIKE 'a%'"],
+    ['NOT ILIKE', { operator: 'NOT ILIKE', left: { column: 'sku' }, right: 'a%' }, exprOf('AEXPR_ILIKE', '!~~*', col('sku'), text('a%')), "sku NOT ILIKE 'a%'"],
+    [
+      'a list of expressions',
+      { function: 'array_length', args: [{ array: [{ column: 'a' }, { operator: '+', left: { column: 'b' }, right: 1 }] }, 1] },
+      fn('array_length', [{ A_ArrayExpr: { elements: [col('a'), op('+', col('b'), int(1))] } }, int(1)]),
+      'array_length(ARRAY[a, b + 1], 1)',
+    ],
+    ['an element of a field', { subscript: 1, of: { column: 'tags' } }, element(col('tags'), int(1)), 'tags[1]'],
+    [
+      'an element of a call, with a cast',
+      { subscript: 2, of: { function: 'string_to_array', args: [{ column: 'code' }, '-'] }, cast: { name: 'int4' } },
+      cast(element(fn('string_to_array', [col('code'), text('-')]), int(2)), 'int4'),
+      "(string_to_array(code, '-'))[2]::int4",
+    ],
+    [
+      'a cast of a cast',
+      { of: { column: 'amount', cast: { name: 'text' } }, cast: { name: 'varchar', args: [10] } },
+      cast(cast(col('amount'), 'text'), 'varchar', [int(10)]),
+      'amount::text::varchar(10)',
+    ],
+    [
+      'a cast that names pg_catalog, which the backend leaves out',
+      { column: 'amount', cast: { name: 'numeric', schema: 'pg_catalog', args: [12, 2] } },
+      cast(col('amount'), 'numeric', [int(12), int(2)]),
+      'amount::numeric(12, 2)',
+    ],
+    // The backend adds pg_catalog to a function whose plain name is SQL syntax.
+    [
+      'a function the backend qualifies',
+      { function: 'extract', args: ['year', { column: 'due_on' }] },
+      { FuncCall: { funcname: [str('pg_catalog'), str('extract')], args: [text('year'), col('due_on')] } },
+      "extract('year', due_on)",
+    ],
   ])('prints %s the same from both forms', (_case, form, stored, formula) => {
     expect(generationFormula(form)).toBe(formula);
     expect(generationFormula(stored)).toBe(formula);
@@ -106,10 +181,21 @@ describe('generationFormula', () => {
     expect(generationFormula({ expression: parsed })).toBe("(qty >= 0) AND (note IS NOT NULL) AND 'true'::bool(1)");
   });
 
+  it.each<[string, unknown, string]>([
+    ['a truth test', { BooleanTest: { arg: op('>', col('qty'), int(0)), booltesttype: 'IS_NOT_TRUE' } }, '(qty > 0) IS NOT true'],
+    ['NULLIF', exprOf('AEXPR_NULLIF', '=', col('qty'), int(0)), 'nullif(qty, 0)'],
+    ['a slice', { A_Indirection: { arg: col('tags'), indirection: [{ A_Indices: { is_slice: true, lidx: int(2) } }] } }, 'tags[2:]'],
+  ])("reads the parser's node for %s", (_case, parsed, formula) => {
+    expect(generationFormula({ expression: parsed })).toBe(formula);
+  });
+
   it('gives nothing for a part neither form has', () => {
     expect(generationFormula({ SubLink: { subLinkType: 'EXISTS_SUBLINK' } })).toBeUndefined();
     expect(generationFormula(op('>', col('amount'), { SubLink: {} }))).toBeUndefined();
     expect(generationFormula({ sql_keyword: 'CURRENT_DATE' })).toBeUndefined();
+    expect(generationFormula({ A_Indirection: { arg: col('address'), indirection: [str('city')] } })).toBeUndefined();
+    expect(generationFormula({ of: { column: 'amount' } })).toBeUndefined();
+    expect(generationFormula({ operator: 'IN', left: { column: 'qty' }, right: 1 })).toBeUndefined();
   });
 });
 
@@ -128,6 +214,39 @@ describe('readGeneration', () => {
       columns: ['amount', 'is_paid'],
       gives: { result: 'boolean', operator },
     });
+  });
+
+  it.each<[string, unknown]>([
+    ['AND', { operator: 'AND', left: OVER_50K, right: { column: 'is_paid' } }],
+    ['NOT', { operator: 'NOT', right: { operator: 'OR', left: OVER_50K, right: { column: 'is_paid' } } }],
+    ['IN', { operator: 'IN', left: { column: 'amount' }, right: [{ column: 'is_paid' }, 2] }],
+    ['NOT BETWEEN', { operator: 'NOT BETWEEN', left: { column: 'amount' }, right: [1, { column: 'is_paid' }] }],
+    ['NOT ILIKE', { operator: 'NOT ILIKE', left: { column: 'amount' }, right: { column: 'is_paid' } }],
+  ])('reads both sides of %s, which gives true or false', (operator, expression) => {
+    expect(readGeneration(expression)).toEqual({ kind: 'ok', columns: ['amount', 'is_paid'], gives: { result: 'boolean', operator } });
+  });
+
+  it('reads the fields of a list, a subscript and a cast of a cast', () => {
+    const read = readGeneration({ array: [{ subscript: { column: 'n' }, of: { column: 'tags' } }, { of: { column: 'amount', cast: { name: 'text' } }, cast: { name: 'varchar' } }] });
+
+    expect(read).toEqual({ kind: 'ok', columns: ['tags', 'n', 'amount'] });
+  });
+
+  it.each<[string, unknown, string, string]>([
+    ['a word operator in lower case', { operator: 'and', left: true, right: true }, 'operator', '"and" is not an operator: write it in capitals, "AND"'],
+    ['NOT with a left side', { operator: 'NOT', left: true, right: true }, '', 'NOT comes first, so it takes "right" and no "left"'],
+    ['AND with one side', { operator: 'AND', right: true }, '', 'AND needs both "left" and "right"'],
+    ['IN without a list', { operator: 'IN', left: { column: 'qty' }, right: 1 }, 'right', 'IN takes a list here: the values to look for'],
+    ['IN with an empty list', { operator: 'IN', left: { column: 'qty' }, right: [] }, 'right', 'IN takes a list here: the values to look for'],
+    ['BETWEEN with one bound', { operator: 'BETWEEN', left: { column: 'qty' }, right: [1] }, 'right', 'BETWEEN takes a list here: the lower and the upper bound'],
+    ['a problem inside a list', { operator: 'IN', left: { column: 'qty' }, right: [1, { colum: 'cap' }] }, 'right.1', '"colum" is not a key of an expression: use "column"'],
+    ['a list where one expression goes', { operator: 'LIKE', left: { column: 'sku' }, right: ['A%'] }, 'right', 'a list is not an expression'],
+    ['a subscript of nothing', { subscript: 1 }, '', 'a subscript needs "of", the array or JSON value it reads'],
+    ['"of" alone', { of: { column: 'amount' } }, '', '"of" goes with "cast"'],
+    ['"array" that is not a list', { array: { column: 'amount' } }, 'array', 'lists the expressions the array holds'],
+    ['a changing function inside a list', { array: [{ function: 'now' }] }, 'array.0.function', 'now() can give another value for the same row'],
+  ])('refuses %s', (_case, expression, at, problem) => {
+    expect(readGeneration(expression)).toEqual({ kind: 'failed', at, problem: expect.stringContaining(problem) });
   });
 
   it('names where the first problem is', () => {
@@ -171,6 +290,7 @@ const FIELDS: Array<Record<string, unknown>> = [
 describe('create_field with generation_expression', () => {
   let cwd: string;
   let backend: FakeBackend;
+  let computedFormulas: ToolsHost['computedFormulas'];
   let createAnswer: (request: SeenRequest) => GraphQLAnswer;
 
   function answer(request: SeenRequest): GraphQLAnswer {
@@ -185,6 +305,7 @@ describe('create_field with generation_expression', () => {
   beforeEach(async () => {
     cwd = mkdtempSync(path.join(os.tmpdir(), 'db-generated-field-'));
     writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
+    computedFormulas = undefined;
     createAnswer = ({ variables }) => {
       const field = (variables.input as { field: { name: string; type: unknown } }).field;
       return { data: { createField: { field: { id: 'f-new', name: field.name, type: field.type } } } };
@@ -194,6 +315,9 @@ describe('create_field with generation_expression', () => {
       ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
+      get computedFormulas() {
+        return computedFormulas;
+      },
     });
   });
   afterEach(async () => {
@@ -254,7 +378,7 @@ describe('create_field with generation_expression', () => {
       'generation_expression.cast.args: lists the arguments of the type',
     ],
     ['a null operand', { ...FLAG, generation_expression: { operator: '>', left: { column: 'amount' }, right: null } }, 'invalid-input', 'generation_expression.right: null is not an expression'],
-    ['a word that is not an operator', { ...FLAG, generation_expression: { operator: 'NOT', right: OVER_50K } }, 'invalid-input', '"NOT" is not an operator'],
+    ['a word that is not an operator', { ...FLAG, generation_expression: { operator: 'XOR', left: OVER_50K, right: OVER_50K } }, 'invalid-input', '"XOR" is not an operator'],
     ['IS with one operand', { ...FLAG, generation_expression: { operator: 'IS', right: OVER_50K } }, 'invalid-input', 'IS needs both "left" and "right"'],
     ['a comparison into a number', { ...FLAG, type: 'integer' }, 'invalid-input', 'gives true or false, so the field takes type boolean, not "integer"'],
     ['arithmetic into a boolean', { ...FLAG, generation_expression: { operator: '*', left: { column: 'qty' }, right: { column: 'price' } } }, 'invalid-input', 'so the field cannot be boolean'],
@@ -279,7 +403,7 @@ describe('create_field with generation_expression', () => {
     expectTextNamesNoTool(result.failure);
   });
 
-  it.each(['AND', 'and', 'OR', 'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE', 'is distinct from', '--', '/*', '*+'])(
+  it.each(['and', 'is distinct from', '--', '/*', '*+'])(
     'refuses operator %s before sending a createField mutation',
     async (operator) => {
       const result = await run({ ...FLAG, generation_expression: { operator, left: { column: 'amount' }, right: 50000 } });
@@ -291,6 +415,51 @@ describe('create_field with generation_expression', () => {
       expect(created()).toHaveLength(0);
     },
   );
+
+  // An older backend does not know these parts, so without the host option they never leave the tool.
+  const NEWER: Array<[string, Record<string, unknown>, string]> = [
+    ['AND', { operator: 'AND', left: OVER_50K, right: OVER_50K }, 'write the condition with case'],
+    ['OR', { operator: 'OR', left: OVER_50K, right: OVER_50K }, 'write the condition with case'],
+    ['NOT', { operator: 'NOT', right: OVER_50K }, 'write the condition with case'],
+    ['IN', { operator: 'IN', left: { column: 'qty' }, right: [1, 2] }, 'write the condition with case'],
+    ['BETWEEN', { operator: 'BETWEEN', left: { column: 'qty' }, right: [1, 2] }, 'write the condition with case'],
+    ['LIKE', { operator: 'LIKE', left: { column: 'contact_email' }, right: '%@x.com' }, 'use the operator ~~, which is LIKE'],
+    ['NOT ILIKE', { operator: 'NOT ILIKE', left: { column: 'contact_email' }, right: '%@x.com' }, 'use the operator !~~*, which is NOT ILIKE'],
+    ['array', { array: [{ column: 'qty' }] }, 'give a list of constants as {"value": [...]}'],
+    ['subscript', { subscript: 1, of: { column: 'qty' } }, 'read a JSON value with the operator -> or ->>'],
+    ['of', { of: { column: 'qty', cast: { name: 'text' } }, cast: { name: 'boolean' } }, 'give the cast on the expression itself'],
+  ];
+
+  it.each(NEWER)('refuses %s before sending a createField mutation while the host has not said its backend takes it', async (part, expression, instead) => {
+    for (const generation_expression of [expression, { case: [{ when: expression, then: true }], else: false }]) {
+      const result = await run({ ...FLAG, generation_expression });
+
+      expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(`"${part}" is not taken yet by the backend this app is on: ${instead}`) });
+      expectTextNamesNoTool(result.failure);
+    }
+    expect(created()).toHaveLength(0);
+  });
+
+  it.each(NEWER)('sends %s as it is once the host says its backend takes full formulas', async (_part, expression) => {
+    computedFormulas = 'full';
+
+    const result = await run({ ...FLAG, generation_expression: expression });
+
+    expect(result.failure).toBeUndefined();
+    expect(created()[0].variables.input).toMatchObject({ field: { generationExpression: expression } });
+    expect(result.details.message).toBe(`Added computed field orders.requires_approval (stored, read-only) = ${generationFormula(expression)}.`);
+  });
+
+  it('refuses a condition into a number, and still refuses a raw syntax tree, with full formulas', async () => {
+    computedFormulas = 'full';
+
+    const number = await run({ ...FLAG, type: 'integer', generation_expression: { operator: 'NOT', right: OVER_50K } });
+    const tree = await run({ ...FLAG, generation_expression: { operator: 'NOT', right: { expression: { SubLink: {} } } } });
+
+    expect(number.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('uses "NOT", which gives true or false') });
+    expect(tree.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining('"expression" is not taken here') });
+    expect(created()).toHaveLength(0);
+  });
 
   it("names the stored name of a field the expression gives as it was written, as the backend's inflection keeps it", async () => {
     const result = await run({ ...FLAG, generation_expression: { operator: '>', left: { column: 'Amount' }, right: 1 } });
@@ -343,6 +512,23 @@ describe('create_field with generation_expression', () => {
     const result = await run({ ...FLAG, is_required: true });
 
     expect(result.failure).toMatchObject({ code: 'conflict', message: expect.stringContaining('so the computed column cannot be required'), hint: expect.stringContaining('coalesce()') });
+  });
+
+  it.each<[string, Record<string, unknown>, string, string]>([
+    [
+      'a field another computed column reads',
+      { field: 'amount', problem: 'field_is_read', detail: 'cannot delete "amount", because these computed fields read it: total' },
+      'conflict',
+      'a computed column reads this field. Backend detail: cannot delete "amount", because these computed fields read it: total.',
+    ],
+    ['a computed column whose expression would change', {}, 'invalid-input', 'the expression of a computed column cannot change.'],
+  ])('explains the refusal to change %s', (_case, context, code, words) => {
+    const failure = failureFromErrors([
+      { message: 'BAD_FIELD_INPUT_GENERATION_EXPRESSION_IMMUTABLE', extensions: { code: 'BAD_FIELD_INPUT_GENERATION_EXPRESSION_IMMUTABLE', class: 'public', context } },
+    ], 'Failed to change the field');
+
+    expect(failure).toMatchObject({ code, message: `Failed to change the field: ${words}` });
+    expectTextNamesNoTool(failure);
   });
 
   it('describes a computed field by its expression and how it is kept, and one it cannot print as such', async () => {
