@@ -252,13 +252,11 @@
     "generic": [
       "acceptAppInvite",
       "acceptOrgInvite",
-      "addEntityMember",
       "provisionAppUser",
       "provisionAppUsersBulk",
       "provisionBucket",
       "provisionOrgUser",
       "provisionOrgUsersBulk",
-      "removeEntityMember",
       "submitAppInviteCode",
       "submitOrgInviteCode"
     ],
