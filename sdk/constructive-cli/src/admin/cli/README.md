@@ -64,7 +64,6 @@ csdk auth set-token <your-token>
 | `app-capabilities-get-padded-mask` | appCapabilitiesGetPaddedMask |
 | `embed-text` | Convert text to a vector embedding using the configured embedding provider.
 Useful for client-side vector operations when you need the raw vector. |
-| `get-organization-id` | getOrganizationId |
 | `org-capabilities-get-by-mask` | Reads and enables pagination through a set of `OrgCapability`. |
 | `org-capabilities-get-mask` | orgCapabilitiesGetMask |
 | `org-capabilities-get-mask-by-names` | orgCapabilitiesGetMaskByNames |
@@ -76,7 +75,6 @@ assembles context, and calls the chat LLM to generate an answer.
 Requires both an embedding provider and a chat provider to be configured. |
 | `accept-app-invite` | acceptAppInvite |
 | `accept-org-invite` | acceptOrgInvite |
-| `add-entity-member` | addEntityMember |
 | `provision-app-user` | provisionAppUser |
 | `provision-app-users-bulk` | provisionAppUsersBulk |
 | `provision-bucket` | Reconcile an S3 bucket for a logical bucket in the database.
@@ -87,7 +85,6 @@ idempotent for an already-reconciled bucket; failures become GraphQL
 errors. |
 | `provision-org-user` | provisionOrgUser |
 | `provision-org-users-bulk` | provisionOrgUsersBulk |
-| `remove-entity-member` | removeEntityMember |
 | `submit-app-invite-code` | submitAppInviteCode |
 | `submit-org-invite-code` | submitOrgInviteCode |
 
@@ -891,6 +888,8 @@ CRUD operations for OrgMemberProfile records.
 | `bio` | String |
 | `createdAt` | Datetime |
 | `displayName` | String |
+| `effectiveName` | String |
+| `effectivePicture` | Image |
 | `email` | String |
 | `entityId` | UUID |
 | `id` | UUID |
@@ -1103,18 +1102,6 @@ Useful for client-side vector operations when you need the raw vector.
   |----------|------|
   | `--text` | String (required) |
 
-### `get-organization-id`
-
-getOrganizationId
-
-- **Type:** query
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `--entityId` | UUID |
-  | `--entityType` | String |
-
 ### `org-capabilities-get-by-mask`
 
 Reads and enables pagination through a set of `OrgCapability`.
@@ -1217,20 +1204,6 @@ acceptOrgInvite
   | `--input.clientMutationId` | String |
   | `--input.inviteId` | UUID |
 
-### `add-entity-member`
-
-addEntityMember
-
-- **Type:** mutation
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `--input.actorId` | UUID |
-  | `--input.clientMutationId` | String |
-  | `--input.entityId` | UUID |
-  | `--input.entityType` | String |
-
 ### `provision-app-user`
 
 provisionAppUser
@@ -1302,20 +1275,6 @@ provisionOrgUsersBulk
   | `--input.clientMutationId` | String |
   | `--input.entityId` | UUID |
   | `--input.users` | JSON |
-
-### `remove-entity-member`
-
-removeEntityMember
-
-- **Type:** mutation
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `--input.actorId` | UUID |
-  | `--input.clientMutationId` | String |
-  | `--input.entityId` | UUID |
-  | `--input.entityType` | String |
 
 ### `submit-app-invite-code`
 

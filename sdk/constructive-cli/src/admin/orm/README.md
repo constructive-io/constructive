@@ -1002,6 +1002,8 @@ CRUD operations for OrgMemberProfile records.
 | `bio` | String | Yes |
 | `createdAt` | Datetime | No |
 | `displayName` | String | Yes |
+| `effectiveName` | String | No |
+| `effectivePicture` | ConstructiveInternalTypeImage | No |
 | `email` | String | Yes |
 | `entityId` | UUID | Yes |
 | `id` | UUID | No |
@@ -1016,10 +1018,10 @@ CRUD operations for OrgMemberProfile records.
 
 ```typescript
 // List all orgMemberProfile records
-const items = await db.orgMemberProfile.findMany({ select: { actorId: true, bio: true, createdAt: true, displayName: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } }).execute();
+const items = await db.orgMemberProfile.findMany({ select: { actorId: true, bio: true, createdAt: true, displayName: true, effectiveName: true, effectivePicture: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } }).execute();
 
 // Get one by id
-const item = await db.orgMemberProfile.findOne({ id: '<UUID>', select: { actorId: true, bio: true, createdAt: true, displayName: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } }).execute();
+const item = await db.orgMemberProfile.findOne({ id: '<UUID>', select: { actorId: true, bio: true, createdAt: true, displayName: true, effectiveName: true, effectivePicture: true, email: true, entityId: true, id: true, membershipId: true, profilePicture: true, title: true, updatedAt: true } }).execute();
 
 // Create
 const created = await db.orgMemberProfile.create({ data: { actorId: '<UUID>', bio: '<String>', displayName: '<String>', email: '<String>', entityId: '<UUID>', membershipId: '<UUID>', profilePicture: '<Image>', title: '<String>' }, select: { id: true } }).execute();
@@ -1278,22 +1280,6 @@ Useful for client-side vector operations when you need the raw vector.
 const result = await db.query.embedText({ text: '<String>' }).execute();
 ```
 
-### `db.query.getOrganizationId`
-
-getOrganizationId
-
-- **Type:** query
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `entityId` | UUID |
-  | `entityType` | String |
-
-```typescript
-const result = await db.query.getOrganizationId({ entityId: '<UUID>', entityType: '<String>' }).execute();
-```
-
 ### `db.query.orgCapabilitiesGetByMask`
 
 Reads and enables pagination through a set of `OrgCapability`.
@@ -1426,21 +1412,6 @@ acceptOrgInvite
 const result = await db.mutation.acceptOrgInvite({ input: { inviteId: '<UUID>' } }).execute();
 ```
 
-### `db.mutation.addEntityMember`
-
-addEntityMember
-
-- **Type:** mutation
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `input` | AddEntityMemberInput (required) |
-
-```typescript
-const result = await db.mutation.addEntityMember({ input: { actorId: '<UUID>', entityId: '<UUID>', entityType: '<String>' } }).execute();
-```
-
 ### `db.mutation.provisionAppUser`
 
 provisionAppUser
@@ -1519,21 +1490,6 @@ provisionOrgUsersBulk
 
 ```typescript
 const result = await db.mutation.provisionOrgUsersBulk({ input: { entityId: '<UUID>', users: '<JSON>' } }).execute();
-```
-
-### `db.mutation.removeEntityMember`
-
-removeEntityMember
-
-- **Type:** mutation
-- **Arguments:**
-
-  | Argument | Type |
-  |----------|------|
-  | `input` | RemoveEntityMemberInput (required) |
-
-```typescript
-const result = await db.mutation.removeEntityMember({ input: { actorId: '<UUID>', entityId: '<UUID>', entityType: '<String>' } }).execute();
 ```
 
 ### `db.mutation.submitAppInviteCode`

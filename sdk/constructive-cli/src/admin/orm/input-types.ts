@@ -608,8 +608,10 @@ export interface OrgMemberProfile {
   /** Short biography visible to other entity members */
   bio?: string | null;
   createdAt?: string | null;
-  /** Display name shown to other entity members */
+  /** Display name shown to other entity members; NULL shows the name on the member's account */
   displayName?: string | null;
+  effectiveName?: string | null;
+  effectivePicture?: ConstructiveInternalTypeImage | null;
   /** Email address visible to other entity members (auto-populated from verified primary email) */
   email?: string | null;
   /** References the entity this profile belongs to (used for RLS lookups) */
@@ -617,7 +619,7 @@ export interface OrgMemberProfile {
   id: string;
   /** References the membership this profile belongs to (1:1) */
   membershipId?: string | null;
-  /** Profile picture visible to other entity members */
+  /** Profile picture visible to other entity members; NULL shows the picture on the member's account */
   profilePicture?: ConstructiveInternalTypeImage | null;
   /** URL to fetch `profilePicture`: the narrowest rendered version at least `width` pixels wide, else the source file. Null when the column names no file the reader can fetch. */
   profilePictureUrl?: string | null;
@@ -1113,6 +1115,8 @@ export type OrgMemberProfileSelect = {
   bio?: boolean;
   createdAt?: boolean;
   displayName?: boolean;
+  effectiveName?: boolean;
+  effectivePicture?: boolean;
   email?: boolean;
   entityId?: boolean;
   id?: boolean;
@@ -3486,12 +3490,6 @@ export interface AcceptOrgInviteInput {
   clientMutationId?: string;
   inviteId?: string;
 }
-export interface AddEntityMemberInput {
-  actorId?: string;
-  clientMutationId?: string;
-  entityId?: string;
-  entityType?: string;
-}
 export interface ProvisionAppUserInput {
   clientMutationId?: string;
   email?: string;
@@ -3523,12 +3521,6 @@ export interface ProvisionOrgUsersBulkInput {
   clientMutationId?: string;
   entityId?: string;
   users?: Record<string, unknown>;
-}
-export interface RemoveEntityMemberInput {
-  actorId?: string;
-  clientMutationId?: string;
-  entityId?: string;
-  entityType?: string;
 }
 export interface SubmitAppInviteCodeInput {
   clientMutationId?: string;
@@ -4048,7 +4040,7 @@ export interface OrgMemberProfileInput {
   /** Short biography visible to other entity members */
   bio?: string;
   createdAt?: string;
-  /** Display name shown to other entity members */
+  /** Display name shown to other entity members; NULL shows the name on the member's account */
   displayName?: string;
   /** Email address visible to other entity members (auto-populated from verified primary email) */
   email?: string;
@@ -4057,7 +4049,7 @@ export interface OrgMemberProfileInput {
   id?: string;
   /** References the membership this profile belongs to (1:1) */
   membershipId: string;
-  /** Profile picture visible to other entity members */
+  /** Profile picture visible to other entity members; NULL shows the picture on the member's account */
   profilePicture?: ConstructiveInternalTypeImage;
   /** Job title or role description visible to other entity members */
   title?: string;
@@ -4606,14 +4598,6 @@ export type AcceptOrgInvitePayloadSelect = {
   clientMutationId?: boolean;
   result?: boolean;
 };
-export interface AddEntityMemberPayload {
-  clientMutationId?: string | null;
-  result?: string | null;
-}
-export type AddEntityMemberPayloadSelect = {
-  clientMutationId?: boolean;
-  result?: boolean;
-};
 export interface ProvisionAppUserPayload {
   clientMutationId?: string | null;
   result?: ProvisionAppUserRecord | null;
@@ -4668,14 +4652,6 @@ export type ProvisionOrgUsersBulkPayloadSelect = {
   result?: {
     select: ProvisionOrgUsersBulkRecordSelect;
   };
-};
-export interface RemoveEntityMemberPayload {
-  clientMutationId?: string | null;
-  result?: string | null;
-}
-export type RemoveEntityMemberPayloadSelect = {
-  clientMutationId?: boolean;
-  result?: boolean;
 };
 export interface SubmitAppInviteCodePayload {
   clientMutationId?: string | null;

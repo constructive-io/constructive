@@ -48,34 +48,6 @@ type AcceptOrgInvitePayload {
   result: Boolean
 }
 
-"""All input for the `addEntityMember` mutation."""
-input AddEntityMemberInput {
-  actorId: UUID
-
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  entityId: UUID
-  entityType: String
-}
-
-"""The output of our `addEntityMember` mutation."""
-type AddEntityMemberPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-  result: UUID
-}
-
 """Records of admin role grants and revocations between members"""
 type AppAdminGrant {
   """
@@ -4907,12 +4879,6 @@ type Mutation {
     """
     input: AcceptOrgInviteInput!
   ): AcceptOrgInvitePayload
-  addEntityMember(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: AddEntityMemberInput!
-  ): AddEntityMemberPayload
 
   """Creates a single `AppAdminGrant`."""
   createAppAdminGrant(
@@ -5400,12 +5366,6 @@ type Mutation {
     """
     input: ProvisionOrgUsersBulkInput!
   ): ProvisionOrgUsersBulkPayload
-  removeEntityMember(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: RemoveEntityMemberInput!
-  ): RemoveEntityMemberPayload
   submitAppInviteCode(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -7624,8 +7584,12 @@ type OrgMemberProfile {
   bio: String
   createdAt: Datetime
 
-  """Display name shown to other entity members"""
+  """
+  Display name shown to other entity members; NULL shows the name on the member's account
+  """
   displayName: String
+  effectiveName: String
+  effectivePicture: ConstructiveInternalTypeImage
 
   """
   Email address visible to other entity members (auto-populated from verified primary email)
@@ -7644,7 +7608,9 @@ type OrgMemberProfile {
   """References the membership this profile belongs to (1:1)"""
   membershipId: UUID!
 
-  """Profile picture visible to other entity members"""
+  """
+  Profile picture visible to other entity members; NULL shows the picture on the member's account
+  """
   profilePicture: ConstructiveInternalTypeImage
 
   """
@@ -7754,7 +7720,9 @@ input OrgMemberProfileInput {
   bio: String
   createdAt: Datetime
 
-  """Display name shown to other entity members"""
+  """
+  Display name shown to other entity members; NULL shows the name on the member's account
+  """
   displayName: String
 
   """
@@ -7769,7 +7737,9 @@ input OrgMemberProfileInput {
   """References the membership this profile belongs to (1:1)"""
   membershipId: UUID!
 
-  """Profile picture visible to other entity members"""
+  """
+  Profile picture visible to other entity members; NULL shows the picture on the member's account
+  """
   profilePicture: ConstructiveInternalTypeImage
 
   """Job title or role description visible to other entity members"""
@@ -7817,7 +7787,9 @@ input OrgMemberProfilePatch {
   bio: String
   createdAt: Datetime
 
-  """Display name shown to other entity members"""
+  """
+  Display name shown to other entity members; NULL shows the name on the member's account
+  """
   displayName: String
 
   """
@@ -7832,7 +7804,9 @@ input OrgMemberProfilePatch {
   """References the membership this profile belongs to (1:1)"""
   membershipId: UUID
 
-  """Profile picture visible to other entity members"""
+  """
+  Profile picture visible to other entity members; NULL shows the picture on the member's account
+  """
   profilePicture: ConstructiveInternalTypeImage
 
   """Job title or role description visible to other entity members"""
@@ -9320,7 +9294,6 @@ type Query {
     """The text to embed."""
     text: String!
   ): EmbedTextResponse
-  getOrganizationId(entityId: UUID, entityType: String): UUID
 
   """Reads and enables pagination through a set of `MembershipType`."""
   membershipTypes(
@@ -9962,34 +9935,6 @@ type RagSource {
 
   """The parent table this chunk belongs to."""
   tableName: String
-}
-
-"""All input for the `removeEntityMember` mutation."""
-input RemoveEntityMemberInput {
-  actorId: UUID
-
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  entityId: UUID
-  entityType: String
-}
-
-"""The output of our `removeEntityMember` mutation."""
-type RemoveEntityMemberPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-  result: UUID
 }
 
 """
