@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost, type ToolsHost } from '../src/host';
+import { ROWS_REFUSED_HINT } from '../src/failure';
 import { recordAsFields } from '../src/records/rows';
+import { explainAccessTool } from '../src/tools/access';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
 import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
@@ -85,6 +87,27 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
   return { data: {} };
 }
 
+// The stored rules of "data_rooms" on the control plane: none unless a test sets them, so its rules cannot be read.
+type StoredRule = { policyType: string; privilege: string; permissive?: boolean; data: Record<string, unknown> };
+let storedRules: StoredRule[] | undefined;
+const ORG_MEMBERS = { entity_field: 'entity_id', membership_type: 2 };
+
+function controlPlane(query: string): GraphQLAnswer {
+  if (!storedRules) return { data: {} };
+  if (/\bpolicies\b/.test(query)) {
+    return { data: { policies: { nodes: storedRules.map((rule) => ({ tableId: 't1', name: rule.policyType, permissive: true, granteeName: 'authenticated', disabled: false, withCheck: null as unknown, ...rule })) } } };
+  }
+  if (/\btableGrants\b/.test(query)) {
+    return { data: { tableGrants: { nodes: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({ tableId: 't1', privilege, granteeName: 'authenticated', fieldIds: null as string[] | null, isGrant: true })) } } };
+  }
+  if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'entity_id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null }] } } };
+  if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: 'data_rooms', category: 'APP', schemaId: 'schema-1', useRls: true }] } } };
+  for (const list of ['derives', 'triggers', 'entityTypeProvisions', 'foreignKeyConstraints']) {
+    if (new RegExp(`\\b${list}\\b`).test(query)) return { data: { [list]: { nodes: [] } } };
+  }
+  return { data: {} };
+}
+
 let cwd: string;
 let backend: FakeBackend;
 
@@ -98,10 +121,11 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 
 beforeEach(async () => {
   metadataError = undefined;
+  storedRules = undefined;
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-records-'));
   writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) =>
-    projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : { data: {} }),
+    projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : controlPlane(query)),
   );
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost(host());
@@ -214,6 +238,42 @@ describe('add_records', () => {
     expect(result.failure?.message).toMatch(/; 1 was not inserted \(row 1: [^)]*\), and 1 got no answer, so it may have been inserted \(row 2: [^)]*\)\.$/);
     expect(result.failure?.hint).toMatch(/^Read back the rows in details\.lostRows before you try them again/);
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'data_rooms' })]);
+  });
+
+  it('names the rules a refused insert had to pass, in the words the read of the table\'s rules gives', async () => {
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS },
+      { policyType: 'AuthzNotReadOnly', privilege: 'INSERT', permissive: false, data: ORG_MEMBERS },
+      { policyType: 'AuthzDirectOwner', privilege: 'DELETE', data: { entity_field: 'owner_id' } },
+    ];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+    const { tables } = (await explainAccessTool.execute({ table_name: 'data_rooms' }, { cwd })).details;
+    const wordsOf = (type: string) => tables[0].rules.find((rule) => rule.$type === type)?.words;
+    const [members, notReadOnly, owner] = ['AuthzEntityMembership', 'AuthzNotReadOnly', 'AuthzDirectOwner'].map(wordsOf);
+
+    expect(result.failure).toMatchObject({ code: 'permission-denied', calls: [suggests('explain_access', { table_name: 'data_rooms' })] });
+    expect(result.failure?.hint).toBe(
+      `A new row of "data_rooms" must pass this rule: ${members} It must also pass this limit: ${notReadOnly} ` +
+        'The row, or the person signed in to the app, does not: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
+    );
+    expect(members).toMatch(/entity_id/);
+    expect(result.failure?.hint).not.toContain(owner);
+  });
+
+  it('says a table with no rule for insert lets no one insert', async () => {
+    storedRules = [{ policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toBe('"data_rooms" has no rule for insert, so its rules let no one insert: add one, or read the rules of the table.');
+  });
+
+  it('keeps the hint to read the rules when a refused insert cannot read them', async () => {
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure).toMatchObject({ code: 'permission-denied', hint: ROWS_REFUSED_HINT, calls: [suggests('explain_access', { table_name: 'data_rooms' })] });
   });
 
   it('says the insert may have been applied, not that it failed, when the answer to it is lost', async () => {

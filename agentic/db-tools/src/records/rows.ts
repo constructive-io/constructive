@@ -23,6 +23,8 @@ import {
 import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
+import { accessInputOf, readTable, ruleWords } from '../table-access';
+import { relatedColumns } from '../tools/access';
 import { cleanTable, findMetaTable, loadTenantTables, type RawField, type RawMetaTable, tenantExecutor, TenantGraphqlError } from './meta';
 
 export type RecordsDetails = {
@@ -269,11 +271,43 @@ export function notAColumn(table: RawMetaTable, tableName: string, keys: readonl
 export const fieldNamed = (table: RawMetaTable, key: string): RawField | undefined =>
   fieldsOf(table).find((field) => field.name === key) ?? fieldsOf(table).find((field) => columnOf(field) === key);
 
+/**
+ * The stored rules a refused insert or update of the table had to pass, as the hint of the refusal: the same sentences
+ * the read of the table's rules gives, which say what each rule checks and nothing of any row or person. Nothing when
+ * the rules cannot be read or row security is off, so the refusal keeps the hint it had.
+ */
+async function refusingRules(context: ProjectContext, tableName: string, verb: Verb): Promise<string | undefined> {
+  try {
+    const read = await readTable(context, tableName);
+    if (read.kind === 'failed') return undefined;
+    const access = accessInputOf(read.value);
+    if (access.rls_enabled === false) return undefined;
+    const related = await relatedColumns(context, read.value.policyRules);
+    if (related.kind === 'failed') return undefined;
+    const decide = access.policies.filter((policy) => policy.privileges.includes(verb));
+    const words = (permissive: boolean) =>
+      decide
+        .filter((policy) => (policy.permissive !== false) === permissive)
+        .map((policy) => `${policy.role && policy.role !== 'authenticated' ? `(role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}`);
+    const rules = words(true);
+    const limits = words(false);
+    const act = verb === 'insert' ? `A new row of "${tableName}"` : `A changed row of "${tableName}"`;
+    if (rules.length === 0) return `"${tableName}" has no rule for ${verb}, so its rules let no one ${verb}: add one, or read the rules of the table.`;
+    return [
+      `${act} must pass ${rules.length === 1 ? 'this rule' : 'one of these rules'}: ${rules.join(' ')}`,
+      ...(limits.length ? [`It must also pass ${limits.length === 1 ? 'this limit' : 'each of these limits'}: ${limits.join(' ')}`] : []),
+      'The row, or the person signed in to the app, does not: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
+    ].join(' ');
+  } catch {
+    return undefined;
+  }
+}
+
 /** One write per input, in order, until the database is suspended, and the call's result from each row's answer. */
 export async function writeRecords(
   verb: Verb,
   tableName: string,
-  { adapter, table: rawTable }: RecordsReady,
+  { adapter, context, table: rawTable }: RecordsReady,
   mutation: string,
   mutationName: string,
   inputs: readonly Record<string, unknown>[],
@@ -328,7 +362,10 @@ export async function writeRecords(
   const lost = { table: tableName, keys: keyValues(lostRows.map(({ index }) => inputs[index]), key) };
   if (rows.length === 0) {
     const action = `${words.action} "${tableName}"`;
-    return failed(errors.length ? failureFromErrors(errors, action, { rows: lost, change: `${words.change} "${tableName}"` }) : words.noRows(action, tableName));
+    if (!errors.length) return failed(words.noRows(action, tableName));
+    const failure = failureFromErrors(errors, action, { rows: lost, change: `${words.change} "${tableName}"` });
+    const rules = failure.code === 'permission-denied' ? await refusingRules(context, tableName, verb) : undefined;
+    return failed(rules ? { ...failure, hint: rules } : failure);
   }
   if (failedRows.length > 0 || lostRows.length > 0) {
     const parts = [
