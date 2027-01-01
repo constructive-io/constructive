@@ -92,7 +92,7 @@ type StoredRule = { policyType: string; privilege: string; permissive?: boolean;
 let storedRules: StoredRule[] | undefined;
 let storedTable = 'data_rooms';
 // The grants to authenticated, each on every column or on the fields named; and whether row security is on.
-let storedGrants: Array<{ privilege: string; fieldIds?: string[] }> = [];
+let storedGrants: Array<{ privilege: string; fieldIds?: string[]; granteeName?: string }> = [];
 let storedRls = true;
 const EVERY_GRANT = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({ privilege }));
 const ORG_MEMBERS = { entity_field: 'entity_id', membership_type: 2 };
@@ -103,7 +103,7 @@ function controlPlane(query: string): GraphQLAnswer {
     return { data: { policies: { nodes: storedRules.map((rule) => ({ tableId: 't1', name: rule.policyType, permissive: true, granteeName: 'authenticated', disabled: false, withCheck: null as unknown, ...rule })) } } };
   }
   if (/\btableGrants\b/.test(query)) {
-    return { data: { tableGrants: { nodes: storedGrants.map(({ privilege, fieldIds }) => ({ tableId: 't1', privilege, granteeName: 'authenticated', fieldIds: fieldIds ?? (null as string[] | null), isGrant: true })) } } };
+    return { data: { tableGrants: { nodes: storedGrants.map(({ privilege, fieldIds, granteeName = 'authenticated' }) => ({ tableId: 't1', privilege, granteeName, fieldIds: fieldIds ?? (null as string[] | null), isGrant: true })) } } };
   }
   if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'entity_id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null }] } } };
   if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: storedTable, category: 'APP', schemaId: 'schema-1', useRls: storedRls }] } } };
@@ -338,6 +338,19 @@ describe('add_records', () => {
 
     expect(result.failure?.hint).toMatch(/^A new row of "data_rooms" must pass this rule: /);
     expect(result.failure?.hint).toContain('The grant of insert covers only the columns entity_id, so a row that gives another column is refused too. The row, or the person');
+  });
+
+  it('keeps the rules, and says who holds the grant, when insert is granted only to another role', async () => {
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'INSERT', granteeName: 'editor', data: ORG_MEMBERS },
+    ];
+    storedGrants = [{ privilege: 'SELECT' }, { privilege: 'INSERT', granteeName: 'editor' }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toMatch(/^A new row of "data_rooms" must pass this rule: \(only for the role editor\) /);
+    expect(result.failure?.hint).toContain('The table grants insert only to editor, not to authenticated, so a person who does not act under that role is refused whatever the rules say.');
   });
 
   it('keeps the hint it had when row security is off and the grants cover the insert', async () => {

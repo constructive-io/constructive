@@ -301,12 +301,20 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
     const grants = access.grants ?? [];
     const write = grantedColumns(grants, verb);
     const read = grantedColumns(grants, 'select');
-    const ungranted = [...(write ? [] : [verb]), ...(read ? [] : ['select'])];
-    if (ungranted.length) {
+    const ungranted: TablePrivilege[] = [...(write ? [] : [verb]), ...(read ? [] : ['select' as const])];
+    // A grant to another role may be the one the person acts under, so it is named beside the rules, not instead of them.
+    const holders = (privilege: TablePrivilege) =>
+      grants
+        .filter((grant) => grant.privileges.some((item) => String(Array.isArray(item) ? item[0] : item).toLowerCase() === privilege))
+        .flatMap((grant) => grant.roles)
+        .filter((role) => role !== 'anonymous');
+    const onlyOthers = ungranted.filter((privilege) => holders(privilege).length > 0);
+    if (ungranted.length > onlyOthers.length) {
       const readBack = write ? ` The row is read back after the ${verb}, so the ${verb} needs it.` : '';
       return `"${tableName}" does not grant ${ungranted.join(' or ')} to ${SIGNED_IN}, so no one signed in to the app may ${ungranted[0]} its rows, whatever its rules say.${readBack} Grant it, or read the rules and grants of the table.`;
     }
     const someColumns = [
+      ...onlyOthers.map((privilege) => `The table grants ${privilege} only to ${listed([...new Set(holders(privilege))])}, not to ${SIGNED_IN}, so a person who does not act under that role is refused whatever the rules say.`),
       ...(Array.isArray(write) ? [`The grant of ${verb} covers only the columns ${listed(write)}, so a row that gives another column is refused too.`] : []),
       ...(Array.isArray(read) ? [`The grant of select covers only the columns ${listed(read)}, so a row read back with another column is refused too.`] : []),
     ];
