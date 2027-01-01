@@ -139,3 +139,119 @@ test('reports configuration and dependency failures as plan issues; empty plans 
   });
   expect(cycle).toMatchObject({ ready: false, stages: [], issues: [expect.objectContaining({ kind: 'cycle' })] });
 });
+
+test('merges blank repeated required parent cells alongside a complete row when mergePartialValues is enabled', () => {
+  const plan = planNormalizedImport({
+    sheets: [{
+      name: 'Contacts',
+      csv: readCsv('Name,Company,Company name\nAda,1,Acme\nBob,1,\nCal,2,\nDee,2,Umbra')
+    }],
+    mappings: [{
+      ...contactMapping,
+      choice: { ...contactMapping.choice, mapping: ['name', 'companyCode', null] }
+    }],
+    tables: [companies],
+    extractions: [{
+      sourceSheet: 'Contacts', targetTable: 'companies', naturalKeyColumns: ['code'],
+      columns: { code: 'Company', name: 'Company name' }, mergePartialValues: true
+    }]
+  });
+  expect(plan.ready).toBe(true);
+  expect(plan.issues).toEqual([]);
+  expect(plan.rejectedRows).toEqual([]);
+  expect(plan.stages.map(({ targetTable, rows }) => [targetTable, rows.length]))
+    .toEqual([['companies', 2], ['contacts', 4]]);
+  expect(plan.stages[0].rows.map((row) => row.values)).toEqual([
+    { code: 1, name: 'Acme' }, { code: 2, name: 'Umbra' }
+  ]);
+  expect(plan.summary).toMatchObject({ extractedRows: 2, readyRows: 6, invalidRows: 0 });
+});
+
+test('merges complementary partial parent rows before validating required fields', () => {
+  const customers: ImportTable = {
+    name: 'customers', label: 'Customers', ownerFields: [],
+    fields: [
+      { name: 'email', label: 'Email', required: true, kind: 'text' },
+      { name: 'name', label: 'Name', required: true, kind: 'text' },
+      { name: 'phone', label: 'Phone', required: true, kind: 'text' }
+    ]
+  };
+  const orders: ImportTable = {
+    name: 'orders', label: 'Orders', ownerFields: [],
+    fields: [
+      { name: 'orderNo', label: 'Order number', required: true, kind: 'text' },
+      { name: 'customerEmail', label: 'Customer email', required: true, kind: 'link' }
+    ]
+  };
+  const plan = planNormalizedImport({
+    sheets: [{
+      name: 'Orders',
+      csv: readCsv('Order,Email,Name,Phone\nO1,ada@example.com,Ada,\nO2,ada@example.com,,555-0100')
+    }],
+    mappings: [{
+      sheetName: 'Orders', targetTable: 'orders', table: orders,
+      choice: { table: 'orders', mapping: ['orderNo', 'customerEmail', null, null], dateOrder: 'mdy' },
+      foreignKeys: [{ column: 'customerEmail', referencesTable: 'customers', referencesColumn: 'email' }]
+    }],
+    tables: [customers],
+    extractions: [{
+      sourceSheet: 'Orders', targetTable: 'customers', naturalKeyColumns: ['email'],
+      columns: { email: 'Email', name: 'Name', phone: 'Phone' }, mergePartialValues: true
+    }]
+  });
+  expect(plan.ready).toBe(true);
+  expect(plan.issues).toEqual([]);
+  expect(plan.rejectedRows).toEqual([]);
+  expect(plan.stages[0].rows.map((row) => row.values)).toEqual([
+    { email: 'ada@example.com', name: 'Ada', phone: '555-0100' }
+  ]);
+  expect(plan.stages[1].rows.map((row) => row.problems)).toEqual([[], []]);
+  expect(plan.summary).toMatchObject({ extractedRows: 1, readyRows: 3, invalidRows: 0 });
+});
+
+test('still reports missing required fields after merging and missing keys before merging', () => {
+  const customers: ImportTable = {
+    name: 'customers', label: 'Customers', ownerFields: [],
+    fields: [
+      { name: 'email', label: 'Email', required: true, kind: 'text' },
+      { name: 'name', label: 'Name', required: true, kind: 'text' },
+      { name: 'phone', label: 'Phone', required: true, kind: 'text' }
+    ]
+  };
+  const orders: ImportTable = {
+    name: 'orders', label: 'Orders', ownerFields: [],
+    fields: [
+      { name: 'orderNo', label: 'Order number', required: true, kind: 'text' },
+      { name: 'customerEmail', label: 'Customer email', required: true, kind: 'link' }
+    ]
+  };
+  const plan = planNormalizedImport({
+    sheets: [{
+      name: 'Orders',
+      csv: readCsv('Order,Email,Name,Phone\nO1,ada@example.com,Ada,\nO2,ada@example.com,,\nO3,,Bob,555-0200')
+    }],
+    mappings: [{
+      sheetName: 'Orders', targetTable: 'orders', table: orders,
+      choice: { table: 'orders', mapping: ['orderNo', 'customerEmail', null, null], dateOrder: 'mdy' },
+      foreignKeys: [{ column: 'customerEmail', referencesTable: 'customers', referencesColumn: 'email' }]
+    }],
+    tables: [customers],
+    extractions: [{
+      sourceSheet: 'Orders', targetTable: 'customers', naturalKeyColumns: ['email'],
+      columns: { email: 'Email', name: 'Name', phone: 'Phone' }, mergePartialValues: true
+    }]
+  });
+  expect(plan.ready).toBe(false);
+  expect(plan.stages[0].rows).toEqual([]);
+  expect(plan.rejectedRows).toEqual(expect.arrayContaining([
+    { targetTable: 'customers', values: { email: 'ada@example.com', name: 'Ada' } },
+    { targetTable: 'customers', values: { name: 'Bob', phone: '555-0200' } }
+  ]));
+  expect(plan.issues).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'row', targetTable: 'customers', row: 2, column: 'Phone', reason: 'Phone is empty.' }),
+    expect.objectContaining({ kind: 'row', targetTable: 'customers', row: 4, column: 'Email', reason: 'Email is empty.' }),
+    expect.objectContaining({ kind: 'foreign_key', targetTable: 'orders', row: 2, column: 'customerEmail' }),
+    expect.objectContaining({ kind: 'foreign_key', targetTable: 'orders', row: 3, column: 'customerEmail' })
+  ]));
+  expect(plan.summary.extractedRows).toBe(0);
+});

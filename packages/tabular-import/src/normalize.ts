@@ -225,7 +225,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
     byTarget.get(targetTable)!.rows.push(...readRows(sheetName, csv!, sheetTable(table), choice, links));
   }
 
-  const extracted = new Map<string, { columns: string[]; rows: Map<string, NormalizedRow> }>();
+  const extracted = new Map<string, { columns: string[]; rows: Map<string, NormalizedRow>; validateRequired: boolean }>();
   for (const rule of extractions) {
     const { sourceSheet: sheetName, targetTable, columns, conflictPolicy = 'error', mergePartialValues } = rule;
     const context = { sheetName, targetTable };
@@ -243,7 +243,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       issues.push({ kind: 'extraction', ...context, reason: 'Choose distinct natural-key columns supplied by the extraction.' });
       continue;
     }
-    const group = extracted.get(targetTable) ?? { columns: naturalKeys, rows: new Map<string, NormalizedRow>() };
+    const group = extracted.get(targetTable) ?? { columns: naturalKeys, rows: new Map<string, NormalizedRow>(), validateRequired: false };
     if (JSON.stringify(group.columns) !== JSON.stringify(naturalKeys)) {
       issues.push({ kind: 'extraction', ...context, reason: 'Extractions into the same table must use the same natural key.' });
       continue;
@@ -256,11 +256,13 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       }
       continue;
     }
-    const problems = mappingProblems(fields, sheetTable(table));
+    const targetTableForSheet = sheetTable(table);
+    const problems = mappingProblems(fields, targetTableForSheet);
     if (problems.length) {
       problems.forEach((reason) => issues.push({ kind: 'extraction', ...context, reason }));
       continue;
     }
+    if (mergePartialValues) group.validateRequired = true;
     extracted.set(targetTable, group);
 
     const projected = {
@@ -272,7 +274,16 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       dateOrder: rule.dateOrder ?? mappings.find((mapping) => mapping.sheetName === sheetName)?.choice.dateOrder
         ?? dateOrderOf(projected, table, { mapping: fields }).order
     };
-    const rows = readRows(sheetName, projected, sheetTable(table), choice);
+    const naturalKeySet = new Set(naturalKeys);
+    const extractionTable = mergePartialValues
+      ? {
+          ...targetTableForSheet,
+          fields: targetTableForSheet.fields.map((field) =>
+            naturalKeySet.has(field.name) ? field : { ...field, required: false }
+          )
+        }
+      : targetTableForSheet;
+    const rows = readRows(sheetName, projected, extractionTable, choice);
 
     for (const row of rows) {
       if (row.problems.length) {
@@ -322,8 +333,32 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
   }
 
   for (const [target, group] of extracted) {
-    byTarget.get(target)!.rows.push(...group.rows.values());
-    summary.extractedRows += group.rows.size;
+    const stageRows = byTarget.get(target)!.rows;
+    const table = tables.get(target)!;
+    const requiredFields = group.validateRequired
+      ? sheetTable(table).fields.filter((field) => field.required && !table.ownerFields.includes(field.name))
+      : [];
+    for (const row of group.rows.values()) {
+      const missing = requiredFields.filter((field) => !Object.hasOwn(row.values, field.name) || !present(row.values[field.name]));
+      if (missing.length) {
+        const source = rowSources.get(row)!;
+        for (const field of missing) {
+          const columnIndex = source.indexes.get(field.name) ?? -1;
+          issues.push({
+            kind: 'row',
+            sheetName: row.sourceSheet,
+            targetTable: target,
+            row: row.row,
+            column: source.header[columnIndex] ?? field.name,
+            reason: `${field.label} is empty.`
+          });
+        }
+        rejectedRows.push({ targetTable: target, values: row.values });
+        continue;
+      }
+      stageRows.push(row);
+      summary.extractedRows += 1;
+    }
   }
   const keyIndexes = new Map<string, Set<string>>();
   function keysFor(target: string, columns: string[]) {
