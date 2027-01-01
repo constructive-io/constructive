@@ -339,7 +339,7 @@ export function planNormalizedImport(input: NormalizedImportInput): NormalizedIm
       ? sheetTable(table).fields.filter((field) => field.required && !table.ownerFields.includes(field.name))
       : [];
     for (const row of group.rows.values()) {
-      const missing = requiredFields.filter((field) => !Object.hasOwn(row.values, field.name) || !present(row.values[field.name]));
+      const missing = requiredFields.filter((field) => !Object.hasOwn(row.values, field.name));
       if (missing.length) {
         const source = rowSources.get(row)!;
         for (const field of missing) {

@@ -209,6 +209,34 @@ test('merges complementary partial parent rows before validating required fields
   expect(plan.summary).toMatchObject({ extractedRows: 1, readyRows: 3, invalidRows: 0 });
 });
 
+test('accepts required json fields whose parsed value is empty string or null when merging partial rows', () => {
+  const configs: ImportTable = {
+    name: 'configs', label: 'Configs', ownerFields: [],
+    fields: [
+      { name: 'key', label: 'Key', required: true, kind: 'text' },
+      { name: 'payload', label: 'Payload', required: true, kind: 'json' }
+    ]
+  };
+  const plan = planNormalizedImport({
+    sheets: [{
+      name: 'Configs',
+      csv: readCsv('Key,Payload\nk1,""""""\nk1,\nk2,null\nk2,')
+    }],
+    mappings: [],
+    tables: [configs],
+    extractions: [{
+      sourceSheet: 'Configs', targetTable: 'configs', naturalKeyColumns: ['key'],
+      columns: { key: 'Key', payload: 'Payload' }, mergePartialValues: true
+    }]
+  });
+  expect(plan.ready).toBe(true);
+  expect(plan.issues).toEqual([]);
+  expect(plan.stages[0].rows.map((row) => row.values)).toEqual([
+    { key: 'k1', payload: '' },
+    { key: 'k2', payload: null }
+  ]);
+});
+
 test('still reports missing required fields after merging and missing keys before merging', () => {
   const customers: ImportTable = {
     name: 'customers', label: 'Customers', ownerFields: [],
