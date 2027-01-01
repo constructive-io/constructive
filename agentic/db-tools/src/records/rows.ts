@@ -23,6 +23,9 @@ import {
 import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
+import { PUBLIC, SIGNED_IN, type TablePrivilege } from '../access/policies';
+import { accessInputOf, readTable, ruleWords, type TableGrants } from '../table-access';
+import { relatedColumns } from '../tools/access';
 import { cleanTable, findMetaTable, loadTenantTables, type RawField, type RawMetaTable, tenantExecutor, TenantGraphqlError } from './meta';
 
 export type RecordsDetails = {
@@ -269,11 +272,93 @@ export function notAColumn(table: RawMetaTable, tableName: string, keys: readonl
 export const fieldNamed = (table: RawMetaTable, key: string): RawField | undefined =>
   fieldsOf(table).find((field) => field.name === key) ?? fieldsOf(table).find((field) => columnOf(field) === key);
 
+/**
+ * The columns the grants let a signed-in person use for the privilege: every column, the columns named, or none when
+ * no grant gives it. A grant to public is a grant to every role.
+ */
+function grantedColumns(grants: TableGrants, privilege: TablePrivilege): '*' | string[] | undefined {
+  const columns: Array<'*' | string[]> = grants
+    .filter((grant) => grant.roles.includes(SIGNED_IN) || grant.roles.includes(PUBLIC))
+    .flatMap((grant) => grant.privileges)
+    .filter((item) => String(Array.isArray(item) ? item[0] : item).toLowerCase() === privilege)
+    .map((item) => (Array.isArray(item) && Array.isArray(item[1]) && item[1].length ? item[1].map(String) : '*'));
+  if (!columns.length) return undefined;
+  return columns.includes('*') ? '*' : [...new Set(columns.flatMap((named) => [...named]))];
+}
+
+/**
+ * Why a refused insert or update of the table was refused, as far as the stored grants and rules say, as the hint of
+ * the refusal. A missing grant refuses before any rule is read, so it is named first and alone. Otherwise the rules the
+ * row had to pass, in the same sentences the read of the table's rules gives, which say what each rule checks and
+ * nothing of any row or person. Nothing when the table cannot be read, or when row security is off and the grants cover
+ * the write, so the refusal keeps the hint it had.
+ */
+async function refusingRules(context: ProjectContext, tableName: string, verb: Verb): Promise<string | undefined> {
+  try {
+    const stored = await readTable(context, tableName);
+    if (stored.kind === 'failed') return undefined;
+    const access = accessInputOf(stored.value);
+    const grants = access.grants ?? [];
+    const write = grantedColumns(grants, verb);
+    const read = grantedColumns(grants, 'select');
+    const ungranted: TablePrivilege[] = [...(write ? [] : [verb]), ...(read ? [] : ['select' as const])];
+    // A grant to another role may be the one the person acts under, so it is named beside the rules, not instead of them.
+    const holders = (privilege: TablePrivilege) =>
+      grants
+        .filter((grant) => grant.privileges.some((item) => String(Array.isArray(item) ? item[0] : item).toLowerCase() === privilege))
+        .flatMap((grant) => grant.roles)
+        .filter((role) => role !== 'anonymous');
+    const onlyOthers = ungranted.filter((privilege) => holders(privilege).length > 0);
+    if (ungranted.length > onlyOthers.length) {
+      const readBack = write ? ` The row is read back after the ${verb}, so the ${verb} needs it.` : '';
+      return `"${tableName}" does not grant ${ungranted.join(' or ')} to ${SIGNED_IN}, so no one signed in to the app may ${ungranted[0]} its rows, whatever its rules say.${readBack} Grant it, or read the rules and grants of the table.`;
+    }
+    const someColumns = [
+      ...onlyOthers.map((privilege) => `The table grants ${privilege} only to ${listed([...new Set(holders(privilege))])}, not to ${SIGNED_IN}, so a person who does not act under that role is refused whatever the rules say.`),
+      ...(Array.isArray(write) ? [`The grant of ${verb} covers only the columns ${listed(write)}, so a row that gives another column is refused too.`] : []),
+      ...(Array.isArray(read) ? [`The grant of select covers only the columns ${listed(read)}, so a row read back with another column is refused too.`] : []),
+    ];
+    if (access.rls_enabled === false) return someColumns.length ? someColumns.join(' ') : undefined;
+    const related = await relatedColumns(context, stored.value.policyRules);
+    if (related.kind === 'failed') return undefined;
+    // The person is signed in to the app, so a rule for people who are not signed in does not decide for them; a rule
+    // for public holds for every role, so it is named as one of theirs.
+    const apply = access.policies.filter((policy) => policy.role !== 'anonymous');
+    const words = (privilege: TablePrivilege, permissive: boolean) =>
+      apply
+        .filter((policy) => policy.privileges.includes(privilege) && (policy.permissive !== false) === permissive)
+        .map((policy) => {
+          const check = privilege === 'update' && policy.with_check ? ` A changed row must pass instead: ${ruleWords(policy.with_check.type, policy.with_check.data ?? {}, related.value)}` : '';
+          return `${policy.role && policy.role !== 'authenticated' && policy.role !== 'public' ? `(only for the role ${policy.role}) ` : ''}${ruleWords(policy.type, policy.data, related.value)}${check}`;
+        });
+    const rules = words(verb, true);
+    const limits = words(verb, false);
+    const reads = words('select', true);
+    const readLimits = words('select', false);
+    const act = verb === 'insert' ? `A new row of "${tableName}"` : `The row to change in "${tableName}"`;
+    if (rules.length === 0) {
+      return [`"${tableName}" has no rule for ${verb}, so its rules let no one ${verb}: add one, or read the rules of the table.`, ...someColumns].join(' ');
+    }
+    return [
+      `${act} must pass ${rules.length === 1 ? 'this rule' : 'one of these rules'}: ${rules.join(' ')}`,
+      ...(limits.length ? [`It must also pass ${limits.length === 1 ? 'this limit' : 'each of these limits'}: ${limits.join(' ')}`] : []),
+      reads.length
+        ? `The row is read back after the ${verb}, so it must pass ${reads.length === 1 ? 'this read rule' : 'one of these read rules'} too: ${reads.join(' ')}`
+        : `The row is read back after the ${verb}, and "${tableName}" has no rule for select, so no one may read it.`,
+      ...(readLimits.length ? [`And ${readLimits.length === 1 ? 'this read limit' : 'each of these read limits'}: ${readLimits.join(' ')}`] : []),
+      ...someColumns,
+      `${onlyOthers.length ? 'If the person does act under that role, the row, or the person,' : 'The row, or the person signed in to the app,'} does not pass one of the rules: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.`,
+    ].join(' ');
+  } catch {
+    return undefined;
+  }
+}
+
 /** One write per input, in order, until the database is suspended, and the call's result from each row's answer. */
 export async function writeRecords(
   verb: Verb,
   tableName: string,
-  { adapter, table: rawTable }: RecordsReady,
+  { adapter, context, table: rawTable }: RecordsReady,
   mutation: string,
   mutationName: string,
   inputs: readonly Record<string, unknown>[],
@@ -328,7 +413,10 @@ export async function writeRecords(
   const lost = { table: tableName, keys: keyValues(lostRows.map(({ index }) => inputs[index]), key) };
   if (rows.length === 0) {
     const action = `${words.action} "${tableName}"`;
-    return failed(errors.length ? failureFromErrors(errors, action, { rows: lost, change: `${words.change} "${tableName}"` }) : words.noRows(action, tableName));
+    if (!errors.length) return failed(words.noRows(action, tableName));
+    const failure = failureFromErrors(errors, action, { rows: lost, change: `${words.change} "${tableName}"` });
+    const rules = failure.code === 'permission-denied' ? await refusingRules(context, tableName, verb) : undefined;
+    return failed(rules ? { ...failure, hint: rules } : failure);
   }
   if (failedRows.length > 0 || lostRows.length > 0) {
     const parts = [

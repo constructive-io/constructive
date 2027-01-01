@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { configureHost, type ToolsHost } from '../src/host';
+import { ROWS_REFUSED_HINT } from '../src/failure';
 import { recordAsFields } from '../src/records/rows';
+import { explainAccessTool } from '../src/tools/access';
 import { addRecordsTool } from '../src/tools/add-records';
 import { updateRecordsTool } from '../src/tools/update-records';
 import { DATABASE_ID, type FakeBackend, type GraphQLAnswer, projectAnswer, startFakeBackend, tenantMetaAnswer, testEndpointHost, writeBinding, writeEndpointsFile } from './fake-backend';
@@ -85,6 +87,32 @@ function appBackend(query: string, variables: Record<string, unknown>): GraphQLA
   return { data: {} };
 }
 
+// The stored rules of "data_rooms" on the control plane: none unless a test sets them, so its rules cannot be read.
+type StoredRule = { policyType: string; privilege: string; permissive?: boolean; granteeName?: string; data: Record<string, unknown>; withCheck?: unknown };
+let storedRules: StoredRule[] | undefined;
+let storedTable = 'data_rooms';
+// The grants to authenticated, each on every column or on the fields named; and whether row security is on.
+let storedGrants: Array<{ privilege: string; fieldIds?: string[]; granteeName?: string }> = [];
+let storedRls = true;
+const EVERY_GRANT = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].map((privilege) => ({ privilege }));
+const ORG_MEMBERS = { entity_field: 'entity_id', membership_type: 2 };
+
+function controlPlane(query: string): GraphQLAnswer {
+  if (!storedRules) return { data: {} };
+  if (/\bpolicies\b/.test(query)) {
+    return { data: { policies: { nodes: storedRules.map((rule) => ({ tableId: 't1', name: rule.policyType, permissive: true, granteeName: 'authenticated', disabled: false, withCheck: null as unknown, ...rule })) } } };
+  }
+  if (/\btableGrants\b/.test(query)) {
+    return { data: { tableGrants: { nodes: storedGrants.map(({ privilege, fieldIds, granteeName = 'authenticated' }) => ({ tableId: 't1', privilege, granteeName, fieldIds: fieldIds ?? (null as string[] | null), isGrant: true })) } } };
+  }
+  if (/\bfields\b/.test(query)) return { data: { fields: { nodes: [{ id: 'f1', name: 'entity_id', tableId: 't1', type: { name: 'uuid' }, isRequired: true, defaultValue: null }] } } };
+  if (/\btables\b/.test(query)) return { data: { tables: { nodes: [{ id: 't1', name: storedTable, category: 'APP', schemaId: 'schema-1', useRls: storedRls }] } } };
+  for (const list of ['derives', 'triggers', 'entityTypeProvisions', 'foreignKeyConstraints']) {
+    if (new RegExp(`\\b${list}\\b`).test(query)) return { data: { [list]: { nodes: [] } } };
+  }
+  return { data: {} };
+}
+
 let cwd: string;
 let backend: FakeBackend;
 
@@ -98,10 +126,14 @@ const host = (extra: Partial<ToolsHost> = {}): ToolsHost => ({
 
 beforeEach(async () => {
   metadataError = undefined;
+  storedRules = undefined;
+  storedTable = 'data_rooms';
+  storedGrants = EVERY_GRANT;
+  storedRls = true;
   cwd = mkdtempSync(path.join(os.tmpdir(), 'db-records-'));
   writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
   backend = await startFakeBackend(({ host: to, query, variables }) =>
-    projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : { data: {} }),
+    projectAnswer(query, 'ME') ?? (to.startsWith('api-mydb.') ? appBackend(query, variables) : controlPlane(query)),
   );
   writeEndpointsFile(cwd, backend.endpoint('api-mydb.localhost'));
   configureHost(host());
@@ -129,6 +161,24 @@ describe('update_records', () => {
     expect(result.failure?.message).toMatch(/^The update of "deals" may have been applied: /);
 
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'deals', rows: [UNANSWERED_DEAL] })]);
+  });
+
+  it('names the check a changed row must pass when an update is refused', async () => {
+    storedTable = 'deals';
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'UPDATE', data: ORG_MEMBERS, withCheck: { $type: 'AuthzDirectOwner', data: { entity_field: 'owner_id' } } },
+    ];
+
+    const result = await update([{ id: REFUSED_DEAL, stage: 'closed' }]);
+    const { tables } = (await explainAccessTool.execute({ table_name: 'deals' }, { cwd })).details;
+    const [read, change] = ['select', 'update'].map((privilege) => tables[0].rules.find((rule) => rule.privileges.includes(privilege as 'select'))?.words);
+
+    expect(change).toMatch(/A changed row must pass instead: .*owner_id/);
+    expect(result.failure?.hint).toBe(
+      `The row to change in "deals" must pass this rule: ${change} The row is read back after the update, so it must pass this read rule too: ${read} ` +
+        'The row, or the person signed in to the app, does not pass one of the rules: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
+    );
   });
 
   it('sets columns by their column names, on the row its primary key names', async () => {
@@ -214,6 +264,129 @@ describe('add_records', () => {
     expect(result.failure?.message).toMatch(/; 1 was not inserted \(row 1: [^)]*\), and 1 got no answer, so it may have been inserted \(row 2: [^)]*\)\.$/);
     expect(result.failure?.hint).toMatch(/^Read back the rows in details\.lostRows before you try them again/);
     expect(result.failure?.calls).toEqual([suggests('list_records', { table_name: 'data_rooms' })]);
+  });
+
+  it('names the rules a refused insert had to pass, in the words the read of the table\'s rules gives', async () => {
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS },
+      { policyType: 'AuthzNotReadOnly', privilege: 'INSERT', permissive: false, granteeName: 'public', data: ORG_MEMBERS },
+      { policyType: 'AuthzDirectOwner', privilege: 'DELETE', data: { entity_field: 'owner_id' } },
+      { policyType: 'AuthzDenyAll', privilege: 'INSERT', permissive: false, granteeName: 'anonymous', data: {} },
+    ];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+    const { tables } = (await explainAccessTool.execute({ table_name: 'data_rooms' }, { cwd })).details;
+    const wordsOf = (type: string) => tables[0].rules.find((rule) => rule.$type === type)?.words;
+    const [members, notReadOnly, owner, denied] = ['AuthzEntityMembership', 'AuthzNotReadOnly', 'AuthzDirectOwner', 'AuthzDenyAll'].map(wordsOf);
+
+    expect(result.failure).toMatchObject({ code: 'permission-denied', calls: [suggests('explain_access', { table_name: 'data_rooms' })] });
+    expect(result.failure?.hint).toBe(
+      `A new row of "data_rooms" must pass this rule: ${members} It must also pass this limit: ${notReadOnly} ` +
+        `The row is read back after the insert, so it must pass this read rule too: ${members} ` +
+        'The row, or the person signed in to the app, does not pass one of the rules: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
+    );
+    expect(members).toMatch(/entity_id/);
+    expect(result.failure?.hint).not.toContain(owner);
+    // The limit for people who are not signed in does not decide for the person signed in to the app.
+    expect(denied).toBeDefined();
+    expect(result.failure?.hint).not.toContain(denied);
+  });
+
+  it('says a table with no rule for insert lets no one insert', async () => {
+    storedRules = [{ policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toBe('"data_rooms" has no rule for insert, so its rules let no one insert: add one, or read the rules of the table.');
+  });
+
+  it('names a missing grant, not the rules, when the table does not grant the insert', async () => {
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS },
+    ];
+    storedGrants = [{ privilege: 'SELECT' }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure).toMatchObject({ code: 'permission-denied', calls: [suggests('explain_access', { table_name: 'data_rooms' })] });
+    expect(result.failure?.hint).toBe(
+      '"data_rooms" does not grant insert to authenticated, so no one signed in to the app may insert its rows, whatever its rules say. Grant it, or read the rules and grants of the table.',
+    );
+  });
+
+  it('names a missing grant of select, which the read of the new row needs', async () => {
+    storedRules = [{ policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS }];
+    storedGrants = [{ privilege: 'INSERT' }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toBe(
+      '"data_rooms" does not grant select to authenticated, so no one signed in to the app may select its rows, whatever its rules say. The row is read back after the insert, so the insert needs it. Grant it, or read the rules and grants of the table.',
+    );
+  });
+
+  it('says a grant of insert on some columns refuses a row that gives another, beside the rules', async () => {
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS },
+    ];
+    storedGrants = [{ privilege: 'SELECT' }, { privilege: 'INSERT', fieldIds: ['f1'] }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toMatch(/^A new row of "data_rooms" must pass this rule: /);
+    expect(result.failure?.hint).toContain('The grant of insert covers only the columns entity_id, so a row that gives another column is refused too. The row, or the person');
+  });
+
+  it('keeps the rules, and says who holds the grant, when insert is granted only to another role', async () => {
+    storedRules = [
+      { policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS },
+      { policyType: 'AuthzEntityMembership', privilege: 'INSERT', granteeName: 'editor', data: ORG_MEMBERS },
+    ];
+    storedGrants = [{ privilege: 'SELECT' }, { privilege: 'INSERT', granteeName: 'editor' }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toMatch(/^A new row of "data_rooms" must pass this rule: \(only for the role editor\) /);
+    expect(result.failure?.hint).toContain('The table grants insert only to editor, not to authenticated, so a person who does not act under that role is refused whatever the rules say. If the person does act under that role, the row, or the person, does not pass one of the rules: ');
+  });
+
+  it('says who holds the grant when the table has no rule for insert either', async () => {
+    storedRules = [{ policyType: 'AuthzEntityMembership', privilege: 'SELECT', data: ORG_MEMBERS }];
+    storedGrants = [{ privilege: 'SELECT' }, { privilege: 'INSERT', granteeName: 'editor' }];
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toBe(
+      '"data_rooms" has no rule for insert, so its rules let no one insert: add one, or read the rules of the table. The table grants insert only to editor, not to authenticated, so a person who does not act under that role is refused whatever the rules say.',
+    );
+  });
+
+  it('keeps the hint it had when row security is off and the grants cover the insert', async () => {
+    storedRules = [{ policyType: 'AuthzEntityMembership', privilege: 'INSERT', data: ORG_MEMBERS }];
+    storedRls = false;
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toBe(ROWS_REFUSED_HINT);
+  });
+
+  it('names a missing grant when row security is off', async () => {
+    storedRules = [];
+    storedGrants = [{ privilege: 'SELECT' }];
+    storedRls = false;
+
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure?.hint).toMatch(/^"data_rooms" does not grant insert to authenticated/);
+  });
+
+  it('keeps the hint to read the rules when a refused insert cannot read them', async () => {
+    const result = await add([{ name: REFUSED_ROOM }]);
+
+    expect(result.failure).toMatchObject({ code: 'permission-denied', hint: ROWS_REFUSED_HINT, calls: [suggests('explain_access', { table_name: 'data_rooms' })] });
   });
 
   it('says the insert may have been applied, not that it failed, when the answer to it is lost', async () => {
