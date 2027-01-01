@@ -23,8 +23,8 @@ import {
 import { answerText, answerWords, classifyBackendErrors, type GraphQLError, lostChange, statusAdapter, thrownText } from '../graphql-http';
 import { getHost } from '../host';
 import { appSessionReady, projectReady } from '../ready';
-import type { TablePrivilege } from '../access/policies';
-import { accessInputOf, readTable, ruleWords } from '../table-access';
+import { PUBLIC, SIGNED_IN, type TablePrivilege } from '../access/policies';
+import { accessInputOf, readTable, ruleWords, type TableGrants } from '../table-access';
 import { relatedColumns } from '../tools/access';
 import { cleanTable, findMetaTable, loadTenantTables, type RawField, type RawMetaTable, tenantExecutor, TenantGraphqlError } from './meta';
 
@@ -273,17 +273,45 @@ export const fieldNamed = (table: RawMetaTable, key: string): RawField | undefin
   fieldsOf(table).find((field) => field.name === key) ?? fieldsOf(table).find((field) => columnOf(field) === key);
 
 /**
- * The stored rules a refused insert or update of the table had to pass, as the hint of the refusal: the same sentences
- * the read of the table's rules gives, which say what each rule checks and nothing of any row or person. Nothing when
- * the rules cannot be read or row security is off, so the refusal keeps the hint it had.
+ * The columns the grants let a signed-in person use for the privilege: every column, the columns named, or none when
+ * no grant gives it. A grant to public is a grant to every role.
+ */
+function grantedColumns(grants: TableGrants, privilege: TablePrivilege): '*' | string[] | undefined {
+  const columns: Array<'*' | string[]> = grants
+    .filter((grant) => grant.roles.includes(SIGNED_IN) || grant.roles.includes(PUBLIC))
+    .flatMap((grant) => grant.privileges)
+    .filter((item) => String(Array.isArray(item) ? item[0] : item).toLowerCase() === privilege)
+    .map((item) => (Array.isArray(item) && Array.isArray(item[1]) && item[1].length ? item[1].map(String) : '*'));
+  if (!columns.length) return undefined;
+  return columns.includes('*') ? '*' : [...new Set(columns.flatMap((named) => [...named]))];
+}
+
+/**
+ * Why a refused insert or update of the table was refused, as far as the stored grants and rules say, as the hint of
+ * the refusal. A missing grant refuses before any rule is read, so it is named first and alone. Otherwise the rules the
+ * row had to pass, in the same sentences the read of the table's rules gives, which say what each rule checks and
+ * nothing of any row or person. Nothing when the table cannot be read, or when row security is off and the grants cover
+ * the write, so the refusal keeps the hint it had.
  */
 async function refusingRules(context: ProjectContext, tableName: string, verb: Verb): Promise<string | undefined> {
   try {
-    const read = await readTable(context, tableName);
-    if (read.kind === 'failed') return undefined;
-    const access = accessInputOf(read.value);
-    if (access.rls_enabled === false) return undefined;
-    const related = await relatedColumns(context, read.value.policyRules);
+    const stored = await readTable(context, tableName);
+    if (stored.kind === 'failed') return undefined;
+    const access = accessInputOf(stored.value);
+    const grants = access.grants ?? [];
+    const write = grantedColumns(grants, verb);
+    const read = grantedColumns(grants, 'select');
+    const ungranted = [...(write ? [] : [verb]), ...(read ? [] : ['select'])];
+    if (ungranted.length) {
+      const readBack = write ? ` The row is read back after the ${verb}, so the ${verb} needs it.` : '';
+      return `"${tableName}" does not grant ${ungranted.join(' or ')} to ${SIGNED_IN}, so no one signed in to the app may ${ungranted[0]} its rows, whatever its rules say.${readBack} Grant it, or read the rules and grants of the table.`;
+    }
+    const someColumns = [
+      ...(Array.isArray(write) ? [`The grant of ${verb} covers only the columns ${listed(write)}, so a row that gives another column is refused too.`] : []),
+      ...(Array.isArray(read) ? [`The grant of select covers only the columns ${listed(read)}, so a row read back with another column is refused too.`] : []),
+    ];
+    if (access.rls_enabled === false) return someColumns.length ? someColumns.join(' ') : undefined;
+    const related = await relatedColumns(context, stored.value.policyRules);
     if (related.kind === 'failed') return undefined;
     // The person is signed in to the app, so a rule for people who are not signed in does not decide for them; a rule
     // for public holds for every role, so it is named as one of theirs.
@@ -308,7 +336,8 @@ async function refusingRules(context: ProjectContext, tableName: string, verb: V
         ? `The row is read back after the ${verb}, so it must pass ${reads.length === 1 ? 'this read rule' : 'one of these read rules'} too: ${reads.join(' ')}`
         : `The row is read back after the ${verb}, and "${tableName}" has no rule for select, so no one may read it.`,
       ...(readLimits.length ? [`And ${readLimits.length === 1 ? 'this read limit' : 'each of these read limits'}: ${readLimits.join(' ')}`] : []),
-      'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team.',
+      ...someColumns,
+      'The row, or the person signed in to the app, does not pass one of them: check the values the rules read in the row, such as the id it gives for an owner, an organization or a team. A credential that may only read is refused the same way.',
     ].join(' ');
   } catch {
     return undefined;
