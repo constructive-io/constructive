@@ -1,4 +1,4 @@
-import { type BlueprintRealtime, blueprintRealtimes, blueprintTableWords, type HarnessTool, listed, type PlanTableAccess, realtimeWords, type ToolFailure } from '@agentic-kit/harness';
+import { blueprintModuleTables, type BlueprintRealtime, blueprintRealtimes, blueprintTableWords, type HarnessTool, listed, type PlanTableAccess, realtimeWords, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
 import {
@@ -712,19 +712,21 @@ const entryOf = (table: BlueprintTable): Record<string, unknown> => table as unk
 const nodeTypes = (table: BlueprintTable): string[] =>
   ((table.nodes ?? []) as unknown[]).flatMap((node) => (typeof node === 'string' ? [node] : isObject(node) && typeof node.$type === 'string' ? [node.$type] : []));
 
-// The tables of modules a blueprint changes: the one an entry attaches to, or each one its provisions name.
+// The tables of modules a blueprint changes: the one an entry attaches to, or each one its provisions name, with the
+// nodes, fields and rules the entry or the key gives it.
 const attachedTables = (definition: BlueprintDefinition): AttachedTable[] =>
-  definition.tables.flatMap((table): AttachedTable[] => {
-    if (typeof table.table_name === 'string' || !isObject(table.module)) return [];
-    const module = table.module as unknown as Record<string, unknown>;
-    const words = blueprintTableWords(entryOf(table));
-    const policies = (entry: RuleEntry) => [...new Set(rulesOf(entry).map((policy) => policy.$type))];
-    const provisions = Object.entries(table.provisions ?? {});
-    if (provisions.length === 0 || typeof module.table === 'string') {
-      return [{ table: words, module, nodes: nodeTypes(table), fields: (table.fields ?? []).map((field) => field.name), policies: policies(table as RuleEntry) }];
-    }
-    return provisions.map(([key, provision]): AttachedTable => ({ table: `${key} of ${words}`, module, nodes: [], fields: [], policies: policies(provision as RuleEntry) }));
-  });
+  definition.tables.flatMap((table) =>
+    blueprintModuleTables(entryOf(table)).map((entry): AttachedTable => {
+      const given = entry as unknown as BlueprintTable;
+      return {
+        table: blueprintTableWords(entry),
+        module: entry.module as Record<string, unknown>,
+        nodes: nodeTypes(given),
+        fields: (Array.isArray(given.fields) ? given.fields : []).map((field) => field.name),
+        policies: [...new Set(rulesOf(given as RuleEntry).map((policy) => policy.$type))],
+      };
+    }),
+  );
 
 // What each DataRealtime node of the blueprint made, with a new table under the name the backend stored.
 const realtimeMade = (definition: BlueprintDefinition, stored: (name: string) => string): RealtimeMade[] => {

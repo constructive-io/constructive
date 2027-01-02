@@ -240,7 +240,7 @@ describe('provision_blueprint', () => {
         name: 'live',
         definition: {
           tables: [
-            { module: { type: 'image', scope: 'app' }, provisions: { registries: { policies: [rule] }, versions: { policies: [rule] } } },
+            { module: { type: 'image', scope: 'app' }, provisions: { registries: { policies: [rule] }, versions: { nodes: ['DataRealtime'], fields: [{ name: 'topic', type: { name: 'text' } }] } } },
             { table_name: 'LiveFeed', nodes: ['DataRealtime'], policies: [] },
           ],
           relations: [relation],
@@ -250,11 +250,12 @@ describe('provision_blueprint', () => {
     );
 
     expect(result.failure).toBeUndefined();
-    expect(result.details.attached.map((table) => [table.table, table.policies])).toEqual([
-      ['registries of the image module (scope app)', ['AuthzAllowAll']],
-      ['versions of the image module (scope app)', ['AuthzAllowAll']],
+    expect(result.details.attached).toEqual([
+      { table: 'registries of the image module (scope app)', module: { type: 'image', scope: 'app', table: 'registries' }, nodes: [], fields: [], policies: ['AuthzAllowAll'] },
+      { table: 'versions of the image module (scope app)', module: { type: 'image', scope: 'app', table: 'versions' }, nodes: ['DataRealtime'], fields: ['topic'], policies: [] },
     ]);
     expect(result.details.realtime.map((realtime) => [realtime.table, realtime.subscriberTable])).toEqual([
+      ['versions of the image module (scope app)', null],
       [result.details.tables[0].name, `${result.details.tables[0].name}_subscriber`],
       ['feed_links', 'feed_links_subscriber'],
     ]);

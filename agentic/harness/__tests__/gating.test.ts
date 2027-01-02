@@ -482,6 +482,33 @@ describe('buildConfirmPrompt', () => {
     expect(junction.message).toContain('+ realtime  the subscriber table post_tags_subscriber');
   });
 
+  it('says what each key of the provisions of a module entry gives its table: fields, nodes, realtime, and rules only when it gives them', () => {
+    const entry = {
+      module: { type: 'notifications', scope: 'app' },
+      provisions: {
+        notifications: { nodes: ['DataRealtime', { $type: 'DataRealtime', data: { subscriber_table_name: '', operations: ['INSERT'] } }], fields: [{ name: 'topic', type: { name: 'text' } }] },
+        preferences: { policies: [{ $type: 'AuthzAllowAll' }], grants: [{ roles: ['authenticated'], privileges: [['select', '*']] }] },
+      },
+    };
+
+    const prompt = buildConfirmPrompt('provision_blueprint', { definition: { tables: [entry] } }, { target: TARGET });
+    const [notifications, preferences] = prompt.message.split('~ preferences');
+
+    expect(prompt.title).toBe('Change the notifications module (scope app)');
+    expect(notifications).toContain('~ the notifications module (scope app)');
+    expect(notifications).toContain('~ notifications');
+    expect(notifications).toMatch(/\+ topic +text/);
+    expect(notifications).toContain('nodes  DataRealtime, DataRealtime');
+    expect(notifications).toContain('+ realtime  a subscriber table');
+    expect(notifications).toContain('+ realtime  3 triggers (INSERT, UPDATE, DELETE)');
+    expect(notifications).toContain('+ realtime  1 trigger (INSERT)');
+    expect(notifications).not.toContain('replace');
+    expect(preferences).toContain('rule  AuthzAllowAll');
+    expect(preferences).toContain('+ 1 grant');
+    expect(preferences).toContain('the rules and grants given replace those the module installed');
+    expect(preferences).not.toContain('realtime');
+  });
+
   it('marks a changed rule even when the prose stays the same', () => {
     const before = created('posts', [{ ...OWNER, comparisonKey: 'before' }]).after;
     const access = { ...created('posts', [{ ...OWNER, comparisonKey: 'after' }]), before };
