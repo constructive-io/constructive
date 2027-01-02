@@ -99,7 +99,7 @@ const ALLOWED: ReadonlyArray<{ what: string; surface: RegExp; text: RegExp; why:
   },
   {
     what: 'the refused-ticket pattern',
-    surface: /\/provision-database\/provision\.js$/,
+    surface: /\/provision-database\/request-database\.js$/,
     text: /duplicate key value violates unique constraint/,
     why: "a failed provision ticket keeps only the job's error text, so the tool matches this pattern in it; the text is never shown"
   },

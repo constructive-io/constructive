@@ -730,8 +730,14 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       );
       if (provRes.failure) {
         const isNameCollision = provRes.failure.code === 'name-taken' || provRes.failure.code === 'invalid-input';
+        // A database of this account holds the name: binding it is the likelier fix, so it comes before another name.
+        const held = (provRes.failure.context?.heldBy as { databaseName?: unknown } | undefined)?.databaseName;
+        const heldName = provRes.failure.code === 'name-taken' && typeof held === 'string' ? held : undefined;
+        // The name may be held by a database this account requested a moment ago: the tool says to wait on it.
+        const sameNameAgain = provRes.failure.calls?.some((call) => call.input.database_name === planned.databaseName) === true;
         const collisionNext = isNameCollision
           ? [
+            ...(heldName ? [ctx.next(['db', 'use', heldName], 'Bind this directory to the database of yours that has this name, then run app apply again')] : []),
             ctx.followUp(['--database-name', { placeholder: 'new-name' }], {
               why: 'Retry app apply with a different database name',
               drop: ['approve', 'yes', 'database-name']
@@ -741,9 +747,11 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
         throw new CliError<CliCode>({
           code: provRes.failure.code,
           message: provRes.failure.message,
-          hint: provRes.failure.code === 'name-taken'
-            ? 'Choose an unused database name and re-run with --database-name <new-name>.'
-            : provRes.failure.hint,
+          hint: provRes.failure.code !== 'name-taken' || sameNameAgain
+            ? provRes.failure.hint
+            : heldName
+              ? 'Bind this directory to that database and re-run, or choose an unused database name and re-run with --database-name <new-name>.'
+              : 'Choose an unused database name and re-run with --database-name <new-name>.',
           exitCode: provRes.failure.code === 'invalid-input' ? ExitCode.usage : ExitCode.failure,
           ...(collisionNext ? { next: collisionNext } : {})
         });

@@ -5,6 +5,7 @@ import { backendRequest, NoAnswerError, withRequestSignal } from '../src/graphql
 import {
   createProvisionExecutor,
   isTransientProvisionError,
+  ProvisionJobError,
   ProvisionPendingError,
   type ProvisionRequestExecutor,
   ProvisionSignedOutError,
@@ -12,6 +13,7 @@ import {
   type ProvisionTicket,
   ProvisionTicketLostError,
   requestDatabaseProvision,
+  waitText,
 } from '../src/provision-database/request-database';
 
 // What the SDK throws: an HTTP status from the adapter, a GraphQL error, or a
@@ -53,6 +55,8 @@ function run(args: {
   polls?: (ProvisionTicket | null | Error)[];
   deadlineMs?: number;
   resumeTicketId?: string;
+  failedGraceMs?: number;
+  pollIntervalMs?: number;
   onStage?: (stage: ProvisionStage) => void;
 }) {
   const polls = [...(args.polls ?? [])];
@@ -77,9 +81,11 @@ function run(args: {
     domain: 'localhost',
     request: { presetSlug: 'b2b:storage' },
     executor,
-    pollIntervalMs: 0,
+    pollIntervalMs: args.pollIntervalMs ?? 0,
     pollDeadlineMs: args.deadlineMs ?? 5_000,
     resumeTicketId: args.resumeTicketId,
+    // A failed ticket is final at once unless a test follows it through the backend's next run.
+    failedGraceMs: args.failedGraceMs ?? 0,
     onStage: args.onStage,
   });
   return { promise, request, pollCalls };
@@ -287,9 +293,130 @@ describe('requestDatabaseProvision', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('times out a ticket that never completes', async () => {
+  it('leaves a ticket that never completes pending, with no wait to name when the call had no time to wait', async () => {
     const { promise, pollCalls } = run({ initial: ticket(), deadlineMs: 0 });
-    await expect(promise).rejects.toThrow(/timed out.*status: pending.*bootstrapStatus: pending/);
+    const err = await promise.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProvisionPendingError);
+    expect((err as Error).message).toBe('the backend has not finished it (status: pending, bootstrapStatus: pending)');
+    expect((err as Error).message).not.toMatch(/\b0s\b|timed out/);
+    expect(pollCalls).toEqual([]);
+  });
+
+  it('says how long this call waited when the ticket does not say when it was requested', async () => {
+    const { promise } = run({ initial: ticket(), polls: Array.from({ length: 50 }, () => ticket({ status: 'in_progress' })), deadlineMs: 40, pollIntervalMs: 20 });
+    await expect(promise).rejects.toThrow(/^the backend has not finished it after 0s of waiting \(status: in_progress, bootstrapStatus: pending\)$/);
+  });
+
+  it('says how long ago the database was requested, not how long the last read took', async () => {
+    const createdAt = new Date(Date.now() - 23 * 60_000).toISOString();
+    const { promise } = run({ initial: ticket({ status: 'in_progress', createdAt }), deadlineMs: 0 });
+    await expect(promise).rejects.toThrow('the backend has not finished it, 23 minutes after it was requested (status: in_progress, bootstrapStatus: pending)');
+  });
+
+  it.each([
+    ['is not a date', 'soon'],
+    ['is ahead of this clock', new Date(Date.now() + 3_600_000).toISOString()],
+  ])('names no time since the request when the time on the ticket %s', async (_case, createdAt) => {
+    const { promise } = run({ initial: ticket({ createdAt }), deadlineMs: 0 });
+    await expect(promise).rejects.toThrow(/^the backend has not finished it \(status: pending/);
+  });
+});
+
+describe('waitText', () => {
+  it.each([
+    [0, '0s'],
+    [-5, '0s'],
+    [1_499, '1s'],
+    [89_000, '89s'],
+    [90_000, '2 minutes'],
+    [240_000, '4 minutes'],
+    [20 * 60_000, '20 minutes'],
+  ])('%d ms reads %s', (ms, text) => {
+    expect(waitText(ms)).toBe(text);
+  });
+});
+
+// The backend stamps a ticket failed after each run that fails, then starts the next run: the ticket goes back to
+// in_progress and may complete minutes later.
+describe('a ticket that reads failed between two runs of the backend', () => {
+  const failed = (errorMessage = '[run] out of shared memory') => ticket({ status: 'failed', errorMessage });
+
+  it('is followed through the next run to the database, not reported failed', async () => {
+    const stages: ProvisionStage[] = [];
+    const { promise, pollCalls } = run({
+      initial: ticket({ status: 'in_progress' }),
+      polls: [failed(), failed(), ticket({ status: 'in_progress' }), ticket({ status: 'completed', databaseId: 'db-id' }), done],
+      failedGraceMs: 5_000,
+      onStage: (stage) => stages.push(stage),
+    });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1' });
+    expect(pollCalls).toHaveLength(5);
+    // The wait between runs is still the database being made.
+    expect(stages).toEqual(['provisioning', 'owner-setup']);
+  });
+
+  it('is followed when the first answer of the request is already failed', async () => {
+    const { promise, request } = run({ initial: failed(), polls: [ticket({ status: 'in_progress' }), done], failedGraceMs: 5_000 });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1' });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('is followed on a resumed ticket, without a second request', async () => {
+    const { promise, request } = run({ initial: failed(), polls: [failed(), done], resumeTicketId: 'ticket-1', failedGraceMs: 5_000 });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1', resumed: true });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('fails once the ticket has stayed failed for the whole grace', async () => {
+    const { promise, pollCalls } = run({
+      initial: ticket(),
+      polls: Array.from({ length: 200 }, () => failed()),
+      failedGraceMs: 30,
+      pollIntervalMs: 10,
+    });
+    const err = await promise.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProvisionJobError);
+    expect(err).toMatchObject({ ticketId: 'ticket-1', step: 'provisioning', ticketError: '[run] out of shared memory' });
+    expect(pollCalls.length).toBeGreaterThan(1);
+    expect(pollCalls.length).toBeLessThan(200);
+  });
+
+  it('starts the grace again for each run that fails', async () => {
+    const { promise } = run({
+      initial: ticket(),
+      polls: [failed(), ticket({ status: 'in_progress' }), failed(), ticket({ status: 'in_progress' }), done],
+      failedGraceMs: 5_000,
+    });
+    await expect(promise).resolves.toMatchObject({ databaseId: 'db-id' });
+  });
+
+  it('fails, rather than stays pending, when the wait of the call ends on a failed ticket', async () => {
+    const { promise } = run({ initial: failed(), polls: Array.from({ length: 200 }, () => failed()), failedGraceMs: 60_000, deadlineMs: 30, pollIntervalMs: 10 });
+    await expect(promise).rejects.toBeInstanceOf(ProvisionJobError);
+  });
+
+  it('fails at once on a single read with no time to wait', async () => {
+    const { promise, pollCalls } = run({ initial: failed(), resumeTicketId: 'ticket-1', polls: [failed()], failedGraceMs: 60_000, deadlineMs: 0 });
+    await expect(promise).rejects.toBeInstanceOf(ProvisionJobError);
+    expect(pollCalls).toEqual(['ticket-1']);
+  });
+
+  it.each([
+    ['a refusal the request earned', '[run] BILLING_PLAN_REQUIRED'],
+    ['a refusal with no step before it', 'LIMIT_REACHED'],
+    ['a name that is in use', '[run] duplicate key value violates unique constraint "database_schema_hash_key"'],
+  ])('fails at once on %s, which every further run would repeat', async (_case, errorMessage) => {
+    const { promise, pollCalls } = run({ initial: failed(errorMessage), failedGraceMs: 60_000 });
+    await expect(promise).rejects.toMatchObject({ constructor: ProvisionJobError, ticketError: errorMessage });
+    expect(pollCalls).toEqual([]);
+  });
+
+  it('still reports a failed owner setup at once', async () => {
+    const { promise, pollCalls } = run({
+      initial: ticket({ status: 'completed', databaseId: 'db-id', bootstrapStatus: 'failed', bootstrapError: 'owner copy failed' }),
+      failedGraceMs: 60_000,
+    });
+    await expect(promise).rejects.toMatchObject({ constructor: ProvisionJobError, step: 'owner bootstrap' });
     expect(pollCalls).toEqual([]);
   });
 });

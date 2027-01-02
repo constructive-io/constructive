@@ -307,6 +307,14 @@ describe('lost and recorded tickets', () => {
     expect(stuck.details.pending).toBeUndefined();
     expect(again.details.code).toBe('provision-stuck');
     expect(binding().pending?.ticketId).toBe('a0000000-0000-4000-8000-000000000001');
+    // What the person reads: no wait of "0s", and nothing only a backend operator can do.
+    expect(stuck.details.message).toMatch(/is still not ready after 5 waits: the backend has not finished it \(status: pending, bootstrapStatus: pending\)\./);
+    expect(stuck.details.message).not.toMatch(/\b0s\b|timed out|provisioning jobs/);
+    expect(stuck.failure.hint).toMatch(/check the state of the database/);
+    expect(stuck.failure.hint).toMatch(/try again later with the same name, "myapp"/);
+    expect(stuck.failure.hint).toMatch(/contact support/);
+    expect(stuck.failure.hint).not.toMatch(/backend's provisioning jobs|operator/);
+    expectTextNamesNoTool(stuck.failure);
 
     mockRequestDatabase.mockResolvedValue(requested(completed('a0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000002')));
     const abandoned = await hostProvision({ abandonPending: true });
@@ -314,6 +322,229 @@ describe('lost and recorded tickets', () => {
     expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
     expect(abandoned).toMatchObject({ success: true, databaseId: 'd0000000-0000-4000-8000-000000000002' });
     expect(binding().abandoned).toEqual(['a0000000-0000-4000-8000-000000000001']);
+  });
+});
+
+describe('a provision the backend has not finished after every wait', () => {
+  it('says how long ago the database was requested', async () => {
+    const createdAt = new Date(Date.now() - 42 * 60_000).toISOString();
+    writeProject({ pending: record({ attempts: 5 }) });
+    mockFindTicket.mockResolvedValue(ticketRead({ ...pending('a0000000-0000-4000-8000-000000000001'), status: 'in_progress', createdAt }));
+
+    const stuck = await provision('myapp');
+
+    expect(stuck.details).toMatchObject({ success: false, code: 'provision-stuck' });
+    expect(stuck.details.message).toContain('the backend has not finished it, 42 minutes after it was requested (status: in_progress, bootstrapStatus: pending)');
+    expect(stuck.details.message).not.toMatch(/\b0s\b/);
+  });
+
+  it('binds the database on the read past the cap once it is ready', async () => {
+    writeProject({ pending: record({ attempts: 5 }) });
+    mockFindTicket.mockResolvedValue(ticketRead(completed('a0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000001')));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, resumed: true, databaseId: 'd0000000-0000-4000-8000-000000000001' });
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+  });
+});
+
+// The backend stamps a ticket failed after each run that fails and starts the next one, so a database reported failed
+// was made minutes later, and the retry met the name it had taken.
+describe('a provisioning run the backend takes up again after it failed', () => {
+  const FIRST = 'a0000000-0000-4000-8000-000000000001';
+  const SECOND = 'a0000000-0000-4000-8000-000000000002';
+  const DATABASE = 'd0000000-0000-4000-8000-000000000001';
+  const failed = (id: string, errorMessage: string) => ({ ...pending(id), status: 'failed', errorMessage }) as Ticket;
+  const crashed = (id: string) => failed(id, '[run] out of shared memory');
+  const duplicate = (id: string) => failed(id, '[run] duplicate key value violates unique constraint "database_schema_hash_key"');
+  const running = (id: string): Ticket => ({ ...pending(id), status: 'in_progress' });
+
+  it('reports the database still being made, not failed, when the run that failed is started again', async () => {
+    useHost({ provisionPollDeadlineMs: 3_000 });
+    mockRequestDatabase.mockResolvedValue(requested(pending(FIRST)));
+    mockFindTicket.mockResolvedValueOnce(ticketRead(crashed(FIRST))).mockResolvedValue(ticketRead(running(FIRST)));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, pending: true, ticketId: FIRST });
+    expect(result.details.code).toBeUndefined();
+    expect(result.failure).toMatchObject({ code: 'provision-pending', retryable: true });
+    expect(result.details.message).toMatch(/is still provisioning/);
+    expect(result.details.message).not.toMatch(/failed/);
+    expect(binding().pending).toMatchObject({ ticketId: FIRST, databaseName: 'myapp' });
+  }, 15_000);
+
+  it('binds the database when the run started again finishes inside the wait', async () => {
+    useHost({ provisionPollDeadlineMs: 10_000 });
+    mockRequestDatabase.mockResolvedValue(requested(pending(FIRST)));
+    mockFindTicket
+      .mockResolvedValueOnce(ticketRead(crashed(FIRST)))
+      .mockResolvedValue(ticketRead(completed(FIRST, DATABASE)));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: true, databaseId: DATABASE });
+    expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
+    expect(storedDatabase()).toBe(DATABASE);
+  }, 15_000);
+
+  it('says how to get back to the request when the ticket stays failed', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(crashed(FIRST)));
+    mockFindTicket.mockResolvedValue(ticketRead(crashed(FIRST)));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.pending).toBeUndefined();
+    expect(result.details.message).toMatch(new RegExp(`the backend's provisioning job failed \\(ticket ${FIRST}\\)`));
+    expect(result.failure.hint).toMatch(/Try again with the same name/);
+    expect(result.failure.hint).toMatch(/Don't change the name/);
+    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
+    expectTextNamesNoTool(result.failure);
+    expect(binding()).not.toHaveProperty('pending');
+  });
+
+  it('gives no such step when the owner setup is what failed', async () => {
+    const ownerFailed = { ...completed(FIRST, DATABASE), bootstrapStatus: 'failed', bootstrapError: 'owner copy failed' } as Ticket;
+    mockRequestDatabase.mockResolvedValue(requested(ownerFailed));
+
+    const result = await provision('myapp');
+
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.failure.hint).toBeUndefined();
+    expect(result.failure.calls).toBeUndefined();
+  });
+
+  describe('and a retry that requests the name again', () => {
+    it('follows the first request, which is running again, instead of answering that the name is taken', async () => {
+      // Nothing is in flight when the retry looks (the first ticket reads failed between its runs), so it requests.
+      mockListOwn.mockResolvedValueOnce(listed(crashed(FIRST))).mockResolvedValue(listed(duplicate(SECOND), running(FIRST)));
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+      mockFindTicket.mockImplementation(async (id: string) => ticketRead(id === FIRST ? running(FIRST) : duplicate(SECOND)));
+
+      const result = await provision('myapp');
+
+      expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
+      expect(result.details).toMatchObject({ success: false, pending: true, ticketId: FIRST, recovered: true });
+      expect(result.details.code).toBeUndefined();
+      expect(result.details.message).toMatch(/is still provisioning/);
+      expect(result.details.message).not.toMatch(/taken|another/);
+      expect(binding().pending).toMatchObject({ ticketId: FIRST });
+    });
+
+    it('binds the database of the first request when it is ready by then', async () => {
+      mockListOwn.mockResolvedValueOnce(listed(crashed(FIRST))).mockResolvedValue(listed(duplicate(SECOND), running(FIRST)));
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+      mockFindTicket.mockImplementation(async (id: string) => ticketRead(id === FIRST ? completed(FIRST, DATABASE) : duplicate(SECOND)));
+
+      const result = await provision('myapp');
+
+      expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
+      expect(result.details).toMatchObject({ success: true, recovered: true, databaseId: DATABASE });
+      expect(storedDatabase()).toBe(DATABASE);
+      expect(binding()).not.toHaveProperty('pending');
+    });
+
+    it('follows it as well when the request itself is refused for the name', async () => {
+      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(running(FIRST)));
+      mockRequestDatabase.mockRejectedValue(
+        Object.assign(new Error('GraphQL Error: That value already exists.'), {
+          errors: [{ message: 'That value already exists.', extensions: { code: 'UNIQUE_VIOLATION', class: 'public' } }],
+        }),
+      );
+      mockFindTicket.mockResolvedValue(ticketRead(completed(FIRST, DATABASE)));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ success: true, recovered: true, databaseId: DATABASE });
+    });
+
+    it('never follows a request the host abandoned', async () => {
+      writeProject({ abandoned: [FIRST] });
+      mockListOwn.mockResolvedValue(listed(duplicate(SECOND), running(FIRST)));
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ success: false, code: 'name-taken' });
+      expect(mockFindTicket).not.toHaveBeenCalledWith(FIRST);
+    });
+
+    it('stops with name-taken, without looping, when the request it followed fails on the name too', async () => {
+      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(running(FIRST)));
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+      mockFindTicket.mockResolvedValue(ticketRead(duplicate(FIRST)));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ success: false, code: 'name-taken' });
+      expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
+      expect(mockFindTicket).toHaveBeenCalledTimes(1);
+      expect(binding()).not.toHaveProperty('pending');
+    });
+
+    it('points at the database the first request made, once it is done, rather than at another name', async () => {
+      mockListOwn.mockResolvedValue(listed(duplicate(SECOND), { ...completed(FIRST, DATABASE), createdAt: '2027-01-02T05:00:00Z' }));
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ success: false, code: 'name-taken', heldBy: { databaseId: DATABASE, yours: true } });
+      expect(result.failure.context).toEqual({ heldBy: { databaseId: DATABASE, databaseName: 'myapp' } });
+      expect(result.failure.hint).toMatch(/^Bind this project to that database to use it\./);
+      expect(result.failure.hint).toMatch(/another database name only to make a new one/);
+      expect(result.details.message).toMatch(/no second one was made/);
+      expectTextNamesNoTool(result.failure);
+      expect(storedDatabase()).toBeUndefined();
+    });
+
+    it('still finds that database behind a run of failed retries', async () => {
+      const retries = Array.from({ length: 12 }, (_, i) => duplicate(`a0000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`));
+      mockListOwn.mockResolvedValue(listed(...retries, completed(FIRST, DATABASE)));
+      mockRequestDatabase.mockResolvedValue(requested(retries[0]));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ code: 'name-taken', heldBy: { databaseId: DATABASE } });
+      // The lookup asks for enough tickets to reach past the retries.
+      expect(mockListOwn.mock.calls.at(-1)?.[0]).toMatchObject({ first: 20 });
+    });
+
+    it('says the database may still be on its way when the first request is neither running nor done', async () => {
+      const recent = { ...crashed(FIRST), createdAt: new Date(Date.now() - 5 * 60_000).toISOString() };
+      mockListOwn.mockResolvedValue(listed(duplicate(SECOND), recent));
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ success: false, code: 'name-taken' });
+      expect(result.details).not.toHaveProperty('heldBy');
+      expect(result.details.message).toMatch(/this account requested a database of that name earlier that is not ready/);
+      expect(result.failure.hint).toMatch(/try again with the same name in a minute/);
+      expect(result.failure.calls).toEqual([
+        suggests('provision_database', { database_name: 'myapp' }),
+        suggests('provision_database', {}, ['database_name']),
+      ]);
+      expectTextNamesNoTool(result.failure);
+    });
+
+    it.each([
+      ['only the refused request itself is on the backend', () => listed(duplicate(SECOND))],
+      ['the earlier request is hours old', () => listed(duplicate(SECOND), { ...crashed(FIRST), createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString() })],
+      ['the earlier request finished and its database is gone', () => listed(duplicate(SECOND), completed(FIRST, DATABASE))],
+    ])('says only that the name is taken when %s', async (_case, tickets) => {
+      mockListOwn.mockResolvedValue(tickets());
+      mockProbe.mockResolvedValue({ status: 'missing', databaseId: DATABASE });
+      mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
+
+      const result = await provision('myapp');
+
+      expect(result.details).toMatchObject({ success: false, code: 'name-taken' });
+      expect(result.details).not.toHaveProperty('heldBy');
+      expect(result.details.message).toMatch(/already taken on the backend/);
+      expect(result.failure.calls).toEqual([suggests('provision_database', {}, ['database_name'])]);
+    });
   });
 });
 

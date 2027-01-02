@@ -61,7 +61,8 @@ export type ProvisionStage = 'queued' | 'provisioning' | 'owner-setup' | 'routin
 
 function stageOf(ticket: ProvisionTicket): ProvisionStage {
   if (ticket.status === 'completed') return 'owner-setup';
-  return ticket.status === 'in_progress' ? 'provisioning' : 'queued';
+  // A failed ticket that is still followed is between two runs of the backend.
+  return ticket.status === 'in_progress' || ticket.status === 'failed' ? 'provisioning' : 'queued';
 }
 
 export const POLL_INTERVAL_MS = 2_000;
@@ -73,6 +74,35 @@ export const POLL_DEADLINE_MS = 240_000;
  * a creation that is about to succeed.
  */
 export const MAX_CONSECUTIVE_POLL_FAILURES = 3;
+/**
+ * How long a ticket that reads 'failed' is still followed. The backend stamps
+ * a ticket failed after each run that fails and then starts the next run, so
+ * 'failed' is final only once the ticket stays that way.
+ */
+export const FAILED_TICKET_GRACE_MS = 60_000;
+
+// A failed ticket stores the job's error text, not a GraphQL error, so the
+// code a refusal raised and PostgreSQL's own unique-violation text are the
+// only signals it has.
+const TICKET_CODE_RE = /^(?:\[[^\]]*\]\s*)?([A-Z][A-Z0-9_]+)\b/;
+const TICKET_UNIQUE_RE = /duplicate key value violates unique constraint/;
+
+/** The public code a provisioning run stored on its failed ticket, when the request itself was refused. */
+export const ticketRefusalCode = (ticketError: string): string | undefined => TICKET_CODE_RE.exec(ticketError)?.[1];
+
+/** Whether a failed ticket's text says a value that must be unique is in use: the name, most often. */
+export const isTicketUniqueViolation = (ticketError: string): boolean => TICKET_UNIQUE_RE.test(ticketError);
+
+// A refusal the request earned, or a name that is in use, fails every further run the same way.
+const isFinalTicketError = (ticketError: string): boolean =>
+  ticketRefusalCode(ticketError) !== undefined || isTicketUniqueViolation(ticketError);
+
+/** A wait in words: seconds up to a minute and a half, whole minutes past that. */
+export function waitText(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 90) return `${seconds}s`;
+  return `${Math.round(seconds / 60)} minutes`;
+}
 
 /**
  * The provision is still running server-side, but this call stopped waiting:
@@ -130,7 +160,7 @@ export class ProvisionJobError extends Error {
   constructor(
     readonly ticketError: string,
     readonly step: 'provisioning' | 'owner bootstrap',
-    ticketId: string,
+    readonly ticketId: string,
   ) {
     super(`the backend's ${step} job failed (ticket ${ticketId})`);
     this.name = 'ProvisionJobError';
@@ -144,10 +174,11 @@ const TICKET_SELECT = {
   databaseId: true,
   errorMessage: true,
   bootstrapError: true,
+  createdAt: true,
 } as const;
 
 /** How many of an account's tickets for one name a lookup reads. */
-const LIST_OWN_LIMIT = 5;
+const LIST_OWN_LIMIT = 20;
 
 type RequestDatabaseInput = Parameters<
   ReturnType<typeof api.createClient>['mutation']['requestDatabase']
@@ -188,7 +219,7 @@ export function createProvisionExecutor(args: {
     async listOwn({ databaseName, ownerId }) {
       const result = await modulesClient.databaseProvisionModule
         .findMany({
-          select: { ...TICKET_SELECT, databaseName: true, createdAt: true },
+          select: { ...TICKET_SELECT, databaseName: true },
           where: { databaseName: { equalTo: databaseName }, ownerId: { equalTo: ownerId } },
           orderBy: ['CREATED_AT_DESC'],
           first: LIST_OWN_LIMIT,
@@ -227,6 +258,15 @@ export function isTransientProvisionError(err: unknown): boolean {
 // The run was stopped: the provision goes on without this call, so its ticket stays the one to follow.
 const isStop = (err: unknown): boolean => err instanceof NoAnswerError && err.reason === 'stopped';
 
+// How long the database has been on its way: since the backend took the request when the ticket says when that was,
+// else for as long as this call waited. A call with no time to wait only read the ticket, so it names no wait.
+function waitedText(ticket: ProvisionTicket, started: number, deadlineMs: number): string {
+  const requested = ticket.createdAt ? Date.parse(ticket.createdAt) : NaN;
+  const now = Date.now();
+  if (Number.isFinite(requested) && requested <= now) return `, ${waitText(now - requested)} after it was requested`;
+  return deadlineMs > 0 ? ` after ${waitText(now - started)} of waiting` : '';
+}
+
 /**
  * Request a database and resolve only when it is fully usable: ticket
  * `status` AND `bootstrapStatus` both 'completed'. The ticket the mutation
@@ -251,6 +291,8 @@ export async function requestDatabaseProvision(args: {
   pollIntervalMs?: number;
   pollDeadlineMs?: number;
   resumeTicketId?: string;
+  /** How long a ticket that reads 'failed' is still followed, never past the poll deadline. */
+  failedGraceMs?: number;
   /** Told once for each stage the call waits in, before its first wait there. */
   onStage?: (stage: ProvisionStage) => void;
 }): Promise<{ databaseId: string; ticketId: string; resumed?: true }> {
@@ -263,6 +305,7 @@ export async function requestDatabaseProvision(args: {
     });
   const intervalMs = args.pollIntervalMs ?? POLL_INTERVAL_MS;
   const deadlineMs = args.pollDeadlineMs ?? POLL_DEADLINE_MS;
+  const failedGraceMs = args.failedGraceMs ?? FAILED_TICKET_GRACE_MS;
 
   // A backend that can't be reached leaves the old ticket pending rather than
   // falling back to a new request, which would start a duplicate provision.
@@ -299,12 +342,21 @@ export async function requestDatabaseProvision(args: {
   if (!ticketId) throw new Error('requestDatabase returned a provision ticket without an id.');
   const resumed = resumedTicket ? ({ resumed: true } as const) : {};
 
-  const deadline = Date.now() + deadlineMs;
+  const started = Date.now();
+  const deadline = started + deadlineMs;
   let failures = 0;
+  let failedSince: number | undefined;
   let told: ProvisionStage | undefined;
   for (;;) {
     if (ticket.status === 'failed') {
-      throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
+      // The backend may be about to run the ticket again, so it is read a little longer before it counts as failed.
+      const now = Date.now();
+      failedSince ??= now;
+      if (isFinalTicketError(ticket.errorMessage ?? '') || now - failedSince >= failedGraceMs) {
+        throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
+      }
+    } else {
+      failedSince = undefined;
     }
     if (ticket.bootstrapStatus === 'failed') {
       throw new ProvisionJobError(ticket.bootstrapError ?? '', 'owner bootstrap', ticketId);
@@ -314,10 +366,12 @@ export async function requestDatabaseProvision(args: {
       return { databaseId: ticket.databaseId, ticketId, ...resumed };
     }
     if (Date.now() >= deadline) {
+      // A ticket that stayed failed to the end of the wait has failed.
+      if (ticket.status === 'failed') throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
       throw new ProvisionPendingError(
-        `provisioning timed out after ${Math.round(deadlineMs / 1000)}s (status: ${
-          ticket.status ?? 'unknown'
-        }, bootstrapStatus: ${ticket.bootstrapStatus ?? 'unknown'})`,
+        `the backend has not finished it${waitedText(ticket, started, deadlineMs)} (status: ${ticket.status ?? 'unknown'}, bootstrapStatus: ${
+          ticket.bootstrapStatus ?? 'unknown'
+        })`,
         ticketId,
       );
     }

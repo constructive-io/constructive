@@ -43,6 +43,7 @@ import { SITE_HOSTING_MODULES } from './presets';
 import {
   createProvisionExecutor,
   isTicketInFlight,
+  isTicketUniqueViolation,
   isTransientProvisionError,
   ProvisionJobError,
   ProvisionPendingError,
@@ -50,6 +51,7 @@ import {
   type ProvisionTicket,
   ProvisionTicketLostError,
   requestDatabaseProvision,
+  ticketRefusalCode,
 } from './request-database';
 import { type ProvisionOverlay, resolveProvisionModules } from './resolve';
 
@@ -731,6 +733,7 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
     attempts: (current?.ticketId === ticketId ? current.attempts : 0) + 1,
   });
   const lost = new Set<string>();
+  const refused = new Set<string>();
   let provisioned: { databaseId: string; ticketId: string; resumed?: true };
   for (;;) {
     try {
@@ -780,9 +783,21 @@ async function sendRequest(r: Run, request: Request, prewarm: Prewarm): Promise<
           { ticketId: err.ticketId },
         );
       }
+      // The name is in use, and the database that holds it may be one this account requested earlier that the
+      // backend is still making (a run it took up again after a failure): that one is followed, not reported taken.
+      if (isNameTaken(err)) {
+        if (err instanceof ProvisionJobError) refused.add(err.ticketId);
+        if (current) refused.add(current.ticketId);
+        const lookup = await findInFlight(r, new Set([...abandoned, ...lost, ...refused]));
+        if (lookup.inFlight.length > 0) {
+          current = ticketOf(r, lookup.inFlight[0]);
+          recovered = true;
+          continue;
+        }
+      }
       // A definitive failure ends the recorded request, so forget it.
       if (current) await updateProjectFile(r.cwd, clearPendingTicket).catch(noop);
-      return requestFailure(r, err);
+      return requestFailure(r, err, refused);
     }
   }
 
@@ -815,8 +830,8 @@ async function pendingResult(r: Run, ticket: PendingTicket, reason: string, reco
     return refuse(
       'provision-stuck',
       {
-        message: `Database "${r.name}" is still not ready after ${MAX_PENDING_ATTEMPTS} waits (${reason}). Its request (ticket ${ticketId}) stays recorded, and no other database is requested while it is in progress.`,
-        hint: "Check the backend's provisioning jobs.",
+        message: `Database "${r.name}" is still not ready after ${MAX_PENDING_ATTEMPTS} waits: ${reason}. Its request (ticket ${ticketId}) stays recorded, and no other database is requested while it is in progress.`,
+        hint: `It may still finish: check the state of the database, and try again later with the same name, "${r.name}", to pick it up once it is ready. If it stays this way, contact support and give them the ticket.`,
       },
       { ticketId },
     );
@@ -841,16 +856,10 @@ async function pendingResult(r: Run, ticket: PendingTicket, reason: string, reco
   };
 }
 
-// A failed ticket stores the job's error text, not a GraphQL error, so the
-// code a refusal raised and PostgreSQL's own unique-violation text are the
-// only signals it has; the request's own GraphQL answer has a code.
-const TICKET_CODE_RE = /^(?:\[[^\]]*\]\s*)?([A-Z][A-Z0-9_]+)\b/;
-const TICKET_UNIQUE_RE = /duplicate key value violates unique constraint/;
-
 /** The public code of a refusal: from the request's GraphQL answer, or from a failed provisioning ticket. */
 function refusalCode(err: unknown): string | undefined {
   if (err instanceof ProvisionJobError) {
-    return err.step === 'provisioning' ? TICKET_CODE_RE.exec(err.ticketError)?.[1] : undefined;
+    return err.step === 'provisioning' ? ticketRefusalCode(err.ticketError) : undefined;
   }
   const errors = (err as { errors?: { extensions?: { code?: unknown; class?: unknown; errorId?: unknown } }[] } | null)?.errors;
   if (!Array.isArray(errors)) return undefined;
@@ -866,7 +875,7 @@ const NAME_TAKEN_CODES = new Set(['UNIQUE_VIOLATION', 'DOMAIN_ALREADY_CLAIMED'])
 
 const isNameTaken = (err: unknown): boolean =>
   NAME_TAKEN_CODES.has(refusalCode(err) ?? '') ||
-  (err instanceof ProvisionJobError && err.step === 'provisioning' && TICKET_UNIQUE_RE.test(err.ticketError));
+  (err instanceof ProvisionJobError && err.step === 'provisioning' && isTicketUniqueViolation(err.ticketError));
 
 const REFUSED = 'Database provisioning was refused';
 
@@ -898,7 +907,7 @@ async function signedOutWaiting(r: Run, ticket: PendingTicket, reason: string): 
   );
 }
 
-async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
+async function requestFailure(r: Run, err: unknown, refused: ReadonlySet<string> = new Set()): Promise<Outcome> {
   const detail = thrownText(err);
   const errors = err instanceof NoAnswerError ? [unansweredError(err)] : errorsOf(err);
   const transport = transportFailure(errors);
@@ -951,20 +960,39 @@ async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
   default:
     break;
   }
-  if (!isNameTaken(err)) return refuse('failed', { message: `Database provisioning failed: ${detail}.` });
-  const heldBy = await ownHolder(r);
+  if (!isNameTaken(err)) {
+    // A run that failed is one the backend may take up again, so the same name is the way back to it.
+    const retried = err instanceof ProvisionJobError && err.step === 'provisioning';
+    return refuse('failed', {
+      message: `Database provisioning failed: ${detail}.`,
+      ...(retried
+        ? {
+          hint: "Try again with the same name: that keeps waiting on this request if the backend took it up again, and requests the database if not. Don't change the name: another name starts a second database.",
+          calls: [again(r, 'Keep waiting on the request if the backend took it up again, or request the database again')],
+        }
+        : {}),
+    });
+  }
+  const { heldBy, earlier } = await ownRequests(r, refused);
   if (heldBy) {
     const when = heldBy.createdAt ? `, requested ${heldBy.createdAt}` : '';
     return refuse(
       'name-taken',
       {
-        message: `Database provisioning failed: ${detail}. The name "${r.name}" belongs to a database this account provisioned earlier (ID ${heldBy.databaseId}${when}) that this project isn't bound to, so it was not bound.`,
-        hint: 'Try again with another database name.',
+        message: `Database provisioning failed: ${detail}. The name "${r.name}" belongs to a database this account provisioned earlier (ID ${heldBy.databaseId}${when}) that this project isn't bound to, so no second one was made and it was not bound.`,
+        hint: 'Bind this project to that database to use it. Try again with another database name only to make a new one.',
         context: { heldBy: { databaseId: heldBy.databaseId, databaseName: r.name } },
         calls: [anotherName(r)],
       },
       { heldBy },
     );
+  }
+  if (earlier) {
+    return refuse('name-taken', {
+      message: `Database provisioning failed: ${detail}. The name "${r.name}" is held on the backend, and this account requested a database of that name earlier that is not ready.`,
+      hint: 'If that request was made a short while ago, the backend may still be making the database: try again with the same name in a minute to keep waiting on it or to find it. Try again with another database name only to make a new one.',
+      calls: [again(r, 'Find the database requested earlier under this name'), anotherName(r)],
+    });
   }
   return refuse('name-taken', {
     message: `Database provisioning failed: ${detail}. The database name is already taken on the backend.`,
@@ -973,15 +1001,33 @@ async function requestFailure(r: Run, err: unknown): Promise<Outcome> {
   });
 }
 
-// A completed provision of this name by this account whose database still
-// exists under it: reported with name-taken so the host can adopt it.
-async function ownHolder(r: Run): Promise<Details['heldBy'] | undefined> {
+// How far back a request that did not finish may still be a database on its way: three runs of a slow backend.
+const EARLIER_REQUEST_WINDOW_MS = 60 * 60_000;
+
+type OwnRequests = { heldBy?: Details['heldBy']; earlier?: boolean };
+
+// What this account requested under this name before: a completed provision
+// whose database still exists under it is reported with name-taken so the
+// host can adopt it; failing that, whether any request but the refused ones
+// is on the backend, which may be a database still on its way.
+async function ownRequests(r: Run, refused: ReadonlySet<string>): Promise<OwnRequests> {
   let tickets: ProvisionTicket[];
   try {
     tickets = await r.executor.listOwn({ databaseName: r.name, ownerId: r.ownerId });
   } catch {
-    return undefined;
+    return {};
   }
+  const heldBy = await ownHolder(r, tickets);
+  if (heldBy) return { heldBy };
+  const now = Date.now();
+  const recent = (t: ProvisionTicket): boolean => {
+    const at = t.createdAt ? Date.parse(t.createdAt) : NaN;
+    return !Number.isFinite(at) || now - at < EARLIER_REQUEST_WINDOW_MS;
+  };
+  return { earlier: tickets.some((t) => t.id && !refused.has(t.id) && t.status !== 'completed' && recent(t)) };
+}
+
+async function ownHolder(r: Run, tickets: ProvisionTicket[]): Promise<Details['heldBy'] | undefined> {
   const done = tickets.find(
     (t) =>
       t.status === 'completed' &&
