@@ -730,18 +730,21 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
       );
       if (provRes.failure) {
         const isNameCollision = provRes.failure.code === 'name-taken' || provRes.failure.code === 'invalid-input';
-        // A database of this account holds the name: binding it is the likelier fix, so it comes before another name.
+        // A database of this account holds the name, which it can bind.
         const held = (provRes.failure.context?.heldBy as { databaseName?: unknown } | undefined)?.databaseName;
         const heldName = provRes.failure.code === 'name-taken' && typeof held === 'string' ? held : undefined;
         // The name may be held by a database this account requested a moment ago: the tool says to wait on it.
         const sameNameAgain = provRes.failure.calls?.some((call) => call.input.database_name === planned.databaseName) === true;
+        // Another name comes before binding the database that holds this one: app apply needs site hosting, which a
+        // database made for something else may not have.
         const collisionNext = isNameCollision
           ? [
-            ...(heldName ? [ctx.next(['db', 'use', heldName], 'Bind this directory to the database of yours that has this name, then run app apply again')] : []),
+            ...(sameNameAgain ? [ctx.followUp([], { why: 'Run app apply again in a minute with the same database name, to find the database requested earlier', drop: ['approve', 'yes'] })] : []),
             ctx.followUp(['--database-name', { placeholder: 'new-name' }], {
               why: 'Retry app apply with a different database name',
               drop: ['approve', 'yes', 'database-name']
-            })
+            }),
+            ...(heldName ? [ctx.next(['db', 'use', heldName], 'Bind this directory to the database of yours that has this name, if it was made for this app, then run app apply again')] : [])
           ]
           : undefined;
         throw new CliError<CliCode>({
@@ -750,7 +753,7 @@ const appApplyCommand: ChangeCommand<typeof AppApplyInput, Record<string, unknow
           hint: provRes.failure.code !== 'name-taken' || sameNameAgain
             ? provRes.failure.hint
             : heldName
-              ? 'Bind this directory to that database and re-run, or choose an unused database name and re-run with --database-name <new-name>.'
+              ? 'Choose an unused database name and re-run with --database-name <new-name>, or bind this directory to that database, if it was made for this app, and re-run.'
               : 'Choose an unused database name and re-run with --database-name <new-name>.',
           exitCode: provRes.failure.code === 'invalid-input' ? ExitCode.usage : ExitCode.failure,
           ...(collisionNext ? { next: collisionNext } : {})
