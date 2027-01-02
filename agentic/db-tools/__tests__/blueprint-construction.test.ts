@@ -225,6 +225,42 @@ describe('provision_blueprint', () => {
     }]);
   });
 
+  it('names each table the provisions of a module entry change, and realtime under the name the backend stored', async () => {
+    const { client } = backend({ statuses: [{ status: 'constructed', tableMap: {} }] });
+    const noTables = { table: { findMany: () => ({ execute: async () => ({ ok: true, data: { tables: { nodes: [] as { name: string }[] } } }) }) } };
+    mockResolve.mockResolvedValue({
+      context: { api: noTables, modules: client, databaseId: 'db-1', schemaId: 'schema-1', ownerId: 'user-1' },
+      reason: '',
+    } as never);
+    const rule = { $type: 'AuthzAllowAll' };
+    const relation = { $type: 'RelationManyToMany', source_table: 'LiveFeed', target_table: 'LiveFeed', junction_table_name: 'feed_links', nodes: ['DataRealtime'] };
+
+    const result = await provisionBlueprintTool.execute(
+      {
+        name: 'live',
+        definition: {
+          tables: [
+            { module: { type: 'image', scope: 'app' }, provisions: { registries: { policies: [rule] }, versions: { policies: [rule] } } },
+            { table_name: 'LiveFeed', nodes: ['DataRealtime'], policies: [] },
+          ],
+          relations: [relation],
+        },
+      } as never,
+      { cwd: '/tmp/project' },
+    );
+
+    expect(result.failure).toBeUndefined();
+    expect(result.details.attached.map((table) => [table.table, table.policies])).toEqual([
+      ['registries of the image module (scope app)', ['AuthzAllowAll']],
+      ['versions of the image module (scope app)', ['AuthzAllowAll']],
+    ]);
+    expect(result.details.realtime.map((realtime) => [realtime.table, realtime.subscriberTable])).toEqual([
+      [result.details.tables[0].name, `${result.details.tables[0].name}_subscriber`],
+      ['feed_links', 'feed_links_subscriber'],
+    ]);
+    expect(result.details.tables[0].name).not.toBe('LiveFeed');
+  });
+
   it.each([
     ['text', "CASE WHEN true THEN 'pending' ELSE 'approved' END", 'a CASE expression'],
     ['date', 'today', '"today" is read once'],

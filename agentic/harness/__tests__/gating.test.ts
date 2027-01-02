@@ -476,6 +476,10 @@ describe('buildConfirmPrompt', () => {
     expect(mixed.message).toContain('+ realtime  the subscriber table notification_feed');
     expect(mixed.message).toContain('+ realtime  2 triggers (INSERT, UPDATE)');
     expect(mixed.preview).toMatchObject({ kind: 'blueprint', tables: [{ name: 'posts' }] });
+
+    const relation = { $type: 'RelationManyToMany', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags', nodes: ['DataRealtime'] };
+    const junction = buildConfirmPrompt('provision_blueprint', { definition: { tables: [], relations: [relation] } }, { target: TARGET });
+    expect(junction.message).toContain('+ realtime  the subscriber table post_tags_subscriber');
   });
 
   it('marks a changed rule even when the prose stays the same', () => {

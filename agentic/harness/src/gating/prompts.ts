@@ -76,6 +76,20 @@ export function blueprintRealtime(table: Record<string, unknown>): BlueprintReal
   return { subscriberTable: named ?? (typeof table.table_name === 'string' ? `${table.table_name}_subscriber` : null), operations };
 }
 
+// The junction table a many-to-many relation makes, as an entry of "tables": its name and the nodes of the relation.
+const junctionEntry = (relation: Record<string, unknown>): Record<string, unknown> =>
+  relation.$type === 'RelationManyToMany' && relation.junction_table_id == null && typeof relation.junction_table_name === 'string'
+    ? { table_name: relation.junction_table_name, nodes: relation.nodes }
+    : {};
+
+/** What the DataRealtime node of each entry and of each new junction table of a blueprint makes, under the name of its table. */
+export function blueprintRealtimes(definition: Record<string, unknown> | undefined): Array<BlueprintRealtime & { table: string }> {
+  return [...arr(definition?.tables), ...arr(definition?.relations).map(junctionEntry)].flatMap((entry) => {
+    const realtime = blueprintRealtime(entry);
+    return realtime ? [{ table: blueprintTableWords(entry), ...realtime }] : [];
+  });
+}
+
 /** What a DataRealtime node makes, as the parts of a sentence. */
 export function realtimeWords({ subscriberTable, operations }: BlueprintRealtime): string[] {
   return [
@@ -153,6 +167,7 @@ function blueprintMessage(input: Record<string, unknown> | undefined, access: Pl
     const end = (table: unknown, holds: boolean) => `${String(table ?? '?')}${field && holds ? `.${field}` : ''}`;
     return [
       `+ link  ${end(relation.source_table, !onTarget)} -> ${end(relation.target_table, onTarget)}${relationKind(relation)}`,
+      ...under(realtimeLines(junctionEntry(relation))),
       ...under(junctionAccess(relation, access)),
     ];
   }).flat();
