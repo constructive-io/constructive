@@ -4,7 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { backendRequest, NoAnswerError, withRequestSignal } from '../src/graphql-http';
 import {
   createProvisionExecutor,
+  FAILED_TICKET_RETRY_WINDOW_MS,
+  isTicketInFlight,
   isTransientProvisionError,
+  ProvisionJobError,
   ProvisionPendingError,
   type ProvisionRequestExecutor,
   ProvisionSignedOutError,
@@ -12,6 +15,7 @@ import {
   type ProvisionTicket,
   ProvisionTicketLostError,
   requestDatabaseProvision,
+  waitText,
 } from '../src/provision-database/request-database';
 
 // What the SDK throws: an HTTP status from the adapter, a GraphQL error, or a
@@ -53,6 +57,7 @@ function run(args: {
   polls?: (ProvisionTicket | null | Error)[];
   deadlineMs?: number;
   resumeTicketId?: string;
+  pollIntervalMs?: number;
   onStage?: (stage: ProvisionStage) => void;
 }) {
   const polls = [...(args.polls ?? [])];
@@ -77,7 +82,7 @@ function run(args: {
     domain: 'localhost',
     request: { presetSlug: 'b2b:storage' },
     executor,
-    pollIntervalMs: 0,
+    pollIntervalMs: args.pollIntervalMs ?? 0,
     pollDeadlineMs: args.deadlineMs ?? 5_000,
     resumeTicketId: args.resumeTicketId,
     onStage: args.onStage,
@@ -287,10 +292,161 @@ describe('requestDatabaseProvision', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('times out a ticket that never completes', async () => {
+  it('leaves a ticket that never completes pending, with no wait to name when the call had no time to wait', async () => {
     const { promise, pollCalls } = run({ initial: ticket(), deadlineMs: 0 });
-    await expect(promise).rejects.toThrow(/timed out.*status: pending.*bootstrapStatus: pending/);
+    const err = await promise.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProvisionPendingError);
+    expect((err as Error).message).toBe('the backend has not finished it (status: pending, bootstrapStatus: pending)');
+    expect((err as Error).message).not.toMatch(/\b0s\b|timed out/);
     expect(pollCalls).toEqual([]);
+  });
+
+  it('says how long this call waited when the ticket does not say when it was requested', async () => {
+    const { promise } = run({ initial: ticket(), polls: Array.from({ length: 50 }, () => ticket({ status: 'in_progress' })), deadlineMs: 40, pollIntervalMs: 20 });
+    await expect(promise).rejects.toThrow(/^the backend has not finished it after 0s of waiting \(status: in_progress, bootstrapStatus: pending\)$/);
+  });
+
+  it('says how long ago the database was requested, not how long the last read took', async () => {
+    const createdAt = new Date(Date.now() - 23 * 60_000).toISOString();
+    const { promise } = run({ initial: ticket({ status: 'in_progress', createdAt }), deadlineMs: 0 });
+    await expect(promise).rejects.toThrow('the backend has not finished it, 23 minutes after it was requested (status: in_progress, bootstrapStatus: pending)');
+  });
+
+  it.each([
+    ['is not a date', 'soon'],
+    ['is ahead of this clock', new Date(Date.now() + 3_600_000).toISOString()],
+  ])('names no time since the request when the time on the ticket %s', async (_case, createdAt) => {
+    const { promise } = run({ initial: ticket({ createdAt }), deadlineMs: 0 });
+    await expect(promise).rejects.toThrow(/^the backend has not finished it \(status: pending/);
+  });
+});
+
+describe('waitText', () => {
+  it.each([
+    [0, '0s'],
+    [-5, '0s'],
+    [1_499, '1s'],
+    [89_000, '89s'],
+    [90_000, '2 minutes'],
+    [240_000, '4 minutes'],
+    [20 * 60_000, '20 minutes'],
+  ])('%d ms reads %s', (ms, text) => {
+    expect(waitText(ms)).toBe(text);
+  });
+});
+
+// The backend stamps a ticket failed after each run that fails, then starts the next run. The ticket keeps reading
+// failed for the whole of that run, five minutes or more, and then goes to completed in one step.
+describe('a ticket that reads failed while the backend runs it again', () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const failed = (updatedAt: string | null = ago(1_000), errorMessage = '[run] out of shared memory') =>
+    ticket({ status: 'failed', errorMessage, updatedAt });
+
+  it('is followed from failed straight to completed, and on through the owner setup', async () => {
+    const stages: ProvisionStage[] = [];
+    const { promise, pollCalls, request } = run({
+      initial: ticket(),
+      polls: [failed(), failed(), failed(), ticket({ status: 'completed', databaseId: 'db-id' }), done],
+      onStage: (stage) => stages.push(stage),
+    });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1' });
+    expect(pollCalls).toHaveLength(5);
+    expect(request).toHaveBeenCalledTimes(1);
+    // The wait on the run the backend started again is still the database being made.
+    expect(stages).toEqual(['queued', 'provisioning', 'owner-setup']);
+  });
+
+  it('is followed when the first answer of the request is already failed', async () => {
+    const { promise } = run({ initial: failed(), polls: [failed(), done] });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1' });
+  });
+
+  it('is followed on a resumed ticket minutes into the run, without a second request', async () => {
+    const { promise, request } = run({ initial: failed(), polls: [failed(ago(6 * 60_000)), failed(ago(6 * 60_000)), done], resumeTicketId: 'ticket-1' });
+    await expect(promise).resolves.toEqual({ databaseId: 'db-id', ticketId: 'ticket-1', resumed: true });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('is followed through a second run that fails, which stamps the ticket again', async () => {
+    const { promise } = run({ initial: ticket(), polls: [failed(ago(14 * 60_000)), failed(ago(1_000)), failed(ago(5 * 60_000)), done] });
+    await expect(promise).resolves.toMatchObject({ databaseId: 'db-id' });
+  });
+
+  it('is left pending, never failed, when the wait of the call ends while it still reads failed', async () => {
+    const createdAt = ago(9 * 60_000);
+    const stamped = ticket({ status: 'failed', errorMessage: '[run] out of shared memory', updatedAt: ago(5 * 60_000), createdAt });
+    const { promise } = run({ initial: ticket({ createdAt }), polls: Array.from({ length: 200 }, () => stamped), deadlineMs: 30, pollIntervalMs: 10 });
+    const err = await promise.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProvisionPendingError);
+    expect(err).toMatchObject({ ticketId: 'ticket-1' });
+    expect((err as Error).message).toBe(
+      'the backend has not finished it, 9 minutes after it was requested (status: a run of it failed, and the backend may be running it again, bootstrapStatus: pending)',
+    );
+  });
+
+  it('is left pending on a single read with no time to wait', async () => {
+    const { promise, pollCalls } = run({ initial: ticket(), resumeTicketId: 'ticket-1', polls: [failed(ago(5 * 60_000))], deadlineMs: 0 });
+    await expect(promise).rejects.toBeInstanceOf(ProvisionPendingError);
+    expect(pollCalls).toEqual(['ticket-1']);
+  });
+
+  it('has failed once no run has touched it for the whole retry window', async () => {
+    const { promise, pollCalls } = run({ initial: ticket(), polls: [failed(ago(5 * 60_000)), failed(ago(FAILED_TICKET_RETRY_WINDOW_MS + 1_000))] });
+    const err = await promise.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProvisionJobError);
+    expect(err).toMatchObject({ ticketId: 'ticket-1', step: 'provisioning', ticketError: '[run] out of shared memory' });
+    expect(pollCalls).toHaveLength(2);
+  });
+
+  it.each([
+    ['does not say when it was stamped', null],
+    ['says it in a form that is not a date', 'a while ago'],
+  ])('has failed at once when the ticket %s', async (_case, updatedAt) => {
+    const { promise, pollCalls } = run({ initial: failed(updatedAt) });
+    await expect(promise).rejects.toBeInstanceOf(ProvisionJobError);
+    expect(pollCalls).toEqual([]);
+  });
+
+  it.each([
+    ['a refusal the request earned', '[run] BILLING_PLAN_REQUIRED'],
+    ['a refusal with no step before it', 'LIMIT_REACHED'],
+    ['a name that is in use', '[run] duplicate key value violates unique constraint "database_schema_hash_key"'],
+  ])('has failed at once on %s, which every further run would repeat', async (_case, errorMessage) => {
+    const { promise, pollCalls } = run({ initial: failed(ago(1_000), errorMessage) });
+    await expect(promise).rejects.toMatchObject({ constructor: ProvisionJobError, ticketError: errorMessage });
+    expect(pollCalls).toEqual([]);
+  });
+
+  it('still reports a failed owner setup at once', async () => {
+    const { promise, pollCalls } = run({
+      initial: ticket({ status: 'completed', databaseId: 'db-id', bootstrapStatus: 'failed', bootstrapError: 'owner copy failed', updatedAt: ago(1_000) }),
+    });
+    await expect(promise).rejects.toMatchObject({ constructor: ProvisionJobError, step: 'owner bootstrap' });
+    expect(pollCalls).toEqual([]);
+  });
+});
+
+describe('isTicketInFlight', () => {
+  const now = Date.parse('2027-01-02T06:00:00Z');
+  const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+  beforeEach(() => jest.useFakeTimers({ now }));
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ['pending', ticket(), true],
+    ['in progress', ticket({ status: 'in_progress' }), true],
+    ['completed with its owner setup pending', ticket({ status: 'completed', bootstrapStatus: 'pending' }), true],
+    ['completed and set up', done, false],
+    ['failed a minute ago', ticket({ status: 'failed', errorMessage: '[run] out of shared memory', updatedAt: at(1) }), true],
+    ['failed 14 minutes ago', ticket({ status: 'failed', errorMessage: 'provision job crashed', updatedAt: at(14) }), true],
+    ['failed 15 minutes ago', ticket({ status: 'failed', errorMessage: 'provision job crashed', updatedAt: at(15) }), false],
+    ['failed with no error text a minute ago', ticket({ status: 'failed', updatedAt: at(1) }), true],
+    ['failed with no time on it', ticket({ status: 'failed', errorMessage: 'provision job crashed' }), false],
+    ['failed a minute ago on a name in use', ticket({ status: 'failed', errorMessage: 'duplicate key value violates unique constraint "x"', updatedAt: at(1) }), false],
+    ['failed a minute ago on a refusal', ticket({ status: 'failed', errorMessage: '[run] LIMIT_REACHED', updatedAt: at(1) }), false],
+    ['failed by a clock ahead of this one', ticket({ status: 'failed', errorMessage: 'provision job crashed', updatedAt: at(-2) }), true],
+  ])('a ticket %s: %s', (_case, subject, inFlight) => {
+    expect(isTicketInFlight(subject)).toBe(inFlight);
   });
 });
 

@@ -956,6 +956,59 @@ describe('headless fast-app CLI commands', () => {
     }
   });
 
+  it('offers a new name, then binding the database of this account that holds the name, when app apply finds one', async () => {
+    const held = { id: 'a0000000-0000-4000-8000-000000000009', status: 'completed', bootstrapStatus: 'completed', databaseId: 'd0000000-0000-4000-8000-000000000009', errorMessage: null as string | null, bootstrapError: null as string | null };
+    let requested = false;
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('databaseProvisionModules')) return { data: { databaseProvisionModules: { nodes: requested ? [held] : [] } } };
+      if (query.includes('requestDatabase')) {
+        requested = true;
+        return { data: { requestDatabase: null }, errors: [{ message: 'That value already exists.', extensions: { code: 'UNIQUE_VIOLATION', class: 'public' } }] };
+      }
+      if (query.includes('databases')) return { data: { databases: { nodes: [{ id: held.databaseId, name: 'fundraise', ownerId: 'u1', createdAt: null }] } } };
+      return { data: {} };
+    });
+    const spec = JSON.stringify({ version: 1, name: 'Fundraise', backend: { kind: 'blueprint', slug: 'fundraise' } });
+    try {
+      const failed = await run(['app', 'apply', '--spec', spec, '--database-name', 'fundraise', '--skip-init', '--skip-generate', '--yes']);
+      expect(failed.code).toBe(1);
+      expect(failed.json.error.code).toBe('name-taken');
+      expect(failed.json.error.hint).toMatch(/^Choose an unused database name and re-run with --database-name <new-name>, or bind this directory to that database/);
+      // Another name first: the database that holds this one may lack the site hosting app apply needs.
+      expect(failed.json.meta.next.slice(0, 2).map((step: { argv: string[] }) => step.argv.slice(1, 4))).toEqual([
+        ['app', 'apply', '--spec'],
+        ['db', 'use', 'fundraise']
+      ]);
+      expect(failed.json.meta.next[0].argv).toEqual(expect.arrayContaining(['--database-name', '<new-name>']));
+    } finally {
+      await fake.close();
+    }
+  });
+
+  it('offers the same command again first when the name may be held by a database this account requested a while ago', async () => {
+    const ticket = (id: string, errorMessage: string) => ({ id, status: 'failed', bootstrapStatus: 'pending', databaseId: null as string | null, errorMessage, bootstrapError: null as string | null });
+    const refused = ticket('a0000000-0000-4000-8000-000000000002', '[run] duplicate key value violates unique constraint "database_schema_hash_key"');
+    const earlier = { ...ticket('a0000000-0000-4000-8000-000000000001', '[run] out of shared memory'), createdAt: new Date(Date.now() - 25 * 60_000).toISOString(), updatedAt: new Date(Date.now() - 20 * 60_000).toISOString() };
+    const fake = await startFakeControlPlane((query) => {
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('databaseProvisionModules')) return { data: { databaseProvisionModules: { nodes: [refused, earlier] } } };
+      if (query.includes('requestDatabase')) return { data: { requestDatabase: { result: refused } } };
+      return { data: {} };
+    });
+    const spec = JSON.stringify({ version: 1, name: 'Fundraise', backend: { kind: 'blueprint', slug: 'fundraise' } });
+    try {
+      const failed = await run(['app', 'apply', '--spec', spec, '--database-name', 'fundraise', '--skip-init', '--skip-generate', '--yes']);
+      expect(failed.json.error.code).toBe('name-taken');
+      expect(failed.json.error.hint).toMatch(/try again with the same name in a minute/);
+      const [again, renamed] = failed.json.meta.next as Array<{ argv: string[] }>;
+      expect(again.argv).toEqual(expect.arrayContaining(['app', 'apply', '--database-name', 'fundraise']));
+      expect(renamed.argv).toEqual(expect.arrayContaining(['--database-name', '<new-name>']));
+    } finally {
+      await fake.close();
+    }
+  });
+
   it('gives a shell-safe owner-email hint for browser NOT_DATABASE_OWNER errors', () => {
     const err = new SignInError('refused', 'Only the owner of this database can sign in to its app session.', 'NOT_DATABASE_OWNER', { flow: 'browser' });
     const quotedStep = {

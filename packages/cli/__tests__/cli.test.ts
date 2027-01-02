@@ -1174,6 +1174,80 @@ describe('db create of a name this account holds already', () => {
   }, 20_000);
 });
 
+// The backend runs a provision again after a run of it fails, so a database reported failed is made minutes later.
+describe('db create again after a first try the backend took up again', () => {
+  const FIRST = 'a0000000-0000-4000-8000-000000000001';
+  const SECOND = 'a0000000-0000-4000-8000-000000000002';
+  const DATABASE = 'd0000000-0000-4000-8000-000000000001';
+  const ticket = (id: string, fields: Record<string, unknown>) => ({ id, status: 'pending', bootstrapStatus: 'pending', databaseId: null as string | null, errorMessage: null as string | null, bootstrapError: null as string | null, ...fields });
+  const duplicate = ticket(SECOND, { status: 'failed', errorMessage: '[run] duplicate key value violates unique constraint "database_schema_hash_key"' });
+
+  it('waits on the first request while its ticket reads failed, and files no second one', async () => {
+    const rerunning = ticket(FIRST, { status: 'failed', errorMessage: '[run] out of shared memory', updatedAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+    let requests = 0;
+    let made = false;
+    const backend = await fakeBackend((query, endpoint) => {
+      if (query.includes('serviceUrl')) return { data: { apis: { nodes: publishedApiRows(endpoint).map((row) => ({ ...row, serviceUrl: endpoint })) } } };
+      if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return { data: { __typename: 'Query' } };
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('requestDatabase')) {
+        requests++;
+        return { data: { requestDatabase: { result: duplicate } } };
+      }
+      if (query.includes('databaseProvisionModule')) {
+        return { data: { databaseProvisionModules: { nodes: [made ? ticket(FIRST, { status: 'completed', bootstrapStatus: 'completed', databaseId: DATABASE }) : rerunning] } } };
+      }
+      if (query.includes('databases')) return { data: { databases: { nodes: [{ id: DATABASE, name: 'shop', ownerId: 'u1', createdAt: null }] } } };
+      return { data: {} };
+    }, 'api.localhost');
+    try {
+      // The ticket goes from failed to completed while db create waits on it.
+      setTimeout(() => (made = true), 1_000);
+      const { code, json } = await run(['db', 'create', 'shop', '--yes']);
+      expect(json).toMatchObject({ ok: true, meta: { command: 'db create' } });
+      expect(code).toBe(0);
+      expect(requests).toBe(0);
+    } finally {
+      await backend.close();
+    }
+  }, 20_000);
+
+  it('binds the database the first request made, rather than answering that the name is taken', async () => {
+    // The lists this account's tickets of the name give, in the order db create asks: none before it requests, then
+    // the refused second one beside the first one, which reads failed while the backend runs it again, then the
+    // first one done.
+    let reads = 0;
+    let requests = 0;
+    const lists = [
+      [],
+      [duplicate, ticket(FIRST, { status: 'failed', errorMessage: '[run] out of shared memory', updatedAt: new Date(Date.now() - 60_000).toISOString() })]
+    ];
+    const done = [ticket(FIRST, { status: 'completed', bootstrapStatus: 'completed', databaseId: DATABASE })];
+    const backend = await fakeBackend((query, endpoint) => {
+      if (query.includes('serviceUrl')) return { data: { apis: { nodes: publishedApiRows(endpoint).map((row) => ({ ...row, serviceUrl: endpoint })) } } };
+      if (/^\s*\{\s*__typename\s*\}\s*$/.test(query)) return { data: { __typename: 'Query' } };
+      if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
+      if (query.includes('requestDatabase')) {
+        requests++;
+        return { data: { requestDatabase: { result: duplicate } } };
+      }
+      if (query.includes('databaseProvisionModule')) return { data: { databaseProvisionModules: { nodes: lists[reads++] ?? done } } };
+      if (query.includes('databases')) return { data: { databases: { nodes: [{ id: DATABASE, name: 'shop', ownerId: 'u1', createdAt: null }] } } };
+      return { data: {} };
+    }, 'api.localhost');
+    try {
+      const { code, json } = await run(['db', 'create', 'shop', '--yes']);
+      expect(json).toMatchObject({ ok: true, meta: { command: 'db create' } });
+      expect(code).toBe(0);
+      expect(requests).toBe(1);
+      const bound = await run(['db', 'status']);
+      expect(JSON.stringify(bound.json.data)).toContain(DATABASE);
+    } finally {
+      await backend.close();
+    }
+  }, 20_000);
+});
+
 describe('a read that finds nothing, in a pipe', () => {
   const DB = 'd0000000-0000-4000-8000-000000000001';
   // Every list the backend has is empty; the database bound to the directory exists, with its app_public schema.
