@@ -99,7 +99,7 @@ Host hooks for this, all optional:
 
 ## Computed columns
 
-`create_field` takes a computed column's expression as JSON and checks its shape before anything is sent. Every backend with computed columns builds fields, constants, symbolic operators, `IS` and `IS DISTINCT FROM`, functions, `case` and casts. A newer backend also builds the word operators (`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `ILIKE`), `{"array": [...]}`, `{"subscript": 1, "of": ...}` and `{"of": ..., "cast": ...}`. The package cannot see which one it talks to, so the host says so: `computedFormulas: 'full'` in the host options sends the newer parts, and without it (`'basic'`) they are refused with the way to write the same thing, so an older backend never gets a key it does not know. Which functions and casts a computed column takes is the backend's decision, and its reason comes back in the failure. `generationFormula` prints a stored expression in either form, whatever the host option says.
+`create_field` takes a computed column's expression as JSON and checks its shape before anything is sent. It takes fields, constants, symbolic operators, `IS` and `IS DISTINCT FROM`, functions, `case` and casts, and the word operators (`AND`, `OR`, `NOT`, `IN`, `BETWEEN`, `LIKE`, `ILIKE`), `{"array": [...]}`, `{"subscript": 1, "of": ...}` and `{"of": ..., "cast": ...}`, which an older backend does not build and refuses. Which functions and casts a computed column takes is the backend's decision, and its reason comes back in the failure. `generationFormula` prints a stored expression in either form.
 
 ## Blueprints
 

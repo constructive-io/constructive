@@ -7,7 +7,7 @@ import type { AnyHarnessTool } from '@agentic-kit/harness';
 import { constructiveDbTools, constructiveGateDeps, failureFromErrors, generationFormula } from '../src';
 import type { ProjectContext } from '../src/context';
 import { readGeneration } from '../src/generated-field';
-import { configureHost, type ToolsHost } from '../src/host';
+import { configureHost } from '../src/host';
 import { readSchemaModel } from '../src/schema-model';
 import { DATABASE_ID, emptyAnswer, type FakeBackend, type GraphQLAnswer, projectAnswer, type SeenRequest, startFakeBackend, testEndpointHost, writeBinding } from './fake-backend';
 import { expectTextNamesNoTool } from './follow-up';
@@ -290,7 +290,6 @@ const FIELDS: Array<Record<string, unknown>> = [
 describe('create_field with generation_expression', () => {
   let cwd: string;
   let backend: FakeBackend;
-  let computedFormulas: ToolsHost['computedFormulas'];
   let createAnswer: (request: SeenRequest) => GraphQLAnswer;
 
   function answer(request: SeenRequest): GraphQLAnswer {
@@ -305,7 +304,6 @@ describe('create_field with generation_expression', () => {
   beforeEach(async () => {
     cwd = mkdtempSync(path.join(os.tmpdir(), 'db-generated-field-'));
     writeBinding(cwd, { database: { id: DATABASE_ID, name: 'mydb' } });
-    computedFormulas = undefined;
     createAnswer = ({ variables }) => {
       const field = (variables.input as { field: { name: string; type: unknown } }).field;
       return { data: { createField: { field: { id: 'f-new', name: field.name, type: field.type } } } };
@@ -315,9 +313,6 @@ describe('create_field with generation_expression', () => {
       ...testEndpointHost(),
       account: () => ({ userId: 'ME', accessToken: 'account-bearer' }),
       backendConfig: () => ({ apiEndpoint: backend.endpoint(), modulesEndpoint: backend.endpoint('modules.localhost') }),
-      get computedFormulas() {
-        return computedFormulas;
-      },
     });
   });
   afterEach(async () => {
@@ -416,33 +411,34 @@ describe('create_field with generation_expression', () => {
     },
   );
 
-  // An older backend does not know these parts, so without the host option they never leave the tool.
-  const NEWER: Array<[string, Record<string, unknown>, string]> = [
-    ['AND', { operator: 'AND', left: OVER_50K, right: OVER_50K }, 'write the condition with case'],
-    ['OR', { operator: 'OR', left: OVER_50K, right: OVER_50K }, 'write the condition with case'],
-    ['NOT', { operator: 'NOT', right: OVER_50K }, 'write the condition with case'],
-    ['IN', { operator: 'IN', left: { column: 'qty' }, right: [1, 2] }, 'write the condition with case'],
-    ['BETWEEN', { operator: 'BETWEEN', left: { column: 'qty' }, right: [1, 2] }, 'write the condition with case'],
-    ['LIKE', { operator: 'LIKE', left: { column: 'contact_email' }, right: '%@x.com' }, 'use the operator ~~, which is LIKE'],
-    ['NOT ILIKE', { operator: 'NOT ILIKE', left: { column: 'contact_email' }, right: '%@x.com' }, 'use the operator !~~*, which is NOT ILIKE'],
-    ['array', { array: [{ column: 'qty' }] }, 'give a list of constants as {"value": [...]}'],
-    ['subscript', { subscript: 1, of: { column: 'qty' } }, 'read a JSON value with the operator -> or ->>'],
-    ['of', { of: { column: 'qty', cast: { name: 'text' } }, cast: { name: 'boolean' } }, 'give the cast on the expression itself'],
-  ];
-
-  it.each(NEWER)('refuses %s before sending a createField mutation while the host has not said its backend takes it', async (part, expression, instead) => {
-    for (const generation_expression of [expression, { case: [{ when: expression, then: true }], else: false }]) {
-      const result = await run({ ...FLAG, generation_expression });
-
-      expect(result.failure).toMatchObject({ code: 'invalid-input', message: expect.stringContaining(`"${part}" is not taken yet by the backend this app is on: ${instead}`) });
-      expectTextNamesNoTool(result.failure);
-    }
-    expect(created()).toHaveLength(0);
-  });
-
-  it.each(NEWER)('sends %s as it is once the host says its backend takes full formulas', async (_part, expression) => {
-    computedFormulas = 'full';
-
+  it.each<[string, Record<string, unknown>]>([
+    ['AND', { operator: 'AND', left: OVER_50K, right: OVER_50K }],
+    ['OR', { operator: 'OR', left: OVER_50K, right: OVER_50K }],
+    ['NOT', { operator: 'NOT', right: OVER_50K }],
+    ['IN', { operator: 'IN', left: { column: 'qty' }, right: [1, 2] }],
+    ['BETWEEN', { operator: 'BETWEEN', left: { column: 'qty' }, right: [1, 2] }],
+    ['LIKE', { operator: 'LIKE', left: { column: 'contact_email' }, right: '%@x.com' }],
+    ['NOT ILIKE', { operator: 'NOT ILIKE', left: { column: 'contact_email' }, right: '%@x.com' }],
+    ['array', { array: [{ column: 'qty' }] }],
+    ['subscript', { subscript: 1, of: { column: 'qty' } }],
+    ['of', { of: { column: 'qty', cast: { name: 'text' } }, cast: { name: 'boolean' } }],
+    [
+      'IN and a negated BETWEEN inside AND, inside a case',
+      {
+        case: [
+          {
+            when: {
+              operator: 'AND',
+              left: { operator: 'IN', left: { column: 'qty' }, right: [1, 2] },
+              right: { operator: 'NOT', right: { operator: 'BETWEEN', left: { column: 'price' }, right: [10, { column: 'amount' }] } },
+            },
+            then: true,
+          },
+        ],
+        else: false,
+      },
+    ],
+  ])('sends %s as it is', async (_part, expression) => {
     const result = await run({ ...FLAG, generation_expression: expression });
 
     expect(result.failure).toBeUndefined();
@@ -450,9 +446,7 @@ describe('create_field with generation_expression', () => {
     expect(result.details.message).toBe(`Added computed field orders.requires_approval (stored, read-only) = ${generationFormula(expression)}.`);
   });
 
-  it('refuses a condition into a number, and still refuses a raw syntax tree, with full formulas', async () => {
-    computedFormulas = 'full';
-
+  it('refuses a condition into a number, and a raw syntax tree inside a condition', async () => {
     const number = await run({ ...FLAG, type: 'integer', generation_expression: { operator: 'NOT', right: OVER_50K } });
     const tree = await run({ ...FLAG, generation_expression: { operator: 'NOT', right: { expression: { SubLink: {} } } } });
 
