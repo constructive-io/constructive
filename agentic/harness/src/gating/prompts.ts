@@ -27,10 +27,23 @@ function arr(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(obj).filter((v): v is Record<string, unknown> => !!v) : [];
 }
 
+// The type of a blueprint field as SQL writes it: a name, or { name, schema, args, array_dimensions, range }.
+function fieldTypeWords(type: unknown): string {
+  if (typeof type === 'string') return type;
+  const given = obj(type);
+  const name = str(given, 'name');
+  if (!given || !name) return '?';
+  const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+  const args = list(given.args);
+  const range = list(given.range);
+  const dims = typeof given.array_dimensions === 'number' && given.array_dimensions > 0 ? '[]'.repeat(given.array_dimensions) : '';
+  return `${str(given, 'schema') ? `${str(given, 'schema')}.` : ''}${name}${range.length ? ` ${range.join(' to ')}` : ''}${args.length ? `(${args.join(', ')})` : ''}${dims}`;
+}
+
 function previewField(raw: Record<string, unknown>): ConfirmPreviewField {
   return {
     name: typeof raw.name === 'string' ? raw.name : '?',
-    type: typeof raw.type === 'string' ? raw.type : (str(obj(raw.type), 'name') ?? '?'),
+    type: fieldTypeWords(raw.type),
     isRequired: raw.is_required === true,
     defaultValue: typeof raw.default === 'string' || typeof raw.default === 'number' || typeof raw.default === 'boolean' ? String(raw.default) : null,
     ...(typeof raw.min === 'number' ? { min: raw.min } : {}),
