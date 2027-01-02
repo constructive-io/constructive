@@ -486,7 +486,8 @@ describe('buildConfirmPrompt', () => {
     const entry = {
       module: { type: 'notifications', scope: 'app' },
       provisions: {
-        notifications: { nodes: ['DataRealtime', { $type: 'DataRealtime', data: { subscriber_table_name: '', operations: ['INSERT'] } }], fields: [{ name: 'topic', type: { name: 'text' } }] },
+        notifications: { nodes: ['DataRealtime', { $type: 'DataRealtime', data: { subscriber_table_name: '', operations: ['INSERT'] } }], fields: [{ name: 'topic', type: { name: 'text' } }, { name: 'tags', type: { name: 'citext', schema: 'public', array_dimensions: 1 } }, { name: 'price', type: { name: 'numeric', args: [10, 2] } }] },
+        digests: { policies: [] as unknown[] },
         preferences: { policies: [{ $type: 'AuthzAllowAll' }], grants: [{ roles: ['authenticated'], privileges: [['select', '*']] }] },
       },
     };
@@ -502,7 +503,10 @@ describe('buildConfirmPrompt', () => {
     expect(notifications).toContain('+ realtime  a subscriber table');
     expect(notifications).toContain('+ realtime  3 triggers (INSERT, UPDATE, DELETE)');
     expect(notifications).toContain('+ realtime  1 trigger (INSERT)');
-    expect(notifications).not.toContain('replace');
+    expect(notifications).toMatch(/\+ tags +public\.citext\[\]/);
+    expect(notifications).toMatch(/\+ price +numeric\(10, 2\)/);
+    expect(notifications.split('~ digests')[0]).not.toContain('replace');
+    expect(notifications.split('~ digests')[1]).toContain('the rules and grants given replace those the module installed');
     expect(preferences).toContain('rule  AuthzAllowAll');
     expect(preferences).toContain('+ 1 grant');
     expect(preferences).toContain('the rules and grants given replace those the module installed');

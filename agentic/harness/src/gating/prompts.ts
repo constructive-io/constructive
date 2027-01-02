@@ -167,7 +167,8 @@ function accessOf(found: PlanTableAccess | undefined, policies: Record<string, u
 function moduleTableLines(entry: Record<string, unknown>, replaces: boolean): string[] {
   const fields = arr(entry.fields);
   const grants = (Array.isArray(entry.grants) ? entry.grants : []).length;
-  const security = arr(entry.policies).length > 0 || grants > 0;
+  // An empty list is a set too: it takes away what the module installed.
+  const security = Array.isArray(entry.policies) || Array.isArray(entry.grants);
   return [
     ...(fields.length ? newTableFieldLines(fields.map(previewField), undefined).map((line) => `+ ${line}`) : []),
     ...nodeLines(entry),
