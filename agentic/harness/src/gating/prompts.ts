@@ -162,20 +162,20 @@ function accessOf(found: PlanTableAccess | undefined, policies: Record<string, u
   return policies.map((policy) => `rule  ${policyType(policy, '$type') ?? '?'}`);
 }
 
-// What an entry gives a table of a module: fields, nodes, what realtime makes, rules and grants. The rules and grants
-// of a key of provisions become the whole set of its table; those of an entry that names the table are added to it.
+// What an entry gives a table of a module: fields, nodes, what realtime makes, rules and grants. The rules a key of
+// provisions gives become the whole set of its table, and so do its grants; those of an entry that names the table are added.
 function moduleTableLines(entry: Record<string, unknown>, replaces: boolean): string[] {
   const fields = arr(entry.fields);
   const grants = (Array.isArray(entry.grants) ? entry.grants : []).length;
-  // An empty list is a set too: it takes away what the module installed.
-  const security = Array.isArray(entry.policies) || Array.isArray(entry.grants);
+  // Only a list with something in it replaces: an empty one installs nothing and leaves what the module installed.
+  const replaced = [...(arr(entry.policies).length ? ['rules'] : []), ...(grants ? ['grants'] : [])];
   return [
     ...(fields.length ? newTableFieldLines(fields.map(previewField), undefined).map((line) => `+ ${line}`) : []),
     ...nodeLines(entry),
     ...realtimeLines(entry),
     ...accessOf(undefined, arr(entry.policies)),
     ...(grants ? [`+ ${plural(grants, 'grant')}`] : []),
-    ...(replaces && security ? ['the rules and grants given replace those the module installed'] : []),
+    ...(replaces && replaced.length ? [`the ${replaced.join(' and ')} given replace those the module installed`] : []),
   ];
 }
 

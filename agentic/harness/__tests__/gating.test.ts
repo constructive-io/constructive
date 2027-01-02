@@ -487,13 +487,15 @@ describe('buildConfirmPrompt', () => {
       module: { type: 'notifications', scope: 'app' },
       provisions: {
         notifications: { nodes: ['DataRealtime', { $type: 'DataRealtime', data: { subscriber_table_name: '', operations: ['INSERT'] } }], fields: [{ name: 'topic', type: { name: 'text' } }, { name: 'tags', type: { name: 'citext', schema: 'public', array_dimensions: 1 } }, { name: 'price', type: { name: 'numeric', args: [10, 2] } }] },
-        digests: { policies: [] as unknown[] },
+        digests: { policies: [] as unknown[], grants: [] as unknown[] },
+        receipts: { policies: [{ $type: 'AuthzAllowAll' }] },
         preferences: { policies: [{ $type: 'AuthzAllowAll' }], grants: [{ roles: ['authenticated'], privileges: [['select', '*']] }] },
       },
     };
 
     const prompt = buildConfirmPrompt('provision_blueprint', { definition: { tables: [entry] } }, { target: TARGET });
-    const [notifications, preferences] = prompt.message.split('~ preferences');
+    const [before, preferences] = prompt.message.split('~ preferences');
+    const [notifications, receipts] = before.split('~ receipts');
 
     expect(prompt.title).toBe('Change the notifications module (scope app)');
     expect(notifications).toContain('~ the notifications module (scope app)');
@@ -505,12 +507,12 @@ describe('buildConfirmPrompt', () => {
     expect(notifications).toContain('+ realtime  1 trigger (INSERT)');
     expect(notifications).toMatch(/\+ tags +public\.citext\[\]/);
     expect(notifications).toMatch(/\+ price +numeric\(10, 2\)/);
-    expect(notifications.split('~ digests')[0]).not.toContain('replace');
-    expect(notifications.split('~ digests')[1]).toContain('the rules and grants given replace those the module installed');
+    expect(notifications).not.toContain('replace');
     expect(preferences).toContain('rule  AuthzAllowAll');
     expect(preferences).toContain('+ 1 grant');
     expect(preferences).toContain('the rules and grants given replace those the module installed');
     expect(preferences).not.toContain('realtime');
+    expect(receipts).toContain('the rules given replace those the module installed');
   });
 
   it('marks a changed rule even when the prose stays the same', () => {
