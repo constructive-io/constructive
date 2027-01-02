@@ -962,14 +962,14 @@ async function requestFailure(r: Run, err: unknown, refused: ReadonlySet<string>
     break;
   }
   if (!isNameTaken(err)) {
-    // A run that failed is one the backend may take up again, so the same name is the way back to it.
+    // The backend stopped running it again, or may yet make it: the same name finds out which.
     const retried = err instanceof ProvisionJobError && err.step === 'provisioning';
     return refuse('failed', {
       message: `Database provisioning failed: ${detail}.`,
       ...(retried
         ? {
-          hint: "Try again with the same name: that keeps waiting on this request if the backend took it up again, and requests the database if not. Don't change the name: another name starts a second database.",
-          calls: [again(r, 'Keep waiting on the request if the backend took it up again, or request the database again')],
+          hint: "Try again with the same name: that requests the database again, and finds it if the backend made it after all. Don't change the name: another name starts a second database.",
+          calls: [again(r, 'Request the database again, or find it if the backend made it after all')],
         }
         : {}),
     });
@@ -1002,7 +1002,8 @@ async function requestFailure(r: Run, err: unknown, refused: ReadonlySet<string>
   });
 }
 
-// How far back a request that did not finish may still be a database on its way: three runs of a slow backend.
+// How far back a request that did not finish may still be a database on its way, past the window in which its
+// ticket is followed: three runs of a slow backend.
 const EARLIER_REQUEST_WINDOW_MS = 60 * 60_000;
 
 type OwnRequests = { heldBy?: Details['heldBy']; earlier?: boolean };

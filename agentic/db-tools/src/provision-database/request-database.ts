@@ -35,6 +35,7 @@ export type ProvisionTicket = {
   bootstrapError?: string | null;
   databaseName?: string | null;
   createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 /**
@@ -75,11 +76,13 @@ export const POLL_DEADLINE_MS = 240_000;
  */
 export const MAX_CONSECUTIVE_POLL_FAILURES = 3;
 /**
- * How long a ticket that reads 'failed' is still followed. The backend stamps
- * a ticket failed after each run that fails and then starts the next run, so
- * 'failed' is final only once the ticket stays that way.
+ * How long after a run of a ticket failed the ticket is still read as on its
+ * way. The backend stamps a ticket failed after each run that fails and then
+ * starts the next run, and the ticket keeps reading 'failed' for the whole of
+ * that run: it goes to 'completed' in one step, or is stamped failed again.
+ * A run took five to ten minutes on a loaded backend.
  */
-export const FAILED_TICKET_GRACE_MS = 60_000;
+export const FAILED_TICKET_RETRY_WINDOW_MS = 15 * 60_000;
 
 // A failed ticket stores the job's error text, not a GraphQL error, so the
 // code a refusal raised and PostgreSQL's own unique-violation text are the
@@ -175,6 +178,7 @@ const TICKET_SELECT = {
   errorMessage: true,
   bootstrapError: true,
   createdAt: true,
+  updatedAt: true,
 } as const;
 
 /** How many of an account's tickets for one name a lookup reads. */
@@ -230,9 +234,21 @@ export function createProvisionExecutor(args: {
   };
 }
 
-/** A ticket whose provision or owner bootstrap is still running. */
+/**
+ * A failed ticket the backend may be running again: its error is one another
+ * run can get past, and the run that failed ended inside the retry window.
+ * A ticket that does not say when it was stamped has simply failed.
+ */
+export function isTicketRetrying(ticket: ProvisionTicket, now = Date.now()): boolean {
+  if (ticket.status !== 'failed' || isFinalTicketError(ticket.errorMessage ?? '')) return false;
+  const stamped = ticket.updatedAt ? Date.parse(ticket.updatedAt) : NaN;
+  return Number.isFinite(stamped) && now - stamped < FAILED_TICKET_RETRY_WINDOW_MS;
+}
+
+/** A ticket whose provision or owner bootstrap is still running, or may be running again after a run that failed. */
 export function isTicketInFlight(ticket: ProvisionTicket): boolean {
   if (ticket.status === 'pending' || ticket.status === 'in_progress') return true;
+  if (isTicketRetrying(ticket)) return true;
   return ticket.status === 'completed' && (ticket.bootstrapStatus === 'pending' || ticket.bootstrapStatus === 'in_progress');
 }
 
@@ -291,8 +307,6 @@ export async function requestDatabaseProvision(args: {
   pollIntervalMs?: number;
   pollDeadlineMs?: number;
   resumeTicketId?: string;
-  /** How long a ticket that reads 'failed' is still followed, never past the poll deadline. */
-  failedGraceMs?: number;
   /** Told once for each stage the call waits in, before its first wait there. */
   onStage?: (stage: ProvisionStage) => void;
 }): Promise<{ databaseId: string; ticketId: string; resumed?: true }> {
@@ -305,7 +319,6 @@ export async function requestDatabaseProvision(args: {
     });
   const intervalMs = args.pollIntervalMs ?? POLL_INTERVAL_MS;
   const deadlineMs = args.pollDeadlineMs ?? POLL_DEADLINE_MS;
-  const failedGraceMs = args.failedGraceMs ?? FAILED_TICKET_GRACE_MS;
 
   // A backend that can't be reached leaves the old ticket pending rather than
   // falling back to a new request, which would start a duplicate provision.
@@ -345,18 +358,11 @@ export async function requestDatabaseProvision(args: {
   const started = Date.now();
   const deadline = started + deadlineMs;
   let failures = 0;
-  let failedSince: number | undefined;
   let told: ProvisionStage | undefined;
   for (;;) {
-    if (ticket.status === 'failed') {
-      // The backend may be about to run the ticket again, so it is read a little longer before it counts as failed.
-      const now = Date.now();
-      failedSince ??= now;
-      if (isFinalTicketError(ticket.errorMessage ?? '') || now - failedSince >= failedGraceMs) {
-        throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
-      }
-    } else {
-      failedSince = undefined;
+    // A ticket whose run just failed is one the backend may be running again: it is followed like a running one.
+    if (ticket.status === 'failed' && !isTicketRetrying(ticket)) {
+      throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
     }
     if (ticket.bootstrapStatus === 'failed') {
       throw new ProvisionJobError(ticket.bootstrapError ?? '', 'owner bootstrap', ticketId);
@@ -366,10 +372,10 @@ export async function requestDatabaseProvision(args: {
       return { databaseId: ticket.databaseId, ticketId, ...resumed };
     }
     if (Date.now() >= deadline) {
-      // A ticket that stayed failed to the end of the wait has failed.
-      if (ticket.status === 'failed') throw new ProvisionJobError(ticket.errorMessage ?? '', 'provisioning', ticketId);
       throw new ProvisionPendingError(
-        `the backend has not finished it${waitedText(ticket, started, deadlineMs)} (status: ${ticket.status ?? 'unknown'}, bootstrapStatus: ${
+        `the backend has not finished it${waitedText(ticket, started, deadlineMs)} (status: ${
+          ticket.status === 'failed' ? 'a run of it failed, and the backend may be running it again' : (ticket.status ?? 'unknown')
+        }, bootstrapStatus: ${
           ticket.bootstrapStatus ?? 'unknown'
         })`,
         ticketId,

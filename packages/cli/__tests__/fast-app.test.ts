@@ -986,10 +986,10 @@ describe('headless fast-app CLI commands', () => {
     }
   });
 
-  it('offers the same command again first when the name may be held by a database this account requested a moment ago', async () => {
+  it('offers the same command again first when the name may be held by a database this account requested a while ago', async () => {
     const ticket = (id: string, errorMessage: string) => ({ id, status: 'failed', bootstrapStatus: 'pending', databaseId: null as string | null, errorMessage, bootstrapError: null as string | null });
     const refused = ticket('a0000000-0000-4000-8000-000000000002', '[run] duplicate key value violates unique constraint "database_schema_hash_key"');
-    const earlier = { ...ticket('a0000000-0000-4000-8000-000000000001', '[run] out of shared memory'), createdAt: new Date(Date.now() - 60_000).toISOString() };
+    const earlier = { ...ticket('a0000000-0000-4000-8000-000000000001', '[run] out of shared memory'), createdAt: new Date(Date.now() - 25 * 60_000).toISOString(), updatedAt: new Date(Date.now() - 20 * 60_000).toISOString() };
     const fake = await startFakeControlPlane((query) => {
       if (query.includes('currentUser')) return { data: { currentUser: { id: 'u1' } } };
       if (query.includes('databaseProvisionModules')) return { data: { databaseProvisionModules: { nodes: [refused, earlier] } } };

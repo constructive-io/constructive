@@ -349,59 +349,137 @@ describe('a provision the backend has not finished after every wait', () => {
   });
 });
 
-// The backend stamps a ticket failed after each run that fails and starts the next one, so a database reported failed
-// was made minutes later, and the retry met the name it had taken.
-describe('a provisioning run the backend takes up again after it failed', () => {
+// The backend stamps a ticket failed after each run that fails and starts the next one, and the ticket reads failed
+// until that run completes it. So a database reported failed was made minutes later, and the retry met its name.
+describe('a provisioning run the backend starts again after it failed', () => {
   const FIRST = 'a0000000-0000-4000-8000-000000000001';
   const SECOND = 'a0000000-0000-4000-8000-000000000002';
   const DATABASE = 'd0000000-0000-4000-8000-000000000001';
   const failed = (id: string, errorMessage: string) => ({ ...pending(id), status: 'failed', errorMessage }) as Ticket;
   const crashed = (id: string) => failed(id, '[run] out of shared memory');
   const duplicate = (id: string) => failed(id, '[run] duplicate key value violates unique constraint "database_schema_hash_key"');
-  const running = (id: string): Ticket => ({ ...pending(id), status: 'in_progress' });
+  
+  // What the backend shows of a run that fails and is started again: failed, for the whole of the next run.
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const rerunning = (id: string, stampedAgoMs = 1_000): Ticket => ({ ...crashed(id), updatedAt: ago(stampedAgoMs) }) as Ticket;
 
-  it('reports the database still being made, not failed, when the run that failed is started again', async () => {
-    useHost({ provisionPollDeadlineMs: 3_000 });
+  it('reports the database still being made, not failed, while the ticket reads failed', async () => {
     mockRequestDatabase.mockResolvedValue(requested(pending(FIRST)));
-    mockFindTicket.mockResolvedValueOnce(ticketRead(crashed(FIRST))).mockResolvedValue(ticketRead(running(FIRST)));
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST)));
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: false, pending: true, ticketId: FIRST });
     expect(result.details.code).toBeUndefined();
     expect(result.failure).toMatchObject({ code: 'provision-pending', retryable: true });
-    expect(result.details.message).toMatch(/is still provisioning/);
-    expect(result.details.message).not.toMatch(/failed/);
-    expect(binding().pending).toMatchObject({ ticketId: FIRST, databaseName: 'myapp' });
-  }, 15_000);
+    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
+    expect(result.details.message).toMatch(/is still provisioning \(the backend has not finished it.*a run of it failed, and the backend may be running it again/);
+    expect(result.details.message).not.toMatch(/provisioning failed|job failed/);
+    expect(binding().pending).toMatchObject({ ticketId: FIRST, databaseName: 'myapp', attempts: 1 });
+  });
 
-  it('binds the database when the run started again finishes inside the wait', async () => {
-    useHost({ provisionPollDeadlineMs: 10_000 });
-    mockRequestDatabase.mockResolvedValue(requested(pending(FIRST)));
-    mockFindTicket
-      .mockResolvedValueOnce(ticketRead(crashed(FIRST)))
-      .mockResolvedValue(ticketRead(completed(FIRST, DATABASE)));
+  it('reports it the same way when the answer to the request is already failed', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(rerunning(FIRST)));
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST)));
 
     const result = await provision('myapp');
 
-    expect(result.details).toMatchObject({ success: true, databaseId: DATABASE });
+    expect(result.details).toMatchObject({ success: false, pending: true, ticketId: FIRST });
+    expect(binding().pending).toMatchObject({ ticketId: FIRST });
+  });
+
+  it('keeps waiting on the one request through retries while it reads failed for minutes, then binds the database it makes', async () => {
+    mockRequestDatabase.mockResolvedValue(requested(pending(FIRST)));
+    // The first call sees the run fail; the retries come two and six minutes into the run the backend started again.
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST)));
+    const first = await provision('myapp');
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST, 2 * 60_000)));
+    const second = await provision('myapp');
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST, 6 * 60_000)));
+    const third = await provision('myapp');
+
+    for (const result of [first, second, third]) {
+      expect(result.details).toMatchObject({ success: false, pending: true, ticketId: FIRST });
+      expect(result.details.code).toBeUndefined();
+    }
+    expect(binding().pending).toMatchObject({ ticketId: FIRST, attempts: 3 });
+
+    // The ticket goes from failed straight to completed.
+    mockFindTicket.mockResolvedValue(ticketRead(completed(FIRST, DATABASE)));
+    const done = await provision('myapp');
+
+    expect(done.details).toMatchObject({ success: true, resumed: true, databaseId: DATABASE });
     expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
     expect(storedDatabase()).toBe(DATABASE);
-  }, 15_000);
+    expect(binding()).not.toHaveProperty('pending');
+  }, 20_000);
 
-  it('says how to get back to the request when the ticket stays failed', async () => {
+  it('finds the request by name when nothing is recorded, so a retry from elsewhere files no second request', async () => {
+    mockListOwn.mockResolvedValue(listed(rerunning(FIRST, 5 * 60_000)));
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST, 5 * 60_000)));
+
+    const waiting = await provision('myapp');
+
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+    expect(waiting.details).toMatchObject({ success: false, pending: true, ticketId: FIRST, recovered: true });
+
+    mockFindTicket.mockResolvedValue(ticketRead(completed(FIRST, DATABASE)));
+    const done = await provision('myapp');
+
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+    expect(done.details).toMatchObject({ success: true, databaseId: DATABASE });
+  });
+
+  it('fails, and forgets the request, once no run has touched the ticket for the whole retry window', async () => {
+    writeProject({ pending: record() });
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST, 16 * 60_000)));
+
+    const result = await provision('myapp');
+
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+    expect(result.details).toMatchObject({ success: false, code: 'failed' });
+    expect(result.details.pending).toBeUndefined();
+    expect(result.details.message).toMatch(new RegExp(`the backend's provisioning job failed \\(ticket ${FIRST}\\)`));
+    expect(result.failure.hint).toMatch(/Try again with the same name: that requests the database again, and finds it if the backend made it after all/);
+    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
+    expectTextNamesNoTool(result.failure);
+    expect(binding()).not.toHaveProperty('pending');
+  });
+
+  it('requests again after that, since a ticket failed that long ago is no longer followed', async () => {
+    mockListOwn.mockResolvedValue(listed(rerunning(FIRST, 16 * 60_000)));
+    mockRequestDatabase.mockResolvedValue(requested(completed(SECOND, DATABASE)));
+
+    const result = await provision('myapp');
+
+    expect(mockRequestDatabase).toHaveBeenCalledTimes(1);
+    expect(result.details).toMatchObject({ success: true, databaseId: DATABASE });
+  });
+
+  it('stops at the attempt cap while the ticket still reads failed, and fails on the read after the window', async () => {
+    writeProject({ pending: record({ attempts: 5 }) });
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST, 10 * 60_000)));
+
+    const stuck = await provision('myapp');
+
+    expect(stuck.details).toMatchObject({ success: false, code: 'provision-stuck', ticketId: FIRST });
+    expect(binding().pending).toMatchObject({ ticketId: FIRST });
+
+    mockFindTicket.mockResolvedValue(ticketRead(rerunning(FIRST, 16 * 60_000)));
+    const failedAtLast = await provision('myapp');
+
+    expect(failedAtLast.details).toMatchObject({ success: false, code: 'failed' });
+    expect(binding()).not.toHaveProperty('pending');
+    expect(mockRequestDatabase).not.toHaveBeenCalled();
+  });
+
+  it('fails at once on a ticket that does not say when its run failed', async () => {
     mockRequestDatabase.mockResolvedValue(requested(crashed(FIRST)));
     mockFindTicket.mockResolvedValue(ticketRead(crashed(FIRST)));
 
     const result = await provision('myapp');
 
     expect(result.details).toMatchObject({ success: false, code: 'failed' });
-    expect(result.details.pending).toBeUndefined();
-    expect(result.details.message).toMatch(new RegExp(`the backend's provisioning job failed \\(ticket ${FIRST}\\)`));
-    expect(result.failure.hint).toMatch(/Try again with the same name/);
-    expect(result.failure.hint).toMatch(/Don't change the name/);
-    expect(result.failure.calls).toEqual([suggests('provision_database', { database_name: 'myapp' })]);
-    expectTextNamesNoTool(result.failure);
     expect(binding()).not.toHaveProperty('pending');
   });
 
@@ -417,11 +495,12 @@ describe('a provisioning run the backend takes up again after it failed', () => 
   });
 
   describe('and a retry that requests the name again', () => {
-    it('follows the first request, which is running again, instead of answering that the name is taken', async () => {
-      // Nothing is in flight when the retry looks (the first ticket reads failed between its runs), so it requests.
-      mockListOwn.mockResolvedValueOnce(listed(crashed(FIRST))).mockResolvedValue(listed(duplicate(SECOND), running(FIRST)));
+    // A second request can still be filed: by another directory at the same moment, or when the lookup before it
+    // came back empty. It fails on the name the first one holds.
+    it('follows the first request, which the backend is running again, instead of answering that the name is taken', async () => {
+      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(duplicate(SECOND), rerunning(FIRST)));
       mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
-      mockFindTicket.mockImplementation(async (id: string) => ticketRead(id === FIRST ? running(FIRST) : duplicate(SECOND)));
+      mockFindTicket.mockImplementation(async (id: string) => ticketRead(id === FIRST ? rerunning(FIRST) : duplicate(SECOND)));
 
       const result = await provision('myapp');
 
@@ -434,7 +513,7 @@ describe('a provisioning run the backend takes up again after it failed', () => 
     });
 
     it('binds the database of the first request when it is ready by then', async () => {
-      mockListOwn.mockResolvedValueOnce(listed(crashed(FIRST))).mockResolvedValue(listed(duplicate(SECOND), running(FIRST)));
+      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(duplicate(SECOND), rerunning(FIRST)));
       mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
       mockFindTicket.mockImplementation(async (id: string) => ticketRead(id === FIRST ? completed(FIRST, DATABASE) : duplicate(SECOND)));
 
@@ -447,7 +526,7 @@ describe('a provisioning run the backend takes up again after it failed', () => 
     });
 
     it('follows it as well when the request itself is refused for the name', async () => {
-      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(running(FIRST)));
+      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(rerunning(FIRST)));
       mockRequestDatabase.mockRejectedValue(
         Object.assign(new Error('GraphQL Error: That value already exists.'), {
           errors: [{ message: 'That value already exists.', extensions: { code: 'UNIQUE_VIOLATION', class: 'public' } }],
@@ -462,7 +541,7 @@ describe('a provisioning run the backend takes up again after it failed', () => 
 
     it('never follows a request the host abandoned', async () => {
       writeProject({ abandoned: [FIRST] });
-      mockListOwn.mockResolvedValue(listed(duplicate(SECOND), running(FIRST)));
+      mockListOwn.mockResolvedValue(listed(duplicate(SECOND), rerunning(FIRST)));
       mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
 
       const result = await provision('myapp');
@@ -472,7 +551,7 @@ describe('a provisioning run the backend takes up again after it failed', () => 
     });
 
     it('stops with name-taken, without looping, when the request it followed fails on the name too', async () => {
-      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(running(FIRST)));
+      mockListOwn.mockResolvedValueOnce(listed()).mockResolvedValue(listed(rerunning(FIRST)));
       mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
       mockFindTicket.mockResolvedValue(ticketRead(duplicate(FIRST)));
 
@@ -512,7 +591,8 @@ describe('a provisioning run the backend takes up again after it failed', () => 
     });
 
     it('says the database may still be on its way when the first request is neither running nor done', async () => {
-      const recent = { ...crashed(FIRST), createdAt: new Date(Date.now() - 5 * 60_000).toISOString() };
+      // Past the window in which its ticket is followed, inside the hour in which it may still be made.
+      const recent = { ...rerunning(FIRST, 20 * 60_000), createdAt: ago(25 * 60_000) };
       mockListOwn.mockResolvedValue(listed(duplicate(SECOND), recent));
       mockRequestDatabase.mockResolvedValue(requested(duplicate(SECOND)));
 
@@ -531,7 +611,7 @@ describe('a provisioning run the backend takes up again after it failed', () => 
 
     it.each([
       ['only the refused request itself is on the backend', () => listed(duplicate(SECOND))],
-      ['the earlier request is hours old', () => listed(duplicate(SECOND), { ...crashed(FIRST), createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString() })],
+      ['the earlier request is hours old', () => listed(duplicate(SECOND), { ...rerunning(FIRST, 3 * 3_600_000), createdAt: ago(3 * 3_600_000) })],
       ['the earlier request finished and its database is gone', () => listed(duplicate(SECOND), completed(FIRST, DATABASE))],
       ['the earlier request was refused for the name as well', () => listed(duplicate(SECOND), duplicate(FIRST))],
       ['the earlier request was refused by the plan of the account', () => listed(duplicate(SECOND), failed(FIRST, '[run] LIMIT_REACHED'))],
