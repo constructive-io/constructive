@@ -93,8 +93,8 @@ export const ticketRefusalCode = (ticketError: string): string | undefined => TI
 /** Whether a failed ticket's text says a value that must be unique is in use: the name, most often. */
 export const isTicketUniqueViolation = (ticketError: string): boolean => TICKET_UNIQUE_RE.test(ticketError);
 
-// A refusal the request earned, or a name that is in use, fails every further run the same way.
-const isFinalTicketError = (ticketError: string): boolean =>
+/** A refusal the request earned, or a name that is in use, fails every further run the same way. */
+export const isFinalTicketError = (ticketError: string): boolean =>
   ticketRefusalCode(ticketError) !== undefined || isTicketUniqueViolation(ticketError);
 
 /** A wait in words: seconds up to a minute and a half, whole minutes past that. */

@@ -533,6 +533,8 @@ describe('a provisioning run the backend takes up again after it failed', () => 
       ['only the refused request itself is on the backend', () => listed(duplicate(SECOND))],
       ['the earlier request is hours old', () => listed(duplicate(SECOND), { ...crashed(FIRST), createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString() })],
       ['the earlier request finished and its database is gone', () => listed(duplicate(SECOND), completed(FIRST, DATABASE))],
+      ['the earlier request was refused for the name as well', () => listed(duplicate(SECOND), duplicate(FIRST))],
+      ['the earlier request was refused by the plan of the account', () => listed(duplicate(SECOND), failed(FIRST, '[run] LIMIT_REACHED'))],
     ])('says only that the name is taken when %s', async (_case, tickets) => {
       mockListOwn.mockResolvedValue(tickets());
       mockProbe.mockResolvedValue({ status: 'missing', databaseId: DATABASE });

@@ -42,6 +42,7 @@ import { selectProvisionRequest } from './preset-match';
 import { SITE_HOSTING_MODULES } from './presets';
 import {
   createProvisionExecutor,
+  isFinalTicketError,
   isTicketInFlight,
   isTicketUniqueViolation,
   isTransientProvisionError,
@@ -1024,7 +1025,9 @@ async function ownRequests(r: Run, refused: ReadonlySet<string>): Promise<OwnReq
     const at = t.createdAt ? Date.parse(t.createdAt) : NaN;
     return !Number.isFinite(at) || now - at < EARLIER_REQUEST_WINDOW_MS;
   };
-  return { earlier: tickets.some((t) => t.id && !refused.has(t.id) && t.status !== 'completed' && recent(t)) };
+  // A request that was refused for good is no database on its way.
+  const open = (t: ProvisionTicket): boolean => t.status !== 'completed' && !(t.status === 'failed' && isFinalTicketError(t.errorMessage ?? ''));
+  return { earlier: tickets.some((t) => t.id && !refused.has(t.id) && open(t) && recent(t)) };
 }
 
 async function ownHolder(r: Run, tickets: ProvisionTicket[]): Promise<Details['heldBy'] | undefined> {
