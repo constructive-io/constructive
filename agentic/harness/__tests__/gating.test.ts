@@ -457,6 +457,64 @@ describe('buildConfirmPrompt', () => {
     expect(privateSchema).not.toContain(OWNER.words);
   });
 
+  it('names the table of a module a blueprint attaches realtime to, and what realtime makes', () => {
+    const module = { type: 'notifications', scope: 'app', table: 'notifications' };
+    const attach = { module, nodes: [{ $type: 'DataRealtime', data: { subscriber_table_name: 'notification_feed', operations: ['INSERT', 'UPDATE'] } }] };
+
+    const prompt = buildConfirmPrompt('provision_blueprint', { definition: { tables: [{ module, nodes: ['DataRealtime'] }] } }, { target: TARGET });
+    expect(prompt.title).toBe('Change notifications of the notifications module (scope app)');
+    expect(prompt.message).not.toContain('?');
+    expect(prompt.message).toContain('~ notifications of the notifications module (scope app)');
+    expect(prompt.message).toContain('+ realtime  the realtime module, unless the database has it');
+    expect(prompt.message).toContain('+ realtime  a subscriber table');
+    expect(prompt.message).toContain('+ realtime  3 triggers (INSERT, UPDATE, DELETE)');
+    expect(prompt.preview).toBeUndefined();
+
+    const mixed = buildConfirmPrompt('provision_blueprint', { definition: { tables: [{ table_name: 'posts', nodes: ['DataRealtime'] }, attach] } }, { target: TARGET });
+    expect(mixed.title).toBe('Add 1 table and change notifications of the notifications module (scope app)');
+    expect(mixed.message).toContain('+ realtime  the subscriber table posts_subscriber');
+    expect(mixed.message).toContain('+ realtime  the subscriber table notification_feed');
+    expect(mixed.message).toContain('+ realtime  2 triggers (INSERT, UPDATE)');
+    expect(mixed.preview).toMatchObject({ kind: 'blueprint', tables: [{ name: 'posts' }] });
+
+    const relation = { $type: 'RelationManyToMany', source_table: 'posts', target_table: 'tags', junction_table_name: 'post_tags', nodes: ['DataRealtime'] };
+    const junction = buildConfirmPrompt('provision_blueprint', { definition: { tables: [], relations: [relation] } }, { target: TARGET });
+    expect(junction.message).toContain('+ realtime  the subscriber table post_tags_subscriber');
+  });
+
+  it('says what each key of the provisions of a module entry gives its table: fields, nodes, realtime, and rules only when it gives them', () => {
+    const entry = {
+      module: { type: 'notifications', scope: 'app' },
+      provisions: {
+        notifications: { nodes: ['DataRealtime', { $type: 'DataRealtime', data: { subscriber_table_name: '', operations: ['INSERT'] } }], fields: [{ name: 'topic', type: { name: 'text' } }, { name: 'tags', type: { name: 'citext', schema: 'public', array_dimensions: 1 } }, { name: 'price', type: { name: 'numeric', args: [10, 2] } }] },
+        digests: { policies: [] as unknown[], grants: [] as unknown[] },
+        receipts: { policies: [{ $type: 'AuthzAllowAll' }] },
+        preferences: { policies: [{ $type: 'AuthzAllowAll' }], grants: [{ roles: ['authenticated'], privileges: [['select', '*']] }] },
+      },
+    };
+
+    const prompt = buildConfirmPrompt('provision_blueprint', { definition: { tables: [entry] } }, { target: TARGET });
+    const [before, preferences] = prompt.message.split('~ preferences');
+    const [notifications, receipts] = before.split('~ receipts');
+
+    expect(prompt.title).toBe('Change the notifications module (scope app)');
+    expect(notifications).toContain('~ the notifications module (scope app)');
+    expect(notifications).toContain('~ notifications');
+    expect(notifications).toMatch(/\+ topic +text/);
+    expect(notifications).toContain('nodes  DataRealtime, DataRealtime');
+    expect(notifications).toContain('+ realtime  a subscriber table');
+    expect(notifications).toContain('+ realtime  3 triggers (INSERT, UPDATE, DELETE)');
+    expect(notifications).toContain('+ realtime  1 trigger (INSERT)');
+    expect(notifications).toMatch(/\+ tags +public\.citext\[\]/);
+    expect(notifications).toMatch(/\+ price +numeric\(10, 2\)/);
+    expect(notifications).not.toContain('replace');
+    expect(preferences).toContain('rule  AuthzAllowAll');
+    expect(preferences).toContain('+ 1 grant');
+    expect(preferences).toContain('the rules and grants given replace those the module installed');
+    expect(preferences).not.toContain('realtime');
+    expect(receipts).toContain('the rules given replace those the module installed');
+  });
+
   it('marks a changed rule even when the prose stays the same', () => {
     const before = created('posts', [{ ...OWNER, comparisonKey: 'before' }]).after;
     const access = { ...created('posts', [{ ...OWNER, comparisonKey: 'after' }]), before };

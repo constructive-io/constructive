@@ -27,10 +27,23 @@ function arr(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(obj).filter((v): v is Record<string, unknown> => !!v) : [];
 }
 
+// The type of a blueprint field as SQL writes it: a name, or { name, schema, args, array_dimensions, range }.
+function fieldTypeWords(type: unknown): string {
+  if (typeof type === 'string') return type;
+  const given = obj(type);
+  const name = str(given, 'name');
+  if (!given || !name) return '?';
+  const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+  const args = list(given.args);
+  const range = list(given.range);
+  const dims = typeof given.array_dimensions === 'number' && given.array_dimensions > 0 ? '[]'.repeat(given.array_dimensions) : '';
+  return `${str(given, 'schema') ? `${str(given, 'schema')}.` : ''}${name}${range.length ? ` ${range.join(' to ')}` : ''}${args.length ? `(${args.join(', ')})` : ''}${dims}`;
+}
+
 function previewField(raw: Record<string, unknown>): ConfirmPreviewField {
   return {
     name: typeof raw.name === 'string' ? raw.name : '?',
-    type: typeof raw.type === 'string' ? raw.type : '?',
+    type: fieldTypeWords(raw.type),
     isRequired: raw.is_required === true,
     defaultValue: typeof raw.default === 'string' || typeof raw.default === 'number' || typeof raw.default === 'boolean' ? String(raw.default) : null,
     ...(typeof raw.min === 'number' ? { min: raw.min } : {}),
@@ -46,11 +59,91 @@ const policyType = (policy: Record<string, unknown>, key: string): string | null
 const under = (lines: string[]): string[] => lines.map((line) => (line ? `    ${line}` : line));
 const tableLabel = (table: string, schema?: string) => schema ? `${table} (schema ${schema})` : table;
 
+// The entries of a blueprint's "tables": one that gives a table_name makes a table, and one that gives a module
+// attaches to a table an installed module made.
+const blueprintEntries = (input: Record<string, unknown> | undefined): Record<string, unknown>[] => arr(obj(input?.definition)?.tables);
+const attaches = (table: Record<string, unknown>): boolean => typeof table.table_name !== 'string' && !!obj(table.module);
+
+/** The table an entry of a blueprint is about, in words: the name it gives, or the module's table it attaches to. */
+export function blueprintTableWords(table: Record<string, unknown>): string {
+  if (typeof table.table_name === 'string') return table.table_name;
+  const ref = obj(table.module);
+  if (!ref) return '?';
+  const place = [...(str(ref, 'scope') ? [`scope ${str(ref, 'scope')}`] : []), ...(str(ref, 'prefix') ? [`prefix ${str(ref, 'prefix')}`] : [])];
+  const module = `the ${str(ref, 'type') ?? '?'} module${place.length ? ` (${place.join(', ')})` : ''}`;
+  return str(ref, 'table') ? `${str(ref, 'table')} of ${module}` : module;
+}
+
+/**
+ * The tables of a module an entry of a blueprint changes, each as an entry of its own: the entry itself when it names
+ * the table, else one per key of its provisions, with what that key gives. Empty for an entry that makes a table.
+ */
+export function blueprintModuleTables(table: Record<string, unknown>): Record<string, unknown>[] {
+  const ref = obj(table.module);
+  if (typeof table.table_name === 'string' || !ref) return [];
+  const provisions = Object.entries(obj(table.provisions) ?? {});
+  if (str(ref, 'table') || provisions.length === 0) return [table];
+  return provisions.map(([key, provision]) => ({ ...(obj(provision) ?? {}), module: { ...ref, table: key } }));
+}
+
+/** What a DataRealtime node makes beside the realtime module: its subscriber table, by the name it gives, and one trigger per operation. */
+export type BlueprintRealtime = { subscriberTable: string | null; operations: string[] };
+
+const REALTIME_OPERATIONS = ['INSERT', 'UPDATE', 'DELETE'];
+
+/** What each DataRealtime node of an entry of a blueprint makes. */
+export function blueprintRealtime(table: Record<string, unknown>): BlueprintRealtime[] {
+  return (Array.isArray(table.nodes) ? table.nodes : []).filter((entry) => nodeName(entry) === 'DataRealtime').map((node) => {
+    const data = obj(obj(node)?.data);
+    const operations = Array.isArray(data?.operations) ? data.operations.filter((op): op is string => typeof op === 'string') : REALTIME_OPERATIONS;
+    const named = str(data, 'subscriber_table_name') || undefined;
+    return { subscriberTable: named ?? (typeof table.table_name === 'string' ? `${table.table_name}_subscriber` : null), operations };
+  });
+}
+
+// The junction table a many-to-many relation makes, as an entry of "tables": its name and the nodes of the relation.
+const junctionEntry = (relation: Record<string, unknown>): Record<string, unknown> =>
+  relation.$type === 'RelationManyToMany' && relation.junction_table_id == null && typeof relation.junction_table_name === 'string'
+    ? { table_name: relation.junction_table_name, nodes: relation.nodes }
+    : {};
+
+/**
+ * What each DataRealtime node of a blueprint makes, under the name of its table: the nodes of a new table, of a table
+ * of a module (the entry's own or those of its provisions) and of a new junction table.
+ */
+export function blueprintRealtimes(definition: Record<string, unknown> | undefined): Array<BlueprintRealtime & { table: string }> {
+  const entries = [
+    ...arr(definition?.tables).flatMap((table) => (typeof table.table_name === 'string' ? [table] : blueprintModuleTables(table))),
+    ...arr(definition?.relations).map(junctionEntry),
+  ];
+  return entries.flatMap((entry) => blueprintRealtime(entry).map((realtime) => ({ table: blueprintTableWords(entry), ...realtime })));
+}
+
+/** What a DataRealtime node makes, as the parts of a sentence. */
+export function realtimeWords({ subscriberTable, operations }: BlueprintRealtime): string[] {
+  return [
+    'the realtime module, unless the database has it',
+    subscriberTable ? `the subscriber table ${subscriberTable}` : 'a subscriber table',
+    ...(operations.length ? [`${plural(operations.length, 'trigger')} (${operations.join(', ')})`] : []),
+  ];
+}
+
+function realtimeLines(table: Record<string, unknown>): string[] {
+  return blueprintRealtime(table).flatMap((realtime) => realtimeWords(realtime).map((words) => `+ realtime  ${words}`));
+}
+
+function blueprintTitle(input: Record<string, unknown> | undefined): string {
+  const entries = blueprintEntries(input);
+  const attached = entries.filter(attaches);
+  const made = entries.length - attached.length;
+  if (attached.length === 0) return made === 1 ? `Add table ${blueprintTableWords(entries[0])}` : `Add ${plural(made, 'table')}`;
+  const change = attached.length === 1 ? `change ${blueprintTableWords(attached[0])}` : `change ${plural(attached.length, 'module table')}`;
+  return made === 0 ? `C${change.slice(1)}` : `Add ${plural(made, 'table')} and ${change}`;
+}
+
 function blueprintTables(input: Record<string, unknown> | undefined): ConfirmPreviewTable[] {
-  const definition = obj(input?.definition);
-  if (!definition) return [];
-  const relations = arr(definition.relations);
-  return arr(definition.tables).map((table) => {
+  const relations = arr(obj(input?.definition)?.relations);
+  return blueprintEntries(input).filter((table) => !attaches(table)).map((table) => {
     const tableName = typeof table.table_name === 'string' ? table.table_name : '?';
     return {
       name: tableName,
@@ -69,9 +162,33 @@ function accessOf(found: PlanTableAccess | undefined, policies: Record<string, u
   return policies.map((policy) => `rule  ${policyType(policy, '$type') ?? '?'}`);
 }
 
+// What an entry gives a table of a module: fields, nodes, what realtime makes, rules and grants. The rules a key of
+// provisions gives become the whole set of its table, and so do its grants; those of an entry that names the table are added.
+function moduleTableLines(entry: Record<string, unknown>, replaces: boolean): string[] {
+  const fields = arr(entry.fields);
+  const grants = (Array.isArray(entry.grants) ? entry.grants : []).length;
+  // Only a list with something in it replaces: an empty one installs nothing and leaves what the module installed.
+  const replaced = [...(arr(entry.policies).length ? ['rules'] : []), ...(grants ? ['grants'] : [])];
+  return [
+    ...(fields.length ? newTableFieldLines(fields.map(previewField), undefined).map((line) => `+ ${line}`) : []),
+    ...nodeLines(entry),
+    ...realtimeLines(entry),
+    ...accessOf(undefined, arr(entry.policies)),
+    ...(grants ? [`+ ${plural(grants, 'grant')}`] : []),
+    ...(replaces && replaced.length ? [`the ${replaced.join(' and ')} given replace those the module installed`] : []),
+  ];
+}
+
 function blueprintMessage(input: Record<string, unknown> | undefined, access: PlanTableAccess[] | undefined): string {
   const definition = obj(input?.definition);
   const tables = arr(definition?.tables).flatMap((table) => {
+    if (attaches(table)) {
+      const own = blueprintModuleTables(table);
+      // An entry with provisions names the module, and each key of the provisions one of its tables.
+      return own.length === 1 && own[0] === table
+        ? [`~ ${blueprintTableWords(table)}`, ...under(moduleTableLines(table, false)), ...under(countedLines(table))]
+        : [`~ ${blueprintTableWords(table)}`, ...under(own.flatMap((entry) => [`~ ${str(obj(entry.module), 'table')}`, ...under(moduleTableLines(entry, true))]))];
+    }
     const name = typeof table.table_name === 'string' ? table.table_name : '?';
     const schema = str(table, 'schema_name');
     const found = access?.find((entry) => entry.table === name && entry.schema === schema);
@@ -79,6 +196,7 @@ function blueprintMessage(input: Record<string, unknown> | undefined, access: Pl
       `+ ${tableLabel(name, schema)}`,
       ...under(newTableFieldLines(arr(table.fields).map(previewField), found)),
       ...under(nodeLines(table)),
+      ...under(realtimeLines(table)),
       ...under(accessOf(found, arr(table.policies))),
       ...under(countedLines(table)),
     ];
@@ -90,6 +208,7 @@ function blueprintMessage(input: Record<string, unknown> | undefined, access: Pl
     const end = (table: unknown, holds: boolean) => `${String(table ?? '?')}${field && holds ? `.${field}` : ''}`;
     return [
       `+ link  ${end(relation.source_table, !onTarget)} -> ${end(relation.target_table, onTarget)}${relationKind(relation)}`,
+      ...under(realtimeLines(junctionEntry(relation))),
       ...under(junctionAccess(relation, access)),
     ];
   }).flat();
@@ -243,7 +362,7 @@ function describeCall(
   case 'provision_blueprint': {
     const tables = blueprintTables(input);
     return {
-      title: tables.length === 1 ? `Add table ${tables[0].name}` : `Add ${plural(tables.length, 'table')}`,
+      title: blueprintTitle(input),
       message: blueprintMessage(input, access),
       preview: tables.length > 0 ? { kind: 'blueprint', tables } : undefined,
     };

@@ -1,4 +1,4 @@
-import { type HarnessTool, listed, type PlanTableAccess, type ToolFailure } from '@agentic-kit/harness';
+import { blueprintModuleTables, type BlueprintRealtime, blueprintRealtimes, blueprintTableWords, type HarnessTool, listed, type PlanTableAccess, realtimeWords, type ToolFailure } from '@agentic-kit/harness';
 import type { BlueprintDefinition, BlueprintPolicy, BlueprintRelation, BlueprintTable } from 'node-type-registry';
 
 import {
@@ -695,12 +695,59 @@ type ProvisionedTable = {
 /** A junction table a many-to-many relation of the blueprint made, as the backend stored it, and the tables it links. */
 type JunctionTable = { name: string; links: [string, string] };
 
+/** A table of an installed module the blueprint attached to: what it is, and the nodes, fields and rules it gave it. */
+type AttachedTable = {
+  /** The table in words, as the plan names it: its key in the module, then the module. */
+  table: string;
+  module: Record<string, unknown>;
+  nodes: string[];
+  fields: string[];
+  policies: string[];
+};
+
+/** What a DataRealtime node of the blueprint asked the build to make, for a new table or a module's table. */
+type RealtimeMade = BlueprintRealtime & { table: string };
+
+const entryOf = (table: BlueprintTable): Record<string, unknown> => table as unknown as Record<string, unknown>;
+const nodeTypes = (table: BlueprintTable): string[] =>
+  ((table.nodes ?? []) as unknown[]).flatMap((node) => (typeof node === 'string' ? [node] : isObject(node) && typeof node.$type === 'string' ? [node.$type] : []));
+
+// The tables of modules a blueprint changes: the one an entry attaches to, or each one its provisions name, with the
+// nodes, fields and rules the entry or the key gives it.
+const attachedTables = (definition: BlueprintDefinition): AttachedTable[] =>
+  definition.tables.flatMap((table) =>
+    blueprintModuleTables(entryOf(table)).map((entry): AttachedTable => {
+      const given = entry as unknown as BlueprintTable;
+      return {
+        table: blueprintTableWords(entry),
+        module: entry.module as Record<string, unknown>,
+        nodes: nodeTypes(given),
+        fields: (Array.isArray(given.fields) ? given.fields : []).map((field) => field.name),
+        policies: [...new Set(rulesOf(given as RuleEntry).map((policy) => policy.$type))],
+      };
+    }),
+  );
+
+// What each DataRealtime node of the blueprint made, with a new table under the name the backend stored.
+const realtimeMade = (definition: BlueprintDefinition, stored: (name: string) => string): RealtimeMade[] => {
+  const made = madeNames(definition);
+  return blueprintRealtimes(definition as unknown as Record<string, unknown>).map((realtime) => {
+    const name = made.has(realtime.table) ? stored(realtime.table) : realtime.table;
+    if (name === realtime.table) return realtime;
+    return { ...realtime, table: name, subscriberTable: realtime.subscriberTable === `${realtime.table}_subscriber` ? `${name}_subscriber` : realtime.subscriberTable };
+  });
+};
+
 export type ProvisionBlueprintDetails = {
   /** The tables the build made: those of the blueprint, and the junction tables of its relations. */
   created: number;
   total: number;
   tables: ProvisionedTable[];
   junctionTables: JunctionTable[];
+  /** The tables of installed modules the blueprint changed; they are not counted in `created`. */
+  attached: AttachedTable[];
+  /** What each DataRealtime node of the blueprint made: the realtime module when the database had none, a subscriber table and its triggers. */
+  realtime: RealtimeMade[];
   error: string | null;
   /**
    * The construction the backend queued, also when the build then failed or
@@ -713,7 +760,9 @@ export type ProvisionBlueprintDetails = {
 };
 
 function formatText(name: string, details: ProvisionBlueprintDetails): string {
-  const lines = [`Created ${details.created} table${details.created === 1 ? '' : 's'} from "${name}":`];
+  const made = `Created ${details.created} table${details.created === 1 ? '' : 's'}`;
+  const changed = `${details.created ? 'changed' : 'Changed'} ${details.attached.length} module table${details.attached.length === 1 ? '' : 's'}`;
+  const lines = [`${details.attached.length === 0 ? made : details.created ? `${made} and ${changed}` : changed} from "${name}":`];
   for (const table of details.tables) {
     const parts = [
       ...(table.requestedName ? [`stored from "${table.requestedName}"`] : []),
@@ -729,6 +778,15 @@ function formatText(name: string, details: ProvisionBlueprintDetails): string {
     lines.push(`  - ${table.name} (${parts.join(', ')})`);
   }
   for (const junction of details.junctionTables) lines.push(`  - ${junction.name} (the junction table of ${junction.links[0]} and ${junction.links[1]})`);
+  for (const table of details.attached) {
+    const parts = [
+      ...(table.fields.length ? [`fields: ${table.fields.join(', ')}`] : []),
+      ...(table.nodes.length ? [`nodes: ${table.nodes.join(', ')}`] : []),
+      ...(table.policies.length ? [`policies: ${table.policies.map((policy) => policy.replace(/^Authz/, '')).join(', ')}`] : []),
+    ];
+    lines.push(`  - ${table.table}${parts.length ? ` (${parts.join('; ')})` : ''}`);
+  }
+  for (const realtime of details.realtime) lines.push(`  - realtime for ${realtime.table}: ${realtimeWords(realtime).join(', ')}`);
   return lines.join('\n');
 }
 
@@ -750,6 +808,8 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
       total: 0,
       tables: [],
       junctionTables: [],
+      attached: [],
+      realtime: [],
       error: null,
       constructionId: null,
       findings: [],
@@ -809,6 +869,8 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
           }),
         ),
         junctionTables,
+        attached: attachedTables(definition),
+        realtime: realtimeMade(definition, (name) => stored.get(tables[name]) ?? storedName(name) ?? name),
         error: null,
         constructionId,
         findings: addedFindings(provisionBlueprintPlan(ready.value)),
@@ -821,6 +883,8 @@ export const provisionBlueprintTool: HarnessTool<typeof BlueprintZod, ProvisionB
         total: made.length,
         tables: [],
         junctionTables: [],
+        attached: [],
+        realtime: [],
         error: failure.message,
         constructionId: err instanceof BlueprintBuildError ? err.constructionId : null,
         findings: [],

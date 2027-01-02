@@ -49,7 +49,7 @@ import {
   updateRecordsTool,
   updateTemplateTool
 } from '@agentic-kit/db-tools';
-import { alignColumns, createConstructiveGatePolicy, identifierParam, type ToolCallSuggestion } from '@agentic-kit/harness';
+import { alignColumns, createConstructiveGatePolicy, identifierParam, realtimeWords, type ToolCallSuggestion } from '@agentic-kit/harness';
 import { z } from 'zod';
 
 import type { CliCode } from '../errors';
@@ -234,6 +234,7 @@ export function tableAddText(details: ProvisionBlueprintDetails): string {
         ...(renamed.length ? [`The backend stored ${renamed.join(', and ')}. Use the stored names in other commands.`] : [])
       ];
     })
+    .concat(details.realtime.map((realtime) => `Realtime for ${realtime.table}: ${realtimeWords(realtime).join(', ')}.`))
     .join('\n');
 }
 

@@ -194,6 +194,74 @@ describe('provision_blueprint', () => {
     return result;
   }
 
+  it('names what attaching realtime to a table of a module made, instead of counting no table', async () => {
+    const { client } = backend({ statuses: [{ status: 'constructed', tableMap: {} }] });
+    const noTables = { table: { findMany: () => ({ execute: async () => ({ ok: true, data: { tables: { nodes: [] as { name: string }[] } } }) }) } };
+    mockResolve.mockResolvedValue({
+      context: { api: noTables, modules: client, databaseId: 'db-1', schemaId: 'schema-1', ownerId: 'user-1' },
+      reason: '',
+    } as never);
+    const module = { type: 'notifications', scope: 'app', table: 'notifications' };
+
+    const result = await provisionBlueprintTool.execute(
+      { name: 'live', definition: { tables: [{ module, nodes: [{ $type: 'DataRealtime' }] }] } } as never,
+      { cwd: '/tmp/project' },
+    );
+
+    expect(result.failure).toBeUndefined();
+    expect(result.details).toMatchObject({
+      created: 0,
+      tables: [],
+      attached: [{ table: 'notifications of the notifications module (scope app)', module, nodes: ['DataRealtime'], fields: [], policies: [] }],
+      realtime: [{ table: 'notifications of the notifications module (scope app)', subscriberTable: null, operations: ['INSERT', 'UPDATE', 'DELETE'] }],
+    });
+    expect(result.content).toEqual([{
+      type: 'text',
+      text: [
+        'Changed 1 module table from "live":',
+        '  - notifications of the notifications module (scope app) (nodes: DataRealtime)',
+        '  - realtime for notifications of the notifications module (scope app): the realtime module, unless the database has it, a subscriber table, 3 triggers (INSERT, UPDATE, DELETE)',
+      ].join('\n'),
+    }]);
+  });
+
+  it('names each table the provisions of a module entry change, and realtime under the name the backend stored', async () => {
+    const { client } = backend({ statuses: [{ status: 'constructed', tableMap: {} }] });
+    const noTables = { table: { findMany: () => ({ execute: async () => ({ ok: true, data: { tables: { nodes: [] as { name: string }[] } } }) }) } };
+    mockResolve.mockResolvedValue({
+      context: { api: noTables, modules: client, databaseId: 'db-1', schemaId: 'schema-1', ownerId: 'user-1' },
+      reason: '',
+    } as never);
+    const rule = { $type: 'AuthzAllowAll' };
+    const relation = { $type: 'RelationManyToMany', source_table: 'LiveFeed', target_table: 'LiveFeed', junction_table_name: 'feed_links', nodes: ['DataRealtime'] };
+
+    const result = await provisionBlueprintTool.execute(
+      {
+        name: 'live',
+        definition: {
+          tables: [
+            { module: { type: 'image', scope: 'app' }, provisions: { registries: { policies: [rule] }, versions: { nodes: ['DataRealtime'], fields: [{ name: 'topic', type: { name: 'text' } }] } } },
+            { table_name: 'LiveFeed', nodes: ['DataRealtime'], policies: [] },
+          ],
+          relations: [relation],
+        },
+      } as never,
+      { cwd: '/tmp/project' },
+    );
+
+    expect(result.failure).toBeUndefined();
+    expect(result.details.attached).toEqual([
+      { table: 'registries of the image module (scope app)', module: { type: 'image', scope: 'app', table: 'registries' }, nodes: [], fields: [], policies: ['AuthzAllowAll'] },
+      { table: 'versions of the image module (scope app)', module: { type: 'image', scope: 'app', table: 'versions' }, nodes: ['DataRealtime'], fields: ['topic'], policies: [] },
+    ]);
+    expect(result.details.realtime.map((realtime) => [realtime.table, realtime.subscriberTable])).toEqual([
+      ['versions of the image module (scope app)', null],
+      [result.details.tables[0].name, `${result.details.tables[0].name}_subscriber`],
+      ['feed_links', 'feed_links_subscriber'],
+    ]);
+    expect(result.details.tables[0].name).not.toBe('LiveFeed');
+  });
+
   it.each([
     ['text', "CASE WHEN true THEN 'pending' ELSE 'approved' END", 'a CASE expression'],
     ['date', 'today', '"today" is read once'],
