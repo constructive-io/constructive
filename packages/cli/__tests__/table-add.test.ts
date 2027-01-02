@@ -1,4 +1,4 @@
-import { blueprintProblems, expandBlueprintDefaults, provisionBlueprintTool } from '@agentic-kit/db-tools';
+import { blueprintProblems, expandBlueprintDefaults, type ProvisionBlueprintDetails, provisionBlueprintTool } from '@agentic-kit/db-tools';
 import { OVERRIDE_ENV_VARS } from '@agentic-kit/session';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -60,6 +60,8 @@ describe('the result of table add', () => {
     created: 1,
     total: 1,
     junctionTables: [] as Array<{ name: string; links: [string, string] }>,
+    attached: [] as ProvisionBlueprintDetails['attached'],
+    realtime: [] as ProvisionBlueprintDetails['realtime'],
     error: null as string | null,
     constructionId: 'c-1',
     findings: [] as Array<{ table: string; id: string; level: 'high' | 'medium' | 'low'; summary: string; columns?: string[] }>,
@@ -93,6 +95,13 @@ describe('the result of table add', () => {
     const finding = { table: 'abc', id: 'new-app-members-refused', level: 'medium' as const, summary: 'A new member is refused.', columns: ['owner_id'] };
     expect(entry.options.warnings({ ...details, success: true, message: '', findings: [finding] } as never)).toEqual(['abc: finding (medium): A new member is refused. Column: owner_id.']);
     expect(entry.options.warnings({ ...details, success: true, message: '' } as never)).toEqual([]);
+  });
+
+  it('names what a realtime node of the table made', () => {
+    const realtime = [{ table: 'a_b_c', subscriberTable: 'a_b_c_subscriber', operations: ['INSERT', 'UPDATE', 'DELETE'] }];
+    expect(tableAddText({ ...details, realtime })).toContain(
+      'Realtime for a_b_c: the realtime module, unless the database has it, the subscriber table a_b_c_subscriber, 3 triggers (INSERT, UPDATE, DELETE).'
+    );
   });
 
   it('adds no sentence when every name was stored as given', () => {

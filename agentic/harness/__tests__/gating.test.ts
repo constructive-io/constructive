@@ -457,6 +457,27 @@ describe('buildConfirmPrompt', () => {
     expect(privateSchema).not.toContain(OWNER.words);
   });
 
+  it('names the table of a module a blueprint attaches realtime to, and what realtime makes', () => {
+    const module = { type: 'notifications', scope: 'app', table: 'notifications' };
+    const attach = { module, nodes: [{ $type: 'DataRealtime', data: { subscriber_table_name: 'notification_feed', operations: ['INSERT', 'UPDATE'] } }] };
+
+    const prompt = buildConfirmPrompt('provision_blueprint', { definition: { tables: [{ module, nodes: ['DataRealtime'] }] } }, { target: TARGET });
+    expect(prompt.title).toBe('Change notifications of the notifications module (scope app)');
+    expect(prompt.message).not.toContain('?');
+    expect(prompt.message).toContain('~ notifications of the notifications module (scope app)');
+    expect(prompt.message).toContain('+ realtime  the realtime module, unless the database has it');
+    expect(prompt.message).toContain('+ realtime  a subscriber table');
+    expect(prompt.message).toContain('+ realtime  3 triggers (INSERT, UPDATE, DELETE)');
+    expect(prompt.preview).toBeUndefined();
+
+    const mixed = buildConfirmPrompt('provision_blueprint', { definition: { tables: [{ table_name: 'posts', nodes: ['DataRealtime'] }, attach] } }, { target: TARGET });
+    expect(mixed.title).toBe('Add 1 table and change notifications of the notifications module (scope app)');
+    expect(mixed.message).toContain('+ realtime  the subscriber table posts_subscriber');
+    expect(mixed.message).toContain('+ realtime  the subscriber table notification_feed');
+    expect(mixed.message).toContain('+ realtime  2 triggers (INSERT, UPDATE)');
+    expect(mixed.preview).toMatchObject({ kind: 'blueprint', tables: [{ name: 'posts' }] });
+  });
+
   it('marks a changed rule even when the prose stays the same', () => {
     const before = created('posts', [{ ...OWNER, comparisonKey: 'before' }]).after;
     const access = { ...created('posts', [{ ...OWNER, comparisonKey: 'after' }]), before };
