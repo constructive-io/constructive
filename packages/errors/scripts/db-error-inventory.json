@@ -1,10 +1,10 @@
 {
   "ACCOUNT_DISABLED": {
-    "count": 19,
+    "count": 29,
     "dynamic": false,
     "sample": "ACCOUNT_DISABLED",
     "n_source": 1,
-    "n_generated": 10,
+    "n_generated": 15,
     "class": "public"
   },
   "ACCOUNT_EXISTS": {
@@ -16,15 +16,15 @@
     "class": "public"
   },
   "ACCOUNT_LOCKED_EXCEED_ATTEMPTS": {
-    "count": 33,
+    "count": 39,
     "dynamic": false,
     "sample": "ACCOUNT_LOCKED_EXCEED_ATTEMPTS",
     "n_source": 3,
-    "n_generated": 13,
+    "n_generated": 14,
     "class": "public"
   },
   "ACCOUNT_NOT_FOUND": {
-    "count": 10,
+    "count": 20,
     "dynamic": false,
     "sample": "ACCOUNT_NOT_FOUND",
     "n_source": 3,
@@ -53,6 +53,27 @@
     "n_source": 1,
     "n_generated": 0
   },
+  "AGENT_MESSAGE_SOURCE_THREAD_NOT_LINKED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "AGENT_MESSAGE_SOURCE_THREAD_NOT_LINKED",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "AGENT_THREAD_LINK_EXISTS": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "AGENT_THREAD_LINK_EXISTS",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "AGENT_THREAD_LINK_OWNER_MISMATCH": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "AGENT_THREAD_LINK_OWNER_MISMATCH",
+    "n_source": 1,
+    "n_generated": 1
+  },
   "ALREADY_AUTHENTICATED_USE_LINK": {
     "count": 8,
     "dynamic": false,
@@ -74,6 +95,13 @@
     "sample": "ALTER_TABLE_ADD_COLUMN: a column cannot be both generated and an identity column",
     "n_source": 2,
     "n_generated": 2
+  },
+  "API": {
+    "count": 1,
+    "dynamic": false,
+    "sample": "API schema lookup did not return an empty list for an unknown API",
+    "n_source": 0,
+    "n_generated": 1
   },
   "API_KEYS_DISABLED": {
     "count": 8,
@@ -206,6 +234,14 @@
     "n_source": 1,
     "n_generated": 0
   },
+  "ARTIFACT_NOT_FOUND": {
+    "count": 11,
+    "dynamic": false,
+    "sample": "ARTIFACT_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 6,
+    "class": "internal"
+  },
   "ASSIGN_PROFILES_CAPABILITY_REQUIRED": {
     "count": 12,
     "dynamic": false,
@@ -318,11 +354,27 @@
     "class": "public"
   },
   "AUTH_METHOD_NOT_ALLOWED": {
-    "count": 19,
+    "count": 21,
     "dynamic": false,
     "sample": "AUTH_METHOD_NOT_ALLOWED",
     "n_source": 1,
-    "n_generated": 10,
+    "n_generated": 11,
+    "class": "public"
+  },
+  "BACKUP_CODES_DISABLED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "BACKUP_CODES_DISABLED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "BACKUP_CODES_RESULT_REQUIRED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "BACKUP_CODES_RESULT_REQUIRED",
+    "n_source": 1,
+    "n_generated": 3,
     "class": "public"
   },
   "BAD_CASING_FUNC": {
@@ -357,7 +409,7 @@
     "class": "public"
   },
   "BAD_EXPRESSION": {
-    "count": 577,
+    "count": 581,
     "dynamic": true,
     "sample": "BAD_EXPRESSION % (unrecognized format)",
     "n_source": 2,
@@ -384,6 +436,14 @@
     "count": 2,
     "dynamic": false,
     "sample": "BAD_FIELD_INPUT_GENERATION_EXPRESSION_IMMUTABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "BAD_FIELD_INPUT_GENERATION_TYPE_IMMUTABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "BAD_FIELD_INPUT_GENERATION_TYPE_IMMUTABLE",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -509,7 +569,7 @@
     "class": "public"
   },
   "BAD_RLS_EXPRESSION": {
-    "count": 86,
+    "count": 90,
     "dynamic": false,
     "sample": "BAD_RLS_EXPRESSION",
     "n_source": 1,
@@ -724,6 +784,22 @@
     "n_generated": 2,
     "class": "public"
   },
+  "BLUEPRINT_CONSTRUCTION_NOT_WRITABLE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "BLUEPRINT_CONSTRUCTION_NOT_WRITABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "BLUEPRINT_CONSTRUCTION_REQUEST_IMMUTABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "BLUEPRINT_CONSTRUCTION_REQUEST_IMMUTABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "BLUEPRINT_MODULE_NOT_INSTALLED": {
     "count": 2,
     "dynamic": false,
@@ -797,7 +873,7 @@
     "class": "internal"
   },
   "BUILD_CONDITION_EXPR": {
-    "count": 32,
+    "count": 34,
     "dynamic": false,
     "sample": "BUILD_CONDITION_EXPR",
     "n_source": 1,
@@ -810,6 +886,14 @@
     "sample": "CANNOT_DISCONNECT_LAST_AUTH_METHOD",
     "n_source": 1,
     "n_generated": 3,
+    "class": "public"
+  },
+  "CANNOT_REMOVE_LAST_SIGN_IN_METHOD": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "CANNOT_REMOVE_LAST_SIGN_IN_METHOD",
+    "n_source": 1,
+    "n_generated": 5,
     "class": "public"
   },
   "CANNOT_REVOKE_CURRENT_SESSION": {
@@ -918,6 +1002,14 @@
     "n_source": 1,
     "n_generated": 0
   },
+  "CAPABILITY_NOT_ASSIGNABLE": {
+    "count": 26,
+    "dynamic": false,
+    "sample": "CAPABILITY_NOT_ASSIGNABLE",
+    "n_source": 1,
+    "n_generated": 12,
+    "class": "public"
+  },
   "CAPABILITY_NOT_FOUND": {
     "count": 7,
     "dynamic": false,
@@ -993,7 +1085,7 @@
     "class": "public"
   },
   "CHECK_OWNED_RELATION_FIELD_NOT_FOUND": {
-    "count": 4,
+    "count": 6,
     "dynamic": false,
     "sample": "CHECK_OWNED_RELATION_FIELD_NOT_FOUND",
     "n_source": 1,
@@ -1081,9 +1173,17 @@
     "class": "public"
   },
   "CHECK_OWNED_RELATION_POINTER_INVALID": {
-    "count": 2,
+    "count": 4,
     "dynamic": false,
     "sample": "CHECK_OWNED_RELATION_POINTER_INVALID",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "CHECK_OWNED_RELATION_PROOF_MODE_INVALID": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "CHECK_OWNED_RELATION_PROOF_MODE_INVALID",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -1092,6 +1192,30 @@
     "count": 2,
     "dynamic": false,
     "sample": "CHECK_OWNED_RELATION_TABLE_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "CHECK_OWNED_RELATION_TARGET_FIELD_NOT_FOUND": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "CHECK_OWNED_RELATION_TARGET_FIELD_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "CHECK_OWNED_RELATION_TARGET_SCOPE_OWNER_KEY_REQUIRED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "CHECK_OWNED_RELATION_TARGET_SCOPE_OWNER_KEY_REQUIRED",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "CHECK_OWNED_RELATION_TARGET_TABLE_NOT_FOUND": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "CHECK_OWNED_RELATION_TARGET_TABLE_NOT_FOUND",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -1763,7 +1887,7 @@
     "class": "public"
   },
   "DATA_HISTORY_TABLE_TAKEN": {
-    "count": 2,
+    "count": 4,
     "dynamic": false,
     "sample": "DATA_HISTORY_TABLE_TAKEN",
     "n_source": 1,
@@ -2212,6 +2336,14 @@
     "count": 2,
     "dynamic": false,
     "sample": "DATA_MEMBERSHIP_BY_FIELD_TABLE_NOT_FOUND",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "DATA_MEMBERSHIP_BY_FIELD_UNKNOWN_ENTITY_TYPE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "DATA_MEMBERSHIP_BY_FIELD_UNKNOWN_ENTITY_TYPE",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -3095,19 +3227,19 @@
     "n_generated": 10
   },
   "FIELDS_MISMATCH": {
-    "count": 11,
+    "count": 13,
     "dynamic": false,
     "sample": "FIELDS_MISMATCH",
     "n_source": 3,
-    "n_generated": 6,
+    "n_generated": 7,
     "class": "public"
   },
   "FILE_BUCKET_NOT_FOUND": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "FILE_BUCKET_NOT_FOUND",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "public"
   },
   "FILE_FIELD_PAYLOAD": {
@@ -3119,27 +3251,27 @@
     "class": "internal"
   },
   "FILE_MIME_NOT_ALLOWED": {
-    "count": 5,
+    "count": 7,
     "dynamic": false,
     "sample": "FILE_MIME_NOT_ALLOWED",
     "n_source": 1,
-    "n_generated": 3,
+    "n_generated": 4,
     "class": "public"
   },
   "FILE_NOT_FOUND": {
-    "count": 11,
+    "count": 82,
     "dynamic": false,
     "sample": "FILE_NOT_FOUND",
-    "n_source": 5,
-    "n_generated": 2,
+    "n_source": 9,
+    "n_generated": 31,
     "class": "internal"
   },
   "FILE_REF_BUCKET_MISMATCH": {
-    "count": 25,
+    "count": 35,
     "dynamic": false,
     "sample": "FILE_REF_BUCKET_MISMATCH",
     "n_source": 1,
-    "n_generated": 13,
+    "n_generated": 18,
     "class": "public"
   },
   "FILE_REF_FIELD": {
@@ -3151,59 +3283,59 @@
     "class": "internal"
   },
   "FILE_REF_FIELD_UNREGISTERED": {
-    "count": 27,
+    "count": 37,
     "dynamic": false,
     "sample": "FILE_REF_FIELD_UNREGISTERED",
     "n_source": 1,
-    "n_generated": 14,
+    "n_generated": 19,
     "class": "internal"
   },
   "FILE_REF_FILE_NOT_FOUND": {
-    "count": 25,
+    "count": 35,
     "dynamic": false,
     "sample": "FILE_REF_FILE_NOT_FOUND",
     "n_source": 1,
-    "n_generated": 13,
+    "n_generated": 18,
     "class": "public"
   },
   "FILE_REF_FILE_NOT_LIVE": {
-    "count": 25,
+    "count": 35,
     "dynamic": false,
     "sample": "FILE_REF_FILE_NOT_LIVE",
     "n_source": 1,
-    "n_generated": 13,
+    "n_generated": 18,
     "class": "public"
   },
   "FILE_REF_ID_INVALID": {
-    "count": 25,
+    "count": 35,
     "dynamic": false,
     "sample": "FILE_REF_ID_INVALID",
     "n_source": 1,
-    "n_generated": 13,
+    "n_generated": 18,
     "class": "public"
   },
   "FILE_SIZE_EXCEEDED": {
-    "count": 5,
+    "count": 7,
     "dynamic": false,
     "sample": "FILE_SIZE_EXCEEDED",
     "n_source": 1,
-    "n_generated": 3,
+    "n_generated": 4,
     "class": "public"
   },
   "FILE_STATUS_INVALID": {
-    "count": 6,
+    "count": 25,
     "dynamic": false,
     "sample": "FILE_STATUS_INVALID",
-    "n_source": 3,
-    "n_generated": 1,
+    "n_source": 4,
+    "n_generated": 11,
     "class": "internal"
   },
   "FORBIDDEN": {
-    "count": 129,
+    "count": 201,
     "dynamic": false,
     "sample": "FORBIDDEN",
     "n_source": 8,
-    "n_generated": 57,
+    "n_generated": 92,
     "class": "public"
   },
   "FOREIGN_KEY_CONSTRAINT_NOT_FOUND": {
@@ -3251,6 +3383,14 @@
     "n_source": 1,
     "n_generated": 1
   },
+  "FUNCTION_MODULE_SCHEMA_FORBIDDEN": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "FUNCTION_MODULE_SCHEMA_FORBIDDEN",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "FUNCTION_NAME_CONFLICT": {
     "count": 4,
     "dynamic": false,
@@ -3271,6 +3411,14 @@
     "count": 2,
     "dynamic": false,
     "sample": "FUNCTION_NOT_TRANSPILABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "FUNCTION_RESERVATION_IMMUTABLE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "FUNCTION_RESERVATION_IMMUTABLE",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -3483,6 +3631,14 @@
     "n_source": 1,
     "n_generated": 1
   },
+  "GUARD_STEP_UP_ACCEPTS_SHORTCUTS_INVALID": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "GUARD_STEP_UP_ACCEPTS_SHORTCUTS_INVALID",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "GUARD_STEP_UP_CONDITIONS_CONDITION_FIELD_CONFLICT": {
     "count": 2,
     "dynamic": false,
@@ -3515,6 +3671,14 @@
     "n_generated": 1,
     "class": "public"
   },
+  "GUARD_STEP_UP_INVALID_MAX_AGE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "GUARD_STEP_UP_INVALID_MAX_AGE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "GUARD_STEP_UP_INVALID_MIN_AGE": {
     "count": 2,
     "dynamic": false,
@@ -3527,6 +3691,22 @@
     "count": 2,
     "dynamic": false,
     "sample": "GUARD_STEP_UP_INVALID_STEP_UP_TYPE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "GUARD_STEP_UP_MAX_AGE_NOT_POSITIVE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "GUARD_STEP_UP_MAX_AGE_NOT_POSITIVE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "GUARD_STEP_UP_METHODS_INVALID": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "GUARD_STEP_UP_METHODS_INVALID",
     "n_source": 1,
     "n_generated": 1,
     "class": "public"
@@ -3879,11 +4059,11 @@
     "class": "public"
   },
   "IDENTIFIER_VERIFIED_ELSEWHERE": {
-    "count": 50,
+    "count": 42,
     "dynamic": false,
     "sample": "IDENTIFIER_VERIFIED_ELSEWHERE",
     "n_source": 1,
-    "n_generated": 11,
+    "n_generated": 9,
     "class": "public"
   },
   "IDENTITY_ACCOUNT_NOT_FOUND": {
@@ -4037,10 +4217,10 @@
     "class": "public"
   },
   "INTERNAL_ERROR": {
-    "count": 508,
+    "count": 546,
     "dynamic": false,
     "sample": "INTERNAL_ERROR",
-    "n_source": 109,
+    "n_source": 111,
     "n_generated": 4,
     "class": "internal"
   },
@@ -4089,6 +4269,14 @@
     "n_generated": 1,
     "class": "public"
   },
+  "INVALID_CREDENTIAL_KIND": {
+    "count": 23,
+    "dynamic": false,
+    "sample": "INVALID_CREDENTIAL_KIND",
+    "n_source": 1,
+    "n_generated": 12,
+    "class": "public"
+  },
   "INVALID_CSRF_TOKEN": {
     "count": 8,
     "dynamic": false,
@@ -4128,11 +4316,11 @@
     "n_generated": 1
   },
   "INVALID_MFA_CHALLENGE": {
-    "count": 16,
+    "count": 28,
     "dynamic": false,
     "sample": "INVALID_MFA_CHALLENGE",
     "n_source": 2,
-    "n_generated": 4,
+    "n_generated": 7,
     "class": "public"
   },
   "INVALID_MFA_LEVEL": {
@@ -4141,6 +4329,22 @@
     "sample": "INVALID_MFA_LEVEL",
     "n_source": 2,
     "n_generated": 4,
+    "class": "public"
+  },
+  "INVALID_MFA_RECOVERY_ACTION": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "INVALID_MFA_RECOVERY_ACTION",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "INVALID_MFA_RESET_SESSION": {
+    "count": 12,
+    "dynamic": false,
+    "sample": "INVALID_MFA_RESET_SESSION",
+    "n_source": 0,
+    "n_generated": 3,
     "class": "public"
   },
   "INVALID_ORGANIZATION": {
@@ -4165,6 +4369,14 @@
     "sample": "INVALID_TOKEN",
     "n_source": 1,
     "n_generated": 3,
+    "class": "public"
+  },
+  "INVALID_TOTP_CODE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "INVALID_TOTP_CODE",
+    "n_source": 0,
+    "n_generated": 2,
     "class": "public"
   },
   "INVALID_USER": {
@@ -4341,11 +4553,11 @@
     "class": "internal"
   },
   "JOB_ENQUEUE_FAILED": {
-    "count": 2,
+    "count": 54,
     "dynamic": false,
     "sample": "JOB_ENQUEUE_FAILED",
     "n_source": 1,
-    "n_generated": 1,
+    "n_generated": 28,
     "class": "internal"
   },
   "JOB_FAILURE_ARRAYS_MISMATCH": {
@@ -4357,11 +4569,11 @@
     "class": "internal"
   },
   "JOB_SUBJECT_NOT_FOUND": {
-    "count": 6,
+    "count": 8,
     "dynamic": false,
     "sample": "JOB_SUBJECT_NOT_FOUND",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "public"
   },
   "JOB_TRIGGER_ELEMENT_FIELD_INVALID": {
@@ -4395,6 +4607,181 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "KMS_AUDIT_BOOKMARK_STALE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_AUDIT_BOOKMARK_STALE",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_CLAIM_INVALID": {
+    "count": 20,
+    "dynamic": false,
+    "sample": "KMS_CLAIM_INVALID",
+    "n_source": 3,
+    "n_generated": 1
+  },
+  "KMS_CLAIM_SELF_ISSUED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_CLAIM_SELF_ISSUED",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_CLAIM_WRONG_USAGE": {
+    "count": 10,
+    "dynamic": false,
+    "sample": "KMS_CLAIM_WRONG_USAGE",
+    "n_source": 3,
+    "n_generated": 1
+  },
+  "KMS_INVALID_ARGUMENT": {
+    "count": 102,
+    "dynamic": false,
+    "sample": "KMS_INVALID_ARGUMENT",
+    "n_source": 17,
+    "n_generated": 1
+  },
+  "KMS_ISSUER_NOT_ALLOWED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_ISSUER_NOT_ALLOWED",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_KEY_VERSION_NOT_IN_CLAIM": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "KMS_KEY_VERSION_NOT_IN_CLAIM",
+    "n_source": 3,
+    "n_generated": 1
+  },
+  "KMS_NAME_NOT_CANONICAL": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_NAME_NOT_CANONICAL",
+    "n_source": 2,
+    "n_generated": 1
+  },
+  "KMS_NAME_NOT_IN_CLAIM": {
+    "count": 10,
+    "dynamic": false,
+    "sample": "KMS_NAME_NOT_IN_CLAIM",
+    "n_source": 3,
+    "n_generated": 1
+  },
+  "KMS_READ_COMMITTED_REQUIRED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_READ_COMMITTED_REQUIRED",
+    "n_source": 2,
+    "n_generated": 1
+  },
+  "KMS_ROLES_UNSAFE": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "KMS_ROLES_UNSAFE",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_ROOT_KEY_MALFORMED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_ROOT_KEY_MALFORMED",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_ROOT_KEY_MISMATCH": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_ROOT_KEY_MISMATCH",
+    "n_source": 2,
+    "n_generated": 1
+  },
+  "KMS_ROOT_KEY_NOT_CONFIGURED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_ROOT_KEY_NOT_CONFIGURED",
+    "n_source": 2,
+    "n_generated": 1
+  },
+  "KMS_ROOT_KEY_UNAVAILABLE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_ROOT_KEY_UNAVAILABLE",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_SUITE_NOT_SUPPORTED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_SUITE_NOT_SUPPORTED",
+    "n_source": 2,
+    "n_generated": 1
+  },
+  "KMS_TENANT_KEY_DESTROYED": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "KMS_TENANT_KEY_DESTROYED",
+    "n_source": 3,
+    "n_generated": 1
+  },
+  "KMS_TENANT_KEY_EXISTS": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_TENANT_KEY_EXISTS",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_TENANT_KEY_NOT_FOUND": {
+    "count": 16,
+    "dynamic": false,
+    "sample": "KMS_TENANT_KEY_NOT_FOUND",
+    "n_source": 7,
+    "n_generated": 1
+  },
+  "KMS_TENANT_KEY_VERSION_ACTIVE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_TENANT_KEY_VERSION_ACTIVE",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_TENANT_KEY_VERSION_NOT_FOUND": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "KMS_TENANT_KEY_VERSION_NOT_FOUND",
+    "n_source": 4,
+    "n_generated": 1
+  },
+  "KMS_WRITER_NOT_ALLOWED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_WRITER_NOT_ALLOWED",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_WRITE_NOT_RECORDED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_WRITE_NOT_RECORDED",
+    "n_source": 2,
+    "n_generated": 1
+  },
+  "KMS_WRITE_NOT_RELEASED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "KMS_WRITE_NOT_RELEASED",
+    "n_source": 1,
+    "n_generated": 1
+  },
+  "KMS_WRITE_SUPERSEDED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "KMS_WRITE_SUPERSEDED",
+    "n_source": 2,
+    "n_generated": 1
   },
   "LIMIT_ENFORCE_AGGREGATE_ENTITY_FIELD_NOT_FOUND": {
     "count": 2,
@@ -4636,7 +5023,7 @@
     "n_generated": 1
   },
   "LIMIT_REACHED": {
-    "count": 30,
+    "count": 32,
     "dynamic": false,
     "sample": "LIMIT_REACHED",
     "n_source": 2,
@@ -4949,27 +5336,35 @@
     "class": "internal"
   },
   "MFA_CHALLENGE_EXPIRED": {
-    "count": 8,
+    "count": 14,
     "dynamic": false,
     "sample": "MFA_CHALLENGE_EXPIRED",
     "n_source": 2,
-    "n_generated": 4,
+    "n_generated": 7,
     "class": "public"
   },
   "MFA_IDENTIFIER_UNVERIFIED": {
-    "count": 8,
+    "count": 12,
     "dynamic": false,
     "sample": "MFA_IDENTIFIER_UNVERIFIED",
     "n_source": 2,
+    "n_generated": 6,
+    "class": "public"
+  },
+  "MFA_LAST_VERIFIED_IDENTIFIER": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "MFA_LAST_VERIFIED_IDENTIFIER",
+    "n_source": 1,
     "n_generated": 4,
     "class": "public"
   },
   "MFA_METHOD_NOT_ALLOWED": {
-    "count": 8,
+    "count": 12,
     "dynamic": false,
     "sample": "MFA_METHOD_NOT_ALLOWED",
     "n_source": 2,
-    "n_generated": 4,
+    "n_generated": 6,
     "class": "public"
   },
   "MFA_METHOD_NOT_ENABLED": {
@@ -4980,6 +5375,54 @@
     "n_generated": 4,
     "class": "public"
   },
+  "MFA_NOT_ENABLED": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "MFA_NOT_ENABLED",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "public"
+  },
+  "MFA_RECOVERY_INDEPENDENT_PROOF_REQUIRED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "MFA_RECOVERY_INDEPENDENT_PROOF_REQUIRED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "MFA_RECOVERY_INSUFFICIENT_EVIDENCE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "MFA_RECOVERY_INSUFFICIENT_EVIDENCE",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "MFA_RECOVERY_PROOF_UNAVAILABLE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "MFA_RECOVERY_PROOF_UNAVAILABLE",
+    "n_source": 0,
+    "n_generated": 3,
+    "class": "public"
+  },
+  "MFA_RECOVERY_REQUEST_NOT_OPEN": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "MFA_RECOVERY_REQUEST_NOT_OPEN",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "MFA_RECOVERY_VERIFIED_EMAIL_REQUIRED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "MFA_RECOVERY_VERIFIED_EMAIL_REQUIRED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
   "MFA_REQUIRED": {
     "count": 6,
     "dynamic": false,
@@ -4988,12 +5431,61 @@
     "n_generated": 3,
     "class": "public"
   },
-  "MFA_SAME_CHANNEL": {
+  "MFA_RESET_ALREADY_ACTIVE": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "MFA_RESET_ALREADY_ACTIVE",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "public"
+  },
+  "MFA_RESET_COOLING_OFF": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "MFA_RESET_COOLING_OFF",
+    "n_source": 0,
+    "n_generated": 4,
+    "class": "public"
+  },
+  "MFA_RESET_EXPIRED": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "MFA_RESET_EXPIRED",
+    "n_source": 0,
+    "n_generated": 4,
+    "class": "public"
+  },
+  "MFA_RESET_NOT_ACTIVE": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "MFA_RESET_NOT_ACTIVE",
+    "n_source": 0,
+    "n_generated": 4,
+    "class": "public"
+  },
+  "MFA_RESET_TOTP_NOT_STARTED": {
     "count": 2,
+    "dynamic": false,
+    "sample": "MFA_RESET_TOTP_NOT_STARTED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
+  "MFA_SAME_CHANNEL": {
+    "count": 16,
     "dynamic": false,
     "sample": "MFA_SAME_CHANNEL",
     "n_source": 1,
-    "n_generated": 1
+    "n_generated": 8,
+    "class": "public"
+  },
+  "MFA_SECURITY_SETTINGS_MISSING": {
+    "count": 32,
+    "dynamic": false,
+    "sample": "MFA_SECURITY_SETTINGS_MISSING",
+    "n_source": 0,
+    "n_generated": 13,
+    "class": "public"
   },
   "MISSING_FIXTURE_TYPE": {
     "count": 2,
@@ -5049,6 +5541,22 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "MODULE_SCHEMA_CATEGORY_IMMUTABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "MODULE_SCHEMA_CATEGORY_IMMUTABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "MODULE_SCHEMA_CONFLICT": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "MODULE_SCHEMA_CONFLICT",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
   },
   "MODULE_SECURITY_POLICY_ENTRY_MISSING_TYPE": {
     "count": 2,
@@ -5143,35 +5651,35 @@
     "class": "public"
   },
   "NOT_AUTHENTICATED": {
-    "count": 138,
+    "count": 168,
     "dynamic": false,
     "sample": "NOT_AUTHENTICATED",
-    "n_source": 31,
-    "n_generated": 34,
+    "n_source": 35,
+    "n_generated": 42,
     "class": "public"
   },
   "NOT_AUTHORIZED": {
-    "count": 12,
+    "count": 38,
     "dynamic": false,
-    "sample": "NOT_AUTHORIZED",
-    "n_source": 4,
-    "n_generated": 3,
+    "sample": "NOT_AUTHORIZED: db_deps.next_alteration requires a matching database claim when called outside a trigger",
+    "n_source": 7,
+    "n_generated": 9,
     "class": "public"
   },
   "NOT_FOUND": {
-    "count": 86,
+    "count": 94,
     "dynamic": false,
     "sample": "NOT_FOUND",
-    "n_source": 22,
-    "n_generated": 3,
+    "n_source": 23,
+    "n_generated": 8,
     "class": "public"
   },
   "NOT_ORG_ADMIN": {
-    "count": 8,
+    "count": 16,
     "dynamic": false,
     "sample": "NOT_ORG_ADMIN",
-    "n_source": 2,
-    "n_generated": 4,
+    "n_source": 4,
+    "n_generated": 6,
     "class": "public"
   },
   "NOT_ORG_PRINCIPAL": {
@@ -5223,11 +5731,35 @@
     "class": "public"
   },
   "ORG_API_KEY_NOT_FOUND": {
-    "count": 8,
+    "count": 16,
     "dynamic": false,
     "sample": "ORG_API_KEY_NOT_FOUND",
+    "n_source": 2,
+    "n_generated": 4,
+    "class": "public"
+  },
+  "ORG_PRINCIPAL_SCOPE_FIXED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "ORG_PRINCIPAL_SCOPE_FIXED",
     "n_source": 1,
     "n_generated": 3,
+    "class": "public"
+  },
+  "OWNED_RELATION_TARGET_NOT_OWNED": {
+    "count": 46,
+    "dynamic": false,
+    "sample": "OWNED_RELATION_TARGET_NOT_OWNED",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "public"
+  },
+  "OWNED_RELATION_TARGET_REQUIRED": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "OWNED_RELATION_TARGET_REQUIRED",
+    "n_source": 1,
+    "n_generated": 4,
     "class": "public"
   },
   "OWNER_FIELD_NOT_FOUND": {
@@ -5255,11 +5787,11 @@
     "class": "internal"
   },
   "PARENT_CURSOR_NOT_ADVANCED": {
-    "count": 7,
+    "count": 25,
     "dynamic": false,
     "sample": "PARENT_CURSOR_NOT_ADVANCED",
-    "n_source": 1,
-    "n_generated": 4,
+    "n_source": 2,
+    "n_generated": 11,
     "class": "public"
   },
   "PARENT_ENTITY_TYPE_NOT_FOUND": {
@@ -5364,6 +5896,30 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "PLATFORM_TABLE_CATEGORY_IMMUTABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PLATFORM_TABLE_CATEGORY_IMMUTABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PLATFORM_TABLE_EXPRESSION_FORBIDDEN": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "PLATFORM_TABLE_EXPRESSION_FORBIDDEN",
+    "n_source": 2,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PLATFORM_TABLE_MODULE_TYPE_IMMUTABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PLATFORM_TABLE_MODULE_TYPE_IMMUTABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "POLICY_COLUMN_REF_UNRESOLVED": {
     "count": 2,
     "dynamic": false,
@@ -5420,11 +5976,11 @@
     "n_generated": 1
   },
   "PRIMARY_AUTH_METHOD_MISMATCH": {
-    "count": 11,
+    "count": 13,
     "dynamic": false,
     "sample": "PRIMARY_AUTH_METHOD_MISMATCH",
     "n_source": 1,
-    "n_generated": 6,
+    "n_generated": 7,
     "class": "public"
   },
   "PRIMARY_REQUIRES_VERIFIED": {
@@ -5531,11 +6087,11 @@
     "class": "public"
   },
   "PRINCIPAL_NOT_IN_ORG": {
-    "count": 4,
+    "count": 8,
     "dynamic": false,
     "sample": "PRINCIPAL_NOT_IN_ORG",
-    "n_source": 1,
-    "n_generated": 3,
+    "n_source": 2,
+    "n_generated": 4,
     "class": "public"
   },
   "PRINCIPAL_NOT_OWNED": {
@@ -5584,6 +6140,86 @@
     "sample": "PRINCIPAL_REQUIRED",
     "n_source": 0,
     "n_generated": 2,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_CARD_HAS_NO_FAMILY": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_CARD_HAS_NO_FAMILY",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_FAMILIES_REQUIRE_CARD": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_FAMILIES_REQUIRE_CARD",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_FAMILIES_WITH_MIME_PATTERNS": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_FAMILIES_WITH_MIME_PATTERNS",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_FAMILY_INVALID": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_FAMILY_INVALID",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_INSERT_ON_FILES_TABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_INSERT_ON_FILES_TABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_INVOCATION_LEDGER_REQUIRED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_INVOCATION_LEDGER_REQUIRED",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_KIND_INVALID": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_KIND_INVALID",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_REQUIRES_FILES_TABLE": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_REQUIRES_FILES_TABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_TASK_IDENTIFIER_REQUIRED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_TASK_IDENTIFIER_REQUIRED",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "PROCESS_ARTIFACT_TASK_NOT_REGISTERED": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "PROCESS_ARTIFACT_TASK_NOT_REGISTERED",
+    "n_source": 1,
+    "n_generated": 1,
     "class": "public"
   },
   "PROCESS_CUSTOM_INSERT_ON_FILES_TABLE": {
@@ -5816,7 +6452,7 @@
     "class": "public"
   },
   "PROVISION_RELATION": {
-    "count": 22,
+    "count": 18,
     "dynamic": false,
     "sample": "PROVISION_RELATION",
     "n_source": 1,
@@ -5824,7 +6460,7 @@
     "class": "internal"
   },
   "PROVISION_TABLE": {
-    "count": 18,
+    "count": 20,
     "dynamic": false,
     "sample": "PROVISION_TABLE",
     "n_source": 1,
@@ -5869,6 +6505,13 @@
     "n_source": 1,
     "n_generated": 3,
     "class": "internal"
+  },
+  "REFERENCES": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "REFERENCES",
+    "n_source": 1,
+    "n_generated": 1
   },
   "REFRESH_TOKEN_INVALID": {
     "count": 6,
@@ -5929,14 +6572,6 @@
     "count": 4,
     "dynamic": false,
     "sample": "REGISTRY_MODULE_REQUIRED",
-    "n_source": 1,
-    "n_generated": 1,
-    "class": "internal"
-  },
-  "RELATION_PROVISION": {
-    "count": 18,
-    "dynamic": false,
-    "sample": "RELATION_PROVISION",
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
@@ -6099,10 +6734,10 @@
     "class": "public"
   },
   "RESOURCE_PARAM_REQUIRED": {
-    "count": 1,
+    "count": 2,
     "dynamic": false,
     "sample": "RESOURCE_PARAM_REQUIRED",
-    "n_source": 1,
+    "n_source": 2,
     "n_generated": 0,
     "class": "public"
   },
@@ -6115,18 +6750,18 @@
     "class": "internal"
   },
   "RESOURCE_PARAM_SCHEMA_INVALID": {
-    "count": 21,
+    "count": 43,
     "dynamic": false,
     "sample": "RESOURCE_PARAM_SCHEMA_INVALID",
-    "n_source": 1,
+    "n_source": 2,
     "n_generated": 0,
     "class": "internal"
   },
   "RESOURCE_PARAM_UNKNOWN": {
-    "count": 4,
+    "count": 5,
     "dynamic": false,
     "sample": "RESOURCE_PARAM_UNKNOWN",
-    "n_source": 1,
+    "n_source": 2,
     "n_generated": 0,
     "class": "public"
   },
@@ -6177,10 +6812,10 @@
     "n_generated": 0
   },
   "ROUTE_BINDINGS_INVALID": {
-    "count": 3,
+    "count": 4,
     "dynamic": true,
     "sample": "ROUTE_BINDINGS_INVALID: a function binding needs a task_identifier, a service binding needs a service_id, and a redirect binding needs a to_path",
-    "n_source": 1,
+    "n_source": 2,
     "n_generated": 0
   },
   "ROUTE_BINDINGS_PATH_DUPLICATED": {
@@ -6281,6 +6916,13 @@
     "n_source": 1,
     "n_generated": 0
   },
+  "ROUTE_BINDINGS_UNKNOWN_MODULE": {
+    "count": 1,
+    "dynamic": true,
+    "sample": "ROUTE_BINDINGS_UNKNOWN_MODULE: binding \"%\" requires \"%\", which is not a module",
+    "n_source": 1,
+    "n_generated": 0
+  },
   "ROUTE_BINDING_SYNC": {
     "count": 2,
     "dynamic": true,
@@ -6355,11 +6997,27 @@
     "n_generated": 0
   },
   "ROW_LOCKED": {
-    "count": 7,
+    "count": 15,
     "dynamic": false,
     "sample": "ROW_LOCKED",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 8,
+    "class": "public"
+  },
+  "RUN_LOG_APPEND_ENTRY_NOT_OBJECT": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "RUN_LOG_APPEND_ENTRY_NOT_OBJECT",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "public"
+  },
+  "RUN_LOG_APPEND_RESPONSE_TOO_LARGE": {
+    "count": 8,
+    "dynamic": false,
+    "sample": "RUN_LOG_APPEND_RESPONSE_TOO_LARGE",
+    "n_source": 1,
+    "n_generated": 5,
     "class": "public"
   },
   "SCHEDULED_JOB_NOT_ENQUEUED": {
@@ -6704,6 +7362,13 @@
     "n_generated": 1,
     "class": "public"
   },
+  "SECRET_ALGO_UNKNOWN": {
+    "count": 14,
+    "dynamic": false,
+    "sample": "SECRET_ALGO_UNKNOWN",
+    "n_source": 1,
+    "n_generated": 8
+  },
   "SECRET_NOT_FOUND": {
     "count": 26,
     "dynamic": false,
@@ -6711,6 +7376,13 @@
     "n_source": 2,
     "n_generated": 12,
     "class": "public"
+  },
+  "SECRET_SEALED_VALUE_INVALID": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "SECRET_SEALED_VALUE_INVALID",
+    "n_source": 1,
+    "n_generated": 4
   },
   "SECURE_TABLE_PROVISION_TARGET_AMBIGUOUS": {
     "count": 2,
@@ -6796,6 +7468,14 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "SELF_SERVICE_MFA_RESET_DISABLED": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "SELF_SERVICE_MFA_RESET_DISABLED",
+    "n_source": 0,
+    "n_generated": 2,
+    "class": "public"
+  },
   "SEND_METER_SUBJECT_UNRESOLVED": {
     "count": 2,
     "dynamic": false,
@@ -6820,19 +7500,19 @@
     "n_generated": 0
   },
   "SESSION_CHAIN_EXPIRED": {
-    "count": 8,
+    "count": 14,
     "dynamic": false,
     "sample": "SESSION_CHAIN_EXPIRED",
-    "n_source": 1,
-    "n_generated": 3,
+    "n_source": 2,
+    "n_generated": 5,
     "class": "public"
   },
   "SESSION_DEPTH_EXCEEDED": {
-    "count": 4,
+    "count": 10,
     "dynamic": false,
     "sample": "SESSION_DEPTH_EXCEEDED",
-    "n_source": 1,
-    "n_generated": 3,
+    "n_source": 2,
+    "n_generated": 5,
     "class": "public"
   },
   "SESSION_NOT_DESCENDANT": {
@@ -6844,11 +7524,11 @@
     "class": "public"
   },
   "SESSION_NOT_FOUND": {
-    "count": 9,
+    "count": 15,
     "dynamic": false,
     "sample": "SESSION_NOT_FOUND",
-    "n_source": 2,
-    "n_generated": 4,
+    "n_source": 3,
+    "n_generated": 6,
     "class": "public"
   },
   "SESSION_TTL_EXCEEDS_PARENT": {
@@ -6873,6 +7553,14 @@
     "sample": "SHOW name cannot be split into identifiers of at most 63 bytes",
     "n_source": 1,
     "n_generated": 1
+  },
+  "SIGN_IN_METHOD_NOT_AVAILABLE": {
+    "count": 6,
+    "dynamic": false,
+    "sample": "SIGN_IN_METHOD_NOT_AVAILABLE",
+    "n_source": 1,
+    "n_generated": 4,
+    "class": "public"
   },
   "SIGN_UP_DISABLED": {
     "count": 8,
@@ -7151,6 +7839,14 @@
     "n_generated": 3,
     "class": "public"
   },
+  "STEP_UP_METHOD_INVALID": {
+    "count": 4,
+    "dynamic": false,
+    "sample": "STEP_UP_METHOD_INVALID",
+    "n_source": 1,
+    "n_generated": 3,
+    "class": "public"
+  },
   "STEP_UP_METHOD_REQUIRED": {
     "count": 4,
     "dynamic": false,
@@ -7168,11 +7864,11 @@
     "class": "public"
   },
   "STEP_UP_SESSION_INVALID": {
-    "count": 18,
+    "count": 32,
     "dynamic": false,
     "sample": "STEP_UP_SESSION_INVALID",
-    "n_source": 3,
-    "n_generated": 5,
+    "n_source": 5,
+    "n_generated": 7,
     "class": "public"
   },
   "STORAGE_API_NOT_PROVISIONED": {
@@ -7208,27 +7904,27 @@
     "class": "internal"
   },
   "STORAGE_DESTINATION_REQUIRES_TEMP": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "STORAGE_DESTINATION_REQUIRES_TEMP",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "internal"
   },
   "STORAGE_FILE_BUCKET_IMMUTABLE": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "STORAGE_FILE_BUCKET_IMMUTABLE",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "internal"
   },
   "STORAGE_FILE_KEY_IMMUTABLE": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "STORAGE_FILE_KEY_IMMUTABLE",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "internal"
   },
   "STORAGE_GC_FILES_TABLE_MISSING": {
@@ -7296,19 +7992,19 @@
     "class": "internal"
   },
   "STORAGE_HEAD_CHANGED": {
-    "count": 8,
+    "count": 12,
     "dynamic": false,
     "sample": "STORAGE_HEAD_CHANGED",
     "n_source": 0,
-    "n_generated": 3,
+    "n_generated": 4,
     "class": "internal"
   },
   "STORAGE_KEY_HELD": {
-    "count": 6,
+    "count": 8,
     "dynamic": false,
     "sample": "STORAGE_KEY_HELD",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "public"
   },
   "STORAGE_MODULE_NOT_FOUND": {
@@ -7320,11 +8016,11 @@
     "class": "internal"
   },
   "STORAGE_PHYSICAL_NAME_SYSTEM_ONLY": {
-    "count": 10,
+    "count": 14,
     "dynamic": false,
     "sample": "STORAGE_PHYSICAL_NAME_SYSTEM_ONLY",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "public"
   },
   "STORAGE_PLATFORM_ENDPOINT_MISSING": {
@@ -7336,27 +8032,27 @@
     "class": "internal"
   },
   "STORAGE_PROMOTION_DESTINATION_MISMATCH": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "STORAGE_PROMOTION_DESTINATION_MISMATCH",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "internal"
   },
   "STORAGE_PROMOTION_VISIBILITY_MISMATCH": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "STORAGE_PROMOTION_VISIBILITY_MISMATCH",
     "n_source": 1,
-    "n_generated": 4,
+    "n_generated": 5,
     "class": "internal"
   },
   "STORAGE_REPLACE_FORBIDDEN": {
-    "count": 4,
+    "count": 6,
     "dynamic": false,
     "sample": "STORAGE_REPLACE_FORBIDDEN",
     "n_source": 0,
-    "n_generated": 3,
+    "n_generated": 4,
     "class": "internal"
   },
   "STORAGE_SCOPE_KEY_REQUIRED": {
@@ -7400,59 +8096,59 @@
     "class": "internal"
   },
   "STORAGE_STAGING_BUCKET_NO_DESTINATION": {
-    "count": 7,
+    "count": 9,
     "dynamic": false,
     "sample": "STORAGE_STAGING_BUCKET_NO_DESTINATION",
     "n_source": 1,
-    "n_generated": 4,
-    "class": "internal"
-  },
-  "STORAGE_STAGING_BUCKET_NO_TTL": {
-    "count": 7,
-    "dynamic": false,
-    "sample": "STORAGE_STAGING_BUCKET_NO_TTL",
-    "n_source": 1,
-    "n_generated": 4,
-    "class": "internal"
-  },
-  "STORAGE_STAGING_DESTINATION_INVALID": {
-    "count": 7,
-    "dynamic": false,
-    "sample": "STORAGE_STAGING_DESTINATION_INVALID",
-    "n_source": 1,
-    "n_generated": 4,
-    "class": "internal"
-  },
-  "STORAGE_STAGING_TTL_INVALID": {
-    "count": 7,
-    "dynamic": false,
-    "sample": "STORAGE_STAGING_TTL_INVALID",
-    "n_source": 1,
-    "n_generated": 4,
-    "class": "internal"
-  },
-  "STORAGE_STAGING_TTL_REQUIRES_TEMP": {
-    "count": 7,
-    "dynamic": false,
-    "sample": "STORAGE_STAGING_TTL_REQUIRES_TEMP",
-    "n_source": 1,
-    "n_generated": 4,
-    "class": "internal"
-  },
-  "STORAGE_UPLOAD_NOT_FOUND": {
-    "count": 12,
-    "dynamic": false,
-    "sample": "STORAGE_UPLOAD_NOT_FOUND",
-    "n_source": 0,
     "n_generated": 5,
     "class": "internal"
   },
+  "STORAGE_STAGING_BUCKET_NO_TTL": {
+    "count": 9,
+    "dynamic": false,
+    "sample": "STORAGE_STAGING_BUCKET_NO_TTL",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "internal"
+  },
+  "STORAGE_STAGING_DESTINATION_INVALID": {
+    "count": 9,
+    "dynamic": false,
+    "sample": "STORAGE_STAGING_DESTINATION_INVALID",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "internal"
+  },
+  "STORAGE_STAGING_TTL_INVALID": {
+    "count": 9,
+    "dynamic": false,
+    "sample": "STORAGE_STAGING_TTL_INVALID",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "internal"
+  },
+  "STORAGE_STAGING_TTL_REQUIRES_TEMP": {
+    "count": 9,
+    "dynamic": false,
+    "sample": "STORAGE_STAGING_TTL_REQUIRES_TEMP",
+    "n_source": 1,
+    "n_generated": 5,
+    "class": "internal"
+  },
+  "STORAGE_UPLOAD_NOT_FOUND": {
+    "count": 18,
+    "dynamic": false,
+    "sample": "STORAGE_UPLOAD_NOT_FOUND",
+    "n_source": 0,
+    "n_generated": 7,
+    "class": "internal"
+  },
   "STORAGE_UPLOAD_NOT_REQUESTED": {
-    "count": 4,
+    "count": 6,
     "dynamic": false,
     "sample": "STORAGE_UPLOAD_NOT_REQUESTED",
     "n_source": 0,
-    "n_generated": 3,
+    "n_generated": 4,
     "class": "internal"
   },
   "SUBDOMAINS_LIMIT": {
@@ -7480,11 +8176,11 @@
     "class": "public"
   },
   "SUBDOMAIN_LABEL_INVALID": {
-    "count": 2,
+    "count": 4,
     "dynamic": false,
     "sample": "SUBDOMAIN_LABEL_INVALID",
-    "n_source": 1,
-    "n_generated": 1,
+    "n_source": 2,
+    "n_generated": 2,
     "class": "public"
   },
   "SUBDOMAIN_LABEL_RESERVED": {
@@ -7527,6 +8223,14 @@
     "n_generated": 1,
     "class": "internal"
   },
+  "TABLE_MODULE_SCHEMA_FORBIDDEN": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "TABLE_MODULE_SCHEMA_FORBIDDEN",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
   "TABLE_MODULE_TABLE_NOT_FOUND": {
     "count": 2,
     "dynamic": false,
@@ -7534,6 +8238,22 @@
     "n_source": 1,
     "n_generated": 1,
     "class": "internal"
+  },
+  "TABLE_NODE_PROVISION_NOT_WRITABLE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "TABLE_NODE_PROVISION_NOT_WRITABLE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "TABLE_NODE_PROVISION_TABLE_NOT_IN_DATABASE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "TABLE_NODE_PROVISION_TABLE_NOT_IN_DATABASE",
+    "n_source": 1,
+    "n_generated": 1,
+    "class": "public"
   },
   "TARGET_EMAILS_NOT_FOUND": {
     "count": 2,
@@ -7606,12 +8326,12 @@
     "n_generated": 33,
     "class": "public"
   },
-  "TOTP_ALREADY_ENABLED": {
-    "count": 4,
+  "TOTP_DISABLED": {
+    "count": 16,
     "dynamic": false,
-    "sample": "TOTP_ALREADY_ENABLED",
-    "n_source": 1,
-    "n_generated": 3,
+    "sample": "TOTP_DISABLED",
+    "n_source": 0,
+    "n_generated": 9,
     "class": "public"
   },
   "TOTP_NOT_ENABLED": {
@@ -7623,11 +8343,11 @@
     "class": "public"
   },
   "TOTP_SETUP_NOT_INITIATED": {
-    "count": 4,
+    "count": 6,
     "dynamic": false,
     "sample": "TOTP_SETUP_NOT_INITIATED",
     "n_source": 1,
-    "n_generated": 3,
+    "n_generated": 4,
     "class": "public"
   },
   "TRANSFER_NOT_ALLOWED_IN_POOLED_MODE": {
@@ -7658,6 +8378,14 @@
     "dynamic": false,
     "sample": "TRIGGER_ATTACHMENT_FUNCTION_NOT_FOUND",
     "n_source": 2,
+    "n_generated": 1,
+    "class": "public"
+  },
+  "TRIGGER_ATTACHMENT_PLATFORM_TABLE_FORBIDDEN": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "TRIGGER_ATTACHMENT_PLATFORM_TABLE_FORBIDDEN",
+    "n_source": 1,
     "n_generated": 1,
     "class": "public"
   },
@@ -7715,6 +8443,14 @@
     "sample": "UNAUTHENTICATED",
     "n_source": 3,
     "n_generated": 4,
+    "class": "public"
+  },
+  "UNKNOWN_MEMBERSHIP_SCOPE": {
+    "count": 2,
+    "dynamic": false,
+    "sample": "UNKNOWN_MEMBERSHIP_SCOPE",
+    "n_source": 1,
+    "n_generated": 1,
     "class": "public"
   },
   "UNKNOWN_METER": {
@@ -7843,7 +8579,7 @@
     "class": "public"
   },
   "VALIDATE_BLUEPRINT_INVALID": {
-    "count": 44,
+    "count": 48,
     "dynamic": false,
     "sample": "VALIDATE_BLUEPRINT_INVALID",
     "n_source": 1,

@@ -193,6 +193,12 @@ export const registry = {
     message:
       'You signed in with this email or phone number, so a code sent to it cannot be your second step. Use another verification method, or sign in with your password.'
   }),
+  MFA_SECURITY_SETTINGS_MISSING: defineError({
+    code: 'MFA_SECURITY_SETTINGS_MISSING',
+    class: 'public',
+    http: 403,
+    message: 'This account is missing its security settings. Contact the site owner for help.'
+  }),
   SMS_VERIFICATION_DISABLED: defineError({
     code: 'SMS_VERIFICATION_DISABLED',
     class: 'public',
