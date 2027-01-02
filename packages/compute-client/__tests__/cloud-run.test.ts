@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 
 import {
   CHAT_ASSISTANT,
+  CLOUD_RUN_GRAPHS,
   CloudRunGql,
+  type CloudRunGraph,
   EXECUTION_TIMEOUT,
   type GqlExecutor,
   hasEnded,
@@ -44,7 +46,7 @@ test('ensureGraph reuses the database graph when it exists', async () => {
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].variables?.where, {
     databaseId: { equalTo: 'db_1' },
-    name: { equalTo: 'chat-code-task-bundle-v2' },
+    name: { equalTo: 'chat-code-task-bundle-v3' },
   });
 });
 
@@ -64,7 +66,7 @@ test('ensureGraph imports one code_task graph wired to the prompt, thread, and r
     };
   };
   assert.equal(input.databaseId, 'db_1');
-  assert.equal(input.name, 'chat-code-task-bundle-v2');
+  assert.equal(input.name, 'chat-code-task-bundle-v3');
   const tasks = input.graphJson.nodes.filter((n) => n.type === 'agent:code_task');
   assert.equal(tasks.length, 1);
   // The Job deadline under the 6 h execution backstop: dropping the prop
@@ -78,6 +80,30 @@ test('ensureGraph imports one code_task graph wired to the prompt, thread, and r
     .map((e) => e.dst.port)
     .sort();
   assert.deepEqual(wired, ['base_branch', 'harness_bundle', 'park', 'prompt', 'repo', 'thread_id']);
+});
+
+// The backend refuses a graph with a node type that is not `category:name`
+// (GRAPH_TYPE_INVALID), and reads ports only from the `core:` boundary nodes.
+test('every graph names its node types as the backend accepts them', async () => {
+  for (const graph of Object.keys(CLOUD_RUN_GRAPHS) as CloudRunGraph[]) {
+    const { executor, calls } = stub([
+      found(null),
+      { data: { databaseImportGraphJson: { result: 'graph_new' } } },
+    ]);
+    await client(executor).ensureGraph('db_1', graph);
+    const { graphJson } = calls[1].variables!.input as {
+      graphJson: { nodes: { name: string; type: string }[] };
+    };
+    assert.deepEqual(
+      graphJson.nodes.map((n) => [n.name, n.type]),
+      [
+        ...CLOUD_RUN_GRAPHS[graph].inputs.map((port) => [`in_${port}`, 'core:graphInput']),
+        ['code_task', 'agent:code_task'],
+        ['out_run_id', 'core:graphOutput'],
+      ],
+      graph,
+    );
+  }
 });
 
 test('ensureGraph adopts the winner when a concurrent import takes the name', async () => {
@@ -212,7 +238,7 @@ test('ensureGraph keeps a separate resume graph that also takes run_id', async (
   assert.equal(await client(executor).ensureGraph('db_1', 'resume'), 'graph_resume');
   assert.deepEqual(calls[0].variables?.where, {
     databaseId: { equalTo: 'db_1' },
-    name: { equalTo: 'chat-code-task-resume-bundle-v2' },
+    name: { equalTo: 'chat-code-task-resume-bundle-v3' },
   });
   const input = calls[1].variables?.input as {
     graphJson: {

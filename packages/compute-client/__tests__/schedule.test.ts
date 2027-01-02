@@ -83,7 +83,17 @@ test('ensureTarget imports the wrapper graph and publishes it on the cron channe
     };
   };
   assert.equal(imported.databaseId, 'db_1');
-  assert.ok(imported.graphJson.nodes.some((n) => n.type === 'agent:code_task'));
+  // The backend refuses a node type that is not `category:name`.
+  assert.deepEqual(
+    imported.graphJson.nodes.map((n) => [n.name, n.type]),
+    [
+      ['in_prompt', 'core:graphInput'],
+      ['code_task', 'agent:code_task'],
+      ['out_summary', 'core:graphOutput'],
+      ['out_thread_id', 'core:graphOutput'],
+      ['out_run_id', 'core:graphOutput'],
+    ],
+  );
   const exported = imported.graphJson.edges
     .filter((e) => e.src.node === 'code_task')
     .map((e) => e.src.port);

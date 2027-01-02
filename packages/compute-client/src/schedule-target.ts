@@ -21,7 +21,11 @@ const TARGET_OUTPUTS = [
 
 function graphOutput(port: string) {
   return {
-    node: { name: `out_${port}`, type: 'graphOutput', props: [{ name: 'portName', value: port }] },
+    node: {
+      name: `out_${port}`,
+      type: 'core:graphOutput',
+      props: [{ name: 'portName', value: port }],
+    },
     edge: { src: { node: 'code_task', port }, dst: { node: `out_${port}`, port: 'value' } },
   };
 }
@@ -31,7 +35,11 @@ const TARGET_GRAPH = (() => {
   return {
     context: 'function',
     nodes: [
-      { name: 'in_prompt', type: 'graphInput', props: [{ name: 'portName', value: 'prompt' }] },
+      {
+        name: 'in_prompt',
+        type: 'core:graphInput',
+        props: [{ name: 'portName', value: 'prompt' }],
+      },
       { name: 'code_task', type: 'agent:code_task' },
       ...outputs.map((o) => o.node),
     ],
